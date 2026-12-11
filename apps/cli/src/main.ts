@@ -1,0 +1,102 @@
+import { readFileSync } from "node:fs";
+import { CONTRACT_VERSION } from "@learn-rig/contract";
+import { Command, CommanderError } from "commander";
+import { z } from "zod";
+import { EXIT_CODES, RigCliError } from "./errors.js";
+
+export { EXIT_CODES, OpFailedError, PreconditionError, RigCliError, UsageError } from "./errors.js";
+
+/** Where the CLI writes output. Injected so tests never touch the real process streams. */
+export interface CliIo {
+  readonly stdout: { write(chunk: string): unknown };
+  readonly stderr: { write(chunk: string): unknown };
+  readonly env: Readonly<Record<string, string | undefined>>;
+}
+
+/** Adds commands to the program. Later features register their commands through this. */
+export type CommandRegistrar = (program: Command) => void;
+
+const manifestSchema = z.object({ version: z.string().min(1) });
+
+/** Reads this package's version; works from both `src/` and the built `dist/`. */
+export function readCliVersion(): string {
+  const text = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+  return manifestSchema.parse(JSON.parse(text)).version;
+}
+
+/** The text `rig --version` prints. */
+export function versionText(cliVersion: string): string {
+  return `rig ${cliVersion} (contract ${CONTRACT_VERSION})`;
+}
+
+function buildProgram(io: CliIo, registrars: readonly CommandRegistrar[]): Command {
+  const program = new Command()
+    .name("rig")
+    .description("Create, maintain and serve learning rigs.")
+    .version(versionText(readCliVersion()), "-v, --version", "print the rig and contract versions")
+    .helpOption("-h, --help", "show help")
+    .configureOutput({
+      writeOut: (chunk) => io.stdout.write(chunk),
+      writeErr: (chunk) => io.stderr.write(chunk),
+    })
+    .exitOverride()
+    .allowExcessArguments(false);
+  for (const register of registrars) {
+    register(program);
+  }
+  if (program.commands.length === 0) {
+    // With no commands registered, commander would silently accept stray operands.
+    program.action(() => {
+      program.help();
+    });
+  }
+  return program;
+}
+
+function isDebug(io: CliIo): boolean {
+  return io.env.RIG_DEBUG === "1";
+}
+
+/** Translates any error into a message on stderr and an exit code. The only place that does so. */
+function handleError(error: unknown, io: CliIo): number {
+  if (error instanceof CommanderError) {
+    // Commander has already written its own message (or the help/version text).
+    return error.exitCode === 0 ? EXIT_CODES.ok : EXIT_CODES.usage;
+  }
+  if (error instanceof RigCliError) {
+    io.stderr.write(`rig: ${error.message}\n`);
+    if (isDebug(io) && error.cause !== undefined) {
+      io.stderr.write(
+        `cause: ${String(error.cause instanceof Error ? error.cause.stack : error.cause)}\n`,
+      );
+    }
+    return error.exitCode;
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  io.stderr.write(`rig: internal error: ${message}\n`);
+  if (isDebug(io) && error instanceof Error && error.stack !== undefined) {
+    io.stderr.write(`${error.stack}\n`);
+  } else {
+    io.stderr.write("Set RIG_DEBUG=1 to see the stack trace.\n");
+  }
+  return EXIT_CODES.opFailed;
+}
+
+/**
+ * Runs the `rig` command with the given arguments (without the node and script paths)
+ * and returns the process exit code. Never calls `process.exit`.
+ */
+export async function run(
+  argv: readonly string[],
+  io: CliIo,
+  registrars: readonly CommandRegistrar[] = [],
+): Promise<number> {
+  try {
+    // A bare `rig` shows help (exit 0) rather than commander's missing-command error.
+    const args = argv.length === 0 ? ["--help"] : [...argv];
+    await buildProgram(io, registrars).parseAsync(args, { from: "user" });
+    return EXIT_CODES.ok;
+  } catch (error) {
+    return handleError(error, io);
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@learn-rig/contract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Rig Contract: schemas, kind registry and validation gates shared by every learn-rig package.",
+  "exports": {
+    ".": {
+      "@learn-rig/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

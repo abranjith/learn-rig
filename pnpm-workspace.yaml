@@ -1,0 +1,8 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+minimumReleaseAgeExclude:
+  - jsdom@31.2.0
+  - '@playwright/test@1.66.0'
+  - playwright-core@1.66.0
+  - playwright@1.66.0

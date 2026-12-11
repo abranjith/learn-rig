@@ -1,0 +1,15 @@
+/*
+ * Entry stylesheet for apps that use @learn-rig/ui. Maps theme tokens to Tailwind utilities
+ * (`bg-surface`, `text-fg`, `text-accent`). FEAT-014 replaces the token set; the shape stays.
+ */
+@import "tailwindcss";
+@import "./themes/base.css";
+
+/* Scan this package's components too, not only the consuming app. */
+@source "./";
+
+@theme inline {
+  --color-surface: var(--lr-surface);
+  --color-fg: var(--lr-fg);
+  --color-accent: var(--lr-accent);
+}

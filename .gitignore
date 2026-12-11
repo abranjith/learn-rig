@@ -1,0 +1,66 @@
+# ---------------------------------------------------------------------------
+# Node / pnpm
+# ---------------------------------------------------------------------------
+node_modules/
+.pnpm-store/
+dist/
+*.tsbuildinfo
+.vite/
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ---------------------------------------------------------------------------
+# Test and tool output
+# ---------------------------------------------------------------------------
+coverage/
+playwright-report/
+test-results/
+storybook-static/
+
+# ---------------------------------------------------------------------------
+# Local data: learner databases and secrets never belong in git
+# ---------------------------------------------------------------------------
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env*
+
+# ---------------------------------------------------------------------------
+# Editors and OS
+# ---------------------------------------------------------------------------
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+.history/
+.DS_Store
+Thumbs.db
+
+# ---------------------------------------------------------------------------
+# spec-lite and agent tooling (kept as configured by the maintainer)
+# ---------------------------------------------------------------------------
+.specify
+.github/agents
+.github/prompts
+.github/plan
+.github/skills
+.github/images
+.claude/
+.agents/
+.codex
+.pi
+.cline/*
+.clinerules
+specs/
+.plan.ignore
+.spec-lite/reviews/
+.spec-lite/stacks/
+.spec-lite/brainstorm*.md
+.spec-lite/browser*.md
+.spec-lite/refs/
+.spec-lite/resources/
+hooks.log.jsonl
+.idea

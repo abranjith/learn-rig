@@ -1,0 +1,9 @@
+/*
+ * Placeholder theme: raw token values. Theme files are the only place raw colors are allowed
+ * (plan §8). FEAT-014 replaces this with the real light, dark and calm themes.
+ */
+:root {
+  --lr-surface: #ffffff;
+  --lr-fg: #1c1d21;
+  --lr-accent: #3451b2;
+}

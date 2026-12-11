@@ -1,0 +1,33 @@
+{
+  "name": "@learn-rig/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "The `rig` command line: creates, maintains and serves learning rigs.",
+  "bin": {
+    "rig": "./dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "@learn-rig/source": "./src/main.ts",
+      "types": "./dist/main.d.ts",
+      "default": "./dist/main.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@learn-rig/contract": "workspace:*",
+    "@learn-rig/runner": "workspace:*",
+    "@learn-rig/server": "workspace:*",
+    "@learn-rig/store": "workspace:*",
+    "commander": "^15.1.0",
+    "zod": "^4.6.7"
+  }
+}

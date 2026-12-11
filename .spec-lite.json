@@ -1,0 +1,56 @@
+{
+  "version": "0.5.2",
+  "format": "v2",
+  "provider": "claude-code",
+  "providers": [
+    "claude-code",
+    "codex",
+    "pi"
+  ],
+  "installedPrompts": [
+    "architect",
+    "brainstorm",
+    "plan",
+    "plan-feature",
+    "yolo",
+    "build-data-model",
+    "devops",
+    "document",
+    "document-design",
+    "document-feature",
+    "document-readme",
+    "document-usage",
+    "feature",
+    "fix",
+    "hook-help",
+    "implement",
+    "memorize",
+    "plan-critic",
+    "review",
+    "skill-builder",
+    "todo",
+    "tool-help",
+    "write-integration-tests",
+    "write-unit-tests",
+    "help",
+    "orchestrator"
+  ],
+  "installedAt": "2026-12-10T05:41:47.883Z",
+  "updatedAt": "2026-12-11T21:37:26.236Z",
+  "documentation": {
+    "directory": "docs",
+    "level": "full",
+    "updateWithDevelopment": true
+  },
+  "projectProfile": {
+    "languages": [
+      "TypeScript"
+    ],
+    "frameworks": [],
+    "testFrameworks": [],
+    "architectures": [
+      "Monorepo"
+    ],
+    "conventions": ""
+  }
+}

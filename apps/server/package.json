@@ -1,0 +1,26 @@
+{
+  "name": "@learn-rig/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Local learn-rig server: HTTP API, job runner and the built shell.",
+  "exports": {
+    ".": {
+      "@learn-rig/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@learn-rig/contract": "workspace:*",
+    "@learn-rig/store": "workspace:*"
+  }
+}

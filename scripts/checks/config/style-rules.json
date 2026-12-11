@@ -1,0 +1,10 @@
+{
+  "$comment": "UI styling goes through @learn-rig/ui semantic tokens (plan §8). Raw palette utilities, hex colors and color functions are allowed only in theme files. 'allow' lists reviewed exceptions: {file, match, reason}.",
+  "scan": [
+    "apps/web/src/**/*.{ts,tsx,css,html}",
+    "apps/web/index.html",
+    "packages/ui/src/**/*.{ts,tsx,css,html}"
+  ],
+  "themeFiles": ["packages/ui/src/themes/**"],
+  "allow": []
+}

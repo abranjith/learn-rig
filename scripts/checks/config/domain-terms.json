@@ -1,0 +1,22 @@
+{
+  "$comment": "Words that belong to a particular rig's subject, never to core code (memory: keep the core domain-agnostic). Test files are excluded so tests may name paper-rig fixtures such as aws-mini; fixtures themselves live outside the scanned folders.",
+  "terms": [
+    "aws",
+    "azure",
+    "gcp",
+    "vpc",
+    "subnet",
+    "ec2",
+    "s3",
+    "iam",
+    "cloudfront",
+    "route53",
+    "spanish",
+    "english",
+    "swimming",
+    "piano",
+    "guitar"
+  ],
+  "scan": ["packages/*/src/**", "apps/*/src/**"],
+  "exclude": ["**/*.test.ts", "**/*.test.tsx", "**/test/**"]
+}

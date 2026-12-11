@@ -1,0 +1,22 @@
+{
+  "$comment": "Allowed workspace dependencies per package (plan §7 'Dependency direction'). Every workspace package must have an entry. 'forbidden' adds a specific explanation for edges that must never exist.",
+  "allowed": {
+    "@learn-rig/contract": [],
+    "@learn-rig/runner": ["@learn-rig/contract"],
+    "@learn-rig/store": ["@learn-rig/contract"],
+    "@learn-rig/ui": [],
+    "@learn-rig/web": ["@learn-rig/contract", "@learn-rig/ui"],
+    "@learn-rig/server": ["@learn-rig/contract", "@learn-rig/store"],
+    "@learn-rig/cli": [
+      "@learn-rig/contract",
+      "@learn-rig/runner",
+      "@learn-rig/server",
+      "@learn-rig/store"
+    ]
+  },
+  "forbidden": {
+    "@learn-rig/server": {
+      "@learn-rig/runner": "The server starts the `rig` CLI as a separate process; it never imports the runner (plan §7)."
+    }
+  }
+}
