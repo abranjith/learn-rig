@@ -1,0 +1,444 @@
+{
+  "vcs": "git",
+  "files": [
+    {
+      "path": "docs/architecture.md",
+      "status": "M",
+      "role": "implement"
+    },
+    {
+      "path": "docs/features/agent_adapter.md",
+      "status": "U",
+      "role": "implement"
+    },
+    {
+      "path": "docs/usage.md",
+      "status": "M",
+      "role": "implement"
+    },
+    {
+      "path": "package.json",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/package.json",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/scripts/fixture-summary.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/scripts/record-claude-fixtures.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/scripts/sanitize-fixture.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/src/adapters/claude-code/adapter.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/src/adapters/claude-code/constants.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-004"
+    },
+    {
+      "path": "packages/runner/src/adapters/claude-code/env.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/src/adapters/claude-code/executable.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/src/adapters/claude-code/index.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/src/adapters/claude-code/invocation.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/runner/src/adapters/claude-code/ISOLATION.md",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/src/adapters/claude-code/line-splitter.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-005"
+    },
+    {
+      "path": "packages/runner/src/adapters/claude-code/stream.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-004"
+    },
+    {
+      "path": "packages/runner/src/adapters/claude-code/version.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/src/agent/adapter.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/src/agent/index.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/src/agent/profile.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/src/agent/registry.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/src/agent/run.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/src/agent/scripted.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/src/agent/types.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/src/index.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/__snapshots__/invocation.test.ts.snap",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/env.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/executable.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/fake.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/invocation.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/line-splitter.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-005"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/lines.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-004"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/preflight.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/profiles.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/replay.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/run.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-005"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/stream.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-004"
+    },
+    {
+      "path": "packages/runner/test/adapters/claude-code/version.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/test/agent/boundary.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/test/agent/profile.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/test/agent/run.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/test/agent/scripted.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/test/agent/types.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/budget-exceeded.expected.json",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/budget-exceeded.jsonl",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/mcp-tool-call.expected.json",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/mcp-tool-call.jsonl",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/read-rules.expected.json",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/read-rules.jsonl",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/structured-output-success.expected.json",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/structured-output-success.jsonl",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/synthetic-auth-401.expected.json",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/synthetic-auth-401.jsonl",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/synthetic-rate-limit-rejected.expected.json",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/synthetic-rate-limit-rejected.jsonl",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/unknown-model.expected.json",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/unknown-model.jsonl",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/write-denied.expected.json",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/claude-code/2.1.327/write-denied.jsonl",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/fixtures/fake-claude.mjs",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/test/fixtures/mcp-echo.mjs",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/live/claude-code.live.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/live/scenarios.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/test/scripts/sanitize.test.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/tsconfig.json",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/vitest.config.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/vitest.live.config.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/runner/vitest.record.config.ts",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "README.md",
+      "status": "M",
+      "role": "implement"
+    }
+  ],
+  "excluded": [
+    ".spec-lite/TODO.md",
+    ".spec-lite/feature-summary.md",
+    ".spec-lite/features/FEAT-003-agent_adapter/changeset.json",
+    ".spec-lite/features/FEAT-003-agent_adapter/spec.md",
+    ".spec-lite/plan.md",
+    "pnpm-lock.yaml"
+  ],
+  "baseline": {
+    "sha": "84e5964f4369a47f3d4973de28e4d8989ae11e36",
+    "capturedAt": "2026-12-12T05:33:35.165Z",
+    "dirtyAtBaseline": [
+      ".spec-lite/TODO.md",
+      ".spec-lite/plan.md",
+      ".spec-lite/features/FEAT-003-agent_adapter/spec.md"
+    ],
+    "dirtyBlobHashes": {
+      ".spec-lite/TODO.md": "9106fecc7ca8a07ff8743ed1a1525698543c5abf",
+      ".spec-lite/plan.md": "da6bafe727eecd90bed12893b5d01ccd3e2d88cf",
+      ".spec-lite/features/FEAT-003-agent_adapter/spec.md": "180e75cf5578ffdc07e153d519aef99da9f80973"
+    }
+  },
+  "featureId": "FEAT-003"
+}

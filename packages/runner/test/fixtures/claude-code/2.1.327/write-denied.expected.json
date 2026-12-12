@@ -1,0 +1,74 @@
+{
+  "scenario": "write",
+  "recordedWith": "2.1.327",
+  "expectation": {
+    "version": "2.1.327",
+    "tools": ["Read", "Glob", "Grep", "Write", "Edit"],
+    "mcpServerIds": [],
+    "folders": ["<WORKSPACE>", "<SOURCE>"],
+    "outputRequested": false
+  },
+  "ok": true,
+  "events": [
+    {
+      "type": "agent_specific",
+      "kind": "init"
+    },
+    {
+      "type": "tool_call",
+      "tool": {
+        "kind": "file_write"
+      }
+    },
+    {
+      "type": "tool_result",
+      "denied": false,
+      "isError": false
+    },
+    {
+      "type": "tool_call",
+      "tool": {
+        "kind": "file_write"
+      }
+    },
+    {
+      "type": "agent_specific",
+      "kind": "system/permission_denied"
+    },
+    {
+      "type": "tool_result",
+      "denied": true,
+      "isError": true
+    },
+    {
+      "type": "tool_call",
+      "tool": {
+        "kind": "file_write"
+      }
+    },
+    {
+      "type": "agent_specific",
+      "kind": "system/permission_denied"
+    },
+    {
+      "type": "tool_result",
+      "denied": true,
+      "isError": true
+    },
+    {
+      "type": "agent_specific",
+      "kind": "rate_limit"
+    },
+    {
+      "type": "text"
+    },
+    {
+      "type": "usage"
+    },
+    {
+      "type": "done",
+      "ok": true,
+      "denials": 2
+    }
+  ]
+}

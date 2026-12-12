@@ -36,6 +36,19 @@ Source spec: [spec.md](features/FEAT-002-rig_contract/spec.md)
 
 ---
 
+## Agent Runs
+
+**FEAT-003 — Agent adapter boundary and Claude Code adapter** *(updated: 2026-12-12 by implement)*
+Source spec: [spec.md](features/FEAT-003-agent_adapter/spec.md)
+`@learn-rig/runner` runs coding agents through an agent-neutral boundary (`src/agent/`, vendor-free, enforced by a test); Claude Code is the only adapter (`src/adapters/claude-code/`), created with `createClaudeCodeAdapter()` or `createAgentAdapter("claude-code")`.
+- **Boundary:** `AgentAdapter` has `preflight()` (cached `AgentInfo`; throws `AgentPreflightError` `agent_missing` / `agent_unsupported`), `run(spec, signal)` (never throws; yields `AgentEvent`s ending in exactly one `done`) and `describe()` (dry-run view: MCP secrets redacted, prompt shown as its size). `AGENT_ERROR_POLICY` marks each of 14 error codes as retryable and/or a precondition. `collectRun()` checks stream rules; `createScriptedAdapter()` is the fake for runner tests.
+- **Sandbox profile:** a strict Zod value with only workspace file read/write, read-only local sources, fetch domains, web search and registry MCP servers; it can't express code execution. `validateProfile()` checks absolute normalized paths per platform (no UNC), no workspace/local-source nesting, unique ids. `NO_TOOLS()` is the grade/quiz profile.
+- **Claude Code run:** supported range `>=2.1.327 <2.2.0`. Every run uses `--print`, stream-json, `--permission-mode dontAsk`, `--permission-prompts none`, `--restricted`, `--setting-sources ""`, `--strict-mcp-config` with a generated `mcp.json`, `--disable-slash-commands`, `--no-session-persistence`, `--max-budget-usd`, an explicit `--tools` list and permission rules (`Read(./**)`, `Edit(./**)`, `WebFetch(domain:…)`, `mcp__<id>`), with code-running tools always denied. The prompt goes on stdin, skill text and MCP config into a 0700 private run folder outside the workspace (removed afterwards), and the environment is an allowlist. Abort, timeout or an early consumer stop kills the whole process tree.
+- **Startup isolation check:** the init event must show the preflight version, `dontAsk`, only profile tools/MCP servers/folders, no skills or slash commands, only built-in plugins; otherwise `isolation_violation` and the run is killed. Results map to `usage_limited` (with `resetsAt`), `budget_exceeded`, `max_turns`, `auth_required`, `structured_output_missing`, `protocol`, `agent_failed`, etc.
+- **Tests:** argv snapshots per op on win32 and POSIX; replay of recorded 2.1.327 fixtures (plus synthetic rate-limit and 401 streams); process tests against a fake `claude`. `pnpm test:live` (opt-in, never in CI) checks smoke, write/read/web/MCP confinement, project-level isolation with a positive control, no code execution and budget errors. Project-level and user-level isolation both verified live (`ISOLATION.md`).
+
+---
+
 ## Learning Shell
 
 **FEAT-001 — Workspace foundation** *(updated: 2026-12-11 by implement)*

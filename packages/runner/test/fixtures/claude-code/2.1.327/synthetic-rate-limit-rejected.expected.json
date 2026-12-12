@@ -1,0 +1,32 @@
+{
+  "scenario": "rate limit rejected (hand-written from recorded shapes)",
+  "recordedWith": "2.1.327",
+  "synthetic": true,
+  "expectation": {
+    "version": "2.1.327",
+    "tools": ["StructuredOutput"],
+    "mcpServerIds": [],
+    "folders": ["<WORKSPACE>"],
+    "outputRequested": true
+  },
+  "ok": false,
+  "events": [
+    {
+      "type": "agent_specific",
+      "kind": "init"
+    },
+    {
+      "type": "error",
+      "code": "usage_limited",
+      "retryable": true
+    },
+    {
+      "type": "usage"
+    },
+    {
+      "type": "done",
+      "ok": false,
+      "denials": 0
+    }
+  ]
+}

@@ -13,6 +13,7 @@
     "lint": "biome ci .",
     "format": "biome format --write .",
     "test": "vitest run",
+    "test:live": "pnpm --filter @learn-rig/runner test:live",
     "verify": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run check && pnpm run build && pnpm run validate:fixtures",
     "rig": "node apps/cli/dist/bin.js",
     "check": "node scripts/checks/cli.ts",

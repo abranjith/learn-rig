@@ -2,8 +2,8 @@
 # Architecture
 
 > This document describes what exists in the repository today (FEAT-001, Workspace foundation;
-> FEAT-002, Rig Contract v1 and `rig validate`). Several packages are still placeholders that later
-> features fill in, and they are marked as such below.
+> FEAT-002, Rig Contract v1 and `rig validate`; FEAT-003, the agent adapter). Several packages
+> are still placeholders that later features fill in, and they are marked as such below.
 
 ## System Context
 
@@ -22,7 +22,12 @@ running the `git` executable. Rigs are treated as untrusted data and are never e
 
 A developer works on the repository through root `pnpm` scripts. GitHub Actions CI runs the same
 scripts, including `rig validate` on the three paper rigs in `fixtures/rigs/`. No network
-service, database or external API is used at runtime yet.
+service or database is used at runtime yet.
+
+The runner library also contains an **agent adapter** (FEAT-003) that runs a locally installed,
+logged-in **Claude Code** (`claude`) headless as a child process, behind an agent-neutral
+interface. No CLI command calls it yet (the op pipeline is FEAT-004); today it is exercised by
+unit tests against a fake `claude` and by the opt-in `pnpm test:live`.
 
 ```mermaid
 flowchart LR
@@ -32,6 +37,8 @@ flowchart LR
   Author["Rig author / CI"] -->|rig validate| Rig
   Rig -->|reads files| RigDir["Rig folder (rig.yaml, curriculum.yaml, nodes/, proposals/)"]
   Rig -->|"git ls-tree / cat-file (--against)"| Git["git executable"]
+  Runner["runner agent adapter (not yet wired to the CLI)"] -->|"spawns, prompt on stdin, stream-json on stdout"| Claude["claude executable (user-installed)"]
+  Claude -->|starts| Mcp["MCP servers from the run profile"]
 ```
 
 ## Components
@@ -41,15 +48,15 @@ flowchart LR
 `pnpm-workspace.yaml` includes `packages/*` and `apps/*`. There are seven workspace packages.
 All of them are `private`, `"type": "module"` and MIT-licensed.
 
-| Package               | Folder              | What it contains today                                                                                                                                                                                                                                        |
-| --------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@learn-rig/contract` | `packages/contract` | Rig Contract v1 (`CONTRACT_VERSION = "1.0.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig`, and the validation gates (`validateRig`). Browser-safe main entry; Node-only helpers in the `./node` subpath.          |
-| `@learn-rig/runner`   | `packages/runner`   | Exports `packageName` and the git rig reader (`createGitRefReader`, `findRepoRoot`, `resolveCommit`, `rigPathInRepo`, `GitError`). The op pipeline and agent adapters are later features.                                                                     |
-| `@learn-rig/store`    | `packages/store`    | Placeholder: exports only `packageName`.                                                                                                                                                                                                                      |
-| `@learn-rig/ui`       | `packages/ui`       | Placeholder design system: a `Text` component, `styles.css` (Tailwind v4 plus a token-to-utility `@theme` mapping) and `themes/base.css` (raw token values).                                                                                                  |
-| `@learn-rig/server`   | `apps/server`       | Placeholder: exports only `packageName`.                                                                                                                                                                                                                      |
-| `@learn-rig/web`      | `apps/web`          | The shell: Vite 8, React 19, Tailwind v4. `App` renders an `h1` "learn-rig" on a `bg-surface` container.                                                                                                                                                      |
-| `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, and the `validate` command (`src/commands/validate.ts`). |
+| Package               | Folder              | What it contains today                                                                                                                                                                                                                                                   |
+| --------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@learn-rig/contract` | `packages/contract` | Rig Contract v1 (`CONTRACT_VERSION = "1.0.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig`, and the validation gates (`validateRig`). Browser-safe main entry; Node-only helpers in the `./node` subpath.                     |
+| `@learn-rig/runner`   | `packages/runner`   | Exports `packageName`, the git rig reader (`createGitRefReader`, `findRepoRoot`, `resolveCommit`, `rigPathInRepo`, `GitError`), the agent-neutral boundary (`src/agent/`) and the Claude Code adapter (`src/adapters/claude-code/`). The op pipeline is a later feature. |
+| `@learn-rig/store`    | `packages/store`    | Placeholder: exports only `packageName`.                                                                                                                                                                                                                                 |
+| `@learn-rig/ui`       | `packages/ui`       | Placeholder design system: a `Text` component, `styles.css` (Tailwind v4 plus a token-to-utility `@theme` mapping) and `themes/base.css` (raw token values).                                                                                                             |
+| `@learn-rig/server`   | `apps/server`       | Placeholder: exports only `packageName`.                                                                                                                                                                                                                                 |
+| `@learn-rig/web`      | `apps/web`          | The shell: Vite 8, React 19, Tailwind v4. `App` renders an `h1` "learn-rig" on a `bg-surface` container.                                                                                                                                                                 |
+| `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, and the `validate` command (`src/commands/validate.ts`).            |
 
 `apps/cli/src/main.ts` exports `run(argv, io, registrars)`. `io` (`CliIo`) injects stdout, stderr,
 env and `cwd` (the folder relative command-line paths resolve against). Commands are added through
@@ -149,6 +156,114 @@ All git calls go through execa with argument arrays (`reject: false`):
   (the `-l` sizes let the loader apply the size limit before reading); `read(path)` runs
   `git cat-file blob <commit>:<path>` rather than `git show`, which can apply text conversion.
   Git failures raise `GitError`.
+
+### Agent boundary (`packages/runner/src/agent`)
+
+Every content op will run a coding agent through one vendor-neutral interface:
+
+```mermaid
+flowchart TD
+  subgraph agent["src/agent (vendor-free)"]
+    Types["types.ts: AgentRunSpec, AgentSandboxProfile, AgentEvent, AgentInfo"]
+    Adapter["adapter.ts: AgentAdapter, AgentPreflightError, AGENT_ERROR_POLICY"]
+    Profile["profile.ts: validateProfile, validateRunSpec, NO_TOOLS"]
+    Run["run.ts: collectRun, AgentProtocolError"]
+    Scripted["scripted.ts: createScriptedAdapter (test fake)"]
+    Registry["registry.ts: createAgentAdapter, KNOWN_AGENT_ADAPTERS"]
+  end
+  subgraph cc["src/adapters/claude-code"]
+    CcAdapter["adapter.ts: preflight, run lifecycle"]
+    Inv["invocation.ts: profile to flags, mcp.json, argv limit"]
+    Stream["stream.ts: stream-json parser, checkIsolation"]
+    Env["env.ts: environment allowlist"]
+    Exe["executable.ts / version.ts: PATH lookup, supported range"]
+  end
+  Registry --> CcAdapter
+  CcAdapter --> Inv
+  CcAdapter --> Stream
+  CcAdapter --> Exe
+  Inv --> Env
+  cc --> Types
+  cc --> Profile
+  cc --> Adapter
+```
+
+- **`AgentAdapter`** has an `id` (stored later as `job.agent`), `preflight()` (finds the agent
+  and checks its version; cached; throws `AgentPreflightError` with `agent_missing` or
+  `agent_unsupported`), `run(spec, signal?)` (an `AsyncIterable<AgentEvent>` that never throws)
+  and `describe(spec, info)` (the would-be invocation for a dry run, secrets redacted, prompt
+  replaced by its byte size). `AGENT_ERROR_POLICY` marks each error code as retryable and/or an
+  environment precondition.
+- **Registry.** `createAgentAdapter(id, options)` in `registry.ts` is the one place that maps
+  adapter ids to adapters (today only `claude-code`); an unknown id is an `AgentPreflightError`
+  (`agent_missing`).
+- **Vendor-free boundary, enforced by a test.** `test/agent/boundary.test.ts` checks that no file
+  under `src/agent/` names Claude (except `registry.ts`), a vendor tool (`Bash`, `WebFetch`,
+  `mcp__`, ...) or a `--flag` literal; that only `agent/registry.ts` and `index.ts` import from
+  `adapters/`; and that adapters never import each other.
+- **Run spec.** `AgentRunSpec` (Zod, strict): `op`, semver `opVersion`, `prompt` (at most 1 MiB),
+  optional `instructions` (op skill text, at most 256 KiB), `profile`, optional `outputSchema`,
+  optional `model` (a plain name that cannot read as a flag), `maxBudgetUsd` and optional
+  `timeoutMs`.
+- **Agent sandbox profile.** `AgentSandboxProfile` is capability-based: `workspace`,
+  `files.read`/`files.write`, `localSources` (`id`, `root`), `web.fetchDomains`/`web.search` and
+  `mcpServers` (stdio `command`/`args`/`env`, or http `url` that must be `https`, or `http` to
+  loopback). The schema is strict and has no field for shell, code, notebooks, subagents or
+  arbitrary tool names, so a profile that runs code cannot be written. `validateProfile` /
+  `validateRunSpec` add the platform rules: absolute, normalized paths (drive-letter, never UNC,
+  on Windows), unique ids and domains, and local sources and the workspace never containing each
+  other. `NO_TOOLS(workspace)` is the everything-off profile.
+- **Normalized events.** `AgentEvent` types: `text`, `tool_call` (with a normalized `tool`:
+  `file_read`, `file_write`, `web_fetch`, `web_search`, `mcp`, `other`), `tool_result` (content
+  cut to 64 Ki characters), `structured_output`, `usage`, `error` (one of 14 codes, `retryable`,
+  optional `resetsAt` and stderr `detail`), `agent_specific` (vendor data kept opaque) and
+  `done` (`ok`, `durationMs`, `numTurns?`, `denials`). Each event has an increasing `seq`.
+- **`collectRun(iterable)`** gathers a run and enforces the sequence rules: each event matches its
+  schema, `seq` increases, `done` comes last exactly once, `done.ok` is false after any `error`,
+  every `tool_result` answers an earlier `tool_call`, and at most one `structured_output`. A
+  broken rule is an `AgentProtocolError` (an adapter bug). It returns `ok`, `done`, the
+  structured output, the last `usage` and the first `error`.
+- **`createScriptedAdapter`** replays a scripted event list (adding `seq` and a `done`, stopping
+  with `aborted` on signal) and records the specs it received, for runner tests.
+
+### Claude Code adapter (`packages/runner/src/adapters/claude-code`)
+
+`createClaudeCodeAdapter(options)` runs `claude` headless. Options inject the executable, prefix
+arguments (tests run `node fake-claude.mjs`), the parent environment, the platform and a raw
+stdout-line hook used only by the fixture recorder.
+
+- **Preflight.** `resolveExecutable` looks the program up on `PATH` (with `PATHEXT` on Windows,
+  classifying it as `native`, `cmd-shim` or `script`), then runs `claude --version` (15 s
+  timeout, allowlisted env). The output must parse as `<x.y.z> (Claude Code)` and satisfy
+  `CLAUDE_CODE_SUPPORTED_RANGE` (`>=2.1.327 <2.2.0`); otherwise `agent_unsupported`. A success is
+  cached; a failure is not, so the user can install and retry.
+- **Invocation** (`buildClaudeInvocation`, pure). Fixed flags: `--print --output-format
+  stream-json --verbose --permission-mode dontAsk --permission-prompts none --restricted
+  --setting-sources "" --strict-mcp-config --mcp-config <runDir>/mcp.json
+  --disable-slash-commands --no-session-persistence --max-budget-usd <n>`. The profile maps to
+  `--tools` and `--allowedTools` (`Read/Glob/Grep` with `Read(./**)`, `Write/Edit` with
+  `Edit(./**)`, `WebFetch(domain:<d>)`, `WebSearch`, `mcp__<id>`) and `--add-dir` per local
+  source. `--disallowedTools` always lists `Bash`, `PowerShell`, `NotebookEdit`, `Agent`, `Task`,
+  `Skill` and other code-running tools, and a code-running tool in `--tools` is refused
+  (`invalid_spec`). The skill text goes in via `--append-system-prompt-file`, the output schema
+  via `--json-schema`. `cwd` is the workspace; the prompt is passed on stdin, never in argv.
+  `checkArgvLength` refuses command lines over 32,000 characters (Windows native), 8,000
+  (`.cmd` shim) or 128 KiB (POSIX) with `argv_too_long`.
+- **Environment allowlist** (`env.ts`). The child gets only OS essentials, proxy and certificate
+  variables and `CLAUDE_CONFIG_DIR` (case-insensitive on Windows) and is spawned with
+  `extendEnv: false`; API keys and a parent session's `CLAUDECODE`/`CLAUDE_CODE_*` variables are
+  dropped.
+- **Stream parser** (`stream.ts`). Each stdout line (at most 16 MiB) is one stream-json event. The
+  first must be `system/init`; `checkIsolation` compares it with the expectation built from the
+  profile: same version as preflight, permission mode `dontAsk`, only expected tools (plus
+  `StructuredOutput` when a schema was given, plus `mcp__<id>__*` for profile servers), only
+  profile MCP servers, no skills or slash commands, only `@builtin` plugins and only the
+  workspace and local-source folders. A version change since preflight is `agent_unsupported`; any
+  other difference is an `isolation_violation`. Either way the run is stopped. Later events map to `AgentEvent`s; result subtypes map to `budget_exceeded`,
+  `max_turns` and `structured_output_missing`, a rejected rate limit to `usage_limited`, a
+  missing result to `auth_required` (when stderr says so) or `agent_failed`.
+- `ISOLATION.md` beside the code records, per isolation mechanism, the version and date it was
+  verified live, at project and user level.
 
 ### Dependency direction
 
@@ -321,6 +436,56 @@ sequenceDiagram
   (exit 2): resolving rigs by id is a stub until the learn-rig home exists.
 - I/O and git failures are not diagnostics; they propagate to `handleError` (exit 1).
 
+### Claude Code `run(spec, signal)`
+
+```mermaid
+sequenceDiagram
+  participant Caller
+  participant Run as runClaude (adapter.ts)
+  participant Tmp as private run folder (OS temp)
+  participant Claude as claude process tree
+  participant Parser as stream parser
+  Caller->>Run: run(spec, signal)
+  Run->>Run: validateRunSpec, workspace exists, preflight() (cached)
+  alt invalid spec, preflight failure or already aborted
+    Run-->>Caller: error, done{ok:false}
+  end
+  Run->>Tmp: mkdtemp learn-rig-run-* (0700 on POSIX), refuse if inside workspace
+  Run->>Run: buildClaudeInvocation, checkArgvLength
+  Run->>Tmp: write mcp.json and instructions.md (0600)
+  Run->>Claude: spawn (cwd = workspace, allowlisted env, prompt on stdin)
+  Claude-->>Parser: system/init line
+  Parser->>Parser: checkIsolation
+  alt isolation violation or protocol error
+    Parser-->>Caller: error
+    Run->>Claude: kill process tree
+  else
+    loop each stdout line
+      Claude-->>Parser: stream-json event
+      Parser-->>Caller: text, tool_call, tool_result, structured_output, usage, ...
+    end
+  end
+  opt abort signal or timeoutMs elapsed
+    Parser-->>Caller: error (aborted / timeout)
+    Run->>Claude: kill process tree
+  end
+  Claude-->>Run: exit
+  Run->>Tmp: remove folder (every path, in finally)
+  Parser-->>Caller: done (exactly once, last)
+```
+
+- `run()` never throws: failures before the process starts yield an `error` and then
+  `done{ok:false}` directly (`seq` 0 and 1).
+- The run folder is created with `mkdtemp` in the OS temp folder, which is refused if the
+  workspace contains it, so the agent's secrets (`mcp.json` holds MCP `env` and `headers`) are
+  never in the workspace or argv.
+- Killing ends the whole tree, including MCP servers the agent started: on POSIX the child is
+  spawned `detached` and its process group gets SIGTERM, then SIGKILL after 5 s; on Windows
+  `taskkill /pid <pid> /T /F`. A consumer that stops iterating early reaches the same kill and
+  cleanup through the generator's `finally`, which waits up to 10 s for the exit.
+- A failed folder removal is reported as an `agent_specific` `cleanup_failed` event before
+  `done`.
+
 The shell has no data flow yet. `main.tsx` mounts `App` into `#root`, and `App` renders static
 content.
 
@@ -428,6 +593,20 @@ erDiagram
   (`id.removed`), un-retired ids (`id.unretired`) and a practice item whose content changed but
   kept its id (`id.item.changed`). Beat, row and source ids are unique only within their layer,
   overlay or node and are outside this gate (D7).
+- **One agent-neutral adapter interface (FEAT-003).** Ops will talk only to `AgentAdapter` and
+  normalized `AgentEvent`s; vendor tool names, flags and event shapes live only in
+  `src/adapters/<agent>/`, and the boundary test keeps `src/agent/` free of them. **Tradeoff:**
+  vendor-only data travels as opaque `agent_specific` events, and each new agent needs its own
+  parser and isolation check.
+- **Capability profiles instead of tool lists.** The sandbox profile says what a run may do
+  (files, local sources, web domains, MCP servers), and the adapter translates it into tool
+  flags. Code execution has no field, and the Claude Code adapter additionally always denies
+  code-running tools and refuses any that would be enabled.
+- **Isolation is checked on every run, not assumed.** Flags and the env allowlist close off the
+  user's settings, hooks, `CLAUDE.md`, skills and MCP servers; the init-event check then kills
+  any run whose reported tools, servers, skills, plugins or folders differ from the profile.
+  The supported version range is pinned (`>=2.1.327 <2.2.0`) because flags and event shapes were
+  verified on it; widening it is a code change that must pass `pnpm test:live`.
 - **Untrusted rigs.** Rigs are data, never executed:
   - the manifest's `sourcePolicy` names sources by id and hostname only; keys such as `command`,
     `args`, `env`, `url` or `path` are rejected (`sourcePolicy.forbidden`);
@@ -461,6 +640,12 @@ Nothing is deployed yet. Builds and checks run locally and in CI.
 | `pnpm verify`    | `lint` → `typecheck` → `test` → `check` → `build` → `validate:fixtures`.                                                                                         |
 | `pnpm e2e`       | Playwright (Chromium) against `vite preview` of the built shell on `127.0.0.1:4173`.                                                                             |
 | `pnpm rig`       | `node apps/cli/dist/bin.js`                                                                                                                                      |
+| `pnpm test:live` | `vitest run --config vitest.live.config.ts` in `runner`: the Claude Code live smoke and isolation tests. Needs a real, logged-in `claude`; never run in CI.      |
+
+`pnpm test` excludes `packages/runner/test/live/**`. The runner's unit tests drive the adapter
+through `test/fixtures/fake-claude.mjs` and recorded stream fixtures
+(`pnpm --filter @learn-rig/runner record:fixtures` re-records them through
+`vitest.record.config.ts`).
 
 CI (`.github/workflows/ci.yml`) runs on pushes to `main` and `development` and on pull requests:
 

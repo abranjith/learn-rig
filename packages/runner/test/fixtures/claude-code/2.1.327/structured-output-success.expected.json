@@ -1,0 +1,33 @@
+{
+  "scenario": "smoke",
+  "recordedWith": "2.1.327",
+  "expectation": {
+    "version": "2.1.327",
+    "tools": ["StructuredOutput"],
+    "mcpServerIds": [],
+    "folders": ["<WORKSPACE>"],
+    "outputRequested": true
+  },
+  "ok": true,
+  "events": [
+    {
+      "type": "agent_specific",
+      "kind": "init"
+    },
+    {
+      "type": "agent_specific",
+      "kind": "rate_limit"
+    },
+    {
+      "type": "structured_output"
+    },
+    {
+      "type": "usage"
+    },
+    {
+      "type": "done",
+      "ok": true,
+      "denials": 0
+    }
+  ]
+}

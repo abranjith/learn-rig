@@ -9,6 +9,17 @@ validates a rig folder (`rig validate`), and a placeholder shell page. For setup
 > **Coming in later features:** `rig` commands for creating and learning from rigs, and a working
 > learning shell. They don't exist yet, and this guide will document them when they ship.
 
+### Claude Code, for agent-driven commands
+
+The agent-driven `rig` commands coming in later features need
+[Claude Code](https://claude.com/claude-code) installed and logged in, at a version in the
+supported range `>=2.1.327 <2.2.0`. No current `rig` command uses the agent yet, and
+`rig validate` doesn't need it.
+
+The agent uses your existing Claude Code login. API keys set in your environment are not passed
+through to it. See [Agent Adapter and Claude Code](features/agent_adapter.md) for the supported
+versions and the environment allowlist.
+
 ## Run the `rig` command
 
 `rig` is run from the repository with `pnpm rig`, which runs the built CLI. Build it first:
@@ -228,4 +239,5 @@ repository checks, the browser smoke test and CI.
 - [Quickstart](quickstart.md)
 - [Workspace foundation](features/workspace_foundation.md)
 - [Rig Contract and `rig validate`](features/rig_contract.md)
+- [Agent Adapter and Claude Code](features/agent_adapter.md)
 - [Architecture](architecture.md)

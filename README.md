@@ -6,7 +6,7 @@ self-contained, agent-generated courses for any subject, technical or not.
 
 ## Status
 
-Early development. Two features exist today:
+Early development. Three features exist today:
 
 - **Workspace foundation** (FEAT-001): a pnpm monorepo of seven strict-ESM TypeScript packages,
   with lint, typecheck, tests, repository rule checks, build and CI, and a placeholder shell page
@@ -15,6 +15,8 @@ Early development. Two features exist today:
   practice kinds, three paper rigs in `fixtures/rigs/` (`aws-mini`, `spanish-mini`,
   `swimming-mini`), and `rig validate`, which checks a rig folder against the contract without
   an LLM.
+- **Agent adapter** (FEAT-003): an internal boundary between learn-rig and a coding agent, with
+  a Claude Code adapter. No `rig` command uses it yet.
 
 You can't create or learn from rigs yet. _Planned:_ `rig` commands that create and maintain rig
 content with a coding agent, and a shell for reading, practice and spaced review.
@@ -31,6 +33,10 @@ pnpm verify
 pnpm rig validate fixtures/rigs/aws-mini
 ```
 
+Agent-driven commands (planned in later features) will also need
+[Claude Code](https://claude.com/claude-code) installed and logged in, at a version in
+`>=2.1.327 <2.2.0`. Nothing you can run today needs it.
+
 See [Quickstart](docs/quickstart.md) for details, then [Usage](docs/usage.md) for everything you
 can do today.
 
@@ -43,13 +49,15 @@ can do today.
 | [Architecture](docs/architecture.md)                          | Packages, dependency rules, repository checks, build and CI.                 |
 | [Workspace foundation](docs/features/workspace_foundation.md) | Developer scripts, repository checks, browser smoke test and CI in detail.   |
 | [Rig Contract](docs/features/rig_contract.md)                 | Rig folder format, content and practice kinds, validation gates, paper rigs. |
+| [Agent adapter](docs/features/agent_adapter.md)               | Agent boundary, Claude Code requirements, isolation, errors, live tests.     |
 
 ## Development
 
 `pnpm verify` runs the same steps as CI: lint, typecheck, test, check, build and
 validate:fixtures (which validates the three paper rigs). The [Workspace foundation](docs/features/workspace_foundation.md) doc
 describes each script and every repository check; the [Rig Contract](docs/features/rig_contract.md)
-doc describes what `rig validate` checks. No contribution guidelines have been
+doc describes what `rig validate` checks. `pnpm test:live` runs opt-in tests against a real,
+logged-in Claude Code (never in CI); see [Agent adapter](docs/features/agent_adapter.md). No contribution guidelines have been
 published yet.
 
 ## License

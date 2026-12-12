@@ -7,6 +7,9 @@
 
 - [ ] Decide whether `pnpm verify` should also run the Playwright smoke test locally once browsers are commonly installed (discovered during: FEAT-001 implementation)
 - [ ] `rig migrate`: deterministic, ordered migrations that upgrade a rig between Rig Contract major versions (discovered during: plan_critic)
+- [x] Run the FEAT-003 user-level live isolation case (`LEARN_RIG_LIVE_CONFIG_DIR=<throwaway logged-in config dir> pnpm test:live`) and clear the PENDING rows in `packages/runner/src/adapters/claude-code/ISOLATION.md`; blocking before FEAT-004 starts (discovered during: FEAT-003 implementation)
+- [ ] Agent auth passthrough setting: let users who authenticate Claude Code with `ANTHROPIC_API_KEY` or a third-party provider (Bedrock, Vertex) opt in to passing those variables to agent runs (discovered during: FEAT-003 spec, environment allowlist)
+- [ ] Untested-agent-version override (e.g. `--allow-untested-agent`) and a `rig doctor` command that shows the agent version, supported range and isolation status, for when Claude Code auto-updates past the supported range (discovered during: FEAT-003 spec)
 - [ ] Golden eval set for the `author` op: a few fixed nodes scored on structure, citation coverage and hand-checked facts, rerun when a skill file or model changes (discovered during: plan_critic)
 
 ## Business Features

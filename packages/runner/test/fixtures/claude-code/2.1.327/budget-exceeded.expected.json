@@ -1,0 +1,31 @@
+{
+  "scenario": "budget",
+  "recordedWith": "2.1.327",
+  "expectation": {
+    "version": "2.1.327",
+    "tools": ["StructuredOutput"],
+    "mcpServerIds": [],
+    "folders": ["<WORKSPACE>"],
+    "outputRequested": true
+  },
+  "ok": false,
+  "events": [
+    {
+      "type": "agent_specific",
+      "kind": "init"
+    },
+    {
+      "type": "usage"
+    },
+    {
+      "type": "error",
+      "code": "budget_exceeded",
+      "retryable": false
+    },
+    {
+      "type": "done",
+      "ok": false,
+      "denials": 0
+    }
+  ]
+}

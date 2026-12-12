@@ -1,0 +1,32 @@
+{
+  "scenario": "auth error 401 (hand-written from recorded shapes)",
+  "recordedWith": "2.1.327",
+  "synthetic": true,
+  "expectation": {
+    "version": "2.1.327",
+    "tools": ["StructuredOutput"],
+    "mcpServerIds": [],
+    "folders": ["<WORKSPACE>"],
+    "outputRequested": true
+  },
+  "ok": false,
+  "events": [
+    {
+      "type": "agent_specific",
+      "kind": "init"
+    },
+    {
+      "type": "usage"
+    },
+    {
+      "type": "error",
+      "code": "auth_required",
+      "retryable": false
+    },
+    {
+      "type": "done",
+      "ok": false,
+      "denials": 0
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "scenario": "badModel",
+  "recordedWith": "2.1.327",
+  "expectation": {
+    "version": "2.1.327",
+    "tools": [],
+    "mcpServerIds": [],
+    "folders": ["<WORKSPACE>"],
+    "outputRequested": false
+  },
+  "ok": false,
+  "events": [
+    {
+      "type": "agent_specific",
+      "kind": "init"
+    },
+    {
+      "type": "text"
+    },
+    {
+      "type": "usage"
+    },
+    {
+      "type": "error",
+      "code": "agent_failed",
+      "retryable": true
+    },
+    {
+      "type": "done",
+      "ok": false,
+      "denials": 0
+    }
+  ]
+}
