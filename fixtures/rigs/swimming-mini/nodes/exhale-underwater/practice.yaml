@@ -1,0 +1,25 @@
+items:
+  - id: q-exhale-when
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b1
+    payload:
+      prompt: When does the exhale happen?
+      options:
+        - { id: a, text: The whole time your face is in the water }
+        - { id: b, text: Only when you turn to breathe }
+      answer: [a]
+      explanation: A steady exhale under water leaves the turn free for the inhale.
+  - id: q-exhale-drill
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b3
+    payload:
+      prompt: What is the first drill to try?
+      options:
+        - { id: a, text: Bobs in the shallow end }
+        - { id: b, text: A full length of freestyle }
+      answer: [a]
+      explanation: Practising without the stroke lets you feel the rhythm first.

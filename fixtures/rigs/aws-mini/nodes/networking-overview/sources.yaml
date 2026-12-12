@@ -1,0 +1,19 @@
+records:
+  - id: s1
+    via:
+      type: web
+      tool: WebFetch
+      url: https://docs.aws.amazon.com/vpc/latest/userguide/how-it-works.html
+    section: How Amazon VPC works
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:a52f9d1ffb2ba0fcfeb7fcd8007b412bea44cede07df086a74679e801306a284
+  - id: s2
+    via:
+      type: mcp
+      source: aws-docs
+      tool: read_documentation
+      args:
+        url: https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html
+    section: Route tables
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:a52f9d1ffb2ba0fcfeb7fcd8007b412bea44cede07df086a74679e801306a284

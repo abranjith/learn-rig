@@ -1,0 +1,58 @@
+items:
+  - id: q-ser-origin
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b2
+    payload:
+      prompt: Choose the natural sentence.
+      options:
+        - { id: a, text: Soy de Boston }
+        - { id: b, text: Estoy de Boston }
+      answer: [a]
+      explanation: Origin takes ser.
+  - id: q-ser-event
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b3
+    payload:
+      prompt: "\"The concert is in the park.\" Which verb?"
+      options:
+        - { id: a, text: es }
+        - { id: b, text: está }
+      answer: [a]
+      explanation: Where an event takes place uses ser; where a thing or person is uses estar.
+  - id: q-ser-doctor
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b1
+    payload:
+      prompt: "Which is the natural way to say \"She is a doctor\"?"
+      options:
+        - { id: a, text: Es médica }
+        - { id: b, text: Está médica }
+        - { id: c, text: Es una médica }
+      answer: [a]
+      explanation: A bare profession takes ser and no article.
+  - id: q-ser-english-am
+    kind: choice
+    role: follow_up
+    level: L0
+    bridge: english
+    tests: m1
+    payload:
+      prompt: "\"I am a teacher.\" Which verb replaces \"am\"?"
+      options:
+        - { id: a, text: soy }
+        - { id: b, text: estoy }
+      answer: [a]
+      explanation: Saying what you are takes ser.
+  - id: fc-ser
+    kind: flashcard
+    role: flashcard
+    from: r1
+    payload:
+      front: Four uses of ser?
+      back: Identity, profession, origin, material.

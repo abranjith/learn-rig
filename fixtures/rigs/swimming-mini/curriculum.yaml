@@ -1,0 +1,22 @@
+status: approved
+tracks:
+  - id: freestyle-breathing
+    title: Freestyle breathing
+    summary: Breathing that keeps you calm instead of breathless.
+    nodes:
+      - id: breathing-overview
+        title: Why freestyle feels breathless
+        role: overview
+      - id: exhale-underwater
+        title: Breathe out under water
+        summary: Empty your lungs before you turn to breathe.
+        requires: [breathing-overview]
+      - id: side-breathing
+        title: Breathe to the side
+        summary: Turn with your body and keep one goggle in the water.
+        aliases: [bilateral breathing]
+        requires: [exhale-underwater]
+      - id: breathing-boss
+        title: Plan your first open-water swim
+        role: boss
+        requires: [side-breathing]

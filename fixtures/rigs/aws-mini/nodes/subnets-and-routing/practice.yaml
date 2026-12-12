@@ -1,0 +1,39 @@
+items:
+  - id: q-subnet-launch
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b1
+    payload:
+      prompt: Where is a server launched?
+      options:
+        - { id: a, text: Into a subnet }
+        - { id: b, text: Directly into the VPC }
+        - { id: c, text: Into a route table }
+      answer: [a]
+      explanation: Every server gets its address from the subnet it is launched into.
+  - id: q-subnet-route-pick
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b2
+    payload:
+      prompt: Two routes match a destination. Which one does the route table use?
+      options:
+        - { id: a, text: The most specific one }
+        - { id: b, text: The one added first }
+        - { id: c, text: "Both, in turn" }
+      answer: [a]
+      explanation: Route tables use longest-prefix matching.
+  - id: q-subnet-private
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b3
+    payload:
+      prompt: What makes a subnet private?
+      options:
+        - { id: a, text: It has no route to an internet gateway }
+        - { id: b, text: It uses a 10.x range }
+      answer: [a]
+      explanation: Privacy comes from routing, not from the address range.

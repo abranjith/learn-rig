@@ -1,0 +1,28 @@
+items:
+  - id: sc-cafe-repair
+    kind: scenario
+    role: scenario
+    payload:
+      title: A conversation at a café
+      prompt: "A learner wrote this dialogue: \"Hola, estoy Tom. Soy de Londres pero soy en Madrid ahora. Soy cansado porque la fiesta estuvo en mi casa.\" Rewrite it so it sounds natural, and explain each change."
+      template:
+        - { id: rewrite, label: Rewrite, guidance: The corrected dialogue. }
+        - { id: reasons, label: Reasons, guidance: One line per change saying which rule applies. }
+      rubric:
+        dimensions:
+          - id: identity
+            label: Identity and origin
+            properties:
+              - { id: soy-tom, text: Uses soy for the name., points: 1 }
+              - { id: soy-de, text: Keeps soy for origin., points: 1 }
+          - id: states
+            label: Location and states
+            properties:
+              - { id: estoy-en, text: Uses estoy for being in Madrid., points: 1 }
+              - { id: estoy-cansado, text: Uses estoy for tiredness., points: 1 }
+          - id: events
+            label: Events
+            properties:
+              - { id: fue-en, text: Uses ser for where the party took place., points: 1 }
+        passPoints: 4
+      reference: "Hola, soy Tom. Soy de Londres pero estoy en Madrid ahora. Estoy cansado porque la fiesta fue en mi casa."

@@ -1,0 +1,24 @@
+status: approved
+tracks:
+  - id: ser-y-estar
+    title: Ser and estar
+    summary: The two verbs for "to be", and how to choose between them.
+    nodes:
+      - id: ser-estar-overview
+        title: Two verbs for "to be"
+        role: overview
+        summary: Why Spanish splits one English verb in two.
+      - id: ser-uses
+        title: When to use ser
+        summary: Identity, origin, time and what something is made of.
+        aliases: [ser]
+        requires: [ser-estar-overview]
+      - id: estar-uses
+        title: When to use estar
+        summary: Location, states and the result of a change.
+        aliases: [estar]
+        requires: [ser-uses]
+      - id: ser-estar-boss
+        title: Repair the conversation
+        role: boss
+        requires: [estar-uses]

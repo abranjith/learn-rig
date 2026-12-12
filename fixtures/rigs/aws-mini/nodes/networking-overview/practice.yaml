@@ -1,0 +1,27 @@
+items:
+  - id: q-net-overview-zones
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b2
+    payload:
+      prompt: How many Availability Zones can a single subnet span?
+      options:
+        - { id: a, text: Exactly one }
+        - { id: b, text: "Two, for redundancy" }
+        - { id: c, text: Every zone in the region }
+      answer: [a]
+      explanation: A subnet always lives in exactly one Availability Zone; resilience comes from using several subnets.
+  - id: q-net-overview-public
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b3
+    payload:
+      prompt: What makes a subnet public?
+      options:
+        - { id: a, text: A public IP range }
+        - { id: b, text: A route to an internet gateway in its route table }
+        - { id: c, text: A setting on the VPC }
+      answer: [b]
+      explanation: Public and private are decided by routing, not by the address range.

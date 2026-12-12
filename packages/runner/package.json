@@ -20,6 +20,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@learn-rig/contract": "workspace:*"
+    "@learn-rig/contract": "workspace:*",
+    "execa": "^10.2.1"
   }
 }

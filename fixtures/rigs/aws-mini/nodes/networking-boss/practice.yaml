@@ -1,0 +1,28 @@
+items:
+  - id: sc-three-tier-network
+    kind: scenario
+    role: scenario
+    payload:
+      title: A three-tier network for a payments API
+      prompt: A customer needs a public API backed by application servers and a database. Nothing but the load balancer may be reachable from the internet, and the design must survive the loss of one Availability Zone.
+      template:
+        - { id: layout, label: Network layout, guidance: "VPC range, subnets and zones." }
+        - { id: routing, label: Routing, guidance: Route tables and how each tier reaches what it needs. }
+        - { id: failure, label: Failure modes, guidance: What happens when a zone goes down. }
+      rubric:
+        dimensions:
+          - id: isolation
+            label: Isolation
+            properties:
+              - { id: private-tiers, text: Application and database tiers sit in private subnets., points: 2 }
+              - { id: public-lb, text: Only the load balancer sits in public subnets., points: 1 }
+          - id: resilience
+            label: Resilience
+            properties:
+              - { id: two-zones, text: Every tier spans at least two Availability Zones., points: 2 }
+          - id: routing
+            label: Routing
+            properties:
+              - { id: egress, text: Private tiers have a deliberate path for outbound updates., points: 1 }
+        passPoints: 4
+      reference: One VPC with a /16 range; public and private subnets in each of two zones; the load balancer in the public subnets; servers and database in private subnets; a NAT gateway per zone for outbound updates.

@@ -1,0 +1,38 @@
+items:
+  - id: q-instance-subnet
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b1
+    payload:
+      prompt: Where does an instance's private address come from?
+      options:
+        - { id: a, text: The range of the subnet it was launched into }
+        - { id: b, text: A pool shared by the whole region }
+      answer: [a]
+      explanation: The subnet's range supplies the private address.
+  - id: q-instance-sg
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b3
+    payload:
+      prompt: What happens to traffic that no security group rule allows?
+      options:
+        - { id: a, text: It is denied }
+        - { id: b, text: It is allowed and logged }
+      answer: [a]
+      explanation: Security groups only allow; everything else is denied.
+  - id: q-instance-azure-nsg
+    kind: choice
+    role: follow_up
+    level: L0
+    bridge: azure
+    tests: m1
+    payload:
+      prompt: Which AWS feature is closest to an Azure network security group?
+      options:
+        - { id: a, text: Security group }
+        - { id: b, text: Route table }
+      answer: [a]
+      explanation: Both filter traffic by rule, though only NSGs have deny rules.

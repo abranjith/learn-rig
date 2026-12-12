@@ -1,0 +1,25 @@
+items:
+  - id: q-side-goggle
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b1
+    payload:
+      prompt: Where is your head when you breathe?
+      options:
+        - { id: a, text: Turned with one goggle in the water }
+        - { id: b, text: Lifted forward }
+      answer: [a]
+      explanation: Lifting the head sinks the hips.
+  - id: q-side-three
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b3
+    payload:
+      prompt: What does breathing every three strokes give you?
+      options:
+        - { id: a, text: Alternating sides and an even stroke }
+        - { id: b, text: More air on every breath }
+      answer: [a]
+      explanation: An odd count switches sides each breath.

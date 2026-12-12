@@ -1,0 +1,40 @@
+items:
+  - id: q-estar-location
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b1
+    payload:
+      prompt: "\"Madrid is in Spain.\" Which verb?"
+      options:
+        - { id: a, text: es }
+        - { id: b, text: está }
+      answer: [b]
+      explanation: The location of a place or thing takes estar.
+  - id: q-estar-door
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b2
+    payload:
+      prompt: Which describe a changeable state? Choose all that apply.
+      options:
+        - { id: a, text: La puerta está abierta }
+        - { id: b, text: Estoy cansada }
+        - { id: c, text: Es de madera }
+      answer: [a, b]
+      explanation: Open and tired are states; material is what something is.
+  - id: q-estar-english-pregnant
+    kind: choice
+    role: follow_up
+    level: L0
+    bridge: english
+    tests: m2
+    payload:
+      prompt: "\"I am pregnant\" in Spanish is…"
+      options:
+        - { id: a, text: Estoy embarazada }
+        - { id: b, text: Estoy embarrassed }
+        - { id: c, text: Soy avergonzada }
+      answer: [a]
+      explanation: "*Embarazada* means pregnant; embarrassed is *avergonzada*."

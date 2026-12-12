@@ -6,12 +6,15 @@ self-contained, agent-generated courses for any subject, technical or not.
 
 ## Status
 
-Early development. Only the **workspace foundation** (FEAT-001) exists today:
+Early development. Two features exist today:
 
-- a pnpm monorepo of seven strict-ESM TypeScript packages, with lint, typecheck, tests,
-  repository rule checks, build and CI;
-- a `rig` command that prints its version and help, with no other commands yet;
-- a placeholder shell page (React, Vite, Tailwind) titled "learn-rig".
+- **Workspace foundation** (FEAT-001): a pnpm monorepo of seven strict-ESM TypeScript packages,
+  with lint, typecheck, tests, repository rule checks, build and CI, and a placeholder shell page
+  (React, Vite, Tailwind) titled "learn-rig".
+- **Rig Contract** (FEAT-002): the v1 format of a rig folder, a registry of 11 content and
+  practice kinds, three paper rigs in `fixtures/rigs/` (`aws-mini`, `spanish-mini`,
+  `swimming-mini`), and `rig validate`, which checks a rig folder against the contract without
+  an LLM.
 
 You can't create or learn from rigs yet. _Planned:_ `rig` commands that create and maintain rig
 content with a coding agent, and a shell for reading, practice and spaced review.
@@ -25,6 +28,7 @@ git clone https://github.com/abranjith/learn-rig.git
 cd learn-rig
 pnpm install
 pnpm verify
+pnpm rig validate fixtures/rigs/aws-mini
 ```
 
 See [Quickstart](docs/quickstart.md) for details, then [Usage](docs/usage.md) for everything you
@@ -32,18 +36,20 @@ can do today.
 
 ## Documentation
 
-| Document                                                      | What it covers                                                             |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [Quickstart](docs/quickstart.md)                              | Prerequisites, install, first run.                                         |
-| [Usage](docs/usage.md)                                        | The `rig` command, viewing the shell, developer scripts.                   |
-| [Architecture](docs/architecture.md)                          | Packages, dependency rules, repository checks, build and CI.               |
-| [Workspace foundation](docs/features/workspace_foundation.md) | Developer scripts, repository checks, browser smoke test and CI in detail. |
+| Document                                                      | What it covers                                                               |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [Quickstart](docs/quickstart.md)                              | Prerequisites, install, first run.                                           |
+| [Usage](docs/usage.md)                                        | The `rig` command and `rig validate`, viewing the shell, developer scripts.  |
+| [Architecture](docs/architecture.md)                          | Packages, dependency rules, repository checks, build and CI.                 |
+| [Workspace foundation](docs/features/workspace_foundation.md) | Developer scripts, repository checks, browser smoke test and CI in detail.   |
+| [Rig Contract](docs/features/rig_contract.md)                 | Rig folder format, content and practice kinds, validation gates, paper rigs. |
 
 ## Development
 
 `pnpm verify` runs the same steps as CI: lint, typecheck, test, check, build and
-validate:fixtures. The [Workspace foundation](docs/features/workspace_foundation.md) doc
-describes each script and every repository check. No contribution guidelines have been
+validate:fixtures (which validates the three paper rigs). The [Workspace foundation](docs/features/workspace_foundation.md) doc
+describes each script and every repository check; the [Rig Contract](docs/features/rig_contract.md)
+doc describes what `rig validate` checks. No contribution guidelines have been
 published yet.
 
 ## License

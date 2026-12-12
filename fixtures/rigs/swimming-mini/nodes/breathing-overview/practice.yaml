@@ -1,0 +1,26 @@
+items:
+  - id: q-overview-breathless
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b2
+    payload:
+      prompt: What most often makes beginners feel breathless in freestyle?
+      options:
+        - { id: a, text: Not enough fitness }
+        - { id: b, text: Holding their breath under water }
+        - { id: c, text: Kicking too slowly }
+      answer: [b]
+      explanation: Held breath lets carbon dioxide build up, and that triggers the urge to stop.
+  - id: q-overview-order
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b1
+    payload:
+      prompt: When should the air go out?
+      options:
+        - { id: a, text: "Under water, before you turn" }
+        - { id: b, text: Once your mouth clears the water }
+      answer: [a]
+      explanation: The turn is only long enough to breathe in.

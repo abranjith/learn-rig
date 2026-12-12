@@ -1,11 +1,54 @@
-/**
- * Version of the Rig Contract implemented by this package.
- * Placeholder until FEAT-002 defines Contract v1.
- */
-export const CONTRACT_VERSION = "0.0.0";
+// Rig Contract v1: schemas, kind registry, parsing, hashing and validation gates.
+// Browser-safe: Node-only helpers live in `@learn-rig/contract/node`.
 
-/**
- * File name of a rig's manifest; a folder containing it is a rig.
- * Placeholder until FEAT-002 fixes the manifest format.
- */
-export const RIG_MANIFEST_FILE = "rig.yaml";
+export * from "./diagnostics.js";
+export { budgetsGate } from "./gates/budgets.js";
+export { citationsGate } from "./gates/citations.js";
+export {
+  flattenAliases,
+  type Gate,
+  type GateContext,
+  indexNodes,
+  type NodeInfo,
+  nodeAliases,
+} from "./gates/context.js";
+export { idStabilityGate } from "./gates/id-stability.js";
+export { kindsGate } from "./gates/kinds.js";
+export { layerShapeGate, MAX_BEATS, MIN_BEATS } from "./gates/layer-shape.js";
+export { linksGate } from "./gates/links.js";
+export { manifestGate } from "./gates/manifest.js";
+export { MIN_FOLLOW_UPS, practiceGate } from "./gates/practice.js";
+export { proposalsGate } from "./gates/proposals.js";
+export { hostAllowed, sourcePolicyGate } from "./gates/source-policy.js";
+export { isSafeRelativePath, sourcesGate } from "./gates/sources.js";
+export { structureGate } from "./gates/structure.js";
+export * from "./hash.js";
+export * from "./ids.js";
+export * from "./kinds/block-kinds.js";
+export * from "./kinds/practice-kinds.js";
+export * from "./kinds/registry.js";
+export type { BlockKind, Kind, PracticeKind } from "./kinds/types.js";
+export { loadRig } from "./load-rig.js";
+export type {
+  Beat,
+  Block,
+  Cheatsheet,
+  CheatsheetRow,
+  Hunch,
+  LayerBody,
+  OutlineEntry,
+} from "./markdown/layer.js";
+export type { MappingRow, OverlayBody, OverlaySection } from "./markdown/overlay.js";
+export { type LinkRef, parseMarkdown, splitFrontMatter } from "./markdown/parse.js";
+export type * from "./model.js";
+export * from "./reader.js";
+export * from "./report.js";
+export * from "./schemas/change-set.js";
+export * from "./schemas/curriculum.js";
+export * from "./schemas/front-matter.js";
+export * from "./schemas/manifest.js";
+export * from "./schemas/practice.js";
+export * from "./schemas/proposal.js";
+export * from "./schemas/sources.js";
+export { GATES, validateRig } from "./validate.js";
+export * from "./version.js";

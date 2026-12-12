@@ -1,0 +1,42 @@
+# Paper rig: proves the Rig Contract for a spoken language, with a bridge from English (plan §7).
+contract: ^1.0.0
+uuid: c1a1c3d7-5d06-43d0-83ed-13b10b9df928
+id: spanish-mini
+title: Spanish for English speakers (paper rig)
+description: A small hand-written slice of a Spanish course about the two verbs for "to be", used to test the Rig Contract.
+license: CC-BY-4.0
+citations: required
+kinds:
+  callout: ^1.0.0
+  compare: ^1.0.0
+  cheatsheet: ^1.0.0
+  flashcard: ^1.0.0
+  scenario: ^1.0.0
+learner:
+  persona: An adult English speaker with a year of school Spanish who freezes when choosing between ser and estar.
+  goal: Choose ser or estar without stopping to think in everyday conversation.
+  time: 15 minutes a day
+levels:
+  - label: Overview
+    guidance: The rule of thumb, three or four contrasting examples, and the traps English speakers fall into.
+    analogies: none
+    wordBudget: 500
+bridges:
+  - id: english
+    label: English
+    familiar: The English verb "to be" and how English speakers use it
+mentor:
+  name: Lucía
+  voice: A patient tutor from Valencia who corrects gently and always gives the natural version.
+boss:
+  flavor: Each track ends with a conversation that has gone wrong, and you repair it.
+  noun: conversation
+sourcePolicy:
+  web:
+    domains: [www.rae.es, cvc.cervantes.es]
+    search: false
+phases:
+  - id: l0-all
+    title: Overview of every topic
+    op: author
+    args: { level: L0 }

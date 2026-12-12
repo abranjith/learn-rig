@@ -1,0 +1,45 @@
+status: approved
+tracks:
+  - id: networking
+    title: Networking
+    summary: Private networks, subnets and how traffic finds its way.
+    nodes:
+      - id: networking-overview
+        title: Networking at a glance
+        role: overview
+        summary: The pieces of an AWS network and how they fit together.
+      - id: vpc-basics
+        title: Virtual private clouds
+        summary: Your own isolated network inside a region.
+        tags: [network]
+        aliases: [VPC, virtual network]
+        formerly: [vpc-intro]
+        requires: [networking-overview]
+      - id: subnets-and-routing
+        title: Subnets and route tables
+        summary: Splitting a VPC across Availability Zones and steering traffic.
+        aliases: [subnet, route table]
+        requires: [vpc-basics]
+      - id: nat-gateways
+        title: NAT gateways
+        retired: true
+      - id: networking-boss
+        title: Networking review
+        role: boss
+        requires: [subnets-and-routing]
+  - id: compute
+    title: Compute
+    summary: Running code on virtual machines.
+    nodes:
+      - id: compute-overview
+        title: Compute at a glance
+        role: overview
+      - id: instance-basics
+        title: EC2 instances
+        summary: Virtual machines, instance types and where they live in your network.
+        aliases: [EC2, instance]
+        requires: [vpc-basics]
+      - id: compute-boss
+        title: Compute review
+        role: boss
+        requires: [instance-basics]

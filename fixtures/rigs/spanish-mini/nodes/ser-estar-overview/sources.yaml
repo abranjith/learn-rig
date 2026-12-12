@@ -1,0 +1,17 @@
+records:
+  - id: s1
+    via:
+      type: web
+      tool: WebFetch
+      url: https://www.rae.es/dpd/ser
+    section: Usos
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:3f5c8e0d2a9b47c6e1f08a7d5b4c3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d
+  - id: s2
+    via:
+      type: web
+      tool: WebFetch
+      url: https://www.rae.es/dpd/estar
+    section: Usos
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:3f5c8e0d2a9b47c6e1f08a7d5b4c3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d

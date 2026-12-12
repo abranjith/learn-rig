@@ -1,0 +1,25 @@
+items:
+  - id: q-compute-zone
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b3
+    payload:
+      prompt: How does a design keep running when one zone fails?
+      options:
+        - { id: a, text: Instances in several zones behind a load balancer }
+        - { id: b, text: One large instance }
+      answer: [a]
+      explanation: An instance lives in one zone, so resilience means spreading instances.
+  - id: q-compute-type
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b2
+    payload:
+      prompt: What does the instance type decide?
+      options:
+        - { id: a, text: "CPU, memory and network capacity" }
+        - { id: b, text: The operating system }
+      answer: [a]
+      explanation: The image decides the operating system; the type decides the hardware shape.

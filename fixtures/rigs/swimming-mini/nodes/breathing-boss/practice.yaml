@@ -1,0 +1,23 @@
+items:
+  - id: sc-open-water
+    kind: scenario
+    role: scenario
+    payload:
+      title: Your first open-water swim
+      prompt: You have signed up for a 400 metre lake swim in six weeks. Plan how you will keep your breathing calm on the day.
+      template:
+        - { id: training, label: Training, guidance: What you practise in the pool before the day. }
+        - { id: on-the-day, label: On the day, guidance: How you start and what you do if you panic. }
+      rubric:
+        dimensions:
+          - id: breathing
+            label: Breathing
+            properties:
+              - { id: exhale, text: Practises a steady exhale under water., points: 2 }
+              - { id: both-sides, text: Can breathe to both sides., points: 1 }
+          - id: safety
+            label: Safety
+            properties:
+              - { id: reset, text: Has a plan to stop and reset breathing., points: 2 }
+        passPoints: 3
+      reference: Bobs and three-stroke breathing in every pool session; a slow start on the day; if breathing races, roll onto the back, breathe, then restart with a steady hum.

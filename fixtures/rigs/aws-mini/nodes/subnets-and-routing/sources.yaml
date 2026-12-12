@@ -1,0 +1,22 @@
+records:
+  - id: s1
+    via:
+      type: web
+      tool: WebFetch
+      url: https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:dbb6181095c9427269d000f8cace4f0ab9cfd081f04422198c7455933358d174
+  - id: s2
+    via:
+      type: web
+      tool: WebFetch
+      url: https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:dbb6181095c9427269d000f8cace4f0ab9cfd081f04422198c7455933358d174
+  - id: s3
+    via:
+      type: web
+      tool: WebFetch
+      url: https://learn.microsoft.com/azure/virtual-network/virtual-networks-udr-overview
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:dbb6181095c9427269d000f8cace4f0ab9cfd081f04422198c7455933358d174

@@ -4,17 +4,27 @@ import { Command, CommanderError } from "commander";
 import { z } from "zod";
 import { EXIT_CODES, RigCliError } from "./errors.js";
 
-export { EXIT_CODES, OpFailedError, PreconditionError, RigCliError, UsageError } from "./errors.js";
+export { defaultRegistrars } from "./commands/index.js";
+export {
+  EXIT_CODES,
+  OpFailedError,
+  PreconditionError,
+  RigCliError,
+  UsageError,
+  ValidationError,
+} from "./errors.js";
 
 /** Where the CLI writes output. Injected so tests never touch the real process streams. */
 export interface CliIo {
   readonly stdout: { write(chunk: string): unknown };
   readonly stderr: { write(chunk: string): unknown };
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** Folder that relative paths on the command line are resolved against. */
+  readonly cwd: string;
 }
 
 /** Adds commands to the program. Later features register their commands through this. */
-export type CommandRegistrar = (program: Command) => void;
+export type CommandRegistrar = (program: Command, io: CliIo) => void;
 
 const manifestSchema = z.object({ version: z.string().min(1) });
 
@@ -42,7 +52,7 @@ function buildProgram(io: CliIo, registrars: readonly CommandRegistrar[]): Comma
     .exitOverride()
     .allowExcessArguments(false);
   for (const register of registrars) {
-    register(program);
+    register(program, io);
   }
   if (program.commands.length === 0) {
     // With no commands registered, commander would silently accept stray operands.

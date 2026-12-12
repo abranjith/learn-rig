@@ -1,0 +1,9 @@
+records:
+  - id: n1
+    via:
+      type: local
+      source: coaching-notes
+      path: freestyle/breathing.md
+    section: Exhale
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:7d1e4b2a9c0f38e5a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3

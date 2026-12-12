@@ -1,0 +1,35 @@
+# Paper rig: proves the Rig Contract for a physical skill, with optional citations and no bridges (plan §7).
+contract: ^1.0.0
+uuid: 961bdf88-39d4-47ad-939b-e842f6cd7125
+id: swimming-mini
+title: Freestyle swimming (paper rig)
+description: A small hand-written slice of a coached freestyle course, used to test the Rig Contract.
+license: CC-BY-4.0
+citations: optional
+kinds:
+  analogy: ^1.0.0
+  callout: ^1.0.0
+  diagram: ^1.0.0
+  scenario: ^1.0.0
+learner:
+  persona: An adult who can swim a length of breaststroke but gasps and stops after a few freestyle strokes.
+  goal: Swim 400 metres of relaxed freestyle without stopping.
+  time: Three pool sessions a week
+levels:
+  - label: Overview
+    guidance: One idea per beat, said the way a coach on the pool deck would say it. Everyday analogies are welcome.
+    analogies: encouraged
+    wordBudget: 400
+mentor:
+  name: Coach Sam
+  voice: An upbeat club coach who turns every fix into one simple thing to try on the next length.
+boss:
+  flavor: Each track ends with a real swim you plan with your coach.
+  noun: swim plan
+sourcePolicy:
+  local: [coaching-notes]
+phases:
+  - id: l0-all
+    title: Overview of every topic
+    op: author
+    args: { level: L0 }

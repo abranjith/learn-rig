@@ -1,0 +1,22 @@
+items:
+  - id: sc-web-fleet
+    kind: scenario
+    role: scenario
+    payload:
+      title: A web fleet that survives a zone outage
+      prompt: Design the compute layer for a web application that must keep serving when one Availability Zone fails.
+      template:
+        - { id: fleet, label: Fleet, guidance: "Instance types, counts and placement." }
+        - { id: access, label: Access, guidance: How traffic reaches the instances and what is allowed. }
+      rubric:
+        dimensions:
+          - id: resilience
+            label: Resilience
+            properties:
+              - { id: multi-zone, text: Instances run in at least two zones., points: 2 }
+          - id: access
+            label: Access
+            properties:
+              - { id: lb-only, text: Only the load balancer accepts traffic from the internet., points: 2 }
+        passPoints: 3
+      reference: An Auto Scaling group across two zones behind an Application Load Balancer; instance security groups allow traffic only from the load balancer's security group.

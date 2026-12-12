@@ -24,6 +24,7 @@ function captureIo(env: Record<string, string> = {}): CapturedIo {
     stdout: { write: (chunk: string) => (out += chunk) },
     stderr: { write: (chunk: string) => (err += chunk) },
     env,
+    cwd: process.cwd(),
     out: () => out,
     err: () => err,
   };

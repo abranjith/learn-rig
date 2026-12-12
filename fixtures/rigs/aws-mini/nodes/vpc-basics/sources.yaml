@@ -1,0 +1,40 @@
+records:
+  - id: s1
+    via:
+      type: web
+      tool: WebFetch
+      url: https://docs.aws.amazon.com/vpc/latest/userguide/configure-your-vpc.html
+    section: VPC CIDR blocks
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:a52f9d1ffb2ba0fcfeb7fcd8007b412bea44cede07df086a74679e801306a284
+  - id: s2
+    via:
+      type: web
+      tool: WebFetch
+      url: https://docs.aws.amazon.com/vpc/latest/userguide/how-it-works.html
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:a52f9d1ffb2ba0fcfeb7fcd8007b412bea44cede07df086a74679e801306a284
+  - id: s3
+    via:
+      type: web
+      tool: WebFetch
+      url: https://docs.aws.amazon.com/vpc/latest/userguide/default-vpc.html
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:a52f9d1ffb2ba0fcfeb7fcd8007b412bea44cede07df086a74679e801306a284
+  - id: s4
+    via:
+      type: mcp
+      source: aws-docs
+      tool: read_documentation
+      args:
+        url: https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html
+    section: Local route
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:a52f9d1ffb2ba0fcfeb7fcd8007b412bea44cede07df086a74679e801306a284
+  - id: s5
+    via:
+      type: web
+      tool: WebFetch
+      url: https://learn.microsoft.com/azure/virtual-network/virtual-networks-overview
+    fetchedAt: 2026-12-10T12:00:00Z
+    hash: sha256:a52f9d1ffb2ba0fcfeb7fcd8007b412bea44cede07df086a74679e801306a284

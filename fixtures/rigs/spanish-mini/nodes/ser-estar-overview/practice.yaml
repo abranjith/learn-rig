@@ -1,0 +1,25 @@
+items:
+  - id: q-overview-tired
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b2
+    payload:
+      prompt: "How do you say \"I am tired\"?"
+      options:
+        - { id: a, text: Soy cansado }
+        - { id: b, text: Estoy cansado }
+      answer: [b]
+      explanation: Tiredness is a current state, so it takes estar.
+  - id: q-overview-bored
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b3
+    payload:
+      prompt: "What does \"Juan es aburrido\" mean?"
+      options:
+        - { id: a, text: Juan is bored }
+        - { id: b, text: Juan is boring }
+      answer: [b]
+      explanation: With ser it names what Juan is like; with estar it would describe how he feels now.

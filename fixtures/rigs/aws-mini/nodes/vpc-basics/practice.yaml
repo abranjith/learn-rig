@@ -1,0 +1,88 @@
+items:
+  - id: q-vpc-region
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b2
+    formerly: [q-vpc-intro-region]
+    payload:
+      prompt: Which statement about a VPC's reach is true?
+      options:
+        - { id: a, text: It spans every Availability Zone in its region }
+        - { id: b, text: It spans every region in the account }
+        - { id: c, text: It lives in a single Availability Zone }
+      answer: [a]
+      explanation: A VPC covers all zones of one region and never crosses into another region.
+  - id: q-vpc-range
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b1
+    payload:
+      prompt: What do you choose when you create a VPC?
+      options:
+        - { id: a, text: Its IPv4 range in CIDR notation }
+        - { id: b, text: Its Availability Zone }
+        - { id: c, text: Its internet gateway }
+      answer: [a]
+      explanation: The range is the one decision every VPC needs up front.
+  - id: q-vpc-default-old
+    kind: choice
+    role: follow_up
+    level: L0
+    tests: b3
+    retired: true
+    payload:
+      prompt: Is there a default VPC?
+      options:
+        - { id: a, text: "Yes" }
+        - { id: b, text: "No" }
+      answer: [a]
+      explanation: Replaced by a clearer question.
+  - id: q-vpc-local-route
+    kind: choice
+    role: follow_up
+    level: L1
+    tests: b2
+    payload:
+      prompt: Why can two servers in different ranges of the same VPC talk without new routes?
+      options:
+        - { id: a, text: The local route covers every range of the VPC }
+        - { id: b, text: AWS adds a peering connection automatically }
+        - { id: c, text: Security groups route traffic }
+      answer: [a]
+      explanation: The local route is in every route table and cannot be removed.
+  - id: q-vpc-peering
+    kind: choice
+    role: follow_up
+    level: L1
+    tests: b3
+    payload:
+      prompt: Which are needed for two peered VPCs to talk? Choose all that apply.
+      options:
+        - { id: a, text: A peering connection }
+        - { id: b, text: Routes in both VPCs }
+        - { id: c, text: Overlapping CIDR ranges }
+      answer: [a, b]
+      explanation: Peering needs the connection and routes on both sides; overlapping ranges are not allowed.
+  - id: q-vpc-azure-vnet
+    kind: choice
+    role: follow_up
+    level: L0
+    bridge: azure
+    tests: m1
+    payload:
+      prompt: Which AWS concept is closest to an Azure Virtual Network?
+      options:
+        - { id: a, text: VPC }
+        - { id: b, text: Subnet }
+        - { id: c, text: Security group }
+      answer: [a]
+      explanation: Both are the private, isolated network you build everything else inside.
+  - id: fc-vpc
+    kind: flashcard
+    role: flashcard
+    from: r1
+    payload:
+      front: What is a VPC?
+      back: A logically isolated network in one AWS region.

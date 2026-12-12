@@ -3,8 +3,18 @@
 Small, hand-written rigs that prove the Rig Contract works for very different subjects
 (plan §7). Each subfolder that contains a rig manifest is a paper rig.
 
+| Rig | Subject | What it proves |
+|---|---|---|
+| `aws-mini` | A technical subject | The richest rig: two levels, an `azure` bridge, every block kind, scenarios on both bosses, a retired node, a retired item and aliased ids (`formerly`). No proposal. |
+| `spanish-mini` | A spoken language | An `english` bridge with false friends, choice, flashcard and scenario practice, web sources from two reference domains, and the `pronunciation-drill` kind proposal. |
+| `swimming-mini` | A physical skill | `citations: optional` with some uncited beats, a local-only source policy (`coaching-notes`), no bridges, `analogies: encouraged`, and the `practice-log` kind proposal. |
+
+- **Validate one:** `pnpm rig validate fixtures/rigs/<name>` (add `--json` for the report).
 - **Validated in CI:** `pnpm validate:fixtures` runs `rig validate <rig> --json` on every
   paper rig and fails if any rig fails.
-- **Exempt from the domain-term check:** subject words belong here, not in core code.
-- **Added by FEAT-002:** `aws-mini`, `spanish-mini` and `swimming-mini`. Until then this folder
-  holds no rigs, and `pnpm validate:fixtures` reports "0 paper rigs found".
+- **Must stay clean:** `packages/contract/test/paper-rigs.test.ts` asserts each rig has no
+  errors and no warnings, and that together they use every registered kind.
+- **Negative cases** don't live here: `packages/contract/test/negative.test.ts` breaks aws-mini
+  in memory, one row per plan §9 case. Add a row there for a new rule.
+- **Exempt from the domain-term check and from Biome:** subject words belong here, not in core
+  code, and Biome would reflow the front matter.

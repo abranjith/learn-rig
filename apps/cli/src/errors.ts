@@ -33,3 +33,9 @@ export class PreconditionError extends RigCliError {
   override readonly name = "PreconditionError";
   readonly exitCode = EXIT_CODES.precondition;
 }
+
+/** A rig failed validation; the report has already been printed. Exit code 2. */
+export class ValidationError extends RigCliError {
+  override readonly name = "ValidationError";
+  readonly exitCode = EXIT_CODES.usage;
+}

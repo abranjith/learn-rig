@@ -1,0 +1,63 @@
+# Paper rig: proves the Rig Contract for a technical subject with a bridge (plan §7).
+contract: ^1.0.0
+uuid: 72b1b4b8-a232-4270-87ad-a64eb202e625
+id: aws-mini
+title: AWS architecture (paper rig)
+description: A small hand-written slice of an AWS architecture course, used to test the Rig Contract.
+license: CC-BY-4.0
+citations: required
+kinds:
+  callout: ^1.0.0
+  compare: ^1.0.0
+  diagram: ^1.0.0
+  analogy: ^1.0.0
+  cheatsheet: ^1.0.0
+  flashcard: ^1.0.0
+  scenario: ^1.0.0
+learner:
+  persona: An experienced software engineer who builds on Azure and is new to AWS.
+  goal: Design sound AWS architectures for production workloads.
+  prior: Several years of Azure networking and compute.
+  time: 30 minutes a day
+levels:
+  - label: Overview
+    guidance: The core idea and why it matters, in plain words. One analogy when it helps.
+    analogies: when-helpful
+    wordBudget: 450
+  - label: Working knowledge
+    guidance: How it behaves in practice, the defaults, the limits and the common mistakes.
+    analogies: none
+    wordBudget: 1500
+bridges:
+  - id: azure
+    label: Azure
+    familiar: Microsoft Azure networking and compute services
+mentor:
+  name: Ada
+  voice: A calm principal architect who asks "what fails first?" before praising a design.
+boss:
+  flavor: Each track ends with an architecture review that a demanding customer brings to you.
+  noun: review
+accent: "#d97706"
+sourcePolicy:
+  mcp: [aws-docs]
+  local: []
+  web:
+    domains: [docs.aws.amazon.com, learn.microsoft.com]
+    search: false
+phases:
+  - id: l0-all
+    title: Overview of every topic
+    op: author
+    args: { level: L0 }
+  - id: l1-networking
+    title: Working knowledge of networking
+    op: author
+    args: { level: L1, tracks: [networking] }
+  - id: networking-bosses
+    title: Networking reviews
+    op: assess
+    args: { what: scenarios, tracks: [networking] }
+ops:
+  author: { concurrency: 2, maxBudgetUsd: 2 }
+  grade: { maxBudgetUsd: 0.5 }
