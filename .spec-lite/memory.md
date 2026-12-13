@@ -23,3 +23,7 @@
 - Keep the core framework domain-agnostic: anything built for the AWS learning rig must work for any learning topic (technical or not, e.g., Spanish, swimming, a musical instrument); domain specifics belong in rig content and configuration, never in core code. *(auto-captured 2026-12-10)*
 - Integrate coding agents behind an agent-agnostic boundary: Claude Code is the first supported agent, and other coding agents must be addable later without changing code outside the integration layer. *(auto-captured 2026-12-10)*
 - Report rig content problems as diagnostics (severity, code, rig-relative file, field, line when known), never as exceptions; keep validation gates pure functions with no I/O, clocks or hashing (only reader I/O failures throw). *(auto-captured 2026-12-11)*
+
+## Coding Standards
+
+- Write TypeScript that Node can run by type stripping alone: no parameter properties, enums or namespaces (the CLI and tests run source through `scripts/test-support/register-ts.mjs`; `tsc` alone does not catch these yet). *(auto-captured 2026-12-12)*

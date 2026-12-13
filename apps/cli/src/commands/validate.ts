@@ -1,51 +1,23 @@
-import { stat } from "node:fs/promises";
-import { resolve } from "node:path";
 import {
   countDiagnostics,
   type Diagnostic,
-  humanIdSchema,
   loadRig,
   sortDiagnostics,
   type ValidateReport,
   validateRig,
 } from "@learn-rig/contract";
-import { createFsReader, findRigRoot } from "@learn-rig/contract/node";
+import { createFsReader } from "@learn-rig/contract/node";
 import { createGitRefReader, findRepoRoot, resolveCommit, rigPathInRepo } from "@learn-rig/runner";
+import { readConfig } from "@learn-rig/store";
 import type { Command } from "commander";
 import { PreconditionError, UsageError, ValidationError } from "../errors.js";
+import { homeFor } from "../home.js";
 import type { CliIo } from "../main.js";
+import { resolveRig } from "../resolve-rig.js";
 
 interface ValidateOptions {
   readonly json?: boolean;
   readonly against?: string;
-}
-
-async function exists(path: string): Promise<boolean> {
-  try {
-    await stat(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Finds the rig folder named on the command line. Rig ids arrive with the learn-rig home. */
-async function resolveRigDir(arg: string, cwd: string): Promise<string> {
-  const path = resolve(cwd, arg);
-  if (!(await exists(path))) {
-    if (humanIdSchema.safeParse(arg).success) {
-      // STUB: resolving rigs by id needs the learn-rig home and config.json (FEAT-004).
-      throw new UsageError(
-        `no folder named "${arg}". Resolving rigs by id arrives with the learn-rig home; pass the rig folder path`,
-      );
-    }
-    throw new UsageError(`no such folder: ${path}`);
-  }
-  const root = await findRigRoot(path);
-  if (root === undefined) {
-    throw new UsageError(`no rig.yaml in ${path}`);
-  }
-  return root;
 }
 
 function formatHuman(report: ValidateReport, notes: readonly string[]): string {
@@ -72,7 +44,8 @@ function formatHuman(report: ValidateReport, notes: readonly string[]): string {
 
 /** Runs `rig validate`; prints the report and returns it. */
 async function validateCommand(rigArg: string, options: ValidateOptions, io: CliIo): Promise<void> {
-  const rigDir = await resolveRigDir(rigArg, io.cwd);
+  const { home } = await homeFor(io);
+  const rigDir = await resolveRig(rigArg, io, await readConfig(home.path));
   const loaded = await loadRig(await createFsReader(rigDir));
   const diagnostics: Diagnostic[] = [...loaded.diagnostics];
   const notes: string[] = [];
@@ -143,7 +116,7 @@ export function registerValidate(program: Command, io: CliIo): void {
   program
     .command("validate")
     .description("check a rig against the Rig Contract (no LLM)")
-    .argument("<rig>", "rig folder (or its rig.yaml)")
+    .argument("<rig>", "rig id, or the rig folder (or its rig.yaml)")
     .option("--json", "print the report as JSON")
     .option("--against <git-ref>", "also check id stability against the rig at this git ref")
     .action(async (rigArg: string, options: ValidateOptions) => {

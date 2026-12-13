@@ -13,7 +13,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "skills"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -23,12 +24,21 @@
   },
   "dependencies": {
     "@learn-rig/contract": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "execa": "^10.2.1",
+    "hast-util-to-text": "^4.0.5",
+    "p-limit": "^7.3.3",
+    "pino": "^10.4.0",
+    "rehype-parse": "^9.0.1",
     "semver": "^7.8.6",
+    "ulid": "^3.0.2",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.2.0",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/hast": "^3.0.5",
     "@types/semver": "^7.8.0"
   }
 }

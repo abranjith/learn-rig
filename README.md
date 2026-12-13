@@ -6,7 +6,7 @@ self-contained, agent-generated courses for any subject, technical or not.
 
 ## Status
 
-Early development. Three features exist today:
+Early development. Four features exist today:
 
 - **Workspace foundation** (FEAT-001): a pnpm monorepo of seven strict-ESM TypeScript packages,
   with lint, typecheck, tests, repository rule checks, build and CI, and a placeholder shell page
@@ -17,9 +17,15 @@ Early development. Three features exist today:
   an LLM.
 - **Agent adapter** (FEAT-003): an internal boundary between learn-rig and a coding agent, with
   a Claude Code adapter. No `rig` command uses it yet.
+- **Op pipeline** (FEAT-004): one pipeline for every `rig` command that changes a rig (an
+  **op**): git and rig checks before it starts, a per-rig lock, a commit per task with `Rig-*`
+  trailers, and a job log. It adds the learn-rig home (`rig config`), the source registry
+  (`rig sources`) and the first two ops, `rig review` (mark drafts reviewed) and `rig revert`
+  (undo a job in one commit). Neither op runs an agent.
 
-You can't create or learn from rigs yet. _Planned:_ `rig` commands that create and maintain rig
-content with a coding agent, and a shell for reading, practice and spaced review.
+The `rig` commands today are `validate`, `config`, `sources`, `review` and `revert`. You can't
+create or learn from rigs yet. _Planned:_ `rig` commands that create and maintain rig content
+with a coding agent, and a shell for reading, practice and spaced review.
 
 ## Getting started
 
@@ -42,14 +48,15 @@ can do today.
 
 ## Documentation
 
-| Document                                                      | What it covers                                                               |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| [Quickstart](docs/quickstart.md)                              | Prerequisites, install, first run.                                           |
-| [Usage](docs/usage.md)                                        | The `rig` command and `rig validate`, viewing the shell, developer scripts.  |
-| [Architecture](docs/architecture.md)                          | Packages, dependency rules, repository checks, build and CI.                 |
-| [Workspace foundation](docs/features/workspace_foundation.md) | Developer scripts, repository checks, browser smoke test and CI in detail.   |
-| [Rig Contract](docs/features/rig_contract.md)                 | Rig folder format, content and practice kinds, validation gates, paper rigs. |
-| [Agent adapter](docs/features/agent_adapter.md)               | Agent boundary, Claude Code requirements, isolation, errors, live tests.     |
+| Document                                                      | What it covers                                                                           |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [Quickstart](docs/quickstart.md)                              | Prerequisites, install, first run.                                                       |
+| [Usage](docs/usage.md)                                        | Every `rig` command, op flags, environment variables, exit codes, the shell, scripts.    |
+| [Architecture](docs/architecture.md)                          | Packages, dependency rules, the op pipeline, data flow, repository checks, build and CI. |
+| [Workspace foundation](docs/features/workspace_foundation.md) | Developer scripts, repository checks, browser smoke test and CI in detail.               |
+| [Rig Contract](docs/features/rig_contract.md)                 | Rig folder format, content and practice kinds, validation gates, paper rigs.             |
+| [Agent adapter](docs/features/agent_adapter.md)               | Agent boundary, Claude Code requirements, isolation, errors, live tests.                 |
+| [Op pipeline](docs/features/runner_op_pipeline.md)            | Learn-rig home, source registry, how an op runs, `rig review`, `rig revert`.             |
 
 ## Development
 

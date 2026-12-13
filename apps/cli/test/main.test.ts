@@ -2,7 +2,6 @@ import { CONTRACT_VERSION } from "@learn-rig/contract";
 import type { Command } from "commander";
 import { describe, expect, it } from "vitest";
 import {
-  type CliIo,
   EXIT_CODES,
   OpFailedError,
   PreconditionError,
@@ -11,23 +10,10 @@ import {
   UsageError,
   versionText,
 } from "../src/main.js";
+import { captureIo as captureWith } from "./helpers/io.js";
 
-interface CapturedIo extends CliIo {
-  readonly out: () => string;
-  readonly err: () => string;
-}
-
-function captureIo(env: Record<string, string> = {}): CapturedIo {
-  let out = "";
-  let err = "";
-  return {
-    stdout: { write: (chunk: string) => (out += chunk) },
-    stderr: { write: (chunk: string) => (err += chunk) },
-    env,
-    cwd: process.cwd(),
-    out: () => out,
-    err: () => err,
-  };
+function captureIo(env: Record<string, string> = {}) {
+  return captureWith({ env });
 }
 
 /** Registers a `boom` command that throws the given error. */

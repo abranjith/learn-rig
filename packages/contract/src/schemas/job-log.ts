@@ -1,0 +1,212 @@
+import { z } from "zod";
+import { diagnosticSchema } from "../diagnostics.js";
+import {
+  contentHashSchema,
+  contentIdSchema,
+  rigUuidSchema,
+  timestampSchema,
+  ulidSchema,
+} from "../ids.js";
+import { sourceViaSchema } from "./sources.js";
+
+/**
+ * The JSONL job log `<home>/jobs/<job-id>.jsonl` (FEAT-004 §2): one event per line. It is the
+ * progress feed (FEAT-011), the content audit trail with the commit trailers, and what FEAT-008
+ * imports into `job` / `job_commit` (data_model.md §7). A crash leaves no `job_end`, which
+ * readers take as an interrupted job. Browser-safe.
+ */
+
+/** Version of the job log format. */
+export const JOB_LOG_VERSION = 1;
+
+/** `tool_result.content` is cut to this many characters in the log. */
+export const JOB_LOG_TOOL_RESULT_CHARS = 2048;
+
+/** At most this many diagnostics are kept in a `gate_result`. */
+export const JOB_LOG_MAX_DIAGNOSTICS = 50;
+
+const count = z.number().int().nonnegative();
+const attempt = z.number().int().min(1);
+const taskId = contentIdSchema;
+const commitIdSchema = z.string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/, {
+  message: "commit must be a 40- or 64-character hex id",
+});
+
+const base = {
+  v: z.literal(JOB_LOG_VERSION),
+  jobId: ulidSchema,
+  at: timestampSchema,
+  seq: count,
+};
+
+export const jobOriginSchema = z.enum(["cli", "shell"]);
+export const taskStatusSchema = z.enum(["succeeded", "failed", "cancelled", "skipped"]);
+export const jobStatusSchema = z.enum(["succeeded", "failed", "cancelled"]);
+
+export const jobLogEventSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    ...base,
+    type: z.literal("job_start"),
+    op: contentIdSchema,
+    opVersion: z.string().min(1).max(32),
+    origin: jobOriginSchema,
+    rig: z.strictObject({
+      uuid: rigUuidSchema.optional(),
+      id: z.string().min(1).max(64).optional(),
+      path: z.string().min(1),
+    }),
+    args: z.record(z.string(), z.unknown()),
+    agent: z.strictObject({ adapter: z.string().min(1), version: z.string().min(1) }).optional(),
+    model: z.string().min(1).max(200).optional(),
+    concurrency: z.number().int().min(1).max(8),
+    maxBudgetUsd: z.number().positive().optional(),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("task_start"),
+    taskId,
+    scope: z.string().min(1).max(256),
+    attempt,
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("agent_event"),
+    taskId,
+    attempt,
+    /** The agent-neutral event (FEAT-003 `AgentEvent`); never the prompt. */
+    event: z.looseObject({ type: z.string().min(1), seq: count }),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("ids_assigned"),
+    taskId,
+    attempt,
+    assignments: z.array(
+      z.strictObject({
+        namespace: z.enum(["node", "track", "item", "beat"]),
+        suggested: z.string(),
+        assigned: contentIdSchema,
+      }),
+    ),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("source_recorded"),
+    taskId,
+    node: contentIdSchema,
+    recordId: contentIdSchema,
+    via: sourceViaSchema,
+    hash: contentHashSchema,
+    /** Version of the runner's source text normalization (D5). */
+    normalization: z.number().int().min(1),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("source_unrecorded"),
+    taskId,
+    node: contentIdSchema,
+    recordId: contentIdSchema,
+    reason: z.string().min(1).max(2000),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("gate_result"),
+    taskId,
+    attempt,
+    ok: z.boolean(),
+    errors: count,
+    warnings: count,
+    diagnostics: z.array(diagnosticSchema).max(JOB_LOG_MAX_DIAGNOSTICS),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("retry"),
+    taskId,
+    attempt,
+    reason: z.string().min(1).max(64),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("usage"),
+    taskId,
+    attempt,
+    costUsd: z.number().nonnegative().optional(),
+    inputTokens: count,
+    outputTokens: count,
+    cacheReadTokens: count,
+    cacheWriteTokens: count,
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("commit"),
+    taskId,
+    sha: commitIdSchema,
+    scope: z.string().min(1).max(256),
+    committedAt: timestampSchema,
+    paths: z.array(z.string().min(1)),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("task_end"),
+    taskId,
+    status: taskStatusSchema,
+    attempts: count.optional(),
+    error: z.strictObject({ code: z.string().min(1), message: z.string() }).optional(),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("job_end"),
+    status: jobStatusSchema,
+    exitCode: z.number().int().min(0).max(3),
+    rigUuid: rigUuidSchema.optional(),
+    commits: count,
+    costUsd: z.number().nonnegative(),
+  }),
+]);
+export type JobLogEvent = z.infer<typeof jobLogEventSchema>;
+export type JobLogEventType = JobLogEvent["type"];
+
+export interface ParsedJobLog {
+  readonly events: readonly JobLogEvent[];
+  /** The last line was cut off mid-write (a crash); the events before it are kept. */
+  readonly truncatedTail: boolean;
+  /** 1-based line numbers of lines that are not valid events. */
+  readonly invalidLines: readonly number[];
+}
+
+/** Parses a job log. Never throws: bad lines are listed, a cut-off last line is tolerated. */
+export function parseJobLog(text: string): ParsedJobLog {
+  const lines = text.split("\n");
+  const endsWithNewline = text.endsWith("\n");
+  if (endsWithNewline) {
+    lines.pop();
+  }
+  const events: JobLogEvent[] = [];
+  const invalidLines: number[] = [];
+  let truncatedTail = false;
+  for (const [index, raw] of lines.entries()) {
+    const line = raw.replace(/\r$/, "");
+    if (line.trim() === "") {
+      continue;
+    }
+    const isLast = index === lines.length - 1;
+    let value: unknown;
+    try {
+      value = JSON.parse(line);
+    } catch {
+      if (isLast && !endsWithNewline) {
+        truncatedTail = true;
+      } else {
+        invalidLines.push(index + 1);
+      }
+      continue;
+    }
+    const parsed = jobLogEventSchema.safeParse(value);
+    if (parsed.success) {
+      events.push(parsed.data);
+    } else {
+      invalidLines.push(index + 1);
+    }
+  }
+  return { events, truncatedTail, invalidLines };
+}

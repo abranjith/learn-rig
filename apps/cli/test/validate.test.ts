@@ -5,34 +5,14 @@ import { fileURLToPath } from "node:url";
 import { validateReportSchema } from "@learn-rig/contract";
 import { execa } from "execa";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { defaultRegistrars } from "../src/commands/index.js";
-import { type CliIo, EXIT_CODES, run } from "../src/main.js";
+import { EXIT_CODES } from "../src/main.js";
+import { rig } from "./helpers/io.js";
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const awsMini = join(repoRoot, "fixtures", "rigs", "aws-mini");
 
-interface CapturedIo extends CliIo {
-  readonly out: () => string;
-  readonly err: () => string;
-}
-
-function captureIo(cwd: string): CapturedIo {
-  let out = "";
-  let err = "";
-  return {
-    stdout: { write: (chunk: string) => (out += chunk) },
-    stderr: { write: (chunk: string) => (err += chunk) },
-    env: {},
-    cwd,
-    out: () => out,
-    err: () => err,
-  };
-}
-
 async function validate(args: string[], cwd = repoRoot) {
-  const io = captureIo(cwd);
-  const code = await run(["validate", ...args], io, defaultRegistrars);
-  return { code, out: io.out(), err: io.err() };
+  return rig(["validate", ...args], { cwd });
 }
 
 let temp: string;
@@ -108,11 +88,12 @@ describe("rig validate <path>", () => {
     expect(err).toContain("no rig.yaml in");
   });
 
-  it("explains that rig ids are not resolved yet", async () => {
+  it("an unknown rig id exits 2 and names the places searched", async () => {
     const { code, out, err } = await validate(["my-rig"], temp);
     expect(code).toBe(EXIT_CODES.usage);
     expect(out).toBe("");
-    expect(err).toContain("Resolving rigs by id arrives with the learn-rig home");
+    expect(err).toContain('no rig with the id "my-rig"');
+    expect(err).toContain("Searched:");
   });
 
   it("refuses a missing path", async () => {

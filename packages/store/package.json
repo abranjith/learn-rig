@@ -20,6 +20,13 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@learn-rig/contract": "workspace:*"
+    "@learn-rig/contract": "workspace:*",
+    "proper-lockfile": "^4.1.2",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/proper-lockfile": "^4.1.4",
+    "execa": "^10.2.1"
   }
 }

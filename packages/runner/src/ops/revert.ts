@@ -1,0 +1,234 @@
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  NODES_DIR,
+  parseJobLog,
+  type RevertArgs,
+  RIG_MANIFEST_FILE,
+  revertArgsSchema,
+  ulidSchema,
+} from "@learn-rig/contract";
+import { parse as parseYaml } from "yaml";
+import {
+  describeCommits,
+  findJobCommits,
+  findRevertOf,
+  laterChanges,
+  parentOf,
+  readBlob,
+  rigHistory,
+  touchedPaths,
+} from "../git/history.js";
+import type { Repo } from "../git/repo.js";
+import { jobLogPath } from "../job/log.js";
+import { PipelineError } from "../pipeline/context.js";
+import type { DeterministicOpDefinition, OpProblem, TaskPlan } from "./types.js";
+
+/**
+ * `rig revert <job-id>` (plan §6 "Git safety", FEAT-004 D10): undoes everything a job committed
+ * in one restoring commit. Each file the job touched goes back to its content before the job's
+ * first commit, or is deleted if it did not exist then.
+ */
+
+/** What a revert would do, worked out from the branch history. */
+export interface RevertPlan {
+  readonly jobId: string;
+  /** The job's commits on this branch, oldest first. */
+  readonly commits: readonly string[];
+  /** The commit before the job's first one; null when the job's first commit is the root. */
+  readonly base: string | null;
+  /** Rig-relative paths the job touched, sorted. */
+  readonly paths: readonly string[];
+  /** Path → its content at `base`, or null to delete it. */
+  readonly restore: Readonly<Record<string, string | null>>;
+}
+
+const MAX_LISTED = 10;
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+function short(commit: string): string {
+  return commit.slice(0, 7);
+}
+
+/**
+ * Works out a revert, or why it is refused: the job has no commits on this branch (exit 2), it
+ * was reverted already (3), later commits changed its files (3), or a file it changed was not
+ * UTF-8 text before (3).
+ */
+export async function planRevert(
+  repo: Repo,
+  jobId: string,
+): Promise<{ readonly plan?: RevertPlan; readonly problems: readonly OpProblem[] }> {
+  const history = await rigHistory(repo);
+  const commits = findJobCommits(history, jobId);
+  const first = commits[0];
+  if (first === undefined) {
+    return {
+      problems: [
+        {
+          exitCode: 2,
+          message: `job ${jobId} made no commits to this rig on the current branch (not found on this branch); check out the branch it ran on`,
+        },
+      ],
+    };
+  }
+  const revertedBy = findRevertOf(history, jobId);
+  if (revertedBy !== undefined) {
+    return {
+      problems: [
+        { exitCode: 3, message: `job ${jobId} was already reverted by ${short(revertedBy)}` },
+      ],
+    };
+  }
+  const paths = await touchedPaths(repo, commits);
+  const later = await laterChanges(repo, first, paths, commits);
+  if (later.length > 0) {
+    return {
+      problems: [
+        {
+          exitCode: 3,
+          message: `files job ${jobId} changed were changed again by later commits:\n${(await describeCommits(repo, later, MAX_LISTED)).join("\n")}\nrevert those first, or undo the job by hand with git`,
+        },
+      ],
+    };
+  }
+  const base = await parentOf(repo, first);
+  const restore: Record<string, string | null> = {};
+  const problems: OpProblem[] = [];
+  for (const path of paths) {
+    const bytes = base === null ? undefined : await readBlob(repo, base, path);
+    if (bytes === undefined) {
+      restore[path] = null;
+      continue;
+    }
+    try {
+      restore[path] = utf8.decode(bytes);
+    } catch {
+      problems.push({
+        exitCode: 3,
+        message: `cannot restore ${path}: it was not UTF-8 text before the job; restore it by hand with \`git checkout ${short(base ?? "")} -- ${path}\``,
+      });
+    }
+  }
+  return problems.length > 0
+    ? { problems }
+    : { plan: { jobId, commits, base, paths, restore }, problems };
+}
+
+function nodesOf(paths: readonly string[]): string[] {
+  const nodes = new Set<string>();
+  for (const path of paths) {
+    const parts = path.split("/");
+    if (parts[0] === NODES_DIR && parts.length >= 3 && parts[1] !== undefined) {
+      nodes.add(parts[1]);
+    }
+  }
+  return [...nodes].sort();
+}
+
+function revertPlanOf(task: TaskPlan): RevertPlan {
+  return task.data as RevertPlan;
+}
+
+export const revertOp: DeterministicOpDefinition<RevertArgs> = {
+  name: "revert",
+  version: "1.0.0",
+  mode: "deterministic",
+  argsSchema: revertArgsSchema,
+  requiresApproved: false,
+  // It must be able to undo a bad state (D9), and removing ids a job added is the point (D10).
+  requiresValidHead: false,
+  idStability: false,
+  exactWrites: true,
+  mayRemoveRig: true,
+  writesAnyNode: true,
+  writesRootFiles: true,
+  async checkRepo({ args, repo }) {
+    return (await planRevert(repo, args.job)).problems;
+  },
+  async planTasks(ctx) {
+    const { plan, problems } = await planRevert(ctx.repo, ctx.args.job);
+    if (plan === undefined) {
+      throw new PipelineError(
+        3,
+        problems.map((problem) => problem.message),
+      );
+    }
+    return [{ id: "revert", scope: `job:${plan.jobId}`, nodes: nodesOf(plan.paths), data: plan }];
+  },
+  async apply(_ctx, task) {
+    const plan = revertPlanOf(task);
+    const count = plan.commits.length;
+    return {
+      writes: plan.restore,
+      message: `revert job ${plan.jobId} (${count} commit${count === 1 ? "" : "s"})`,
+      reverts: plan.jobId,
+    };
+  },
+  async describeDryRun(_ctx, tasks) {
+    const lines: string[] = [];
+    for (const task of tasks) {
+      const plan = revertPlanOf(task);
+      lines.push(`would revert ${plan.commits.length} commit(s) of job ${plan.jobId}:`);
+      lines.push(...plan.commits.map((commit) => `  ${short(commit)}`));
+      for (const path of plan.paths) {
+        lines.push(`would ${plan.restore[path] === null ? "delete" : "restore"} ${path}`);
+      }
+    }
+    return lines;
+  },
+};
+
+async function uuidAt(rigDir: string): Promise<string | undefined> {
+  try {
+    const manifest: unknown = parseYaml(await readFile(join(rigDir, RIG_MANIFEST_FILE), "utf8"));
+    const uuid = (manifest as { uuid?: unknown } | null)?.uuid;
+    return typeof uuid === "string" ? uuid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Finds the rig a job ran on: the folder its job log names, when that folder still holds the
+ * same rig (same uuid); else `rigDir` (the rig flag, already resolved). Neither → exit 2.
+ */
+export async function locateRevertRig(input: {
+  readonly jobsDir: string;
+  readonly jobId: string;
+  readonly rigDir?: string;
+}): Promise<string> {
+  const { jobsDir, jobId, rigDir } = input;
+  if (!ulidSchema.safeParse(jobId).success) {
+    throw new PipelineError(2, [`"${jobId}" is not a job id (a 26-character ULID)`]);
+  }
+  const logFile = jobLogPath(jobsDir, jobId);
+  let start: { readonly path: string; readonly uuid?: string | undefined } | undefined;
+  if (existsSync(logFile)) {
+    const parsed = parseJobLog(await readFile(logFile, "utf8"));
+    const event = parsed.events.find((e) => e.type === "job_start");
+    if (event?.type === "job_start") {
+      start = event.rig;
+    }
+  }
+  if (start !== undefined && existsSync(start.path)) {
+    if (start.uuid === undefined || (await uuidAt(start.path)) === start.uuid) {
+      return start.path;
+    }
+  }
+  if (rigDir !== undefined) {
+    const found = start?.uuid === undefined ? undefined : await uuidAt(rigDir);
+    if (found !== undefined && found !== start?.uuid) {
+      throw new PipelineError(2, [
+        `the rig at ${rigDir} is not the rig job ${jobId} ran on (its uuid differs)`,
+      ]);
+    }
+    return rigDir;
+  }
+  throw new PipelineError(2, [
+    start === undefined
+      ? `there is no job log for ${jobId}; pass --rig <rig> to name the rig it ran on`
+      : `job ${jobId} ran on the rig at ${start.path}, which is no longer there; pass --rig <rig>`,
+  ]);
+}

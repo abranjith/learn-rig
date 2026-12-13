@@ -20,7 +20,8 @@ function listTs(dir: string): string[] {
 }
 
 const rel = (path: string) => relative(SRC, path).split(sep).join("/");
-const agentFiles = listTs(join(SRC, "agent"));
+/** The agent-neutral parts: the boundary itself and everything the pipeline runs (FEAT-004). */
+const agentFiles = ["agent", "pipeline", "ops", "sources"].flatMap((dir) => listTs(join(SRC, dir)));
 
 /** The registry is the one place that wires adapter ids to adapters, so it may name them. */
 const WIRING = new Set(["agent/registry.ts"]);
@@ -37,7 +38,14 @@ const VENDOR_TOOLS = [
 
 describe("agent boundary", () => {
   it("has agent files to check", () => {
-    expect(agentFiles.map(rel)).toContain("agent/types.ts");
+    expect(agentFiles.map(rel)).toEqual(
+      expect.arrayContaining([
+        "agent/types.ts",
+        "pipeline/task.ts",
+        "ops/types.ts",
+        "sources/record.ts",
+      ]),
+    );
   });
 
   it.each(agentFiles.map((file) => [rel(file), file]))("%s names no vendor", (name, file) => {

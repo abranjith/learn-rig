@@ -28,7 +28,8 @@ export * from "./kinds/block-kinds.js";
 export * from "./kinds/practice-kinds.js";
 export * from "./kinds/registry.js";
 export type { BlockKind, Kind, PracticeKind } from "./kinds/types.js";
-export { loadRig } from "./load-rig.js";
+export { loadRig, type ManifestParseResult, parseManifest } from "./load-rig.js";
+export { FrontMatterEditError, setFrontMatterFields } from "./markdown/front-matter-edit.js";
 export type {
   Beat,
   Block,
@@ -41,11 +42,13 @@ export type {
 export type { MappingRow, OverlayBody, OverlaySection } from "./markdown/overlay.js";
 export { type LinkRef, parseMarkdown, splitFrontMatter } from "./markdown/parse.js";
 export type * from "./model.js";
+export * from "./ops/args.js";
 export * from "./reader.js";
 export * from "./report.js";
 export * from "./schemas/change-set.js";
 export * from "./schemas/curriculum.js";
 export * from "./schemas/front-matter.js";
+export * from "./schemas/job-log.js";
 export * from "./schemas/manifest.js";
 export * from "./schemas/practice.js";
 export * from "./schemas/proposal.js";

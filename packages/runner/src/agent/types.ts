@@ -1,5 +1,13 @@
-import { posix, win32 } from "node:path";
 import { contentIdSchema, hostnameSchema } from "@learn-rig/contract";
+import {
+  isAbsoluteFor,
+  isSameOrInside,
+  isUncPath,
+  type McpServerDefinition,
+  mcpServerDefinitionSchema,
+  type PathPlatform,
+  toPathPlatform,
+} from "@learn-rig/contract/node";
 import semver from "semver";
 import { z } from "zod";
 
@@ -9,53 +17,22 @@ import { z } from "zod";
  */
 
 /** Path rules differ by OS; pure code takes the platform as an argument so tests cover both. */
-export type AgentPlatform = "win32" | "posix";
+export type AgentPlatform = PathPlatform;
 
 /** Maps `process.platform` to the path family it uses. */
 export function toAgentPlatform(platform: NodeJS.Platform): AgentPlatform {
-  return platform === "win32" ? "win32" : "posix";
+  return toPathPlatform(platform);
 }
 
-/** True for a UNC or device path (`\\server\share`, `//server/share`, `\\?\C:\`). */
-export function isUncPath(path: string): boolean {
-  return /^[\\/]{2}/.test(path);
-}
-
-/**
- * True when `path` is absolute and already normalized for the platform: a drive-letter path on
- * Windows (never UNC), a `/`-rooted path on POSIX, with no `.`/`..` segments, doubled
- * separators or trailing separator (except a root).
- */
-export function isAbsoluteFor(platform: AgentPlatform, path: string): boolean {
-  if (path.includes("\0")) {
-    return false;
-  }
-  if (platform === "win32") {
-    if (isUncPath(path) || !/^[A-Za-z]:\\/.test(path)) {
-      return false;
-    }
-    if (win32.normalize(path) !== path) {
-      return false;
-    }
-    return path.length === 3 || !path.endsWith("\\");
-  }
-  if (!path.startsWith("/") || posix.normalize(path) !== path) {
-    return false;
-  }
-  return path === "/" || !path.endsWith("/");
-}
-
-/** True when `child` is `parent` or lies inside it (case-insensitive on Windows). */
-export function isSameOrInside(platform: AgentPlatform, child: string, parent: string): boolean {
-  const fold = (value: string) => (platform === "win32" ? value.toLowerCase() : value);
-  const sep = platform === "win32" ? "\\" : "/";
-  const c = fold(child);
-  const p = fold(parent);
-  if (c === p) {
-    return true;
-  }
-  return c.startsWith(p.endsWith(sep) ? p : `${p}${sep}`);
-}
+// The path helpers and the MCP server schema live in `@learn-rig/contract/node` (FEAT-004 D2),
+// so the CLI and the server can use them without importing the runner.
+export {
+  isAbsoluteFor,
+  isSameOrInside,
+  isUncPath,
+  type McpServerDefinition,
+  mcpServerDefinitionSchema,
+};
 
 const KIB = 1024;
 const MIB = 1024 * KIB;
@@ -79,62 +56,6 @@ const pathStringSchema = z
   .min(1)
   .max(4096)
   .refine((value) => !value.includes("\0"), { message: "path must not contain NUL" });
-
-/** A program for a stdio MCP server: an absolute path or a bare program name. */
-const commandSchema = z
-  .string()
-  .min(1)
-  .max(1024)
-  .refine(
-    (value) =>
-      /^[A-Za-z0-9._+-]+$/.test(value) && !value.startsWith("-")
-        ? true
-        : isAbsoluteFor("posix", value) || isAbsoluteFor("win32", value),
-    { message: "command must be an absolute path or a bare program name" },
-  );
-
-const stringMapSchema = z.record(z.string(), z.string());
-
-/** An http MCP server url: `https:`, or plain `http:` to the loopback host only. */
-const mcpUrlSchema = z
-  .string()
-  .max(2048)
-  .refine(
-    (value) => {
-      let url: URL;
-      try {
-        url = new URL(value);
-      } catch {
-        return false;
-      }
-      if (url.username !== "" || url.password !== "") {
-        return false;
-      }
-      if (url.protocol === "https:") {
-        return true;
-      }
-      return url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname);
-    },
-    { message: "url must be https, or http to 127.0.0.1 or localhost" },
-  );
-
-/** A user-owned MCP server entry from the source registry (plan §4). */
-export const mcpServerDefinitionSchema = z.discriminatedUnion("transport", [
-  z.strictObject({
-    transport: z.literal("stdio"),
-    id: contentIdSchema,
-    command: commandSchema,
-    args: z.array(z.string().max(4096)).default([]),
-    env: stringMapSchema.default({}),
-  }),
-  z.strictObject({
-    transport: z.literal("http"),
-    id: contentIdSchema,
-    url: mcpUrlSchema,
-    headers: stringMapSchema.default({}),
-  }),
-]);
-export type McpServerDefinition = z.infer<typeof mcpServerDefinitionSchema>;
 
 function duplicates(values: readonly string[]): string[] {
   const seen = new Set<string>();

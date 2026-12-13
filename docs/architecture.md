@@ -2,8 +2,9 @@
 # Architecture
 
 > This document describes what exists in the repository today (FEAT-001, Workspace foundation;
-> FEAT-002, Rig Contract v1 and `rig validate`; FEAT-003, the agent adapter). Several packages
-> are still placeholders that later features fill in, and they are marked as such below.
+> FEAT-002, Rig Contract v1 and `rig validate`; FEAT-003, the agent adapter; FEAT-004, the runner
+> op pipeline, the learn-rig home and the source registry). Several packages are still
+> placeholders that later features fill in, and they are marked as such below.
 
 ## System Context
 
@@ -11,34 +12,49 @@ learn-rig is a TypeScript monorepo managed with pnpm (`packageManager: pnpm@12.2
 `^24.15.0 || >=26.15.0`, `engine-strict=true`). Right now it produces two runnable things:
 
 - **`rig`**, a command-line program (`apps/cli`). It prints `--version` and `--help`, maps
-  errors to exit codes, and has one command, `rig validate <rig> [--json] [--against <git-ref>]`,
-  which checks a rig folder against the Rig Contract.
+  errors to exit codes, and has these commands:
+  - `rig validate <rig> [--json] [--against <git-ref>]` checks a rig against the Rig Contract;
+  - `rig config get|set|path` and `rig sources add|list|remove` manage the learn-rig home's
+    `config.json` (settings and the user's **source registry**);
+  - `rig review <rig>` and `rig revert <job-id>` are the first two **ops**. They run through the
+    runner's op pipeline and commit their result to the git repository that holds the rig.
 - **The shell**, a React single-page app (`apps/web`). It renders a placeholder page titled
   "learn-rig".
 
-A **rig** is a folder of YAML and Markdown files with a `rig.yaml` manifest. `rig validate` reads
-it from the file system and, with `--against`, also reads the rig as it was at a git commit by
-running the `git` executable. Rigs are treated as untrusted data and are never executed.
+A **rig** is a folder of YAML and Markdown files with a `rig.yaml` manifest. A command names it by
+path or by its rig id. Rigs are found in the user's library, in extra rig roots and in registered
+rig paths. Rigs are treated as untrusted data and are never executed.
+
+The first `rig` command that runs an action creates the **learn-rig home** (`LEARN_RIG_HOME`, else
+`<os home>/learn-rig`). It holds `config.json`, the default rig library `rigs/`, the JSONL job logs
+in `jobs/`, the per-rig locks in `locks/`, and `cache/`.
+
+Ops read the committed rig with the `git` executable (2.30 or newer) and commit their result
+there. Each commit carries `Rig-*` trailers. An **agent op** runs a coding agent behind an
+agent-neutral adapter (FEAT-003); the first one is **Claude Code** (`claude`), which must be
+locally installed and logged in. Agent ops also run the **source recorder**, which reads again the
+sources the agent cited: the user's registered local folders, web pages on the rig's allowed
+domains, and registered MCP servers (read-only tools only). The registry has no shipped agent op
+yet: `review` and `revert` are deterministic. The agent path is exercised by unit tests with a
+scripted adapter and by the opt-in `pnpm test:live`.
 
 A developer works on the repository through root `pnpm` scripts. GitHub Actions CI runs the same
 scripts, including `rig validate` on the three paper rigs in `fixtures/rigs/`. No network
 service or database is used at runtime yet.
-
-The runner library also contains an **agent adapter** (FEAT-003) that runs a locally installed,
-logged-in **Claude Code** (`claude`) headless as a child process, behind an agent-neutral
-interface. No CLI command calls it yet (the op pipeline is FEAT-004); today it is exercised by
-unit tests against a fake `claude` and by the opt-in `pnpm test:live`.
 
 ```mermaid
 flowchart LR
   Who["Developer / CI"] -->|pnpm scripts| Repo["learn-rig workspace"]
   Repo -->|builds| Rig["rig CLI"]
   Repo -->|builds| Shell["Shell SPA"]
-  Author["Rig author / CI"] -->|rig validate| Rig
+  Author["Rig author / CI"] -->|"rig validate / config / sources / review / revert"| Rig
+  Rig -->|"reads and writes config.json, job logs, locks"| Home["learn-rig home (~/learn-rig)"]
   Rig -->|reads files| RigDir["Rig folder (rig.yaml, curriculum.yaml, nodes/, proposals/)"]
-  Rig -->|"git ls-tree / cat-file (--against)"| Git["git executable"]
-  Runner["runner agent adapter (not yet wired to the CLI)"] -->|"spawns, prompt on stdin, stream-json on stdout"| Claude["claude executable (user-installed)"]
+  Rig -->|"ls-tree, cat-file, status, add, commit --only, log"| Git["git executable (>= 2.30)"]
+  Git -->|commits with Rig-* trailers| RigRepo["Repository that holds the rig"]
+  Rig -->|"agent ops: spawns, prompt on stdin, stream-json on stdout"| Claude["claude executable (user-installed)"]
   Claude -->|starts| Mcp["MCP servers from the run profile"]
+  Rig -->|"source recorder: re-reads cited sources"| Sources["Registered local folders, policy web domains (https), registered MCP servers"]
 ```
 
 ## Components
@@ -50,29 +66,40 @@ All of them are `private`, `"type": "module"` and MIT-licensed.
 
 | Package               | Folder              | What it contains today                                                                                                                                                                                                                                                   |
 | --------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@learn-rig/contract` | `packages/contract` | Rig Contract v1 (`CONTRACT_VERSION = "1.0.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig`, and the validation gates (`validateRig`). Browser-safe main entry; Node-only helpers in the `./node` subpath.                     |
-| `@learn-rig/runner`   | `packages/runner`   | Exports `packageName`, the git rig reader (`createGitRefReader`, `findRepoRoot`, `resolveCommit`, `rigPathInRepo`, `GitError`), the agent-neutral boundary (`src/agent/`) and the Claude Code adapter (`src/adapters/claude-code/`). The op pipeline is a later feature. |
-| `@learn-rig/store`    | `packages/store`    | Placeholder: exports only `packageName`.                                                                                                                                                                                                                                 |
+| `@learn-rig/contract` | `packages/contract` | Rig Contract v1 (`CONTRACT_VERSION = "1.0.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig` / `parseManifest`, the validation gates (`validateRig`), the job log schema, op argument schemas and `setFrontMatterFields`. Browser-safe main entry; Node-only helpers (file reader, OS path rules, source registry schema) in the `./node` subpath. |
+| `@learn-rig/runner`   | `packages/runner`   | The git layer (rig reader, repository checks, commits, trailers, history), the agent-neutral boundary (`src/agent/`) and the Claude Code adapter (`src/adapters/claude-code/`), and the op pipeline: `runJob` / `dryRunJob`, the ops registry (`OPS`: `review`, `revert`), the sandbox profile builder, runner-assigned ids, the source recorder, locks, the job log and op skill loading (`skills/`). |
+| `@learn-rig/store`    | `packages/store`    | The learn-rig home (`src/home/`): home and library resolution, `config.json` (schema, locked atomic writes, `ensureHome`) and the settable keys. No database yet.                                                                                                       |
 | `@learn-rig/ui`       | `packages/ui`       | Placeholder design system: a `Text` component, `styles.css` (Tailwind v4 plus a token-to-utility `@theme` mapping) and `themes/base.css` (raw token values).                                                                                                             |
 | `@learn-rig/server`   | `apps/server`       | Placeholder: exports only `packageName`.                                                                                                                                                                                                                                 |
 | `@learn-rig/web`      | `apps/web`          | The shell: Vite 8, React 19, Tailwind v4. `App` renders an `h1` "learn-rig" on a `bg-surface` container.                                                                                                                                                                 |
-| `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, and the `validate` command (`src/commands/validate.ts`).            |
+| `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, rig resolution (`resolve-rig.ts`, `rigs.ts`), the shared op runner (`op-command.ts`, `progress.ts`) and the commands in `src/commands/` (`validate`, `config`, `sources`, `review`, `revert`). |
 
 `apps/cli/src/main.ts` exports `run(argv, io, registrars)`. `io` (`CliIo`) injects stdout, stderr,
-env and `cwd` (the folder relative command-line paths resolve against). Commands are added through
-`CommandRegistrar` functions, `(program, io) => void`; `src/commands/index.ts` exports
-`defaultRegistrars` (today only `registerValidate`). `handleError` is the only place that turns
-errors into exit codes:
+env, `cwd` (the folder relative command-line paths resolve against), `homedir` (the OS home
+folder) and `signal` (an `AbortSignal`). Commands are added through `CommandRegistrar` functions,
+`(program, io) => void`; `src/commands/index.ts` exports `defaultRegistrars` (`registerValidate`,
+`registerConfig`, `registerSources`, `registerReview`, `registerRevert`). A commander `preAction`
+hook calls `homeFor(io)` (`home.ts`), which runs `ensureHome` once per invocation, so `--help` and
+`--version` create nothing. `handleError` is the only place that turns errors into exit codes:
 
 | Exit code | Meaning                                                                                                               |
 | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| 0         | Success, including `--help`, `--version` and a valid rig (warnings allowed).                                          |
-| 1         | `OpFailedError`, or an unexpected error (reported as "internal error"; the stack is printed only when `RIG_DEBUG=1`). |
-| 2         | `UsageError`, `ValidationError` (a rig with at least one error diagnostic) or a commander parse error.                |
-| 3         | `PreconditionError`, for example `--against` used outside a git repository.                                           |
+| 0         | Success, including `--help`, `--version`, a valid rig (warnings allowed) and an op whose tasks all succeeded or were skipped. |
+| 1         | `OpFailedError` (an op task failed or was cancelled, or the job was stopped), or an unexpected error (reported as "internal error"; the stack is printed only when `RIG_DEBUG=1`). |
+| 2         | `UsageError`, `ValidationError` (a rig with at least one error diagnostic), a `HomeError` of kind `usage` (for example an invalid `config.json`) or a commander parse error. |
+| 3         | `PreconditionError` or a `HomeError` of kind `precondition`, for example a rig outside any git repository, a locked rig or a home inside the installed CLI. |
 
-`apps/cli/src/bin.ts` calls `run(...)` with the process streams, env, `process.cwd()` and
-`defaultRegistrars`, sets `process.exitCode` from the result and never calls `process.exit()`.
+`apps/cli/src/bin.ts` calls `run(...)` with the process streams, env, `process.cwd()`,
+`os.homedir()`, an abort signal and `defaultRegistrars`, and sets `process.exitCode` from the
+result. The first SIGINT or SIGTERM aborts the signal (running ops stop cleanly); a second one
+calls `process.exit(1)`, the only place the CLI exits the process directly.
+
+**Rig resolution** (`resolve-rig.ts`). An argument that is an existing path resolves to its rig
+root through `findRigRoot`. Otherwise a valid rig id is looked up by `discoverRigs` (`rigs.ts`). It
+scans the immediate child folders of the library and of each `config.roots` entry, plus the
+registered `config.rigs` paths, and reads only each `rig.yaml` (`parseManifest`). One match is used.
+Several matches, or none, is a `UsageError` (exit 2) listing the paths or the places searched. A
+registered path that is gone, or one uuid at two paths, is a warning on stderr.
 
 ### Rig Contract (`packages/contract`)
 
@@ -92,10 +119,17 @@ flowchart TD
     Validate["validate.ts: GATES, validateRig(rig, {previous})"]
     Gates["gates/: one pure function per gate"]
     Diag["diagnostics.ts / report.ts: Diagnostic, ValidateReport"]
+    JobLog["schemas/job-log.ts: jobLogEventSchema, parseJobLog"]
+    OpArgs["ops/args.ts: scopeArgsSchema, reviewArgsSchema, revertArgsSchema"]
+    FmEdit["markdown/front-matter-edit.ts: setFrontMatterFields"]
   end
   subgraph node["@learn-rig/contract/node"]
     Fs["fs-reader.ts: createFsReader, findRigRoot"]
+    Paths["paths.ts: isAbsoluteFor, isUncPath, isSameOrInside, normalizeAbsolute"]
+    Registry["source-registry.ts: sourceRegistryEntrySchema, mcpServerDefinitionSchema, redact*"]
   end
+  Registry --> Paths
+  JobLog --> Diag
   Fs --> Reader
   Load --> Reader
   Load --> Yaml
@@ -143,6 +177,20 @@ flowchart TD
 - **Diagnostics.** Content problems are reported as `Diagnostic` values (`severity`, stable dotted
   `code`, rig-relative `file`, `field`, optional `line`, `message`), never thrown.
   `validateReportSchema` (`report.ts`) defines the `rig validate --json` document.
+- **Shared with the server and the shell (FEAT-004).** These are added to the browser-safe main
+  entry so later features can parse them without importing the runner:
+  - `jobLogEventSchema` and `parseJobLog(text)`, the JSONL job log format; `parseJobLog`
+    tolerates a truncated last line and lists invalid lines;
+  - the op argument schemas in `ops/args.ts`;
+  - `setFrontMatterFields(text, fields)`, which edits front matter through the `yaml` Document API
+    (comments and key order kept) and leaves the body byte for byte;
+  - `parseManifest(text)`, the manifest step of `loadRig` on its own.
+- **Node-only additions.** `@learn-rig/contract/node` now holds the OS path rules (`paths.ts`) and
+  the **source registry** schemas (`source-registry.ts`): a `local` entry (`root`, an absolute
+  folder) or an `mcp` entry (`server`, a stdio or http `McpServerDefinition`, plus `readTools`).
+  The registry key must be a content id and must equal `server.id`. `redactRegistryEntry` replaces
+  MCP `env` and header values with `<redacted>`. Both moved here from the runner, which
+  re-exports them, so FEAT-003's API is unchanged.
 
 ### Git rig reader (`packages/runner/src/git/rig-at-ref.ts`)
 
@@ -159,7 +207,7 @@ All git calls go through execa with argument arrays (`reject: false`):
 
 ### Agent boundary (`packages/runner/src/agent`)
 
-Every content op will run a coding agent through one vendor-neutral interface:
+Every agent op runs a coding agent through one vendor-neutral interface:
 
 ```mermaid
 flowchart TD
@@ -198,7 +246,8 @@ flowchart TD
   adapter ids to adapters (today only `claude-code`); an unknown id is an `AgentPreflightError`
   (`agent_missing`).
 - **Vendor-free boundary, enforced by a test.** `test/agent/boundary.test.ts` checks that no file
-  under `src/agent/` names Claude (except `registry.ts`), a vendor tool (`Bash`, `WebFetch`,
+  under `src/agent/`, `src/pipeline/`, `src/ops/` or `src/sources/` names Claude (except
+  `agent/registry.ts`), a vendor tool (`Bash`, `WebFetch`,
   `mcp__`, ...) or a `--flag` literal; that only `agent/registry.ts` and `index.ts` import from
   `adapters/`; and that adapters never import each other.
 - **Run spec.** `AgentRunSpec` (Zod, strict): `op`, semver `opVersion`, `prompt` (at most 1 MiB),
@@ -265,6 +314,394 @@ stdout-line hook used only by the fixture recorder.
 - `ISOLATION.md` beside the code records, per isolation mechanism, the version and date it was
   verified live, at project and user level.
 
+### Learn-rig home (`packages/store/src/home`)
+
+The store package owns the learn-rig home and `config.json`. The CLI uses it today, and the server
+will use it later.
+
+- **Resolution (`paths.ts`, pure).** `resolveHome(env, homedir, platform)` returns
+  `LEARN_RIG_HOME` (which must be absolute), else `<homedir>/learn-rig`.
+  `resolveLibrary({ inFlag?, env, setting?, home, platform })` checks, in order, the `--in` flag
+  (reserved for `rig new`), `LEARN_RIG_LIBRARY`, the `library` setting, then `<home>/rigs`.
+  Relative values are refused (`HomeError` of kind `usage`), and `~` is not expanded. Each result
+  says where it came from (`flag`, `env`, `setting`, `default`), which `rig config path` prints.
+  `homeLayout(home)` names `config.json`, `rigs/`, `jobs/`, `locks/` and `cache/`.
+- **`config.json` (`config.ts`).** `configSchema` is a strict Zod object: `version: 1`,
+  `library?`, `roots[]`, `rigs[]` (absolute paths), `sources` (the source registry, schema from
+  `@learn-rig/contract/node`) and `settings` (`agent?`).
+  - `readConfig` returns the default config when the file is missing. An unparseable or invalid
+    file throws `ConfigError` (exit 2), which names the file, field and line.
+  - `updateConfig(home, mutate)` takes a `proper-lockfile` lock on `config.json.lock` (100 ms
+    retries for about 5 s; stale after 10 s). It then re-reads the file, applies the change and
+    validates the result. It writes a temp file in the same folder (0600) and renames it over
+    `config.json`. A file it could not parse is never overwritten.
+  - `ensureHome()` creates the home, `jobs/`, `locks/`, `cache/` and a default `config.json`
+    (exclusive create, 0600). It creates `rigs/` only when the library is the default. It is
+    idempotent. A home inside the CLI's own install folder is refused (exit 3).
+- **Settings (`settings.ts`).** `SETTING_KEYS` = `library` (an absolute path; the folder is
+  created; an empty value clears it) and `agent` (an adapter id from the runner's
+  `KNOWN_AGENT_ADAPTERS`, passed in by the CLI so the store never imports the runner). Any other
+  key is a usage error that lists the valid keys.
+- **CLI commands.** `rig config get [key] [--json]` prints the config with registry secrets
+  redacted, `rig config set <key> <value>` changes a setting, and `rig config path` prints the
+  home, the config file and the library with their origins. `rig sources add <id>` takes exactly
+  one of `--local <dir>` (stored as its real path), `--mcp-command <program>` (with `--arg` and
+  `--env`) or `--mcp-url <url>` (with `--header`), plus `--read-tool <name>` and `--replace`.
+  `rig sources list` prints the redacted entries. `rig sources remove <id>` warns when a
+  discovered rig's policy still names the id.
+
+### Op pipeline (`packages/runner/src/pipeline`)
+
+Every op runs through one pipeline. `runJob(op, rigDir, args, options, env)` runs it, and
+`dryRunJob(...)` describes what it would do. Everything external comes in through `RunnerEnv`
+(`context.ts`):
+
+- the agent adapter (agent ops only) and the source registry; the runner never reads
+  `config.json`;
+- the `jobs/`, `locks/` and temp folders;
+- a pino logger, a clock and a job id factory;
+- the platform, a factory for the source readers, an abort signal and the git environment.
+
+The other entries are optional: whether to keep staging folders, the skills folder, an agent
+timeout and an `onEvent` hook (the CLI's progress feed).
+
+```mermaid
+flowchart TD
+  subgraph cli["apps/cli"]
+    OpCmd["op-command.ts: addOpOptions, runOpCommand"]
+    Progress["progress.ts: progress printer, job summary, dry-run text"]
+  end
+  subgraph pipeline["runner src/pipeline"]
+    Job["job.ts: runJob, jobSettings, checkPlan"]
+    Dry["dry-run.ts: dryRunJob"]
+    Pre["preflight.ts: preflight"]
+    Task["task.ts: runTask, buildRunSpec, feedbackSection"]
+    Staging["staging.ts: withStaging"]
+    Gates["gates.ts: runGates"]
+    Overlay["overlay-reader.ts: createOverlayReader"]
+    Gen["generated.ts: generatedFor"]
+  end
+  Ops["ops/: OPS registry, review, revert, validateWrites"]
+  Profile["profile/build-profile.ts: buildSandboxProfile"]
+  Ids["ids/: IdReservations, assignIds, reconcilePracticeItems"]
+  Rec["sources/: observeReads, recordSources, readers"]
+  GitL["git/: inspectRepo, commitTask, restorePaths, trailers, history"]
+  Locks["locks/: rig lock, repo lock"]
+  Log["job/: job ids, createJobLog, createLogger"]
+  Skills["skills/load.ts: loadSkill"]
+  Agent["agent/: AgentAdapter, collectRun"]
+  OpCmd --> Job
+  OpCmd --> Dry
+  OpCmd --> Progress
+  Job --> Pre
+  Job --> Locks
+  Job --> Log
+  Job --> Skills
+  Job --> Task
+  Dry --> Pre
+  Pre --> GitL
+  Pre --> Profile
+  Task --> Staging
+  Task --> Agent
+  Task --> Ids
+  Task --> Rec
+  Task --> Gates
+  Gates --> Overlay
+  Task --> GitL
+  Task --> Locks
+  Job --> Ops
+  Task --> Ops
+```
+
+- **Preflight (`preflight.ts`).** It collects every problem, then reports them together
+  (`PipelineError`; exit 2 if any problem is a usage or rig error, else 3):
+  - the op's `argsSchema` (exit 2);
+  - `inspectRepo` problems (exit 3; see "Git safety" below);
+  - the rig at HEAD, loaded through the git reader. An incompatible contract is exit 3. Errors in
+    the committed rig are exit 2 and point to `rig validate`, unless the op sets
+    `requiresValidHead: false` (`revert`). No commits yet is exit 3;
+  - the op's own `checkArgs` (exit 2) and `checkRepo` (exit 2 or 3);
+  - `requiresApproved` with a curriculum that is not `approved` (exit 3);
+  - agent ops: `buildSandboxProfile` problems (exit 3), a missing adapter, or an
+    `AgentPreflightError` from `adapter.preflight()` (exit 3).
+- **Job (`job.ts`).** After preflight, the job:
+  1. takes the **rig lock** (no waiting) and checks again that the rig folder is clean;
+  2. loads the op's skill (agent ops) and opens the job log;
+  3. writes `job_start` and calls `op.planTasks(ctx)`. `checkPlan` refuses duplicate task ids and
+     two tasks on the same node;
+  4. runs the tasks under `p-limit(concurrency)`.
+
+  `jobSettings` sets concurrency (1–8), the per-task budget and the model, in this order: the CLI
+  flag, then the rig's `ops.<op>` setting, then the default (2 tasks, $1.00, the agent's default
+  model). A task that stops the job aborts an internal controller, combined with `env.signal`
+  through `AbortSignal.any`. Tasks not yet started are then `cancelled`. The job ends with
+  `job_end` and returns a `JobResult`. Its exit code is 0 when every task succeeded or was
+  skipped, the stop's code (1 or 3) when a task stopped the job, and 1 otherwise. The lock is
+  released and the log closed in `finally`.
+- **Task (`task.ts`, `runTask`).** One task runs up to `MAX_AGENT_ATTEMPTS` = 3 times for agent
+  ops, or once for deterministic ops:
+  1. **Agent attempt** (agent ops), inside `withStaging`:
+     - the staging folder is `mkdtemp(<tmpDir>/learn-rig-<job>-<task>-)`. It is refused if it lies
+       inside a git repository, and removed in `finally` unless `RIG_KEEP_STAGING=1`;
+     - `op.stage()` writes its files there and the profile is built with the staging folder as
+       the workspace;
+     - `buildRunSpec` assembles the prompt (with a feedback section on retries: the agent error
+       and up to 50 gate diagnostics), the skill text, the profile, the JSON Schema of
+       `outputSchema`, the model, the budget left and the timeout;
+     - the events stream into the job log while `collectRun` gathers them;
+     - `observeReads` lists the reads the agent made, and `op.collect()` returns the `TaskOutput`.
+
+     The budget is per task and shared by its attempts: each attempt gets what is left, and a
+     task with less than $0.01 left fails with `budget_exceeded`.
+  2. **Deterministic ops** call `op.apply(ctx, task)` instead.
+  3. **Output checks** (`checkOutput`):
+     - `validateWrites`: rig-relative paths only. A task may write `rig.yaml`,
+       `curriculum.yaml`, `nodes/<node>/**` for its own nodes and `proposals/*.md`. An op with
+       `writesAnyNode` may write any node folder, and one with `writesRootFiles` may also write
+       `README.md`, `LICENSE` and `.gitignore`. Agent ops may not write `sources.yaml` themselves;
+     - `assignIds`, skipped for `exactWrites` ops;
+     - for agent ops, `recordSources`. Its new records are appended to each node's `sources.yaml`
+       write;
+     - `runGates` on an **overlay reader**, which shows the HEAD tree with the writes applied
+       (`null` deletes). The gates are the loader's checks plus `validateRig` with
+       `previous` = the HEAD rig (unless the op sets `idStability: false`), plus the
+       `recordedSourceIds`, plus `op.gates?()`.
+  4. **Outcome.** A `gate_result` event records the outcome. Gate errors start another attempt
+     with feedback, when attempts remain; otherwise the task fails. Agent errors follow
+     `AGENT_ERROR_POLICY`:
+     - `aborted` cancels the task;
+     - `usage_limited`, `isolation_violation` and precondition errors stop the job (exit 1, or 3
+       for preconditions; the `usage_limited` message gives the reset time);
+     - retryable errors (`agent_failed`, `structured_output_missing`, `timeout`) use an attempt;
+     - other errors fail the task.
+  5. **Commit** (`commitWrites`), when there are writes and the job was not aborted, under the
+     **repository lock**:
+     - if HEAD moved since the job started, the gates run again against the new HEAD plus the
+       writes;
+     - the target paths must still be clean;
+     - the files are written into the rig (UTF-8 without BOM and LF line endings, unless the op
+       sets `exactWrites`), then `commitTask` commits them with the subject `rig <op>: <message>`
+       and the trailers;
+     - any failure after writing calls `restorePaths`, so **a failed task leaves the rig
+       unchanged**.
+
+     A task with no writes, or no change to commit, ends `skipped`.
+- **Dry run (`dry-run.ts`).** `dryRunJob` runs preflight and `planTasks`, then reports for each
+  task the paths it may write, the would-be staging path and, for agent ops,
+  `adapter.describe(spec, info)`. That description has secrets redacted, and it uses a
+  placeholder `AgentInfo` when the agent is unavailable. It also reports the gates that would run,
+  the settings and the op's `describeDryRun` notes. It takes no lock, creates no staging folder
+  and writes no job log or rig file. Its `exitCode` is what preflight would give.
+- **Generation metadata.** `generatedFor(ctx, op)` returns the contract's
+  `generated: { by: "runner", op, opVersion, agent, agentVersion, model, job, at }` for ops to put
+  in the front matter they write.
+- **CLI wiring (`op-command.ts`).**
+  - `addOpOptions` adds `--json` and `--dry-run`; for agent ops also `--model`, `--concurrency` and
+    `--max-budget-usd`; and a hidden `--job-id <ulid>`, whose presence sets `origin: shell`.
+  - `runOpCommand` resolves the rig (or runs a `RigLocator`, used by `revert`), re-reads
+    `config.json` and builds the `RunnerEnv`:
+    - the adapter from `settings.agent` (default `claude-code`), for agent ops;
+    - the registry from `config.sources`;
+    - pino on stderr at `RIG_LOG_LEVEL`;
+    - the OS temp folder for staging;
+    - the caller's `GIT_*` variables.
+  - It prints progress lines from `onEvent` (`progress.ts`), or the `JobResult` / `DryRunResult`
+    as JSON with `--json`, and maps a non-zero exit code to the matching `RigCliError`.
+
+### Ops (`packages/runner/src/ops`)
+
+An op (`ops/types.ts`) is an `AgentOpDefinition` or a `DeterministicOpDefinition`. Both have:
+
+- `name` (also the command name), a semver `version` (`Rig-Op-Version`) and an `argsSchema` from
+  the contract;
+- `requiresApproved` and the optional flags `requiresValidHead`, `idStability`, `exactWrites`,
+  `mayRemoveRig`, `writesAnyNode` and `writesRootFiles`;
+- the optional hooks `checkArgs`, `checkRepo`, `gates` and `describeDryRun`;
+- `planTasks(ctx)`, which returns `TaskPlan`s: `{ id, scope, nodes, data? }`.
+
+An agent op adds `capabilities` (`files.read/write`, `sources`, `webSearch`; there is no field for
+running code), a `skill` folder name, an optional `outputSchema`, `stage()` and `collect()`. A
+deterministic op adds `apply()`. Both return a `TaskOutput`:
+
+- `writes`, a map from path to content, or `null` to delete;
+- `proposedSources`;
+- `message`;
+- `reverts`, for the revert op.
+
+`OPS` (`registry.ts`) holds the shipped ops; `getOp(name)` looks one up.
+
+- **`review`** (deterministic, `requiresApproved: true`).
+  - It plans one task for the scope, so it makes one commit. The scope is `rig`, `track:<id>` or
+    `node:<id>`, with `/L<n>` added when a level is given.
+  - `apply` finds the non-retired nodes in scope and their `draft` layers. When no level is given
+    and `--no-bridges` is not set, it also takes their `draft` overlays. It sets
+    `status: reviewed` with `setFrontMatterFields`, so bodies and content hashes stay as they were.
+  - An unknown track or node is exit 2. Nothing to review gives a skipped task, and the CLI prints
+    "nothing to review in <scope>".
+- **`revert`** (deterministic). It sets `requiresApproved: false`, `requiresValidHead: false`,
+  `idStability: false`, `exactWrites`, `mayRemoveRig`, `writesAnyNode` and `writesRootFiles`.
+  `planRevert` reads the branch history and returns one task that restores each touched path; see
+  the `rig revert` data flow below.
+
+### Sandbox profile builder (`packages/runner/src/profile/build-profile.ts`)
+
+`buildSandboxProfile(capabilities, policy, registry, workspace, platform)` is pure. It returns
+`{ profile }` or `{ problems }`:
+
+- `files` comes from the op's capabilities.
+- With `capabilities.sources`:
+  - each `policy.local` id becomes a `localSources` entry with the registry entry's `root`;
+  - each `policy.mcp` id becomes an `mcpServers` entry with the registry entry's `server`;
+  - `policy.web.domains` become `fetchDomains`.
+- `search` is `capabilities.webSearch && policy.web.search`.
+- An id that is not in the registry is `source_missing`, and one registered as the other type is
+  `source_type_mismatch`. Both are exit 3, and the message names the `rig sources add` command to
+  run.
+- The result always passes FEAT-003's `validateProfile`. A failure there throws
+  `ProfileBuildError`, a runner bug.
+
+The rig names ids and domains only. Every program, folder, server and secret comes from the
+user's registry.
+
+### Runner-assigned ids (`packages/runner/src/ids`)
+
+- `IdReservations.fromRig(headRig)` is created once per job. It holds every track, node and
+  practice-item id at HEAD, including retired ids and `formerly` aliases, so ids are never reused.
+  `claim` returns the suggestion, or `-2`, `-3` and so on when it is taken. Claims are keyed by
+  task, so a retry of the same task gets the same ids.
+- `assignIds(output, reservations, taskId)` finds new nodes and tracks in `curriculum.yaml`
+  writes, including those in a `pendingChangeSet`, and new items in `practice.yaml` writes. It
+  claims ids for them and rewrites the references that follow:
+  - node references (`requires`, `after`, `order`);
+  - `nodes/<old>/` paths in the writes;
+  - beat references in items' `tests`.
+
+  It edits the YAML text in place (`yaml-text.ts`) and never changes ids already at HEAD.
+  It returns the `IdAssignment`s for the `ids_assigned` job log event.
+- `toContentId` turns a suggestion into a valid content id: lowercase, accents folded, at most
+  120 characters.
+- `reconcilePracticeItems(previous, proposed, scope)` is for ops that regenerate a pool. It keeps
+  the id of an item whose `hashPracticeItem` is unchanged, retires unmatched old items (never
+  deleting them) and gives changed items new ids. No FEAT-004 op calls it yet.
+
+### Source recorder (`packages/runner/src/sources`)
+
+The agent proposes source records (`{ id, via, section? }`), and the runner proves them:
+
+- `observeReads(events, profile, platform)` pairs each `tool_call` with its `tool_result`. It keeps
+  only those that succeeded and were not denied:
+  - a `file_read` under a registered local root becomes a `local` read (a relative,
+    forward-slash path);
+  - a `web_fetch` becomes a `web` read (https only, fragment removed);
+  - an `mcp` call becomes an `mcp` read with the call's input as `args`.
+
+  Workspace reads, `web_search` and other tools are ignored.
+- `recordSources(...)` handles each proposed record in one of three ways:
+  - a HEAD record with the same id and `via` is carried over unchanged;
+  - else a matching observed read is read **again by the runner**. The record gets
+    `fetchedAt` and `hash` = `sha256(normalizeSourceText(text))`, and a `source_recorded` event
+    (with `normalization: SOURCE_NORMALIZATION_VERSION` = 1) is logged;
+  - else it is `source.unrecorded`.
+
+  A reader problem is `source.unreadable`. The function returns the records and the
+  `recordedSourceIds` that feed the citation gate.
+- Readers (`readers.ts`, `createSourceReaders`):
+  - `read-local.ts`: the real path must stay inside the real source root, and the file must be a
+    regular file of at most 5 MiB in valid UTF-8;
+  - `read-web.ts`: `fetch` with `redirect: "manual"` and `credentials: "omit"`. It follows at most
+    5 redirects, each re-checked for https and an allowed domain. It has a 30 s timeout and a
+    5 MiB cap, and accepts only `text/html`, `text/plain` and `text/markdown`. The User-Agent is
+    `learn-rig/<version>`;
+  - `read-mcp.ts`: an `@modelcontextprotocol/sdk` client (stdio or Streamable HTTP), one per
+    server per task. It calls a tool only when the entry lists it in `readTools` or the server
+    marks it `readOnlyHint: true`; otherwise the problem is `not_read_only`.
+- `normalize.ts`: `normalizeSourceText` applies the contract's `normalizeText`, then collapses
+  whitespace runs within lines and blank-line runs. `htmlToText` (`rehype-parse` +
+  `hast-util-to-text`) drops navigation, headers, footers, scripts, forms and hidden elements, then
+  takes `<main>`, else `<article>`, else `<body>`.
+
+### Git safety and commits (`packages/runner/src/git`)
+
+Every git call goes through `runGit` / `runGitBytes` (`run.ts`): execa with an argument array and
+`reject: false`. Every path argument comes after `--` as a `:(literal)` pathspec.
+
+- **`inspectRepo(rigDir)`** (`repo.ts`) returns the repository (`repoRoot`, `gitCommonDir`,
+  `rigPath`), the HEAD (`branch`, `commit` or null when unborn) and the `RepoProblem`s, each with a
+  fix in its message:
+  - `git_missing`, or `git_too_old` (below `MIN_GIT_VERSION` 2.30.0);
+  - `not_in_repo` and `detached_head`;
+  - `operation_in_progress` (rebase, `git am`, merge, cherry-pick, revert or bisect markers,
+    found through `git rev-parse --git-path`);
+  - `no_identity`;
+  - `rig_ignored` (`git check-ignore` on `rig.yaml`);
+  - `rig_dirty` (`git status --porcelain` limited to the rig path).
+
+  A dirty file outside the rig folder is not a problem.
+- **`commitTask(repo, { paths, subject, trailers })`**:
+  1. checks that every path is rig-relative;
+  2. runs `git add -A -- <literal paths>`;
+  3. returns null when nothing changed;
+  4. runs `git commit --only --no-edit -F - -- <literal paths>`, with the message on stdin. The
+     user's other staged files are not included, and the user's hooks and signing apply;
+  5. reads back the new sha.
+
+  A held `index.lock` is retried after 200, 400 and 800 ms. `restorePaths` puts paths back to
+  HEAD: it checks out tracked files, and unstages and deletes files a task added.
+- **Trailers (`trailers.ts`).** `formatTrailers` writes a fixed order: `Rig-Op`,
+  `Rig-Op-Version`, `Rig-Job`, `Rig-Scope`, `Rig-Agent`, `Rig-Agent-Version`, `Rig-Model`,
+  `Rig-Reverts`. Values must be single lines. The runner writes the block itself (no `--trailer`)
+  and reads it with `git log --format=%(trailers:…)`.
+- **History (`history.ts`)**, used by `revert`:
+  - `rigHistory` lists the commits that touched the rig folder, with their `Rig-Job` and
+    `Rig-Reverts` values;
+  - `findJobCommits` and `findRevertOf` search that list;
+  - `touchedPaths` uses `git diff-tree --root -z`;
+  - `laterChanges` lists commits in `<first>^..HEAD` that touched those paths, other than the
+    job's own;
+  - `parentOf` and `readBlob` read the content before the job.
+
+### Locks (`packages/runner/src/locks`)
+
+- **Lock files (`lock-file.ts`).** A lock file holds `{ pid, hostname, jobId, op, startedAt }`.
+  It is created atomically: a temp file (0600) is hard-linked into place, which fails if the lock
+  exists. A lock is **stale** only when it was written on the same host by a process that no
+  longer exists. A stale lock is moved aside and replaced; an optional `onTakeover` callback is
+  told. A lock from another host is never taken over; the error says which file to delete.
+- **Rig lock (`rig-lock.ts`).** `<home>/locks/<rig uuid>.lock`, or `path-<sha256 of the real
+  folder path>.lock` for a rig without a uuid yet. It is taken without waiting; a held lock is
+  `RigLockedError` (exit 3), which names the holding job and pid.
+- **Repository commit lock (`repo-lock.ts`).** `withRepoLock(gitCommonDir, …)` first queues
+  in-process on a promise chain keyed by the git common dir (lowercased on Windows). It then takes
+  `<git-common-dir>/learn-rig-commit.lock`, waiting up to 60 s. Commits from every task, job and
+  worktree of one repository happen one at a time.
+
+### Job log and logging (`packages/runner/src/job`)
+
+- `createJobIdFactory(clock)` makes monotonic ULIDs (26 characters, sorted by creation even within
+  one millisecond).
+- `createJobLog(jobsDir, jobId)` opens `<jobsDir>/<jobId>.jsonl` for appending (0600 on POSIX). It
+  adds `v`, `jobId`, `at` and `seq` to each event and validates it against `jobLogEventSchema`. It
+  writes each event straight to the file with `writeSync`, so a crash loses at most one line.
+  - An invalid event is dropped and logged; in strict mode, which tests use, it throws instead.
+  - `tool_result` content is cut to 2 KiB.
+  - The log takes `AgentEvent`s, never the run spec, so prompts, skill text and MCP secrets never
+    reach it.
+- `createLogger({ level, destination })` is a pino factory. The CLI logs to stderr at
+  `RIG_LOG_LEVEL` (default `warn`), and every op context gets a child logger bound to `jobId`.
+
+### Op skills (`packages/runner/skills`, `src/skills/load.ts`)
+
+Agent op instructions are files, `skills/<op>/SKILL.md`, with front matter
+`{ op, version, description }`. `loadSkill(op, version, dir?)` checks that:
+
+- `op` equals the folder name;
+- `version` equals the op definition's version;
+- the body is non-empty and at most `MAX_INSTRUCTIONS_BYTES` (256 KiB).
+
+The body becomes `AgentRunSpec.instructions`. `SKILLS_DIR` resolves from both `src/` and `dist/`,
+and the package publishes `skills/` (`files`). FEAT-004 ships only `skills/README.md`, the format;
+the content ops add their skills later. The `domain-terms` check scans `packages/runner/skills/**`.
+
 ### Dependency direction
 
 Each package declares workspace dependencies in its `package.json`.
@@ -285,6 +722,14 @@ flowchart TD
 - `contract` and `ui` depend on no workspace package.
 - `server` → `runner` is explicitly **forbidden**. The rules file explains that the server starts
   the `rig` CLI as a separate process and never imports the runner.
+- `runner` and `store` each depend only on `contract`. FEAT-004 kept these edges by placing the
+  shared code by who needs it:
+  - `config.json` I/O lives in `store`, which the CLI uses now and the server can use later;
+  - the job log and op argument schemas live in the browser-safe `contract` main entry;
+  - the source registry schema, `McpServerDefinition` and the path helpers live in
+    `@learn-rig/contract/node`.
+
+  The runner receives the registry through `RunnerEnv` and never reads `config.json`.
 - The check looks at `dependencies`, `devDependencies` and `peerDependencies` in
   `packages/*/package.json` and `apps/*/package.json`. It ignores non-workspace (npm) dependencies.
   It reports a violation when:
@@ -347,7 +792,7 @@ directly by Node: `scripts/tsconfig.json` enables `erasableSyntaxOnly`.
   | Check            | Rule                                                                                                                                        | Config                         |
   | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
   | `dependencies`   | Package dependency direction (see above).                                                                                                   | `config/dependency-rules.json` |
-  | `domain-terms`   | No subject words (for example `aws`, `spanish`, `swimming`) in `packages/*/src` or `apps/*/src`; test files are excluded.                   | `config/domain-terms.json`     |
+  | `domain-terms`   | No subject words (for example `aws`, `spanish`, `swimming`) in `packages/*/src`, `apps/*/src` or `packages/runner/skills`; test files are excluded. | `config/domain-terms.json`     |
   | `raw-style`      | No Tailwind palette utilities, hex colors or color functions in `apps/web` or `packages/ui` sources, except in `packages/ui/src/themes/**`. | `config/style-rules.json`      |
   | `subprocess`     | No shell option, `execaCommand`, template-literal execa or direct `child_process` use in package sources or `scripts/`.                     | built in (`subprocess.ts`)     |
   | `personal-paths` | No Windows, macOS or Linux user-home paths in tracked text files; placeholder names are allowed.                                            | built in (`personal-paths.ts`) |
@@ -372,18 +817,23 @@ sequenceDiagram
   participant Bin as bin.ts
   participant Run as main.ts run()
   participant Cmd as commander program
+  participant Home as ensureHome (store)
   User->>Bin: rig <args>
-  Bin->>Run: run(argv, {stdout, stderr, env})
+  Bin->>Run: run(argv, {stdout, stderr, env, cwd, homedir, signal})
   Run->>Cmd: parseAsync(args or ["--help"])
+  opt a command action runs (not --help / --version)
+    Cmd->>Home: preAction hook: homeFor(io)
+    Home-->>Cmd: HomeContext (home, layout, config, library)
+  end
   alt success / --help / --version
     Cmd-->>Run: ok (or CommanderError exitCode 0)
     Run-->>Bin: 0
   else parse error
     Cmd-->>Run: CommanderError
     Run-->>Bin: 2
-  else RigCliError thrown by a command
+  else RigCliError or HomeError thrown by a command
     Run->>User: "rig: <message>" on stderr
-    Run-->>Bin: error.exitCode (1, 2 or 3)
+    Run-->>Bin: exit code (1, 2 or 3)
   else unexpected error
     Run->>User: "rig: internal error: ..." on stderr
     Run-->>Bin: 1
@@ -402,7 +852,7 @@ sequenceDiagram
   participant Git as git reader (runner)
   participant Gates as validateRig (contract)
   User->>Cmd: rig validate <rig> [--against ref]
-  Cmd->>Cmd: resolve path against io.cwd, findRigRoot (UsageError if no rig.yaml)
+  Cmd->>Cmd: resolveRig(arg, io, config): a path via findRigRoot, else a rig id (UsageError if none or several)
   Cmd->>Fs: createFsReader(rigDir)
   Cmd->>Load: loadRig(fsReader)
   Load-->>Cmd: LoadResult {rig, compatibility, diagnostics}
@@ -432,9 +882,123 @@ sequenceDiagram
   notes, then one line per diagnostic: `file:line  field  severity  code  message`.
 - `--json` prints a `ValidateReport`: `ok`, `rig` (`path`, `id?`, `uuid?`), `compatibility`,
   `against?` (`ref`, `commit`, `skipped`), `counts` and `diagnostics`.
-- A rig argument that is not an existing path but looks like a rig id fails with a `UsageError`
-  (exit 2): resolving rigs by id is a stub until the learn-rig home exists.
+- A rig argument that is not an existing path is looked up as a rig id (see "Rig resolution").
 - I/O and git failures are not diagnostics; they propagate to `handleError` (exit 1).
+
+### Running an op: `rig review <rig> …` (and every later op)
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant Cmd as op-command.ts
+  participant Job as runJob
+  participant Pre as preflight
+  participant Locks as rig lock / repo lock
+  participant Log as job log (home/jobs)
+  participant Task as runTask
+  participant Agent as AgentAdapter (agent ops)
+  participant Rec as source recorder
+  participant Gates as runGates (overlay reader)
+  participant Git as git (repository of the rig)
+  User->>Cmd: rig op-name rig-id-or-path [flags]
+  Cmd->>Cmd: resolveRig, readConfig, build RunnerEnv
+  Cmd->>Job: runJob(op, rigDir, args, options, env)
+  Job->>Pre: args, inspectRepo, HEAD rig, approval, profile, agent preflight
+  alt any problem
+    Pre-->>Cmd: PipelineError (exit 2 or 3, all problems listed)
+  end
+  Job->>Locks: acquire rig lock (no wait, held = exit 3)
+  Job->>Git: rig folder still clean?
+  Job->>Log: job_start, then planTasks
+  par each task, at most concurrency at once
+    Job->>Task: runTask(task)
+    loop attempt 1..3 (agent ops) or once (deterministic)
+      alt agent op
+        Task->>Task: staging folder outside any repository, op.stage()
+        Task->>Agent: run(spec with profile, skill, feedback), events to job log
+        Agent-->>Task: collected run
+        Task->>Task: observeReads, op.collect()
+      else deterministic op
+        Task->>Task: op.apply()
+      end
+      Task->>Task: validateWrites, assignIds
+      opt agent op
+        Task->>Rec: recordSources (re-read and hash each cited source)
+        Rec-->>Task: records, recordedSourceIds
+      end
+      Task->>Gates: loader + validateRig(previous = HEAD rig) + op gates
+      Gates-->>Task: diagnostics (gate_result logged)
+      alt errors and attempts left
+        Task->>Task: retry with the diagnostics as feedback
+      end
+    end
+    opt writes passed the gates
+      Task->>Locks: withRepoLock(git common dir)
+      Task->>Gates: re-check if HEAD moved
+      Task->>Git: write files, git add -A, git commit --only with Rig-* trailers
+      alt commit fails
+        Task->>Git: restorePaths (the rig is unchanged)
+      end
+      Task->>Log: commit, task_end
+    end
+  end
+  Job->>Log: job_end
+  Job->>Locks: release rig lock
+  Job-->>Cmd: JobResult
+  Cmd->>User: progress lines and summary, or JSON
+```
+
+- **Stopping.** The first Ctrl+C aborts `io.signal`. Running agent runs get the abort, and a task
+  already in its commit step finishes it. Tasks not yet started end `cancelled`, the job ends
+  `cancelled` with exit 1, and committed tasks stay committed. A `usage_limited`,
+  `isolation_violation` or precondition agent error stops the job the same way.
+- **`--dry-run`** runs only preflight and `planTasks` and prints what each task would do. It
+  takes no lock and writes nothing.
+- **`rig review`** plans one deterministic task. Its only writes are front-matter `status`
+  changes, so it makes at most one commit (`Rig-Op: review`, `Rig-Scope: rig|track:<id>|node:<id>[/L<n>]`).
+
+### `rig revert <job-id> [--rig <rig>]`
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant Cmd as commands/revert.ts
+  participant Loc as locateRevertRig
+  participant Job as runJob(revertOp)
+  participant Plan as planRevert (git history)
+  participant Git as git
+  User->>Cmd: rig revert job-id [--rig r]
+  Cmd->>Loc: job id must be a ULID (else exit 2)
+  alt job log exists and its rig path still has the same uuid
+    Loc-->>Cmd: rig path from job_start.rig
+  else --rig given (uuid must match the log's, when known)
+    Loc-->>Cmd: resolved --rig
+  else
+    Loc-->>Cmd: exit 2 (pass --rig)
+  end
+  Cmd->>Job: runJob (preflight skips the valid-HEAD and approval checks)
+  Job->>Plan: checkRepo / planTasks
+  Plan->>Git: git log HEAD -- rig path, read Rig-Job and Rig-Reverts trailers
+  Plan->>Git: diff-tree the job's commits (touched paths), git log those paths since the job
+  alt no commits of the job on this branch
+    Plan-->>User: exit 2
+  else already reverted (a Rig-Reverts trailer names the job)
+    Plan-->>User: exit 3
+  else later commits touched the same files
+    Plan-->>User: exit 3, listing those commits
+  end
+  Plan->>Git: cat-file each touched path at the parent of the job's first commit
+  Plan-->>Job: one task: each path restored to its old bytes, or deleted
+  Job->>Job: gates without id stability (skipped if rig.yaml is gone)
+  Job->>Git: one commit, Rig-Op: revert, Rig-Reverts: job-id, Rig-Scope: job:job-id
+  Job-->>User: summary (notes when the rig folder is now empty in git)
+```
+
+- Paths are restored **byte for byte** (`exactWrites`: no id assignment and no line-ending
+  changes). A path that was not UTF-8 text before the job is refused (exit 3), and the message
+  gives the `git checkout` command to restore it by hand.
+- Commits outside the rig folder, including unrelated commits in a parent repository, never block
+  a revert.
 
 ### Claude Code `run(spec, signal)`
 
@@ -491,8 +1055,10 @@ content.
 
 ## Data Model
 
-There is still no database. The persisted data is **rig files**, whose format Rig Contract v1
-defines (Zod schemas in `packages/contract/src/schemas/`; parsed types in `model.ts`):
+There is still no database. The persisted data is **rig files**, which commit trailers link to
+jobs, plus the files of the **learn-rig home** (described after the rig format). Rig Contract v1
+defines the rig file format (Zod schemas in `packages/contract/src/schemas/`; parsed types in
+`model.ts`):
 
 ```text
 <rig>/
@@ -533,6 +1099,52 @@ erDiagram
   `contentHash` (`sha256:<64 hex>`), word and beat counts, and practice-item `reviewable`.
 - Check configuration (`scripts/checks/config/*.json`) and check output (`Violation` in
   `scripts/checks/types.ts`) remain the repository tooling's own structured data.
+
+### Learn-rig home files
+
+```text
+<home>/                        # LEARN_RIG_HOME, else <os home>/learn-rig
+  config.json                  # 0600 on POSIX; may hold MCP secrets
+  config.json.lock             # held only while config.json is written (proper-lockfile)
+  rigs/                        # default library (moved by LEARN_RIG_LIBRARY or `library`)
+  jobs/<job-id>.jsonl          # job logs, 0600 on POSIX
+  locks/<rig-uuid>.lock        # per-rig locks (path-<sha256>.lock for a rig without a uuid)
+  cache/                       # reserved; nothing writes here yet
+<git-common-dir>/learn-rig-commit.lock   # per-repository commit lock
+```
+
+- **`config.json`** (`configSchema`, `@learn-rig/store`):
+  `{ version: 1, library?, roots[], rigs[], sources, settings: { agent? } }`. `sources` is the
+  source registry: content id → `{ type: "local", root, addedAt }` or
+  `{ type: "mcp", server, readTools[], addedAt }`. FEAT-004 reads `rigs` but has no command that
+  writes it.
+- **Job log** (`jobLogEventSchema`, `@learn-rig/contract`). It has one JSON object per line, and
+  every event has `v: 1`, `jobId` (a ULID), `at` and `seq`. The event types are:
+  - `job_start`: op, version, origin `cli` or `shell`, rig `{uuid?, id?, path}`, args, agent,
+    model, concurrency, budget;
+  - task events: `task_start`, `agent_event`, `ids_assigned`, `source_recorded` (with `hash` and
+    `normalization`), `source_unrecorded`, `gate_result` (at most 50 diagnostics), `retry`,
+    `usage`, `commit` (sha, scope, `committedAt`, repository-relative paths) and `task_end`;
+  - `job_end`: status, `exitCode`, `commits`, `costUsd`.
+
+  A job without `job_end` was interrupted.
+- **Lock file**: `{ pid, hostname, jobId, op, startedAt }`.
+- **Commit trailers** link a rig's git history to jobs:
+  - every runner commit has `Rig-Op`, `Rig-Op-Version`, `Rig-Job` and `Rig-Scope`;
+  - agent-op commits add `Rig-Agent`, `Rig-Agent-Version` and `Rig-Model` (`agent-default` when
+    no model was chosen);
+  - revert commits add `Rig-Reverts`.
+
+```mermaid
+erDiagram
+  CONFIG ||--o{ SOURCE_REGISTRY_ENTRY : "sources"
+  RIG }o--o{ SOURCE_REGISTRY_ENTRY : "sourcePolicy names ids"
+  JOB ||--|{ JOB_LOG_EVENT : "jobs/ID.jsonl"
+  JOB ||--o{ TASK : plans
+  TASK ||--o| COMMIT : "at most one"
+  COMMIT }o--|| RIG : "touches only the rig folder"
+  JOB ||--o| JOB : "Rig-Reverts"
+```
 
 ## Key Design Decisions
 
@@ -593,7 +1205,7 @@ erDiagram
   (`id.removed`), un-retired ids (`id.unretired`) and a practice item whose content changed but
   kept its id (`id.item.changed`). Beat, row and source ids are unique only within their layer,
   overlay or node and are outside this gate (D7).
-- **One agent-neutral adapter interface (FEAT-003).** Ops will talk only to `AgentAdapter` and
+- **One agent-neutral adapter interface (FEAT-003).** Ops talk only to `AgentAdapter` and
   normalized `AgentEvent`s; vendor tool names, flags and event shapes live only in
   `src/adapters/<agent>/`, and the boundary test keeps `src/agent/` free of them. **Tradeoff:**
   vendor-only data travels as opaque `agent_specific` events, and each new agent needs its own
@@ -607,10 +1219,71 @@ erDiagram
   any run whose reported tools, servers, skills, plugins or folders differ from the profile.
   The supported version range is pinned (`>=2.1.327 <2.2.0`) because flags and event shapes were
   verified on it; widening it is a code change that must pass `pnpm test:live`.
+- **One pipeline for every op (FEAT-004).**
+  - An op only plans tasks and then stages and collects agent work, or applies a deterministic
+    change, and may add gates.
+  - Preflight, locking, staging, id assignment, source recording, gates, retries and commits are
+    shared, so every later content op inherits them.
+  - **Tradeoff:** ops must fit the task model (at most one commit per task, no two tasks on one
+    node).
+- **Shared code placed by who needs it (FEAT-004 D2).** The dependency rules are unchanged: the runner and
+  the store depend only on the contract. The server must read `config.json` and job logs without
+  importing the runner, so:
+  - `config.json` I/O lives in `store`;
+  - the job log and op argument schemas live in the browser-safe contract entry;
+  - the registry schema and path helpers moved to `@learn-rig/contract/node`, and the runner
+    re-exports them.
+- **Safe commits into whatever repository holds the rig (FEAT-004 D3).**
+  - Commits use `git commit --only` with `:(literal)` pathspecs inside the rig, so the user's
+    other staged files are left alone.
+  - Commits are serialized per repository (in-process queue + a lock in the git common dir).
+  - Preflight refuses an operation in progress, a detached HEAD, a missing identity, a dirty rig
+    folder and an ignored rig folder.
+  - The gates run again under the commit lock if HEAD moved.
+  - The user's hooks and signing apply, and a failed commit restores the paths.
+  - **Tradeoff:** commits from parallel tasks wait for each other, and a hook that rejects fails
+    the task.
+- **The agent proposes sources; the runner proves them (FEAT-004 D4, D5).**
+  - A proposed record is kept only if it matches a read the agent really made in the task, or an
+    unchanged HEAD record.
+  - Its hash comes from the runner reading the source again: the local file, a plain HTTPS fetch
+    or an MCP replay. It never comes from the agent's tool result. Search calls are never
+    sources.
+  - The normalization version (`SOURCE_NORMALIZATION_VERSION` = 1) goes into the job log's
+    `source_recorded` event, not the rig, because Contract v1 has no field for it.
+  - **Tradeoff:** each cited source is read twice.
+- **MCP replays only read-only tools (FEAT-004 D6).** A replay repeats the call's side effects, so the
+  recorder calls a tool only when the server marks it `readOnlyHint: true` or the user listed it
+  with `--read-tool`. Citing anything else is `source.unreadable` (`not_read_only`).
+- **Budget per task, settings from flag → rig → default (FEAT-004 D7).**
+  - The budget ($1.00 by default) is shared by a task's attempts, so a retry cannot double the
+    spend.
+  - Concurrency defaults to 2 (1–8).
+  - With no model given, the agent's default is used and recorded as `agent-default`.
+- **Locks in the home and in the git common dir (FEAT-004 D8).**
+  - Rig locks never show up in `git status`.
+  - Worktrees of one repository share one commit lock.
+  - Only same-host locks from dead processes are taken over; a lock from another host must be
+    removed by hand.
+- **Ops need a valid rig at HEAD (FEAT-004 D9).** Preflight refuses (exit 2) a committed rig with errors,
+  so every gate error after a task is the task's own and retry feedback never asks the agent to
+  fix someone else's problem. `revert` is exempt so it can undo a bad state.
+- **Revert is one restoring commit, not `git revert` per commit (FEAT-004 D10).**
+  - The touched paths get their pre-job bytes back in one `--only` commit with a `Rig-Reverts`
+    trailer.
+  - It refuses when later commits touched the same files, which guarantees the result equals the
+    pre-job state.
+  - The id-stability gate is off, because removing ids a job added is the point.
+- **The home is created by commands that run an action (FEAT-004 D12).** The `preAction` hook creates it;
+  `--help` and `--version` create nothing. The home may not lie inside the installed CLI.
+- **Rigs choose nothing that runs or reads.** The sandbox profile is built only from the op's
+  capabilities, the rig's ids and domains, and the user's registry. Staging sits outside any
+  repository and is removed after each task. Only path-checked, gate-passed files are copied into
+  the rig.
 - **Untrusted rigs.** Rigs are data, never executed:
   - the manifest's `sourcePolicy` names sources by id and hostname only; keys such as `command`,
     `args`, `env`, `url` or `path` are rejected (`sourcePolicy.forbidden`);
-  - raw HTML and images are rejected (D6), and only registered directives are accepted;
+  - raw HTML and images are rejected (FEAT-002 D6), and only registered directives are accepted;
   - file size (1 MiB), file count (20,000) and YAML alias limits bound memory use;
   - the fs reader confines reads to the rig folder by real path;
   - git refs cannot become options (`-` check and `--end-of-options`), and every git call uses an
@@ -631,6 +1304,26 @@ erDiagram
 
 Nothing is deployed yet. Builds and checks run locally and in CI.
 
+At runtime, `rig` is a single Node process. An op starts child processes for `git` (2.30 or newer,
+checked by preflight) and, for agent ops, for the agent. It writes:
+
+- the learn-rig home: `config.json`, the job logs and the rig locks;
+- OS temp staging folders (`learn-rig-<job>-<task>-*`), which must lie outside any git
+  repository;
+- the commit lock in the repository's git common dir;
+- the rig's own files and commits.
+
+The runtime is configured through these environment variables:
+
+| Variable            | Effect                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| `LEARN_RIG_HOME`    | The learn-rig home (absolute); default `<os home>/learn-rig`.                      |
+| `LEARN_RIG_LIBRARY` | The rig library (absolute); overrides the `library` setting.                       |
+| `RIG_LOG_LEVEL`     | pino level for the runner's stderr log (default `warn`).                           |
+| `RIG_KEEP_STAGING`  | `1` keeps staging folders and logs their paths, for debugging.                     |
+| `RIG_DEBUG`         | `1` prints stack traces for unexpected errors.                                     |
+| `GIT_*`             | Passed on to every git call the runner makes.                                      |
+
 | Script           | What it runs                                                                                                                                                     |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm build`     | `pnpm -r build`: `tsc -p tsconfig.build.json` (`src` → `dist`) for `contract`, `runner`, `store`, `server` and `cli`; `vite build` for `web`. `ui` has no build. |
@@ -640,12 +1333,16 @@ Nothing is deployed yet. Builds and checks run locally and in CI.
 | `pnpm verify`    | `lint` → `typecheck` → `test` → `check` → `build` → `validate:fixtures`.                                                                                         |
 | `pnpm e2e`       | Playwright (Chromium) against `vite preview` of the built shell on `127.0.0.1:4173`.                                                                             |
 | `pnpm rig`       | `node apps/cli/dist/bin.js`                                                                                                                                      |
-| `pnpm test:live` | `vitest run --config vitest.live.config.ts` in `runner`: the Claude Code live smoke and isolation tests. Needs a real, logged-in `claude`; never run in CI.      |
+| `pnpm test:live` | `vitest run --config vitest.live.config.ts` in `runner`: the Claude Code live smoke and isolation tests, plus one pipeline job (`pipeline.live.test.ts`) that checks the real agent's source read, commit trailers and recorded hash. Needs a real, logged-in `claude`; never run in CI. |
 
 `pnpm test` excludes `packages/runner/test/live/**`. The runner's unit tests drive the adapter
 through `test/fixtures/fake-claude.mjs` and recorded stream fixtures
 (`pnpm --filter @learn-rig/runner record:fixtures` re-records them through
-`vitest.record.config.ts`).
+`vitest.record.config.ts`). Pipeline tests use `createScriptedAdapter` and a test-only agent op
+(`test/helpers/test-ops.ts`). They run git in temporary repositories (`test/helpers/temp-repo.ts`)
+in three rig layouts: inside a parent repository, as its own repository, and in a library folder.
+The `runner` and `cli` Vitest projects raise `testTimeout` to 30 s because those git runs are slow
+on Windows.
 
 CI (`.github/workflows/ci.yml`) runs on pushes to `main` and `development` and on pull requests:
 

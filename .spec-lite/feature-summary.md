@@ -49,6 +49,31 @@ Source spec: [spec.md](features/FEAT-003-agent_adapter/spec.md)
 
 ---
 
+## Op Pipeline
+
+**FEAT-004 — Runner op pipeline** *(updated: 2026-12-12 by implement)*
+Source spec: [spec.md](features/FEAT-004-runner_op_pipeline/spec.md)
+Every op runs through one pipeline in `@learn-rig/runner` (`runJob` / `dryRunJob`); the CLI wires it up in `apps/cli/src/op-command.ts`.
+- **Home and config (`@learn-rig/store`):** the learn-rig home is `LEARN_RIG_HOME`, else `<os home>/learn-rig`, created on first use with `config.json` (0600 on POSIX), `rigs/`, `jobs/`, `locks/`. `rig config get|set` holds `library` and `agent`. `rig sources add|list|remove` keeps the **source registry**: local folders, MCP servers (stdio or http; env and header values redacted in every listing, dry run and log) and their read tools. Rig arguments resolve as a path, else a rig id in the library.
+- **Preflight (all problems listed at once):** bad args or a HEAD rig with errors → exit 2. These exit 3: no repository, git < 2.30, detached HEAD, an operation in progress, no identity, an ignored or dirty rig folder, no commits, an incompatible rig, an unapproved curriculum (ops that need it), source ids missing from the registry, and the agent missing or unsupported. `revert` is exempt from the valid-HEAD check.
+- **Per job:** a ULID job id; a per-rig lock (stale locks broken by pid/host); a JSONL job log in `<home>/jobs/` (`job_start`, task events, agent events, `gate_result`, `ids_assigned`, `source.*`, `commit`, `job_end`); bounded concurrency (default 2, max 8; flag → rig `ops.<op>` → default); a budget of $1 per task shared by its attempts.
+- **Per task:** the staging folder sits outside any repository and is removed afterwards. The agent runs with a sandbox profile built from the op's capabilities, the rig's source policy and the user's registry. Then:
+  - output collection and write-scope checks (only the task's node folders, `rig.yaml`, `curriculum.yaml` and `proposals/*.md`);
+  - **id assignment** for new and colliding ids, with references following renames;
+  - the **source recorder** (observed reads → Source Records with a normalized content hash; local folders, https web with redirect checks, and MCP read-only tools only);
+  - the contract gates (id stability against HEAD, citations against the recorded sources), up to 3 attempts with the gate errors fed back.
+- **Commit:** one commit per task. It is made under a repository lock, is limited to the rig's own paths, and runs the user's hooks and signing. Trailers: `Rig-Op`, `Rig-Op-Version`, `Rig-Job`, `Rig-Scope`; agent ops also add `Rig-Agent`, `Rig-Agent-Version` and `Rig-Model` (`agent-default` when none was chosen). A failed task leaves the rig byte-identical. This works in all three rig locations: a parent repository, the rig's own repository and the library.
+- **Stops:** `usage_limited` stops the job: no new task starts, running tasks are aborted, and the message gives the reset time (exit 1; committed tasks are kept). `auth_required` → exit 3. `isolation_violation` → exit 1. Ctrl-C cancels: no commit is made after the abort.
+- **`--dry-run`** prints the settings, agent, gates and per-task staging/invocation (secrets redacted) without a lock, log or staging; `--json` prints the job result.
+- **`rig review <rig> [--track|--node] [--level L] [--no-bridges]`:** marks the draft layers and overlays in scope `reviewed` in one commit. Only the front-matter text changes, so content hashes and learner flags are kept. An unknown track or node → exit 2; nothing to review → exit 0 with a message.
+- **`rig revert <job-id> [--rig <rig>]`:** one restoring commit (`Rig-Op: revert`, `Rig-Reverts`, `Rig-Scope: job:<id>`). Each touched file is restored byte for byte to its state before the job's first commit, or deleted if the job added it. The rig is found from the job log (uuid checked), else from `--rig`. It refuses in these cases:
+  - not on this branch, or no log and no `--rig` → exit 2;
+  - already reverted, later commits to the same files, or a file that was not UTF-8 text before the job → exit 3.
+
+  The id-stability gate is off; the other gates still run. Reverting the job that created a rig leaves the folder empty in git.
+
+---
+
 ## Learning Shell
 
 **FEAT-001 — Workspace foundation** *(updated: 2026-12-11 by implement)*

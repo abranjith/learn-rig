@@ -17,6 +17,6 @@
     "piano",
     "guitar"
   ],
-  "scan": ["packages/*/src/**", "apps/*/src/**"],
+  "scan": ["packages/*/src/**", "apps/*/src/**", "packages/runner/skills/**"],
   "exclude": ["**/*.test.ts", "**/*.test.tsx", "**/test/**"]
 }

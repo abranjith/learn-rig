@@ -166,6 +166,31 @@ function loadManifest(text: string, diagnostics: Diagnostic[]): ManifestResult {
   return { manifest: result.data, incompatible: false, locate: parsed.locate };
 }
 
+/** What `parseManifest` found: the manifest when it is valid, and whether it is compatible. */
+export interface ManifestParseResult {
+  readonly manifest: Manifest | undefined;
+  readonly compatibility: LoadResult["compatibility"];
+  readonly diagnostics: readonly Diagnostic[];
+}
+
+/**
+ * Parses `rig.yaml` text on its own: the manifest step of `loadRig`, for listing and finding
+ * rigs without loading their content.
+ */
+export function parseManifest(text: string): ManifestParseResult {
+  const diagnostics: Diagnostic[] = [];
+  const loaded = loadManifest(text, diagnostics);
+  return {
+    manifest: loaded.manifest,
+    compatibility: loaded.incompatible
+      ? "incompatible"
+      : loaded.manifest === undefined
+        ? "unknown"
+        : "compatible",
+    diagnostics,
+  };
+}
+
 /** Parses a YAML file and checks it against a schema. */
 function loadYamlFile<T>(
   file: string,

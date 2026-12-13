@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { CONTRACT_VERSION } from "@learn-rig/contract";
+import { HomeError } from "@learn-rig/store";
 import { Command, CommanderError } from "commander";
 import { z } from "zod";
 import { EXIT_CODES, RigCliError } from "./errors.js";
+import { homeFor } from "./home.js";
 
 export { defaultRegistrars } from "./commands/index.js";
 export {
@@ -21,6 +23,10 @@ export interface CliIo {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Folder that relative paths on the command line are resolved against. */
   readonly cwd: string;
+  /** The OS home folder; the learn-rig home defaults to `<homedir>/learn-rig`. */
+  readonly homedir: string;
+  /** Aborted on the first Ctrl+C (SIGINT) or SIGTERM: running ops stop cleanly. */
+  readonly signal: AbortSignal;
 }
 
 /** Adds commands to the program. Later features register their commands through this. */
@@ -50,7 +56,11 @@ function buildProgram(io: CliIo, registrars: readonly CommandRegistrar[]): Comma
       writeErr: (chunk) => io.stderr.write(chunk),
     })
     .exitOverride()
-    .allowExcessArguments(false);
+    .allowExcessArguments(false)
+    // The home is created by the first command that runs an action, never by --help or --version.
+    .hook("preAction", async () => {
+      await homeFor(io);
+    });
   for (const register of registrars) {
     register(program, io);
   }
@@ -72,6 +82,10 @@ function handleError(error: unknown, io: CliIo): number {
   if (error instanceof CommanderError) {
     // Commander has already written its own message (or the help/version text).
     return error.exitCode === 0 ? EXIT_CODES.ok : EXIT_CODES.usage;
+  }
+  if (error instanceof HomeError) {
+    io.stderr.write(`rig: ${error.message}\n`);
+    return error.kind === "precondition" ? EXIT_CODES.precondition : EXIT_CODES.usage;
   }
   if (error instanceof RigCliError) {
     io.stderr.write(`rig: ${error.message}\n`);

@@ -10,7 +10,11 @@
 - [x] Run the FEAT-003 user-level live isolation case (`LEARN_RIG_LIVE_CONFIG_DIR=<throwaway logged-in config dir> pnpm test:live`) and clear the PENDING rows in `packages/runner/src/adapters/claude-code/ISOLATION.md`; blocking before FEAT-004 starts (discovered during: FEAT-003 implementation)
 - [ ] Agent auth passthrough setting: let users who authenticate Claude Code with `ANTHROPIC_API_KEY` or a third-party provider (Bedrock, Vertex) opt in to passing those variables to agent runs (discovered during: FEAT-003 spec, environment allowlist)
 - [ ] Untested-agent-version override (e.g. `--allow-untested-agent`) and a `rig doctor` command that shows the agent version, supported range and isolation status, for when Claude Code auto-updates past the supported range (discovered during: FEAT-003 spec)
+- [ ] Record the source normalization version in each source record (an optional Rig Contract 1.x field) if web/text normalization ever changes after v1, so `refresh` can re-baseline instead of regenerating everything (discovered during: FEAT-004 spec, source recorder)
+- [ ] Prune old job logs in `<home>/jobs/` (age or count limit, never for jobs with un-reverted commits pending a decision) (discovered during: FEAT-004 spec, job log)
 - [ ] Golden eval set for the `author` op: a few fixed nodes scored on structure, citation coverage and hand-checked facts, rerun when a skill file or model changes (discovered during: plan_critic)
+- [ ] Turn on `erasableSyntaxOnly` in `tsconfig.base.json` so typecheck catches syntax Node's strip-only type stripping rejects (a parameter property in `runner/src/ids/assign.ts` passed typecheck but failed when the CLI ran from source) (discovered during: FEAT-004 TASK-011 manual check)
+- [ ] `rig revert` restores file content but not the executable bit, and refuses files that were not UTF-8 text before the job (recover by hand with git); consider a byte-exact restore through git itself (discovered during: FEAT-004 TASK-012)
 
 ## Business Features
 
