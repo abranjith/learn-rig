@@ -1,0 +1,26 @@
+/*
+ * Motion tokens. Calm mode (data-calm="true" on the root) and the operating system's
+ * reduced-motion setting set every duration to zero, which stops every transition and
+ * animation built on these tokens (plan FEAT-014).
+ */
+:root {
+  --lr-duration-fast: 120ms;
+  --lr-duration-base: 200ms;
+  --lr-duration-slow: 320ms;
+  --lr-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --lr-ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
+:root[data-calm="true"] {
+  --lr-duration-fast: 0ms;
+  --lr-duration-base: 0ms;
+  --lr-duration-slow: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --lr-duration-fast: 0ms;
+    --lr-duration-base: 0ms;
+    --lr-duration-slow: 0ms;
+  }
+}

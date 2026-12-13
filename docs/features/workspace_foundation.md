@@ -112,7 +112,8 @@ pnpm e2e
 ```
 
 Playwright serves the **built** shell with `vite preview` on `http://127.0.0.1:4173`, so run
-`pnpm build` first. Outside CI it reuses a server already running on that port. Reports go to
+`pnpm build` first. `pnpm e2e` also runs the design system's `ui` project against the static
+Storybook build; see [Design system](design_system.md#storybook-and-visual-tests). Outside CI it reuses a server already running on that port. Reports go to
 `playwright-report/` and `test-results/`.
 
 The smoke test checks that:
@@ -120,7 +121,11 @@ The smoke test checks that:
 - the page title is "learn-rig";
 - the "learn-rig" heading is visible;
 - no console errors appear while the page loads;
-- the `bg-surface` token class gives the page a background color.
+- the `bg-surface` token class gives the page a background color;
+- the shell follows the system light and dark color scheme;
+- calm mode and reduced motion set every motion duration to zero;
+- every registered design token resolves in the built CSS;
+- the self-hosted fonts load and nothing is fetched from a font CDN.
 
 ### Using `rig`
 
@@ -149,8 +154,9 @@ A newer run on the same branch cancels the older one.
 - **`verify` job**, on Ubuntu with Node 26, Ubuntu with Node 24, and Windows with Node 26:
   `pnpm install --frozen-lockfile`, then `pnpm lint`, `pnpm typecheck`, `pnpm test`,
   `pnpm check`, `pnpm build` and `pnpm validate:fixtures`.
-- **`e2e` job**, on Ubuntu with Node 26, after `verify` passes: install, install Chromium, build,
-  `pnpm e2e`. If it fails, the Playwright report is uploaded as an artifact for 7 days.
+- **`e2e` job**, in the pinned Playwright Docker image (Node 26) after `verify` passes:
+  install, build, build Storybook, `test:stories` (every story with axe), `pnpm e2e`. If it
+  fails, the Playwright report and the screenshot diffs are uploaded as an artifact for 7 days.
 
 To reproduce the `verify` job locally, run `pnpm verify`. To reproduce the `e2e` job, run the
 three browser smoke test commands above.

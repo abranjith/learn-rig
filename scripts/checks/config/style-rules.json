@@ -1,10 +1,22 @@
 {
-  "$comment": "UI styling goes through @learn-rig/ui semantic tokens (plan §8). Raw palette utilities, hex colors and color functions are allowed only in theme files. 'allow' lists reviewed exceptions: {file, match, reason}.",
+  "$comment": "UI styling goes through @learn-rig/ui semantic tokens (plan \u00a78). Raw palette utilities, hex colors, color functions and literal motion times (numeric duration-/delay- utilities, transition or animation times) are allowed only in theme files. 'allow' lists reviewed exceptions: {file, match, reason}.",
   "scan": [
     "apps/web/src/**/*.{ts,tsx,css,html}",
     "apps/web/index.html",
-    "packages/ui/src/**/*.{ts,tsx,css,html}"
+    "packages/ui/src/**/*.{ts,tsx,css,html}",
+    "packages/ui/stories/**/*.{ts,tsx,css}"
   ],
   "themeFiles": ["packages/ui/src/themes/**"],
-  "allow": []
+  "allow": [
+    {
+      "file": "packages/ui/stories/foundations/accent.stories.tsx",
+      "match": "#f5d90a",
+      "reason": "Sample rig accent: rig data passed to AccentScope, not styling."
+    },
+    {
+      "file": "packages/ui/stories/foundations/accent.stories.tsx",
+      "match": "#1f5fd1",
+      "reason": "Sample rig accent: rig data passed to AccentScope, not styling."
+    }
+  ]
 }

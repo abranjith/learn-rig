@@ -1,0 +1,80 @@
+/*
+ * Light theme: the token values. Theme files are the only place raw colors are allowed
+ * (plan §8). Token names come from src/tokens/registry.ts; the contrast test checks every
+ * pair in CONTRAST_PAIRS. Also the fallback before the runtime sets data-theme.
+ */
+:root:not([data-theme]),
+[data-theme="light"] {
+  color-scheme: light;
+
+  --lr-bg: #f6f7f9;
+  --lr-surface: #ffffff;
+  --lr-surface-raised: #ffffff;
+  --lr-surface-sunken: #eef0f3;
+  --lr-overlay: #0b0d1280;
+
+  --lr-fg: #1b1d22;
+  --lr-fg-muted: #565b69;
+
+  --lr-border: #e1e4e9;
+  --lr-border-strong: #767c8b;
+  --lr-ring: #3451b2;
+
+  --lr-accent: #3451b2;
+  --lr-accent-fg: #ffffff;
+  --lr-accent-subtle: #e9edfb;
+  --lr-success: #1d7442;
+  --lr-success-fg: #ffffff;
+  --lr-success-subtle: #e5f3eb;
+  --lr-warning: #9a5800;
+  --lr-warning-fg: #ffffff;
+  --lr-warning-subtle: #fcf0db;
+  --lr-danger: #bb2a2a;
+  --lr-danger-fg: #ffffff;
+  --lr-danger-subtle: #fbe9e9;
+  --lr-info: #1b6a9e;
+  --lr-info-fg: #ffffff;
+  --lr-info-subtle: #e4f0f8;
+
+  --lr-mastery-unseen: #858a98;
+  --lr-mastery-studied: #4a78cc;
+  --lr-mastery-checked: #16877a;
+  --lr-mastery-retained: #7550c8;
+  --lr-mastery-applied: #ad6b00;
+
+  --lr-tier-bronze: #a0612b;
+  --lr-tier-silver: #7b838f;
+  --lr-tier-gold: #9c7500;
+  --lr-tier-foil: #8452e6;
+  --lr-tier-foil-2: #0b8793;
+
+  --lr-xp: #a86a00;
+  --lr-streak: #cf4416;
+  --lr-freeze: #2b7dbd;
+  --lr-combo: #b0368f;
+
+  --lr-term-bg: #fbfbfc;
+  --lr-term-fg: #1b1d22;
+  --lr-term-cursor: #3451b2;
+  --lr-term-selection: #c9d4f5;
+  --lr-term-black: #1b1d22;
+  --lr-term-red: #b42323;
+  --lr-term-green: #1b6e37;
+  --lr-term-yellow: #835c00;
+  --lr-term-blue: #2a55b8;
+  --lr-term-magenta: #962f94;
+  --lr-term-cyan: #0d6a7a;
+  --lr-term-white: #d0d3da;
+  --lr-term-bright-black: #646979;
+  --lr-term-bright-red: #c02e2e;
+  --lr-term-bright-green: #20783f;
+  --lr-term-bright-yellow: #785500;
+  --lr-term-bright-blue: #345fc2;
+  --lr-term-bright-magenta: #a3369b;
+  --lr-term-bright-cyan: #0b6372;
+  --lr-term-bright-white: #f2f3f5;
+
+  --lr-shadow-sm: 0 1px 2px 0 rgb(16 24 40 / 0.06);
+  --lr-shadow-md: 0 4px 8px -2px rgb(16 24 40 / 0.1), 0 2px 4px -2px rgb(16 24 40 / 0.06);
+  --lr-shadow-lg: 0 12px 24px -4px rgb(16 24 40 / 0.12), 0 4px 8px -4px rgb(16 24 40 / 0.06);
+}

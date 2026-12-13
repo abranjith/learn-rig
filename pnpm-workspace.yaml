@@ -6,3 +6,7 @@ minimumReleaseAgeExclude:
   - '@playwright/test@1.66.0'
   - playwright-core@1.66.0
   - playwright@1.66.0
+# Install scripts: declined unless needed. esbuild's only verifies its binary, which comes
+# from its platform package anyway (Storybook's dependency).
+allowBuilds:
+  esbuild: false

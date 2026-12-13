@@ -78,4 +78,44 @@ Every op runs through one pipeline in `@learn-rig/runner` (`runJob` / `dryRunJob
 
 **FEAT-001 — Workspace foundation** *(updated: 2026-12-11 by implement)*
 Source spec: [spec.md](features/FEAT-001-workspace_foundation/spec.md)
-The shell (`apps/web`, React 19 + Vite 8 + Tailwind v4) renders a placeholder page titled "learn-rig". It is styled only through `@learn-rig/ui` semantic token classes (`bg-surface`, `text-fg`) backed by a placeholder theme that FEAT-014 replaces.
+The shell (`apps/web`, React 19 + Vite 8 + Tailwind v4) renders a placeholder page titled "learn-rig" (`Heading` inside `ThemeProvider theme="system"`). It is styled only through `@learn-rig/ui` semantic token classes; `main.tsx` applies the theme attributes before the first render, so it follows the OS light/dark setting without a flash (FEAT-014).
+
+---
+
+## Design System
+
+**FEAT-014 — Design system (`packages/ui`)** *(updated: 2026-12-13 by implement)*
+Source spec: [spec.md](features/FEAT-014-design_system/spec.md)
+`@learn-rig/ui` defines the whole look of the shell. It is source-only and imported as `@learn-rig/ui`, `@learn-rig/ui/styles.css` and `@learn-rig/ui/themes`. Docs: `docs/features/design_system.md`.
+- **Tokens and themes:** 59 color tokens and the scalar tokens (fonts, reading measure, radius, spacing, durations 120/200/320 ms, easings, shadows), named in `src/tokens/registry.ts` with values in `src/themes/{light,dark,foundation,motion}.css`. The themes are `light` (also the default when no `data-theme` is set) and `dark`. `styles.css` maps every token to a Tailwind utility, removes the default palette, and adds a `calm:` variant, the `motion-*` utilities, the token animations (`fade-in`, `pop`, `pulse-once`, `sheen`, `spin-token`) and token-mapped `.prose`. A unit test enforces 4.5:1 for text pairs and 3:1 for marks in both themes.
+- **Calm and reduced motion:** `data-calm="true"` on the root or `prefers-reduced-motion` sets every duration to 0 ms. `pnpm check` (`raw-style`) rejects raw durations and easings, as well as raw colors, outside the themes.
+- **Runtime:**
+  - `applyThemeAttributes(root, {theme, calm}, prefersDark)`.
+  - `ThemeProvider({theme: system|light|dark, calm})`, which follows the OS live while the theme is `system`.
+  - `useTheme()` returns the preference, the resolved theme and calm.
+  - `useThemeTokens()` and `getThemeTokens(element?)` return resolved hex colors, fonts, radius in px and durations in ms; they throw `ThemeTokensError` listing missing tokens.
+  - Adapters: `mermaidThemeVariables`, `xtermTheme` and `flowTheme`.
+  - `AccentScope` / `resolveAccent` apply a rig `#rrggbb` accent only when every contrast check passes. Otherwise the result is `{applied:false, reason:"invalid-color"|"low-contrast", ratios, failing}`.
+- **Icons:** `<Icon name size label?>` from the fixed `ICON_NAMES`, backed by lucide and overridable with `IconSetProvider`. Icons are decorative (aria-hidden) unless `label` is given. Biome lets only `src/icons` import lucide and only `src/components` import Radix.
+- **Components:** 25 owned shadcn/ui components on tokens (Button variants primary|secondary|outline|ghost|danger|link; Badge tones neutral|accent|success|warning|danger|info; Progress honors `max`), plus `Text`, `Heading` and `Prose`.
+- **Patterns** (presentational, with English default labels overridable by a `labels` prop):
+  - Reading and explanation:
+    - `HunchPrompt` and `BeatStepper` (stepped or scroll mode).
+    - `FollowUpQuestion` (XP shown only outside practice; can be flagged).
+    - `Callout` (note|tip|warning).
+    - `Analogy` and `Bridge`, with `whereItBreaks` required by the type and per-row report buttons.
+    - `CitationMarker`.
+    - `SourcesPanel`: a sheet grouped by web, mcp and local; only `https:` URLs are links.
+  - Progress and game:
+    - `MasteryBadge`.
+    - `CodexCard`: tier ring, foil sheen, and fog of war that never renders the title.
+    - `XpCounter` (a live "+N XP"), `StreakBadge`, `QuestList`, and `ComboMeter` (clamped to 1..max).
+  - Jobs: `JobStatus`, with the statuses of `job.status` and `job.decision`, an injected `now` and `role="status"`.
+- **Storybook 11:**
+  - Scripts: `storybook`, `build-storybook` (output in `storybook-static/`) and `test:stories` (Vitest browser mode with axe; any WCAG 2.2 AA violation fails).
+  - Every component and pattern needs a same-named story file with a side-by-side `Themes` story (enforced by a unit test).
+- **Visual tests:**
+  - The Playwright `ui` project serves `storybook-static` on 127.0.0.1:6007.
+  - It checks that `getThemeTokens()` matches the theme files in a real browser.
+  - It screenshots 9 patterns in light, dark and calm, asserting no motion in calm.
+  - Baselines are Linux-only, rendered with `sh scripts/ui-baselines.sh [--check]` in the pinned Playwright image. The CI e2e job runs in that image and also runs `test:stories`.

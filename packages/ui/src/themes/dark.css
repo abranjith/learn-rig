@@ -1,0 +1,79 @@
+/*
+ * Dark theme: the token values. Theme files are the only place raw colors are allowed
+ * (plan §8). Token names come from src/tokens/registry.ts; the contrast test checks every
+ * pair in CONTRAST_PAIRS.
+ */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --lr-bg: #0f1115;
+  --lr-surface: #171a20;
+  --lr-surface-raised: #1f232b;
+  --lr-surface-sunken: #0b0d10;
+  --lr-overlay: #000000a6;
+
+  --lr-fg: #e8eaef;
+  --lr-fg-muted: #a3a9b7;
+
+  --lr-border: #2a2f38;
+  --lr-border-strong: #6e7585;
+  --lr-ring: #7c9cff;
+
+  --lr-accent: #8aa4ff;
+  --lr-accent-fg: #0f1115;
+  --lr-accent-subtle: #1e2640;
+  --lr-success: #4cc38a;
+  --lr-success-fg: #0f1115;
+  --lr-success-subtle: #13291f;
+  --lr-warning: #e8a63a;
+  --lr-warning-fg: #0f1115;
+  --lr-warning-subtle: #2e2412;
+  --lr-danger: #f07171;
+  --lr-danger-fg: #0f1115;
+  --lr-danger-subtle: #351a1c;
+  --lr-info: #5bb4ea;
+  --lr-info-fg: #0f1115;
+  --lr-info-subtle: #132636;
+
+  --lr-mastery-unseen: #6e7585;
+  --lr-mastery-studied: #6f9bf2;
+  --lr-mastery-checked: #3cc4b0;
+  --lr-mastery-retained: #a98bf0;
+  --lr-mastery-applied: #e8a63a;
+
+  --lr-tier-bronze: #c98a55;
+  --lr-tier-silver: #b4bcc8;
+  --lr-tier-gold: #e2b93b;
+  --lr-tier-foil: #b294ff;
+  --lr-tier-foil-2: #4fd1dc;
+
+  --lr-xp: #e8b23a;
+  --lr-streak: #ff7a45;
+  --lr-freeze: #6cc0ff;
+  --lr-combo: #e879c9;
+
+  --lr-term-bg: #0b0d10;
+  --lr-term-fg: #e8eaef;
+  --lr-term-cursor: #8aa4ff;
+  --lr-term-selection: #2b3a66;
+  --lr-term-black: #1f232b;
+  --lr-term-red: #f07171;
+  --lr-term-green: #4cc38a;
+  --lr-term-yellow: #e8b23a;
+  --lr-term-blue: #7c9cff;
+  --lr-term-magenta: #d78ae8;
+  --lr-term-cyan: #4fd1dc;
+  --lr-term-white: #c9ced8;
+  --lr-term-bright-black: #6e7585;
+  --lr-term-bright-red: #ff8f8f;
+  --lr-term-bright-green: #6fd9a4;
+  --lr-term-bright-yellow: #f5cc66;
+  --lr-term-bright-blue: #9db5ff;
+  --lr-term-bright-magenta: #e6a6f2;
+  --lr-term-bright-cyan: #7fe3ea;
+  --lr-term-bright-white: #ffffff;
+
+  --lr-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --lr-shadow-md: 0 4px 8px -2px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --lr-shadow-lg: 0 12px 24px -4px rgb(0 0 0 / 0.55), 0 4px 8px -4px rgb(0 0 0 / 0.35);
+}

@@ -64,15 +64,15 @@ flowchart LR
 `pnpm-workspace.yaml` includes `packages/*` and `apps/*`. There are seven workspace packages.
 All of them are `private`, `"type": "module"` and MIT-licensed.
 
-| Package               | Folder              | What it contains today                                                                                                                                                                                                                                                   |
-| --------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@learn-rig/contract` | `packages/contract` | Rig Contract v1 (`CONTRACT_VERSION = "1.0.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig` / `parseManifest`, the validation gates (`validateRig`), the job log schema, op argument schemas and `setFrontMatterFields`. Browser-safe main entry; Node-only helpers (file reader, OS path rules, source registry schema) in the `./node` subpath. |
+| Package               | Folder              | What it contains today                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@learn-rig/contract` | `packages/contract` | Rig Contract v1 (`CONTRACT_VERSION = "1.0.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig` / `parseManifest`, the validation gates (`validateRig`), the job log schema, op argument schemas and `setFrontMatterFields`. Browser-safe main entry; Node-only helpers (file reader, OS path rules, source registry schema) in the `./node` subpath.            |
 | `@learn-rig/runner`   | `packages/runner`   | The git layer (rig reader, repository checks, commits, trailers, history), the agent-neutral boundary (`src/agent/`) and the Claude Code adapter (`src/adapters/claude-code/`), and the op pipeline: `runJob` / `dryRunJob`, the ops registry (`OPS`: `review`, `revert`), the sandbox profile builder, runner-assigned ids, the source recorder, locks, the job log and op skill loading (`skills/`). |
-| `@learn-rig/store`    | `packages/store`    | The learn-rig home (`src/home/`): home and library resolution, `config.json` (schema, locked atomic writes, `ensureHome`) and the settable keys. No database yet.                                                                                                       |
-| `@learn-rig/ui`       | `packages/ui`       | Placeholder design system: a `Text` component, `styles.css` (Tailwind v4 plus a token-to-utility `@theme` mapping) and `themes/base.css` (raw token values).                                                                                                             |
-| `@learn-rig/server`   | `apps/server`       | Placeholder: exports only `packageName`.                                                                                                                                                                                                                                 |
-| `@learn-rig/web`      | `apps/web`          | The shell: Vite 8, React 19, Tailwind v4. `App` renders an `h1` "learn-rig" on a `bg-surface` container.                                                                                                                                                                 |
-| `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, rig resolution (`resolve-rig.ts`, `rigs.ts`), the shared op runner (`op-command.ts`, `progress.ts`) and the commands in `src/commands/` (`validate`, `config`, `sources`, `review`, `revert`). |
+| `@learn-rig/store`    | `packages/store`    | The learn-rig home (`src/home/`): home and library resolution, `config.json` (schema, locked atomic writes, `ensureHome`) and the settable keys. No database yet.                                                                                                                                                                                                                                      |
+| `@learn-rig/ui`       | `packages/ui`       | Design system: tokens and light/dark themes, theme runtime (`ThemeProvider`, `getThemeTokens`), per-rig accent, icon registry, owned shadcn/ui components, learning patterns, Storybook. See [Design system](features/design_system.md).                                                                                                                                                               |
+| `@learn-rig/server`   | `apps/server`       | Placeholder: exports only `packageName`.                                                                                                                                                                                                                                                                                                                                                               |
+| `@learn-rig/web`      | `apps/web`          | The shell: Vite 8, React 19, Tailwind v4. `App` renders an `h1` "learn-rig" on a `bg-surface` container.                                                                                                                                                                                                                                                                                               |
+| `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, rig resolution (`resolve-rig.ts`, `rigs.ts`), the shared op runner (`op-command.ts`, `progress.ts`) and the commands in `src/commands/` (`validate`, `config`, `sources`, `review`, `revert`).    |
 
 `apps/cli/src/main.ts` exports `run(argv, io, registrars)`. `io` (`CliIo`) injects stdout, stderr,
 env, `cwd` (the folder relative command-line paths resolve against), `homedir` (the OS home
@@ -82,12 +82,12 @@ folder) and `signal` (an `AbortSignal`). Commands are added through `CommandRegi
 hook calls `homeFor(io)` (`home.ts`), which runs `ensureHome` once per invocation, so `--help` and
 `--version` create nothing. `handleError` is the only place that turns errors into exit codes:
 
-| Exit code | Meaning                                                                                                               |
-| --------- | --------------------------------------------------------------------------------------------------------------------- |
-| 0         | Success, including `--help`, `--version`, a valid rig (warnings allowed) and an op whose tasks all succeeded or were skipped. |
+| Exit code | Meaning                                                                                                                                                                            |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0         | Success, including `--help`, `--version`, a valid rig (warnings allowed) and an op whose tasks all succeeded or were skipped.                                                      |
 | 1         | `OpFailedError` (an op task failed or was cancelled, or the job was stopped), or an unexpected error (reported as "internal error"; the stack is printed only when `RIG_DEBUG=1`). |
-| 2         | `UsageError`, `ValidationError` (a rig with at least one error diagnostic), a `HomeError` of kind `usage` (for example an invalid `config.json`) or a commander parse error. |
-| 3         | `PreconditionError` or a `HomeError` of kind `precondition`, for example a rig outside any git repository, a locked rig or a home inside the installed CLI. |
+| 2         | `UsageError`, `ValidationError` (a rig with at least one error diagnostic), a `HomeError` of kind `usage` (for example an invalid `config.json`) or a commander parse error.       |
+| 3         | `PreconditionError` or a `HomeError` of kind `precondition`, for example a rig outside any git repository, a locked rig or a home inside the installed CLI.                        |
 
 `apps/cli/src/bin.ts` calls `run(...)` with the process streams, env, `process.cwd()`,
 `os.homedir()`, an abort signal and `defaultRegistrars`, and sets `process.exitCode` from the
@@ -744,38 +744,64 @@ repository scripts. The check does not cover the root manifest.
 
 ### UI layering: web → ui
 
-The shell is styled only through `@learn-rig/ui`:
+The shell is styled only through `@learn-rig/ui` (details in
+[Design system](features/design_system.md)):
 
-- `packages/ui/src/themes/base.css` defines raw token values as CSS variables (`--lr-surface`,
-  `--lr-fg`, `--lr-accent`). Theme files are the only place where raw colors are allowed.
-- `packages/ui/src/styles.css` imports Tailwind and the theme, then maps the tokens to semantic
-  utilities in `@theme inline` (`--color-surface`, `--color-fg`, `--color-accent`). That mapping
-  is what makes the `bg-surface`, `text-fg` and `text-accent` classes exist.
-- `apps/web/src/styles.css` contains only `@import "@learn-rig/ui/styles.css";`.
-- Components use semantic classes only. For example, `Text` always applies `text-fg`, and `App`
-  uses `bg-surface`.
+- **Token names** live in TypeScript (`src/tokens/registry.ts`): 59 color tokens and the scalar
+  tokens (fonts, reading measure, radius, spacing, durations, easings, shadows), with the
+  contrast pairs that must pass.
+- **Token values** live in CSS theme files, the only place raw colors are allowed:
+  `themes/light.css` (`:root:not([data-theme])`, `[data-theme="light"]`), `themes/dark.css`,
+  `themes/foundation.css` (fonts, radius, spacing) and `themes/motion.css` (durations, zeroed by
+  `data-calm="true"` and `prefers-reduced-motion`).
+- `src/styles.css` imports Tailwind, the self-hosted fonts and the theme files, removes the
+  default palette (`--color-*: initial`) and maps every token to a utility in `@theme inline`
+  (`bg-surface`, `text-fg-muted`, `border-tier-gold`, `animate-pop`…). It also defines the
+  `calm:` variant and the `motion-*` utilities, and maps `.prose` to tokens.
+- `src/theme/` is the runtime: `applyThemeAttributes` sets `data-theme`/`data-calm` on the root,
+  `ThemeProvider` keeps them in step (following the OS while the preference is `system`), and
+  `getThemeTokens`/`useThemeTokens` read resolved values for the Mermaid, xterm.js and React
+  Flow adapters. `AccentScope` applies a rig accent only when it passes contrast.
+- `src/components/` holds owned shadcn/ui components rewritten to tokens; `src/patterns/` holds
+  the learning patterns built from them; `src/icons/` maps icon names to lucide.
+- `apps/web/src/main.tsx` applies the theme attributes before the first render;
+  `apps/web/src/styles.css` contains only `@import "@learn-rig/ui/styles.css";`.
 
 Restricted imports (Biome `noRestrictedImports`, `biome.json`):
 
-| Scope         | Banned imports                            | Message                                              |
-| ------------- | ----------------------------------------- | ---------------------------------------------------- |
-| Everywhere    | `child_process`, `node:child_process`     | Use execa with an argument array.                    |
-| `apps/web/**` | `lucide-react`, `radix-ui`, `@radix-ui/*` | Import icons and primitives through `@learn-rig/ui`. |
+| Scope                                               | Banned imports                            | Message                                              |
+| --------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------- |
+| Everywhere                                          | `child_process`, `node:child_process`     | Use execa with an argument array.                    |
+| `apps/web/**`                                       | `lucide-react`, `radix-ui`, `@radix-ui/*` | Import icons and primitives through `@learn-rig/ui`. |
+| `packages/ui/src/**` except `icons/`, `components/` | `lucide-react`, `radix-ui`, `@radix-ui/*` | Use the `Icon` registry and the owned components.    |
+| `packages/ui/src/components/**`                     | `lucide-react`                            | Use the `Icon` registry.                             |
+| `packages/ui/src/icons/**`                          | `radix-ui`, `@radix-ui/*`                 | Icons do not need primitives.                        |
 
 ```mermaid
 flowchart LR
   subgraph web["apps/web"]
-    App["App (app.tsx)"]
+    Main["main.tsx"]
+    App["App (ThemeProvider)"]
     WebCss["styles.css"]
   end
   subgraph ui["packages/ui"]
-    Text["Text component"]
+    Patterns["patterns/"]
+    Components["components/ (shadcn, owned)"]
+    Icons["icons/ (registry)"]
+    Runtime["theme/ (runtime, adapters, accent)"]
+    Registry["tokens/registry.ts (names)"]
     UiCss["styles.css (@theme mapping)"]
-    Theme["themes/base.css (raw tokens)"]
+    Themes["themes/*.css (values)"]
   end
-  App --> Text
+  Main --> Runtime
+  App --> Runtime
+  App --> Patterns
+  Patterns --> Components
+  Patterns --> Icons
+  Components --> Icons
+  Runtime --> Registry
   WebCss --> UiCss
-  UiCss --> Theme
+  UiCss --> Themes
 ```
 
 ### Repository checks
@@ -789,13 +815,13 @@ directly by Node: `scripts/tsconfig.json` enables `erasableSyntaxOnly`.
   - It exits 0 when clean, 1 on violations, and 2 on bad usage or configuration.
   - `--json` prints the violations as a JSON array.
 
-  | Check            | Rule                                                                                                                                        | Config                         |
-  | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-  | `dependencies`   | Package dependency direction (see above).                                                                                                   | `config/dependency-rules.json` |
-  | `domain-terms`   | No subject words (for example `aws`, `spanish`, `swimming`) in `packages/*/src`, `apps/*/src` or `packages/runner/skills`; test files are excluded. | `config/domain-terms.json`     |
-  | `raw-style`      | No Tailwind palette utilities, hex colors or color functions in `apps/web` or `packages/ui` sources, except in `packages/ui/src/themes/**`. | `config/style-rules.json`      |
-  | `subprocess`     | No shell option, `execaCommand`, template-literal execa or direct `child_process` use in package sources or `scripts/`.                     | built in (`subprocess.ts`)     |
-  | `personal-paths` | No Windows, macOS or Linux user-home paths in tracked text files; placeholder names are allowed.                                            | built in (`personal-paths.ts`) |
+  | Check            | Rule                                                                                                                                                                           | Config                         |
+  | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+  | `dependencies`   | Package dependency direction (see above).                                                                                                                                      | `config/dependency-rules.json` |
+  | `domain-terms`   | No subject words (for example `aws`, `spanish`, `swimming`) in `packages/*/src`, `apps/*/src` or `packages/runner/skills`; test files are excluded.                            | `config/domain-terms.json`     |
+  | `raw-style`      | No Tailwind palette utilities, hex colors, color functions or raw durations/easings in `apps/web` or `packages/ui` sources and stories, except in `packages/ui/src/themes/**`. | `config/style-rules.json`      |
+  | `subprocess`     | No shell option, `execaCommand`, template-literal execa or direct `child_process` use in package sources or `scripts/`.                                                        | built in (`subprocess.ts`)     |
+  | `personal-paths` | No Windows, macOS or Linux user-home paths in tracked text files; placeholder names are allowed.                                                                               | built in (`personal-paths.ts`) |
 
 - **`pnpm validate:fixtures`** (`scripts/checks/validate-fixtures-cli.ts`) finds subfolders of
   `fixtures/rigs/` that contain `RIG_MANIFEST_FILE`. For each one it runs the built CLI
@@ -1163,7 +1189,23 @@ erDiagram
 - **`ui` and `web` are source-only.** `@learn-rig/ui` exports `./src/index.ts` for both
   conditions, plus `./styles.css`, and has no `build` script. Vite bundles it into the shell.
   `@learn-rig/web` has no `exports` and builds with `vite build`. Both type-check with
-  `tsconfig.web.json` (`moduleResolution: bundler`, `jsx: react-jsx`, `noEmit`).
+  `tsconfig.web.json` (`moduleResolution: bundler`, `jsx: react-jsx`, `noEmit`). It also exports `./themes` (the theme registry) for code that needs the theme
+  list without React.
+- **Token names in TypeScript, values in CSS.** The registry is the single list of tokens; each
+  theme file must define every color token, `styles.css` must map every one, and the contrast
+  pairs are declared next to the names. Unit tests parse the theme files and fail on any gap or
+  any pair below 4.5:1 (text) or 3:1 (marks).
+  - **Tradeoff:** jsdom does not compute the cascade, so a real-browser Playwright test
+    (`e2e/ui/theme-runtime.spec.ts`) confirms that `getThemeTokens()` sees the same values.
+- **Motion only through duration tokens.** Every transition and animation reads
+  `--lr-duration-*`, so calm mode and `prefers-reduced-motion` stop all motion by setting three
+  variables to `0ms`. `raw-style` rejects raw durations and easings to keep it that way.
+- **Owned components, not a dependency.** shadcn/ui components are copied into
+  `src/components/` and rewritten to tokens (recipe in `src/components/README.md`), so their look
+  cannot drift with upstream releases.
+- **Linux-only screenshot baselines.** Font rasterization differs between platforms, so baselines
+  are rendered in the pinned Playwright Docker image (`scripts/ui-baselines.sh`) and CI runs the
+  e2e job in that same image. Screenshot tests skip on Windows and macOS.
 - **Rules are enforced by tooling, not review.** The rules are enforced by:
   - the dependency direction, domain-agnostic core, token-only styling, argument-array
     subprocess and no-personal-path rules in `pnpm check`;
@@ -1315,25 +1357,27 @@ checked by preflight) and, for agent ops, for the agent. It writes:
 
 The runtime is configured through these environment variables:
 
-| Variable            | Effect                                                                             |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| `LEARN_RIG_HOME`    | The learn-rig home (absolute); default `<os home>/learn-rig`.                      |
-| `LEARN_RIG_LIBRARY` | The rig library (absolute); overrides the `library` setting.                       |
-| `RIG_LOG_LEVEL`     | pino level for the runner's stderr log (default `warn`).                           |
-| `RIG_KEEP_STAGING`  | `1` keeps staging folders and logs their paths, for debugging.                     |
-| `RIG_DEBUG`         | `1` prints stack traces for unexpected errors.                                     |
-| `GIT_*`             | Passed on to every git call the runner makes.                                      |
+| Variable            | Effect                                                         |
+| ------------------- | -------------------------------------------------------------- |
+| `LEARN_RIG_HOME`    | The learn-rig home (absolute); default `<os home>/learn-rig`.  |
+| `LEARN_RIG_LIBRARY` | The rig library (absolute); overrides the `library` setting.   |
+| `RIG_LOG_LEVEL`     | pino level for the runner's stderr log (default `warn`).       |
+| `RIG_KEEP_STAGING`  | `1` keeps staging folders and logs their paths, for debugging. |
+| `RIG_DEBUG`         | `1` prints stack traces for unexpected errors.                 |
+| `GIT_*`             | Passed on to every git call the runner makes.                  |
 
-| Script           | What it runs                                                                                                                                                     |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm build`     | `pnpm -r build`: `tsc -p tsconfig.build.json` (`src` → `dist`) for `contract`, `runner`, `store`, `server` and `cli`; `vite build` for `web`. `ui` has no build. |
-| `pnpm typecheck` | `typecheck` in every package, in parallel, then `tsc -p scripts/tsconfig.json`.                                                                                  |
-| `pnpm lint`      | `biome ci .`                                                                                                                                                     |
-| `pnpm test`      | `vitest run` over the projects `packages/*`, `apps/*` and `scripts` (`node` environment, or `jsdom` for `ui` and `web`).                                         |
-| `pnpm verify`    | `lint` → `typecheck` → `test` → `check` → `build` → `validate:fixtures`.                                                                                         |
-| `pnpm e2e`       | Playwright (Chromium) against `vite preview` of the built shell on `127.0.0.1:4173`.                                                                             |
-| `pnpm rig`       | `node apps/cli/dist/bin.js`                                                                                                                                      |
-| `pnpm test:live` | `vitest run --config vitest.live.config.ts` in `runner`: the Claude Code live smoke and isolation tests, plus one pipeline job (`pipeline.live.test.ts`) that checks the real agent's source read, commit trailers and recorded hash. Needs a real, logged-in `claude`; never run in CI. |
+| Script                                                                       | What it runs                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`                                                                 | `pnpm -r build`: `tsc -p tsconfig.build.json` (`src` → `dist`) for `contract`, `runner`, `store`, `server` and `cli`; `vite build` for `web`. `ui` has no build.                                                                                                                                                        |
+| `pnpm typecheck`                                                             | `typecheck` in every package, in parallel, then `tsc -p scripts/tsconfig.json` and `tsc -p e2e/tsconfig.json` (the Playwright specs, with DOM types).                                                                                                                                                                   |
+| `pnpm lint`                                                                  | `biome ci .`                                                                                                                                                                                                                                                                                                            |
+| `pnpm test`                                                                  | `vitest run` over the projects `packages/*`, `apps/*` and `scripts` (`node` environment, or `jsdom` for `ui` and `web`).                                                                                                                                                                                                |
+| `pnpm verify`                                                                | `lint` → `typecheck` → `test` → `check` → `build` → `validate:fixtures`.                                                                                                                                                                                                                                                |
+| `pnpm e2e`                                                                   | Playwright (Chromium), two projects: `chromium` (shell smoke against `vite preview` of the built shell on `127.0.0.1:4173`) and `ui` (theme-runtime checks and pattern screenshots against the static Storybook build on `127.0.0.1:6007`). Needs `pnpm build` and `pnpm --filter @learn-rig/ui build-storybook` first. |
+| `pnpm rig`                                                                   | `node apps/cli/dist/bin.js`                                                                                                                                                                                                                                                                                             |
+| `pnpm --filter @learn-rig/ui storybook` / `build-storybook` / `test:stories` | Storybook dev server; static build to `packages/ui/storybook-static`; every story in Chromium (Vitest browser mode) with axe, failing on WCAG 2.2 AA violations.                                                                                                                                                        |
+| `sh scripts/ui-baselines.sh [--check]`                                       | Regenerates (or checks) the Linux screenshot baselines in the pinned Playwright Docker image.                                                                                                                                                                                                                           |
+| `pnpm test:live`                                                             | `vitest run --config vitest.live.config.ts` in `runner`: the Claude Code live smoke and isolation tests, plus one pipeline job (`pipeline.live.test.ts`) that checks the real agent's source read, commit trailers and recorded hash. Needs a real, logged-in `claude`; never run in CI.                                |
 
 `pnpm test` excludes `packages/runner/test/live/**`. The runner's unit tests drive the adapter
 through `test/fixtures/fake-claude.mjs` and recorded stream fixtures
@@ -1351,11 +1395,12 @@ flowchart LR
   subgraph verify["verify job (ubuntu node 22, ubuntu node 24, windows node 24)"]
     I["pnpm install --frozen-lockfile"] --> L[lint] --> T[typecheck] --> U[test] --> C[check] --> B[build] --> V[validate:fixtures]
   end
-  subgraph e2e["e2e job (ubuntu, node 24)"]
-    I2[install + playwright chromium] --> B2[build] --> E[pnpm e2e]
+  subgraph e2e["e2e job (Playwright image, node 26)"]
+    I2[install] --> B2[build] --> SB[build-storybook] --> ST[test:stories] --> E[pnpm e2e]
   end
   verify --> e2e
 ```
 
-The e2e job uploads `playwright-report/` when it fails. The Vite dev and preview servers bind to
-`127.0.0.1`.
+The e2e job runs inside `mcr.microsoft.com/playwright:v<version>-noble`, the image the screenshot
+baselines are rendered in, and uploads `playwright-report/` and `test-results/` (screenshot
+diffs) when it fails. The Vite dev and preview servers bind to `127.0.0.1`.

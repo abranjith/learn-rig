@@ -120,3 +120,71 @@ describe("checkRawStyle: reporting and allow list", () => {
     ).toThrow();
   });
 });
+
+describe("checkRawStyle: raw motion", () => {
+  it.each([
+    "duration-150",
+    "hover:duration-300",
+    "delay-75",
+    "md:delay-1000",
+    "duration-[250ms]",
+    "animate-[spin_1s_linear_infinite]",
+  ])("flags %s", (utility) => {
+    const violations = check(`<div className="p-4 ${utility} flex" />`);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.match).toBe(utility);
+    expect(violations[0]?.message).toMatch(/motion token/);
+  });
+
+  it.each([
+    "motion-base",
+    "motion-fast",
+    "animate-sheen",
+    "animate-spin-token",
+    "transition-colors",
+    "transition",
+    "ease-standard",
+  ])("allows %s", (utility) => {
+    expect(check(`<div className="${utility}" />`)).toEqual([]);
+  });
+
+  it("does not flag words that merely contain duration", () => {
+    expect(check("const maxDuration = 3; const delay = 5; const duration = 1;")).toEqual([]);
+    expect(check("const label = `${count} duration-ish`;")).toEqual([]);
+  });
+
+  it.each([
+    "a { transition: opacity 200ms ease; }",
+    "a { transition-duration: 0.3s; }",
+    "a { animation: spin 1s linear infinite; }",
+    "a { animation-delay: 50ms; }",
+  ])("flags literal times in CSS: %s", (text) => {
+    const violations = check(text, CSS);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.message).toMatch(/Raw motion/);
+  });
+
+  it.each([
+    "a { transition-duration: var(--lr-duration-base); }",
+    "a { --default-transition-duration: var(--lr-duration-base); }",
+    "a { animation: lr-sheen calc(var(--lr-duration-slow) * 10) linear infinite; }",
+    "a { transition-property: opacity; }",
+  ])("allows token-based CSS: %s", (text) => {
+    expect(check(text, CSS)).toEqual([]);
+  });
+
+  it("does not apply the CSS declaration rule to TSX", () => {
+    expect(check('const css = "transition: opacity 200ms";')).toEqual([]);
+  });
+
+  it("exempts theme files", () => {
+    expect(check("a { transition: opacity 200ms; }", "packages/ui/src/themes/motion.css")).toEqual(
+      [],
+    );
+  });
+
+  it("honors an allow entry", () => {
+    const allow = [{ file: TSX, match: "duration-300", reason: "third-party demo" }];
+    expect(check('<div className="duration-300" />', TSX, allow)).toEqual([]);
+  });
+});

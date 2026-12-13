@@ -1,15 +1,198 @@
 /*
- * Entry stylesheet for apps that use @learn-rig/ui. Maps theme tokens to Tailwind utilities
- * (`bg-surface`, `text-fg`, `text-accent`). FEAT-014 replaces the token set; the shape stays.
+ * Entry stylesheet for apps that use @learn-rig/ui. Maps the design tokens (names in
+ * src/tokens/registry.ts, values in src/themes/*.css) to Tailwind utilities: bg-surface, text-fg,
+ * border-border-strong, ring-ring, shadow-md, rounded-lg, font-mono and so on. Only semantic
+ * token classes exist: the default Tailwind palette is removed.
  */
 @import "tailwindcss";
-@import "./themes/base.css";
+@import "./fonts.css";
+@import "./themes/foundation.css";
+@import "./themes/light.css";
+@import "./themes/dark.css";
+@import "./themes/motion.css";
+
+/* `calm:hidden` and friends: styles that apply only in calm mode. */
+@custom-variant calm (&:where([data-calm="true"], [data-calm="true"] *));
+
+/* Long-form reading text (rendered Markdown) via the Prose component; colors mapped below. */
+@plugin "@tailwindcss/typography";
 
 /* Scan this package's components too, not only the consuming app. */
 @source "./";
 
 @theme inline {
+  --color-*: initial;
+  --color-bg: var(--lr-bg);
   --color-surface: var(--lr-surface);
+  --color-surface-raised: var(--lr-surface-raised);
+  --color-surface-sunken: var(--lr-surface-sunken);
+  --color-overlay: var(--lr-overlay);
   --color-fg: var(--lr-fg);
+  --color-fg-muted: var(--lr-fg-muted);
+  --color-border: var(--lr-border);
+  --color-border-strong: var(--lr-border-strong);
+  --color-ring: var(--lr-ring);
   --color-accent: var(--lr-accent);
+  --color-accent-fg: var(--lr-accent-fg);
+  --color-accent-subtle: var(--lr-accent-subtle);
+  --color-success: var(--lr-success);
+  --color-success-fg: var(--lr-success-fg);
+  --color-success-subtle: var(--lr-success-subtle);
+  --color-warning: var(--lr-warning);
+  --color-warning-fg: var(--lr-warning-fg);
+  --color-warning-subtle: var(--lr-warning-subtle);
+  --color-danger: var(--lr-danger);
+  --color-danger-fg: var(--lr-danger-fg);
+  --color-danger-subtle: var(--lr-danger-subtle);
+  --color-info: var(--lr-info);
+  --color-info-fg: var(--lr-info-fg);
+  --color-info-subtle: var(--lr-info-subtle);
+  --color-mastery-unseen: var(--lr-mastery-unseen);
+  --color-mastery-studied: var(--lr-mastery-studied);
+  --color-mastery-checked: var(--lr-mastery-checked);
+  --color-mastery-retained: var(--lr-mastery-retained);
+  --color-mastery-applied: var(--lr-mastery-applied);
+  --color-tier-bronze: var(--lr-tier-bronze);
+  --color-tier-silver: var(--lr-tier-silver);
+  --color-tier-gold: var(--lr-tier-gold);
+  --color-tier-foil: var(--lr-tier-foil);
+  --color-tier-foil-2: var(--lr-tier-foil-2);
+  --color-xp: var(--lr-xp);
+  --color-streak: var(--lr-streak);
+  --color-freeze: var(--lr-freeze);
+  --color-combo: var(--lr-combo);
+  --color-term-bg: var(--lr-term-bg);
+  --color-term-fg: var(--lr-term-fg);
+  --color-term-cursor: var(--lr-term-cursor);
+  --color-term-selection: var(--lr-term-selection);
+  --color-term-black: var(--lr-term-black);
+  --color-term-red: var(--lr-term-red);
+  --color-term-green: var(--lr-term-green);
+  --color-term-yellow: var(--lr-term-yellow);
+  --color-term-blue: var(--lr-term-blue);
+  --color-term-magenta: var(--lr-term-magenta);
+  --color-term-cyan: var(--lr-term-cyan);
+  --color-term-white: var(--lr-term-white);
+  --color-term-bright-black: var(--lr-term-bright-black);
+  --color-term-bright-red: var(--lr-term-bright-red);
+  --color-term-bright-green: var(--lr-term-bright-green);
+  --color-term-bright-yellow: var(--lr-term-bright-yellow);
+  --color-term-bright-blue: var(--lr-term-bright-blue);
+  --color-term-bright-magenta: var(--lr-term-bright-magenta);
+  --color-term-bright-cyan: var(--lr-term-bright-cyan);
+  --color-term-bright-white: var(--lr-term-bright-white);
+
+  --font-sans: var(--lr-font-sans);
+  --font-mono: var(--lr-font-mono);
+  --spacing: var(--lr-spacing);
+  --radius-sm: calc(var(--lr-radius) - 4px);
+  --radius-md: calc(var(--lr-radius) - 2px);
+  --radius-lg: var(--lr-radius);
+  --radius-xl: calc(var(--lr-radius) + 4px);
+  --shadow-sm: var(--lr-shadow-sm);
+  --shadow-md: var(--lr-shadow-md);
+  --shadow-lg: var(--lr-shadow-lg);
+  --container-measure: var(--lr-reading-measure);
+
+  /* Motion: every transition and animation runs on the duration tokens, so calm mode and
+     reduced motion (durations 0ms) stop them all. Tailwind's default animations are removed. */
+  --default-transition-duration: var(--lr-duration-base);
+  --default-transition-timing-function: var(--lr-ease-standard);
+  --ease-standard: var(--lr-ease-standard);
+  --ease-emphasized: var(--lr-ease-emphasized);
+  --animate-*: initial;
+  --animate-fade-in: lr-fade-in var(--lr-duration-base) var(--lr-ease-standard);
+  --animate-pop: lr-pop var(--lr-duration-slow) var(--lr-ease-emphasized);
+  --animate-pulse-once: lr-pulse-once var(--lr-duration-slow) var(--lr-ease-standard);
+  --animate-sheen: lr-sheen calc(var(--lr-duration-slow) * 10) linear infinite;
+  --animate-spin-token: lr-spin calc(var(--lr-duration-slow) * 3) linear infinite;
+
+  @keyframes lr-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes lr-pop {
+    0% {
+      transform: scale(0.8);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(1.1);
+      opacity: 1;
+    }
+  }
+  @keyframes lr-pulse-once {
+    50% {
+      transform: scale(1.08);
+    }
+  }
+  @keyframes lr-sheen {
+    from {
+      background-position: 0% 50%;
+    }
+    to {
+      background-position: 200% 50%;
+    }
+  }
+  @keyframes lr-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+@utility motion-fast {
+  transition-duration: var(--lr-duration-fast);
+  transition-timing-function: var(--lr-ease-standard);
+}
+@utility motion-base {
+  transition-duration: var(--lr-duration-base);
+  transition-timing-function: var(--lr-ease-standard);
+}
+@utility motion-slow {
+  transition-duration: var(--lr-duration-slow);
+  transition-timing-function: var(--lr-ease-standard);
+}
+
+@layer base {
+  /* Tailwind v4 borders default to currentColor; a bare `border` uses the border token. */
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--lr-border);
+  }
+
+  html {
+    background-color: var(--lr-bg);
+    color: var(--lr-fg);
+    font-family: var(--lr-font-sans);
+  }
+}
+
+/*
+ * Prose follows the theme tokens, so no `dark:prose-invert` is needed. Unlayered on purpose:
+ * the typography plugin sets its own --tw-prose-* values in a cascade layer, and unlayered
+ * rules win over every layer.
+ */
+.prose {
+  --tw-prose-body: var(--lr-fg);
+  --tw-prose-headings: var(--lr-fg);
+  --tw-prose-lead: var(--lr-fg-muted);
+  --tw-prose-links: var(--lr-accent);
+  --tw-prose-bold: var(--lr-fg);
+  --tw-prose-counters: var(--lr-fg-muted);
+  --tw-prose-bullets: var(--lr-border-strong);
+  --tw-prose-hr: var(--lr-border);
+  --tw-prose-quotes: var(--lr-fg);
+  --tw-prose-quote-borders: var(--lr-border-strong);
+  --tw-prose-captions: var(--lr-fg-muted);
+  --tw-prose-kbd: var(--lr-fg);
+  --tw-prose-code: var(--lr-fg);
+  --tw-prose-pre-code: var(--lr-fg);
+  --tw-prose-pre-bg: var(--lr-surface-sunken);
+  --tw-prose-th-borders: var(--lr-border-strong);
+  --tw-prose-td-borders: var(--lr-border);
 }

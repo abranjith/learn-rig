@@ -27,6 +27,18 @@ const PALETTE_UTILITY = new RegExp(
 );
 const HEX_COLOR = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g;
 const COLOR_FUNCTION_CALL = new RegExp(`(?<![\\w-])${COLOR_FUNCTION}`, "g");
+/**
+ * Numeric motion utilities (`duration-150`, `hover:delay-75`, `duration-[250ms]`, `animate-[spin_1s]`)
+ * bypass the motion tokens, so calm mode and reduced motion would not apply.
+ */
+const MOTION_UTILITY =
+  /(?<![\w-])(?:[\w-]+:)*(?:(?:duration|delay)-(?:\d+|\[[^\]]*\])|animate-\[[^\]]*\])(?![\w-])/g;
+/** CSS transition or animation declarations with a literal time (`transition: opacity 200ms`). */
+const MOTION_DECLARATION =
+  /(?<![\w-])(?:transition|animation)(?:-duration|-delay)?\s*:[^;{}]*?(?<![\w.-])\d*\.?\d+m?s(?![\w-])/g;
+const MOTION_MESSAGE =
+  "Use a motion token (`motion-fast|base|slow`, `animate-*` from @learn-rig/ui) so calm mode and reduced motion apply (plan FEAT-014).";
+
 /** A hex-looking value that is really a link target or element id (`href="#add"`). */
 const LINK_TARGET_BEFORE = /(?:href|to|id|hash|htmlFor|for)\s*[=:]\s*\{?\s*["'`]$/;
 
@@ -73,10 +85,30 @@ function findHits(line: string, isCss: boolean): Hit[] {
       });
     }
   }
+  for (const match of line.matchAll(MOTION_UTILITY)) {
+    if (!overlaps(match.index)) {
+      hits.push({
+        index: match.index,
+        match: match[0],
+        message: `Raw motion "${match[0]}". ${MOTION_MESSAGE}`,
+      });
+    }
+  }
+  if (isCss) {
+    for (const match of line.matchAll(MOTION_DECLARATION)) {
+      if (!overlaps(match.index)) {
+        hits.push({
+          index: match.index,
+          match: match[0],
+          message: `Raw motion "${match[0]}". ${MOTION_MESSAGE}`,
+        });
+      }
+    }
+  }
   return hits.sort((a, b) => a.index - b.index);
 }
 
-/** Reports raw colors in UI code outside theme files. */
+/** Reports raw colors and raw motion in UI code outside theme files. */
 export function checkRawStyle(files: readonly SourceFile[], rules: StyleRules): Violation[] {
   const violations: Violation[] = [];
   for (const file of files) {

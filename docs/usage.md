@@ -87,12 +87,12 @@ error: missing required argument 'rig'
 
 Both exit with code 2.
 
-| Code | Meaning                                                                                                                                                                                                                         |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Success, including `--help`, `--version` and no arguments, an op with nothing to change, and a dry run that found no problems.                                                                                                  |
-| 1    | An op task failed or was cancelled, or the job was stopped (Ctrl+C, a usage limit). Committed tasks are kept; failed tasks left the rig unchanged. Also any unexpected error.                                                   |
+| Code | Meaning                                                                                                                                                                                                                            |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Success, including `--help`, `--version` and no arguments, an op with nothing to change, and a dry run that found no problems.                                                                                                     |
+| 1    | An op task failed or was cancelled, or the job was stopped (Ctrl+C, a usage limit). Committed tasks are kept; failed tasks left the rig unchanged. Also any unexpected error.                                                      |
 | 2    | Usage error: an unknown option or setting, bad arguments, a relative `LEARN_RIG_HOME`, an unreadable `config.json`, a rig that can't be found or whose id is ambiguous, a rig that is not valid, or a job `rig revert` can't find. |
-| 3    | A precondition was not met: `--against` outside a git repository, an op's git or rig checks (see [Run an op](#run-an-op)), a locked rig, a refused `rig revert`.                                                                 |
+| 3    | A precondition was not met: `--against` outside a git repository, an op's git or rig checks (see [Run an op](#run-an-op)), a locked rig, a refused `rig revert`.                                                                   |
 
 If `rig` reports `rig: internal error: …`, set `RIG_DEBUG=1` and run it again to print the
 stack trace.
@@ -339,13 +339,13 @@ for how renames should be recorded.
 
 All of these go to stderr and exit with code 2:
 
-| Message                                                                         | Cause                                                       |
-| ------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `rig: no such folder: <path>`                                                   | The path doesn't exist (and isn't a valid rig id).          |
-| `rig: no rig.yaml in <path>`                                                    | The folder isn't a rig.                                     |
-| `rig: no rig with the id "<id>" and no folder named "<id>". Searched: <places>` | No folder by that name, and no rig with that id was found.  |
-| `rig: <n> rigs share the id "<id>"; pass a path instead:` (then the folders)    | The id is ambiguous.                                        |
-| `rig: <rig> is not valid: <n> errors`                                           | The report above it lists the errors.                       |
+| Message                                                                         | Cause                                                      |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `rig: no such folder: <path>`                                                   | The path doesn't exist (and isn't a valid rig id).         |
+| `rig: no rig.yaml in <path>`                                                    | The folder isn't a rig.                                    |
+| `rig: no rig with the id "<id>" and no folder named "<id>". Searched: <places>` | No folder by that name, and no rig with that id was found. |
+| `rig: <n> rigs share the id "<id>"; pass a path instead:` (then the folders)    | The id is ambiguous.                                       |
+| `rig: <rig> is not valid: <n> errors`                                           | The report above it lists the errors.                      |
 
 ## Run an op
 
@@ -553,16 +553,16 @@ Undo it with: rig revert 01M9PM7VXMABAQ43A56BZN1P07
 
 ### When `rig revert` refuses
 
-| Message (after `rig:`)                                                                                                     | Exit |
-| -------------------------------------------------------------------------------------------------------------------------- | ---- |
-| `"not-a-job" is not a job id (a 26-character ULID)`                                                                        | 2    |
-| `there is no job log for <id>; pass --rig <rig> to name the rig it ran on`                                                 | 2    |
-| `job <id> ran on the rig at <path>, which is no longer there; pass --rig <rig>`                                            | 2    |
-| `the rig at <path> is not the rig job <id> ran on (its uuid differs)` (the `--rig` folder holds another rig)               | 2    |
-| `job <id> made no commits to this rig on the current branch (not found on this branch); check out the branch it ran on`    | 2    |
-| `job <id> was already reverted by <sha>`                                                                                   | 3    |
+| Message (after `rig:`)                                                                                                                  | Exit |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| `"not-a-job" is not a job id (a 26-character ULID)`                                                                                     | 2    |
+| `there is no job log for <id>; pass --rig <rig> to name the rig it ran on`                                                              | 2    |
+| `job <id> ran on the rig at <path>, which is no longer there; pass --rig <rig>`                                                         | 2    |
+| `the rig at <path> is not the rig job <id> ran on (its uuid differs)` (the `--rig` folder holds another rig)                            | 2    |
+| `job <id> made no commits to this rig on the current branch (not found on this branch); check out the branch it ran on`                 | 2    |
+| `job <id> was already reverted by <sha>`                                                                                                | 3    |
 | `files job <id> changed were changed again by later commits:` (up to 10 commits) `revert those first, or undo the job by hand with git` | 3    |
-| ``cannot restore <path>: it was not UTF-8 text before the job; restore it by hand with `git checkout <sha> -- <path>` ``   | 3    |
+| ``cannot restore <path>: it was not UTF-8 text before the job; restore it by hand with `git checkout <sha> -- <path>` ``                | 3    |
 
 A job that changed nothing (for example a `rig review` that printed `nothing to review`) has no
 commits, so reverting it gives the "made no commits" message. Later commits that touch **other**
@@ -588,19 +588,19 @@ ops refuse a rig with uncommitted changes. A job undone by hand has no revert co
 
 ## Environment variables
 
-| Variable              | What it does                                                                                                                                          |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LEARN_RIG_HOME`      | Where the learn-rig home lives (absolute path). Default `<your home folder>/learn-rig`.                                                                |
-| `LEARN_RIG_LIBRARY`   | The rig library (absolute path); overrides the `library` setting. Not created for you.                                                                |
-| `RIG_LOG_LEVEL`       | Level of the diagnostic logs ops write to stderr as JSON lines: `fatal`, `error`, `warn` (default), `info`, `debug`, `trace` or `silent`. An unknown value means `warn`. |
-| `RIG_KEEP_STAGING=1`  | Keep agent staging folders after a task, for debugging; each kept folder is logged as a warning. Only agent ops (none yet) use staging folders.       |
-| `RIG_DEBUG=1`         | Print the stack trace of an unexpected error.                                                                                                         |
-| `GIT_*`               | Passed on to the git commands ops run.                                                                                                                |
+| Variable             | What it does                                                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `LEARN_RIG_HOME`     | Where the learn-rig home lives (absolute path). Default `<your home folder>/learn-rig`.                                                                                  |
+| `LEARN_RIG_LIBRARY`  | The rig library (absolute path); overrides the `library` setting. Not created for you.                                                                                   |
+| `RIG_LOG_LEVEL`      | Level of the diagnostic logs ops write to stderr as JSON lines: `fatal`, `error`, `warn` (default), `info`, `debug`, `trace` or `silent`. An unknown value means `warn`. |
+| `RIG_KEEP_STAGING=1` | Keep agent staging folders after a task, for debugging; each kept folder is logged as a warning. Only agent ops (none yet) use staging folders.                          |
+| `RIG_DEBUG=1`        | Print the stack trace of an unexpected error.                                                                                                                            |
+| `GIT_*`              | Passed on to the git commands ops run.                                                                                                                                   |
 
 ## View the shell
 
 The shell (`apps/web`) shows a placeholder page titled "learn-rig". It has no learning features
-yet.
+yet. It follows your system's light or dark setting.
 
 - **Development server**, with live reload and no build needed:
 
@@ -617,23 +617,34 @@ yet.
 
 Both servers bind to `127.0.0.1` and print the URL to open. Press `Ctrl+C` to stop them.
 
+## Browse the design system
+
+The shell's components and learning patterns are in Storybook, with a toolbar for light, dark,
+side-by-side themes and calm mode:
+
+```sh
+pnpm --filter @learn-rig/ui storybook
+```
+
+See [Design system](features/design_system.md) for tokens, themes, patterns and visual tests.
+
 ## Developer scripts
 
 These root scripts are for contributors. The
 [Workspace foundation](features/workspace_foundation.md) doc explains each one, along with the
 repository checks, the browser smoke test and CI.
 
-| Command                       | What it does                                                                                                               |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm verify`                 | Runs every CI step: lint, typecheck, test, check, build, validate:fixtures.                                                |
-| `pnpm lint` / `pnpm format`   | Checks formatting and lint rules with Biome, or fixes formatting.                                                          |
-| `pnpm typecheck`              | Type-checks every package and `scripts/`.                                                                                  |
-| `pnpm test`                   | Runs the Vitest suites.                                                                                                    |
-| `pnpm build`                  | Builds every package and the shell.                                                                                        |
-| `pnpm check [--json] [name…]` | Runs the repository rule checks.                                                                                           |
-| `pnpm validate:fixtures`      | Runs `rig validate` on every paper rig in `fixtures/rigs/` and reports "3 paper rigs: 3 passed, 0 failed." Build first.    |
-| `pnpm e2e`                    | Playwright smoke test of the built shell. Build first and install Chromium once (`pnpm exec playwright install chromium`). |
-| `pnpm rig …`                  | Runs the built `rig` CLI.                                                                                                  |
+| Command                       | What it does                                                                                                                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm verify`                 | Runs every CI step: lint, typecheck, test, check, build, validate:fixtures.                                                                                                                                   |
+| `pnpm lint` / `pnpm format`   | Checks formatting and lint rules with Biome, or fixes formatting.                                                                                                                                             |
+| `pnpm typecheck`              | Type-checks every package, `scripts/` and `e2e/`.                                                                                                                                                             |
+| `pnpm test`                   | Runs the Vitest suites.                                                                                                                                                                                       |
+| `pnpm build`                  | Builds every package and the shell.                                                                                                                                                                           |
+| `pnpm check [--json] [name…]` | Runs the repository rule checks.                                                                                                                                                                              |
+| `pnpm validate:fixtures`      | Runs `rig validate` on every paper rig in `fixtures/rigs/` and reports "3 paper rigs: 3 passed, 0 failed." Build first.                                                                                       |
+| `pnpm e2e`                    | Playwright: the shell smoke test and the design-system checks. Run `pnpm build` and `pnpm --filter @learn-rig/ui build-storybook` first, and install Chromium once (`pnpm exec playwright install chromium`). |
+| `pnpm rig …`                  | Runs the built `rig` CLI.                                                                                                                                                                                     |
 
 ## Related docs
 

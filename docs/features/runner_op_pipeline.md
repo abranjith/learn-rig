@@ -97,22 +97,22 @@ Every op goes through the same steps.
 1. **Preflight.** Everything is checked first and **all problems are reported together**.
    If any problem is a usage or rig error the exit code is 2, otherwise 3:
 
-   | Problem                                                                                                            | Exit |
-   | ------------------------------------------------------------------------------------------------------------------ | ---- |
-   | Invalid arguments (for example `--track` and `--node` together)                                                    | 2    |
-   | The committed rig has errors, or can't be loaded (`rig revert` is exempt)                                          | 2    |
-   | An unknown track or node (`rig review`)                                                                            | 2    |
-   | git not on PATH, or older than 2.30                                                                                | 3    |
-   | The rig isn't inside a git repository, or the repository has no commits yet                                        | 3    |
-   | HEAD is detached                                                                                                   | 3    |
-   | A rebase, `git am`, merge, cherry-pick, revert or bisect is in progress                                            | 3    |
-   | git doesn't know your name and email                                                                               | 3    |
-   | The rig folder is ignored by git                                                                                   | 3    |
-   | The rig folder has uncommitted changes, including untracked files (up to 10 are listed)                            | 3    |
-   | The rig needs a newer learn-rig (incompatible contract or kind versions)                                           | 3    |
-   | The curriculum isn't approved (ops that need it, such as `rig review`)                                             | 3    |
-   | A source id in the rig's policy is missing from your registry, or has the wrong type (agent ops)                   | 3    |
-   | No agent configured, Claude Code missing or outside the supported range (agent ops)                                | 3    |
+   | Problem                                                                                          | Exit |
+   | ------------------------------------------------------------------------------------------------ | ---- |
+   | Invalid arguments (for example `--track` and `--node` together)                                  | 2    |
+   | The committed rig has errors, or can't be loaded (`rig revert` is exempt)                        | 2    |
+   | An unknown track or node (`rig review`)                                                          | 2    |
+   | git not on PATH, or older than 2.30                                                              | 3    |
+   | The rig isn't inside a git repository, or the repository has no commits yet                      | 3    |
+   | HEAD is detached                                                                                 | 3    |
+   | A rebase, `git am`, merge, cherry-pick, revert or bisect is in progress                          | 3    |
+   | git doesn't know your name and email                                                             | 3    |
+   | The rig folder is ignored by git                                                                 | 3    |
+   | The rig folder has uncommitted changes, including untracked files (up to 10 are listed)          | 3    |
+   | The rig needs a newer learn-rig (incompatible contract or kind versions)                         | 3    |
+   | The curriculum isn't approved (ops that need it, such as `rig review`)                           | 3    |
+   | A source id in the rig's policy is missing from your registry, or has the wrong type (agent ops) | 3    |
+   | No agent configured, Claude Code missing or outside the supported range (agent ops)              | 3    |
 
    Changes **outside** the rig folder (for example elsewhere in a parent project) never stop an
    op.
@@ -258,10 +258,10 @@ removed wiki
 
 Every op command takes:
 
-| Flag        | What it does                                                                             |
-| ----------- | ---------------------------------------------------------------------------------------- |
-| `--json`    | Print the job result as JSON instead of progress lines.                                  |
-| `--dry-run` | Show what would run, without running it.                                                 |
+| Flag        | What it does                                            |
+| ----------- | ------------------------------------------------------- |
+| `--json`    | Print the job result as JSON instead of progress lines. |
+| `--dry-run` | Show what would run, without running it.                |
 
 Agent ops (none yet) will also take `--model <model>`, `--concurrency <n>` (1–8) and
 `--max-budget-usd <usd>` (per task). Each falls back to the rig's `ops.<op>` setting in
@@ -373,15 +373,15 @@ A revert is itself a job, with its own id.
 
 **When it refuses:**
 
-| Situation                                                            | Message                                                                                                                       | Exit |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---- |
-| Not a job id                                                         | `"<arg>" is not a job id (a 26-character ULID)`                                                                               | 2    |
-| No job log and no `--rig`                                            | `there is no job log for <id>; pass --rig <rig> to name the rig it ran on`                                                    | 2    |
-| The logged rig folder is gone and no `--rig`                         | `job <id> ran on the rig at <path>, which is no longer there; pass --rig <rig>`                                               | 2    |
-| The job has no commits on the current branch                         | `job <id> made no commits to this rig on the current branch (not found on this branch); check out the branch it ran on`       | 2    |
-| Already reverted                                                     | `job <id> was already reverted by <sha>`                                                                                      | 3    |
-| Later commits changed the same files (up to 10 are listed)           | `files job <id> changed were changed again by later commits: … revert those first, or undo the job by hand with git`          | 3    |
-| A file the job changed was not UTF-8 text before it                  | `cannot restore <path>: it was not UTF-8 text before the job; restore it by hand with git checkout <sha> -- <path>`           | 3    |
+| Situation                                                  | Message                                                                                                                 | Exit |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---- |
+| Not a job id                                               | `"<arg>" is not a job id (a 26-character ULID)`                                                                         | 2    |
+| No job log and no `--rig`                                  | `there is no job log for <id>; pass --rig <rig> to name the rig it ran on`                                              | 2    |
+| The logged rig folder is gone and no `--rig`               | `job <id> ran on the rig at <path>, which is no longer there; pass --rig <rig>`                                         | 2    |
+| The job has no commits on the current branch               | `job <id> made no commits to this rig on the current branch (not found on this branch); check out the branch it ran on` | 2    |
+| Already reverted                                           | `job <id> was already reverted by <sha>`                                                                                | 3    |
+| Later commits changed the same files (up to 10 are listed) | `files job <id> changed were changed again by later commits: … revert those first, or undo the job by hand with git`    | 3    |
+| A file the job changed was not UTF-8 text before it        | `cannot restore <path>: it was not UTF-8 text before the job; restore it by hand with git checkout <sha> -- <path>`     | 3    |
 
 Later commits that touch **other** files, including files outside the rig in a parent
 repository, don't block a revert.
@@ -404,12 +404,12 @@ A job undone by hand has no `Rig-Reverts` commit, so `rig revert` doesn't know i
 
 ### Exit codes
 
-| Code | Meaning for an op                                                                                                                                                                           |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Every task succeeded or had nothing to change.                                                                                                                                             |
+| Code | Meaning for an op                                                                                                                                                                              |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Every task succeeded or had nothing to change.                                                                                                                                                 |
 | 1    | A task failed or was cancelled, or the job was stopped (Ctrl+C, a usage limit, an isolation violation). Committed tasks are kept; failed tasks left the rig unchanged. Also unexpected errors. |
-| 2    | Bad arguments or flags, an unreadable `config.json`, a rig that can't be found or whose id is ambiguous, a committed rig with errors, or a `rig revert` that can't find the job.            |
-| 3    | An unmet precondition: see the preflight table, a locked rig, a login problem during a run, a refused `rig revert`, a home inside the installed package, or `config.json` busy.             |
+| 2    | Bad arguments or flags, an unreadable `config.json`, a rig that can't be found or whose id is ambiguous, a committed rig with errors, or a `rig revert` that can't find the job.               |
+| 3    | An unmet precondition: see the preflight table, a locked rig, a login problem during a run, a refused `rig revert`, a home inside the installed package, or `config.json` busy.                |
 
 Set `RIG_DEBUG=1` to see the stack trace of an unexpected error.
 
@@ -419,20 +419,20 @@ Every op run that gets past preflight and the rig lock writes `<home>/jobs/<job-
 (a dry run writes none), one JSON object per line, written as it happens. The job id is a 26-character ULID, so logs sort by start time. Every
 line has `v` (1), `jobId`, `at` (UTC time), `seq` and `type`:
 
-| `type`              | What it records                                                                                                        |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `type`              | What it records                                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `job_start`         | Op and version, `origin` (`cli`), the rig (`uuid`, `id`, `path`), the arguments, the agent, model, concurrency, budget. |
-| `task_start`        | Task id, scope and attempt number.                                                                                     |
-| `agent_event`       | Each agent event (tool results cut to 2,048 characters). Never the prompt.                                             |
-| `ids_assigned`      | Suggested ids and the ids learn-rig assigned.                                                                          |
-| `source_recorded`   | A recorded source: node, record id, how it was read, its hash and the normalization version.                           |
-| `source_unrecorded` | A cited source that could not be recorded, and why.                                                                    |
-| `gate_result`       | Whether the gates passed, error and warning counts, and the first 50 diagnostics.                                      |
-| `retry`             | Why a task is retried: `gates` or an agent error code.                                                                 |
-| `usage`             | Tokens and cost of an attempt.                                                                                         |
-| `commit`            | The commit's sha, scope, time and repository-relative paths.                                                           |
-| `task_end`          | `succeeded`, `failed`, `cancelled` or `skipped`, with the error.                                                       |
-| `job_end`           | `succeeded`, `failed` or `cancelled`, the exit code, the number of commits and the cost.                               |
+| `task_start`        | Task id, scope and attempt number.                                                                                      |
+| `agent_event`       | Each agent event (tool results cut to 2,048 characters). Never the prompt.                                              |
+| `ids_assigned`      | Suggested ids and the ids learn-rig assigned.                                                                           |
+| `source_recorded`   | A recorded source: node, record id, how it was read, its hash and the normalization version.                            |
+| `source_unrecorded` | A cited source that could not be recorded, and why.                                                                     |
+| `gate_result`       | Whether the gates passed, error and warning counts, and the first 50 diagnostics.                                       |
+| `retry`             | Why a task is retried: `gates` or an agent error code.                                                                  |
+| `usage`             | Tokens and cost of an attempt.                                                                                          |
+| `commit`            | The commit's sha, scope, time and repository-relative paths.                                                            |
+| `task_end`          | `succeeded`, `failed`, `cancelled` or `skipped`, with the error.                                                        |
+| `job_end`           | `succeeded`, `failed` or `cancelled`, the exit code, the number of commits and the cost.                                |
 
 A job that crashes leaves no `job_end` line. Prompts, skill text, MCP secrets and raw source
 content are never written to the log. `rig revert` uses the log to find the rig; the job's

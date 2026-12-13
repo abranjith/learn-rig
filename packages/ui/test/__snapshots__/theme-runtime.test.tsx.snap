@@ -1,0 +1,65 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`widget adapters > is stable for a fixed theme (snapshot) 1`] = `
+{
+  "flow": {
+    "background": "#f6f7f9",
+    "colorMode": "light",
+    "dots": "#e1e4e9",
+    "edge": "#767c8b",
+    "edgeActive": "#3451b2",
+    "fontFamily": ""Inter Variable", ui-sans-serif, system-ui, sans-serif",
+    "mastery": {
+      "applied": "#ad6b00",
+      "checked": "#16877a",
+      "retained": "#7550c8",
+      "studied": "#4a78cc",
+      "unseen": "#858a98",
+    },
+    "minimap": {
+      "background": "#ffffff",
+      "mask": "#0b0d1280",
+      "node": "#eef0f3",
+    },
+    "node": {
+      "background": "#ffffff",
+      "border": "#767c8b",
+      "text": "#1b1d22",
+    },
+    "selection": "#3451b2",
+  },
+  "mermaid": {
+    "theme": "base",
+    "themeVariables": {
+      "actorBkg": "#ffffff",
+      "actorBorder": "#767c8b",
+      "actorTextColor": "#1b1d22",
+      "background": "#ffffff",
+      "clusterBkg": "#eef0f3",
+      "clusterBorder": "#e1e4e9",
+      "darkMode": false,
+      "edgeLabelBackground": "#ffffff",
+      "fontFamily": ""Inter Variable", ui-sans-serif, system-ui, sans-serif",
+      "lineColor": "#767c8b",
+      "mainBkg": "#ffffff",
+      "nodeBorder": "#767c8b",
+      "noteBkgColor": "#e4f0f8",
+      "noteBorderColor": "#1b6a9e",
+      "noteTextColor": "#1b1d22",
+      "primaryBorderColor": "#767c8b",
+      "primaryColor": "#ffffff",
+      "primaryTextColor": "#1b1d22",
+      "secondaryBorderColor": "#767c8b",
+      "secondaryColor": "#eef0f3",
+      "secondaryTextColor": "#1b1d22",
+      "signalColor": "#1b1d22",
+      "signalTextColor": "#1b1d22",
+      "tertiaryBorderColor": "#e1e4e9",
+      "tertiaryColor": "#f6f7f9",
+      "tertiaryTextColor": "#1b1d22",
+      "textColor": "#1b1d22",
+      "titleColor": "#1b1d22",
+    },
+  },
+}
+`;

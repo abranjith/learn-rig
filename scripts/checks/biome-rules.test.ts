@@ -51,12 +51,59 @@ describe("Biome restricted imports (plan §8)", { timeout: 30_000 }, () => {
     expect(result.output).toContain(name);
   });
 
-  it("allows the same icon import inside packages/ui", async () => {
+  it("allows the same icon import inside the ui icon registry", async () => {
     const result = await lintAs(
-      "packages/ui/src/probe.tsx",
+      "packages/ui/src/icons/probe.tsx",
       'import { Home } from "lucide-react";\nexport { Home };\n',
     );
     expect(result.failed).toBe(false);
+  });
+
+  it.each([
+    "packages/ui/src/patterns/probe.tsx",
+    "packages/ui/src/components/probe.tsx",
+    "packages/ui/src/probe.tsx",
+  ])("rejects lucide-react in %s (outside src/icons)", async (path) => {
+    const result = await lintAs(path, 'import { Home } from "lucide-react";\nexport { Home };\n');
+    expect(result.failed).toBe(true);
+    expect(result.output).toContain("<Icon name=");
+  });
+
+  it.each([
+    ['import { Dialog } from "radix-ui";', "packages/ui/src/patterns/probe.tsx"],
+    ['import * as Dialog from "@radix-ui/react-dialog";', "packages/ui/src/patterns/probe.tsx"],
+    ['import { Dialog } from "radix-ui";', "packages/ui/src/icons/probe.tsx"],
+  ])("rejects %s in %s (outside src/components)", async (source, path) => {
+    const result = await lintAs(path, `${source}\nexport { Dialog };\n`);
+    expect(result.failed).toBe(true);
+    expect(result.output).toContain("src/components");
+  });
+
+  it("allows radix-ui inside src/components", async () => {
+    const result = await lintAs(
+      "packages/ui/src/components/probe.tsx",
+      'import { Dialog } from "radix-ui";\nexport { Dialog };\n',
+    );
+    expect(result.failed).toBe(false);
+  });
+
+  it.each(["packages/ui/src/components/probe.ts", "packages/ui/src/icons/probe.ts"])(
+    "still rejects child_process in %s",
+    async (path) => {
+      const result = await lintAs(
+        path,
+        'import { exec } from "node:child_process";\nexport { exec };\n',
+      );
+      expect(result.failed).toBe(true);
+    },
+  );
+
+  it("still rejects child_process inside packages/ui", async () => {
+    const result = await lintAs(
+      "packages/ui/src/patterns/probe.ts",
+      'import { exec } from "node:child_process";\nexport { exec };\n',
+    );
+    expect(result.failed).toBe(true);
   });
 
   it.each(["apps/web/src/probe.ts", "packages/runner/src/probe.ts", "scripts/probe.ts"])(

@@ -48,15 +48,16 @@ can do today.
 
 ## Documentation
 
-| Document                                                      | What it covers                                                                           |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [Quickstart](docs/quickstart.md)                              | Prerequisites, install, first run.                                                       |
-| [Usage](docs/usage.md)                                        | Every `rig` command, op flags, environment variables, exit codes, the shell, scripts.    |
-| [Architecture](docs/architecture.md)                          | Packages, dependency rules, the op pipeline, data flow, repository checks, build and CI. |
-| [Workspace foundation](docs/features/workspace_foundation.md) | Developer scripts, repository checks, browser smoke test and CI in detail.               |
-| [Rig Contract](docs/features/rig_contract.md)                 | Rig folder format, content and practice kinds, validation gates, paper rigs.             |
-| [Agent adapter](docs/features/agent_adapter.md)               | Agent boundary, Claude Code requirements, isolation, errors, live tests.                 |
-| [Op pipeline](docs/features/runner_op_pipeline.md)            | Learn-rig home, source registry, how an op runs, `rig review`, `rig revert`.             |
+| Document                                                      | What it covers                                                                            |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [Quickstart](docs/quickstart.md)                              | Prerequisites, install, first run.                                                        |
+| [Usage](docs/usage.md)                                        | Every `rig` command, op flags, environment variables, exit codes, the shell, scripts.     |
+| [Architecture](docs/architecture.md)                          | Packages, dependency rules, the op pipeline, data flow, repository checks, build and CI.  |
+| [Workspace foundation](docs/features/workspace_foundation.md) | Developer scripts, repository checks, browser smoke test and CI in detail.                |
+| [Rig Contract](docs/features/rig_contract.md)                 | Rig folder format, content and practice kinds, validation gates, paper rigs.              |
+| [Agent adapter](docs/features/agent_adapter.md)               | Agent boundary, Claude Code requirements, isolation, errors, live tests.                  |
+| [Op pipeline](docs/features/runner_op_pipeline.md)            | Learn-rig home, source registry, how an op runs, `rig review`, `rig revert`.              |
+| [Design system](docs/features/design_system.md)               | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests. |
 
 ## Development
 

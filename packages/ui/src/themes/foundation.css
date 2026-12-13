@@ -1,0 +1,11 @@
+/*
+ * Theme-independent scalar tokens: type, measure, radius and spacing. Colors and shadows are
+ * per theme (light.css, dark.css); motion is in motion.css.
+ */
+:root {
+  --lr-font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --lr-font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --lr-reading-measure: 68ch;
+  --lr-radius: 0.5rem;
+  --lr-spacing: 0.25rem;
+}

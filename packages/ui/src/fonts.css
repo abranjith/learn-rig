@@ -1,0 +1,8 @@
+/*
+ * Self-hosted variable fonts (Fontsource): bundled with the app, so the shell works offline and
+ * never calls a third-party font CDN. Each subset is a separate @font-face with a
+ * unicode-range, so browsers download only the subsets a page uses (Latin and Latin Extended
+ * for most rigs). The token --lr-font-sans / --lr-font-mono picks the family.
+ */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";

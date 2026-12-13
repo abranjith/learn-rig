@@ -95,7 +95,86 @@
       }
     },
     {
-      "includes": ["**/*.config.ts", "**/vitest.shared.ts"],
+      "includes": [
+        "packages/ui/src/**",
+        "!packages/ui/src/icons/**",
+        "!packages/ui/src/components/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "child_process": "Use execa with an argument array (plan §8).",
+                  "node:child_process": "Use execa with an argument array (plan §8).",
+                  "lucide-react": "Use <Icon name=…> from src/icons so themes can swap icons (plan FEAT-014).",
+                  "radix-ui": "Patterns compose components from src/components; only that folder imports Radix primitives (plan FEAT-014)."
+                },
+                "patterns": [
+                  {
+                    "group": ["@radix-ui/*"],
+                    "message": "Patterns compose components from src/components; only that folder imports Radix primitives (plan FEAT-014)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui/src/components/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "child_process": "Use execa with an argument array (plan §8).",
+                  "node:child_process": "Use execa with an argument array (plan §8).",
+                  "lucide-react": "Use <Icon name=…> from src/icons so themes can swap icons (plan FEAT-014)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui/src/icons/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "child_process": "Use execa with an argument array (plan §8).",
+                  "node:child_process": "Use execa with an argument array (plan §8).",
+                  "radix-ui": "Patterns compose components from src/components; only that folder imports Radix primitives (plan FEAT-014)."
+                },
+                "patterns": [
+                  {
+                    "group": ["@radix-ui/*"],
+                    "message": "Patterns compose components from src/components; only that folder imports Radix primitives (plan FEAT-014)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**/*.config.ts",
+        "**/vitest.shared.ts",
+        "packages/ui/.storybook/**",
+        "packages/ui/stories/**"
+      ],
       "linter": {
         "rules": {
           "style": {
