@@ -1,5 +1,14 @@
 import { z } from "zod";
-import { contentIdSchema, levelIdSchema, ulidSchema } from "../ids.js";
+import { hostAllowed } from "../gates/source-policy.js";
+import {
+  contentIdSchema,
+  hostnameSchema,
+  humanIdSchema,
+  levelIdSchema,
+  MAX_START_PAGES,
+  startPageSchema,
+  ulidSchema,
+} from "../ids.js";
 
 /**
  * Argument schemas of the runner's ops (FEAT-004 D2). They live in the contract so the server
@@ -29,3 +38,106 @@ export const revertArgsSchema = z.strictObject({
   rig: z.string().min(1).optional(),
 });
 export type RevertArgs = z.infer<typeof revertArgsSchema>;
+
+/** An absolute filesystem path, POSIX (`/x`) or Windows (`C:\\x`, `\\\\server\\share`). */
+const absolutePathSchema = z
+  .string()
+  .min(1)
+  .refine((value) => /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(value), {
+    message: "must be an absolute path",
+  });
+
+/** The default content license of a new rig. */
+export const DEFAULT_RIG_LICENSE = "CC-BY-4.0";
+
+/**
+ * The interview's source choices: ids that already exist in the user's source registry when
+ * the job starts, plus web domains (FEAT-005 §2).
+ */
+export const interviewSourcesSchema = z.strictObject({
+  local: z.array(contentIdSchema).default([]),
+  mcp: z.array(contentIdSchema).default([]),
+  web: z
+    .strictObject({
+      domains: z.array(hostnameSchema).default([]),
+      search: z.boolean().default(false),
+    })
+    .default({ domains: [], search: false }),
+});
+export type InterviewSources = z.infer<typeof interviewSourcesSchema>;
+
+/** A URL without its fragment (`#…`); other text unchanged. */
+export function withoutFragment(value: string): string {
+  const hash = value.indexOf("#");
+  return hash === -1 ? value : value.slice(0, hash);
+}
+
+/**
+ * `rig new <id> …`: the interview (FEAT-005). The CLI computes `dir`; the server never sends it.
+ */
+export const newArgsSchema = z
+  .strictObject({
+    /** The rig's human id and folder name. */
+    id: humanIdSchema,
+    topic: z.string().min(1).max(500),
+    goal: z.string().min(1).max(500).optional(),
+    prior: z.string().min(1).max(500).optional(),
+    time: z.string().min(1).max(500).optional(),
+    /** "Compare with something you already know": becomes one declared bridge. */
+    compare: z
+      .strictObject({
+        familiar: z.string().min(1).max(200),
+        id: contentIdSchema.optional(),
+        label: z.string().min(1).max(64).optional(),
+      })
+      .optional(),
+    license: z.string().min(1).max(64).default(DEFAULT_RIG_LICENSE),
+    sources: interviewSourcesSchema.default({
+      local: [],
+      mcp: [],
+      web: { domains: [], search: false },
+    }),
+    /**
+     * Pages to start reading from (Rig Contract 1.1). The fragment is removed; each host must be
+     * one of `sources.web.domains` (the CLI adds it there).
+     */
+    startPages: z
+      .array(z.string().transform(withoutFragment).pipe(startPageSchema))
+      .max(MAX_START_PAGES)
+      .optional(),
+    /** The rig folder (`<library or --in>/<id>`), absolute. */
+    dir: absolutePathSchema,
+  })
+  .superRefine((args, ctx) => {
+    for (const [index, page] of (args.startPages ?? []).entries()) {
+      const host = new URL(page).hostname;
+      if (!hostAllowed(host, args.sources.web.domains)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["startPages", index],
+          message: `the starting page's host ${host} must be one of sources.web.domains`,
+        });
+      }
+    }
+  });
+export type NewArgs = z.infer<typeof newArgsSchema>;
+export type NewArgsInput = z.input<typeof newArgsSchema>;
+
+/** `rig revise <rig> "<note>"`. */
+export const reviseArgsSchema = z.strictObject({
+  note: z.string().trim().min(1, { message: "the note must not be empty" }).max(2000),
+});
+export type ReviseArgs = z.infer<typeof reviseArgsSchema>;
+
+/** `rig approve <rig>`: no arguments. */
+export const approveArgsSchema = z.strictObject({});
+export type ApproveArgs = z.infer<typeof approveArgsSchema>;
+
+/** `rig bridge add <rig> <bridge> --label <text> [--familiar <text>]`. */
+export const bridgeAddArgsSchema = z.strictObject({
+  bridge: contentIdSchema,
+  label: z.string().min(1).max(64),
+  /** What the bridge maps from; defaults to the label. */
+  familiar: z.string().min(1).max(200).optional(),
+});
+export type BridgeAddArgs = z.infer<typeof bridgeAddArgsSchema>;

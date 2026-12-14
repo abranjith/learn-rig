@@ -88,6 +88,122 @@ export const testWriteOp: DeterministicOpDefinition<{ writes: Record<string, str
   },
 };
 
+const createArgsSchema = z.strictObject({
+  id: contentIdSchema,
+  uuid: z.string(),
+  sources: z.strictObject({ local: z.array(contentIdSchema).default([]) }).default({ local: [] }),
+});
+export type CreateArgs = z.infer<typeof createArgsSchema>;
+
+/** A minimal valid rig manifest (one level, no sources). */
+export function minimalManifest(id: string, uuid: string, local: readonly string[] = []): string {
+  return [
+    "contract: ^1.0.0",
+    `uuid: ${uuid}`,
+    `id: ${id}`,
+    "title: A tiny rig",
+    "license: CC-BY-4.0",
+    `citations: ${local.length === 0 ? "optional" : "required"}`,
+    "learner:",
+    "  persona: Someone curious.",
+    "levels:",
+    "  - label: Overview",
+    "    guidance: The core idea.",
+    "    wordBudget: 300",
+    "mentor:",
+    "  name: Kit",
+    "  voice: Calm and brief.",
+    "boss:",
+    "  flavor: A short challenge.",
+    "sourcePolicy:",
+    `  local: [${local.join(", ")}]`,
+    "phases:",
+    "  - id: l0-all",
+    "    title: Overview of every topic",
+    "    op: author",
+    "    args: { level: L0 }",
+    "",
+  ].join("\n");
+}
+
+/** A minimal valid proposed curriculum: one track with an overview and a boss. */
+export const MINIMAL_CURRICULUM = [
+  "status: proposed",
+  "tracks:",
+  "  - id: basics",
+  "    title: Basics",
+  "    nodes:",
+  "      - id: basics-overview",
+  "        title: Basics at a glance",
+  "        role: overview",
+  "      - id: basics-boss",
+  "        title: Basics review",
+  "        role: boss",
+  "",
+].join("\n");
+
+/**
+ * A test-only agent op that creates a rig (FEAT-005 TASK-004): the agent writes `rig.yaml`,
+ * `curriculum.yaml` and optional `notes.json` into an empty workspace. It runs before the
+ * real Designer exists, to exercise ops that create a rig.
+ */
+export const testCreateOp: AgentOpDefinition<CreateArgs> = {
+  name: "test-create",
+  version: "1.0.0",
+  mode: "agent",
+  argsSchema: createArgsSchema,
+  requiresApproved: false,
+  createsRig: true,
+  writesRootFiles: true,
+  defaultBudgetUsd: 3,
+  capabilities: { files: { read: true, write: true }, sources: true, webSearch: false },
+  skill: "test-create",
+  sourcePolicy(ctx) {
+    return { mcp: [], local: [...ctx.args.sources.local], web: { domains: [], search: false } };
+  },
+  async planTasks() {
+    return [{ id: "create", scope: "rig", nodes: [] }];
+  },
+  async stage(ctx) {
+    return {
+      files: { "interview.json": `${JSON.stringify({ id: ctx.args.id })}\n` },
+      prompt: `Create the rig ${ctx.args.id}.`,
+    };
+  },
+  async collect(_ctx, _task, staging): Promise<TaskOutput> {
+    const writes: Record<string, string> = {};
+    for (const file of ["rig.yaml", "curriculum.yaml", "README.md"]) {
+      const text = await staging.read(file);
+      if (text !== undefined) {
+        writes[file] = text;
+      }
+    }
+    const notes = JSON.parse((await staging.read("notes.json")) ?? "[]") as string[];
+    return { writes, message: "create the rig", ...(notes.length === 0 ? {} : { notes }) };
+  },
+};
+
+/** A scripted Designer for `testCreateOp`: writes a valid minimal rig (and notes). */
+export function createAgent(
+  id: string,
+  uuid: string,
+  options: { readonly notes?: readonly string[]; readonly bad?: boolean } = {},
+): ScriptedAdapter {
+  return workspaceAgent((ws) => {
+    ws.write("rig.yaml", minimalManifest(id, uuid));
+    ws.write(
+      "curriculum.yaml",
+      options.bad === true
+        ? MINIMAL_CURRICULUM.replace("role: boss", "role: concept")
+        : MINIMAL_CURRICULUM,
+    );
+    if (options.notes !== undefined) {
+      ws.write("notes.json", JSON.stringify(options.notes));
+    }
+    return [usageEvent(0.05)];
+  });
+}
+
 /** The workspace of one scripted run. */
 export interface Workspace {
   readonly dir: string;

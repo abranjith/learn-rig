@@ -1,5 +1,5 @@
 # Paper rig: proves the Rig Contract for a technical subject with a bridge (plan §7).
-contract: ^1.0.0
+contract: ^1.1.0
 uuid: 72b1b4b8-a232-4270-87ad-a64eb202e625
 id: aws-mini
 title: AWS architecture (paper rig)
@@ -45,6 +45,8 @@ sourcePolicy:
   web:
     domains: [docs.aws.amazon.com, learn.microsoft.com]
     search: false
+startPages:
+  - https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html
 phases:
   - id: l0-all
     title: Overview of every topic

@@ -33,6 +33,8 @@ export interface RunnerEnv {
   readonly logger: Logger;
   readonly clock: () => Date;
   readonly newJobId: () => string;
+  /** A new rig uuid (`new`, FEAT-005); default `randomUUID`. Tests inject a fixed one. */
+  readonly newUuid?: () => string;
   readonly platform: AgentPlatform;
   /** Opens the source readers for one task (default: `createSourceReaders`). */
   readonly readers: (
@@ -60,6 +62,11 @@ export interface JobOptions {
   readonly model?: string;
   readonly concurrency?: number;
   readonly maxBudgetUsd?: number;
+  /**
+   * The user's git consent (FEAT-005 D3), for the dry run of an op that creates a rig whose
+   * folder is not ready yet: it describes whether `git init` would run. Default `no`.
+   */
+  readonly gitConsent?: "yes" | "no" | "ask";
 }
 
 export type ExitCode = 0 | 1 | 2 | 3;

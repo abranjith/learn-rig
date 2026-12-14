@@ -13,8 +13,19 @@ export interface GitRig {
   git(...args: string[]): Promise<string>;
 }
 
-/** Copies a paper rig into its own fresh git repository and commits it. */
-export async function gitRig(rig: "swimming-mini" | "aws-mini" = "swimming-mini"): Promise<GitRig> {
+/** A git config with a test identity and no signing, in a fresh temp folder. */
+export function isolatedGitEnv(identity = true): Record<string, string> {
+  const root = tempDir("learn-rig-cli-git-");
+  const config = join(root, "gitconfig");
+  writeFileSync(
+    config,
+    `${identity ? "[user]\n\tname = Test Runner\n\temail = runner@example.com\n" : "[user]\n\tuseConfigOnly = true\n"}[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n[core]\n\tautocrlf = false\n`,
+  );
+  return { GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: "1" };
+}
+
+/** Copies a paper rig into a temp folder outside any repository (no `git init`). */
+export function looseRig(rig: "swimming-mini" | "aws-mini" = "swimming-mini"): GitRig {
   const root = tempDir("learn-rig-cli-repo-");
   const config = join(root, "gitconfig");
   writeFileSync(
@@ -26,6 +37,12 @@ export async function gitRig(rig: "swimming-mini" | "aws-mini" = "swimming-mini"
   cpSync(join(FIXTURES, rig), rigDir, { recursive: true });
   const git = async (...args: string[]) =>
     (await execa("git", args, { cwd: rigDir, env, extendEnv: true })).stdout;
+  return { rigDir, env, git };
+}
+
+/** Copies a paper rig into its own fresh git repository and commits it. */
+export async function gitRig(rig: "swimming-mini" | "aws-mini" = "swimming-mini"): Promise<GitRig> {
+  const { rigDir, env, git } = looseRig(rig);
   await git("init", "-q");
   await git("add", "-A");
   await git("commit", "-qm", "rig");

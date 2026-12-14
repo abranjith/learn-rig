@@ -30,8 +30,14 @@ Rules:
 - **Sources are proposed, never hashed by the agent.** A skill asks the agent to write
   `{ id, via, section? }` records for the sources it actually read; the runner checks each one
   against the reads it saw and computes the hash itself.
+- **An unreadable source is never cited.** When the runner reports a page as unreadable (for
+  example a page built by JavaScript, which has almost no text without running it), every
+  content skill tells the agent to cite another page, or drop the claim.
+- **Starting pages are hints, not citations.** When a rig sets `startPages`, the runner stages
+  `start-pages.md` for every agent op. Every skill tells the agent to start reading there, and
+  to cite only the pages it actually read.
 - **Ids are suggested, never assigned.** The runner assigns new node and practice-item ids, and
   keeps the ids of unchanged items.
 
-FEAT-004 ships no op skill. The content ops (`new`, `author`, `assess`, `quiz`, `refresh`,
-`grade`) add theirs in later features.
+FEAT-005 ships the Designer's skills, `new` and `revise`. The content ops (`author`, `assess`,
+`quiz`, `refresh`, `grade`) add theirs in later features; each inherits `start-pages.md`.

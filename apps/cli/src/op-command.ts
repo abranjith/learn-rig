@@ -1,20 +1,30 @@
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { loadRig, validateRig } from "@learn-rig/contract";
+import { createFsReader, type SourceRegistry } from "@learn-rig/contract/node";
 import {
   createAgentAdapter,
   createJobIdFactory,
   createLogger,
   createSourceReaders,
   dryRunJob,
+  findRepoRoot,
+  type GitConsent,
+  initRigRepository,
   type JobOptions,
+  type JobResult,
   type OpDefinition,
   PipelineError,
+  previewRigFiles,
   type RunnerEnv,
   runJob,
+  strayFilesMessage,
   toAgentPlatform,
 } from "@learn-rig/runner";
-import { readConfig } from "@learn-rig/store";
+import { type GitInitSetting, gitInitSetting, readConfig } from "@learn-rig/store";
 import { type Command, Option } from "commander";
 import { OpFailedError, PreconditionError, type RigCliError, UsageError } from "./errors.js";
+import { askGitConsent, consentSource, resolveGitInit } from "./git-consent.js";
 import { homeFor } from "./home.js";
 import { type CliIo, readCliVersion } from "./main.js";
 import { createProgressPrinter, formatDryRun, formatJobSummary } from "./progress.js";
@@ -28,6 +38,8 @@ export interface OpFlags {
   readonly concurrency?: string;
   readonly maxBudgetUsd?: string;
   readonly jobId?: string;
+  /** `--git-init` (true) or `--no-git-init` (false); undefined when neither was given. */
+  readonly gitInit?: boolean;
 }
 
 /**
@@ -47,9 +59,15 @@ export function addOpOptions(cmd: Command, options: { readonly agent: boolean })
       .option("--concurrency <n>", "tasks run at once, 1–8 (default: the rig's setting, else 2)")
       .option(
         "--max-budget-usd <usd>",
-        "spending limit per task in US dollars (default: the rig's setting, else 1)",
+        "spending limit per task in US dollars (default: the rig's setting, else the op's own: 1, or 3 for new and revise)",
       );
   }
+  cmd
+    .option(
+      "--git-init",
+      "make a rig that is outside any git repository its own repository first (one commit of its files)",
+    )
+    .option("--no-git-init", "never make a repository, whatever the git-init setting says");
   cmd.addOption(
     new Option("--job-id <ulid>", "the job id to use (set by learn-rig's own server)").hideHelp(),
   );
@@ -86,7 +104,7 @@ export function jobOptionsFrom(flags: OpFlags): JobOptions {
   };
 }
 
-function errorFor(exitCode: number, message: string): RigCliError {
+export function errorFor(exitCode: number, message: string): RigCliError {
   if (exitCode === 2) {
     return new UsageError(message);
   }
@@ -97,7 +115,7 @@ function errorFor(exitCode: number, message: string): RigCliError {
 }
 
 /** The git variables of the caller's environment, passed on to every git call. */
-function gitEnvOf(env: CliIo["env"]): Record<string, string> {
+export function gitEnvOf(env: CliIo["env"]): Record<string, string> {
   return Object.fromEntries(
     Object.entries(env).filter(
       (entry): entry is [string, string] => entry[0].startsWith("GIT_") && entry[1] !== undefined,
@@ -111,11 +129,109 @@ export type RigLocator = (input: {
   readonly resolve: (arg: string) => Promise<string>;
 }) => Promise<string>;
 
+/** Whether the command may ask questions: a terminal, no JSON output and not a shell job. */
+export function canPrompt(io: CliIo, flags: OpFlags): boolean {
+  return io.prompter !== undefined && flags.json !== true && flags.jobId === undefined;
+}
+
+/** True when `dir` exists and is inside a git repository. */
+async function insideRepo(dir: string): Promise<boolean> {
+  return existsSync(dir) && (await findRepoRoot(dir)) !== null;
+}
+
+/**
+ * Applies git consent to an existing rig outside any repository (FEAT-005 D3), before the op:
+ * with consent the rig must validate, then becomes its own repository with one commit of its
+ * files. Without consent nothing happens, and preflight refuses with exit 3. Returns false when
+ * the command must stop here (a dry run that described the step).
+ */
+async function applyGitConsent(input: {
+  readonly io: CliIo;
+  readonly rigDir: string;
+  readonly flags: OpFlags;
+  readonly setting: GitInitSetting;
+  readonly gitEnv: Record<string, string>;
+  readonly newJobId: () => string;
+}): Promise<boolean> {
+  const { io, rigDir, flags, setting, gitEnv } = input;
+  const say = (line: string) => {
+    if (flags.json !== true) {
+      io.stdout.write(`${line}\n`);
+    }
+  };
+  if (await insideRepo(rigDir)) {
+    if (flags.gitInit === true) {
+      say(`note: ${rigDir} is already inside a git repository; --git-init is ignored`);
+    }
+    return true;
+  }
+  let consent = resolveGitInit(flags.gitInit, setting, canPrompt(io, flags));
+  if (consent === "ask" && io.prompter !== undefined) {
+    consent = (await askGitConsent(io.prompter, rigDir)) ? "yes" : "no";
+  }
+  if (consent !== "yes") {
+    return true;
+  }
+  const loaded = await loadRig(await createFsReader(rigDir));
+  const diagnostics = [
+    ...loaded.diagnostics,
+    ...(loaded.rig === undefined ? [] : validateRig(loaded.rig)),
+  ].filter((d) => d.severity === "error");
+  if (loaded.rig === undefined || diagnostics.length > 0) {
+    const lines = diagnostics
+      .slice(0, 10)
+      .map((d) => `  ${d.file}${d.line === undefined ? "" : `:${d.line}`} ${d.code}: ${d.message}`);
+    throw new UsageError(
+      `the rig at ${rigDir} is not valid, so it was not made a git repository; fix it first (see \`rig validate ${rigDir}\`):\n${lines.join("\n")}`,
+    );
+  }
+  if (flags.dryRun === true) {
+    const preview = await previewRigFiles(rigDir, { env: gitEnv, tmpDir: tmpdir() });
+    say(`would run git init in ${rigDir} and commit ${preview.files.length} files`);
+    if (preview.stray.length > 0) {
+      throw new UsageError(strayFilesMessage(rigDir, preview.stray));
+    }
+    say("the op's own dry run needs the repository; run the command without --dry-run");
+    return false;
+  }
+  try {
+    const made = await initRigRepository(rigDir, {
+      commitExisting: true,
+      env: gitEnv,
+      jobId: input.newJobId(),
+      rigId: loaded.rig.manifest.id,
+    });
+    say(
+      `made ${rigDir} a git repository (${consentSource(flags.gitInit, setting)}); committed ${made.files.length} files`,
+    );
+  } catch (cause) {
+    if (cause instanceof PipelineError) {
+      throw errorFor(cause.exitCode, cause.problems.join("\n"));
+    }
+    throw cause;
+  }
+  return true;
+}
+
 export interface OpOutput {
+  /**
+   * The git consent the command already settled (`rig new` asks before its interview); the op
+   * command then neither asks nor makes a repository itself.
+   */
+  readonly gitConsent?: GitConsent;
   /** Printed instead of the summary when the job made no commit. */
   readonly emptyMessage?: string;
+  /** Runs before the job (or dry run) starts, with the rig folder: to capture what is there. */
+  readonly beforeRun?: (rigDir: string) => Promise<void>;
+  /**
+   * Registry entries the job may use that are not saved yet (`rig new --dry-run`: the sources
+   * the interview would add).
+   */
+  readonly extraSources?: SourceRegistry;
   /** A note printed after a successful job's summary (not with the JSON output). */
-  readonly afterSuccess?: (rigDir: string) => Promise<string | undefined>;
+  readonly afterSuccess?: (rigDir: string, result: JobResult) => Promise<string | undefined>;
+  /** Text printed after a dry run's description (not with the JSON output). */
+  readonly afterDryRun?: (rigDir: string) => Promise<string | undefined>;
 }
 
 /**
@@ -145,15 +261,38 @@ export async function runOpCommand<Args>(
     }
     throw cause;
   }
-  const options = jobOptionsFrom(flags);
+  const gitEnv = gitEnvOf(io.env);
+  const newJobId = createJobIdFactory();
+  if (op.createsRig !== true && output.gitConsent === undefined) {
+    const proceed = await applyGitConsent({
+      io,
+      rigDir,
+      flags,
+      setting: gitInitSetting(config),
+      gitEnv,
+      newJobId,
+    });
+    if (!proceed) {
+      return;
+    }
+  }
+  const options: JobOptions = {
+    ...jobOptionsFrom(flags),
+    gitConsent:
+      output.gitConsent ??
+      resolveGitInit(flags.gitInit, gitInitSetting(config), canPrompt(io, flags)),
+  };
   const version = readCliVersion();
   const json = flags.json === true;
   const printer = createProgressPrinter((line) => io.stdout.write(`${line}\n`));
   const env: RunnerEnv = {
     ...(op.mode === "agent"
-      ? { adapter: createAgentAdapter(config.settings.agent ?? "claude-code") }
+      ? {
+          adapter:
+            io.services?.adapter ?? createAgentAdapter(config.settings.agent ?? "claude-code"),
+        }
       : {}),
-    registry: config.sources,
+    registry: { ...config.sources, ...output.extraSources },
     jobsDir: ctx.layout.jobs,
     locksDir: ctx.layout.locks,
     tmpDir: tmpdir(),
@@ -162,19 +301,29 @@ export async function runOpCommand<Args>(
       destination: { write: (line: string) => void io.stderr.write(line) },
     }),
     clock: () => new Date(),
-    newJobId: createJobIdFactory(),
+    newJobId,
     platform: toAgentPlatform(process.platform),
     readers: (setup) =>
-      createSourceReaders({ ...setup, userAgent: `learn-rig/${version}`, clientVersion: version }),
+      createSourceReaders({
+        ...setup,
+        userAgent: `learn-rig/${version}`,
+        clientVersion: version,
+        ...(io.services?.fetch === undefined ? {} : { fetch: io.services.fetch }),
+      }),
     signal: io.signal,
-    gitEnv: gitEnvOf(io.env),
+    gitEnv,
     keepStaging: io.env.RIG_KEEP_STAGING === "1",
     ...(json ? {} : { onEvent: printer }),
   };
 
+  await output.beforeRun?.(rigDir);
   if (flags.dryRun === true) {
     const result = await dryRunJob(op, rigDir, args, options, env);
     io.stdout.write(json ? `${JSON.stringify(result, null, 2)}\n` : formatDryRun(result));
+    const extra = json || result.exitCode !== 0 ? undefined : await output.afterDryRun?.(rigDir);
+    if (extra !== undefined && extra !== "") {
+      io.stdout.write(extra.endsWith("\n") ? extra : `${extra}\n`);
+    }
     if (result.exitCode !== 0) {
       throw errorFor(result.exitCode, "the dry run found problems; a real run would not start");
     }
@@ -196,7 +345,7 @@ export async function runOpCommand<Args>(
     io.stdout.write(`${output.emptyMessage}\n`);
   } else {
     io.stdout.write(formatJobSummary(result));
-    const note = result.exitCode === 0 ? await output.afterSuccess?.(rigDir) : undefined;
+    const note = result.exitCode === 0 ? await output.afterSuccess?.(rigDir, result) : undefined;
     if (note !== undefined) {
       io.stdout.write(`${note}\n`);
     }

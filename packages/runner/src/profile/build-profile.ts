@@ -28,6 +28,11 @@ function addCommand(id: string, kind: "local" | "mcp"): string {
     : `rig sources add ${id} --mcp-command <program> (or --mcp-url <url>)`;
 }
 
+/** The message for a source id that is not in the user's registry (preflight and `rig new`). */
+export function missingSourceMessage(id: string, kind: "local" | "mcp"): string {
+  return `the rig's source policy names the ${kind} source "${id}", which is not in your source registry; add it with \`${addCommand(id, kind)}\``;
+}
+
 /**
  * Builds an agent's sandbox profile (plan §6): only from the op's capabilities, the rig's source
  * policy (ids and domains) and the user's source registry. A rig can name sources but never
@@ -55,7 +60,7 @@ export function buildSandboxProfile(
             code: "source_missing",
             id,
             listedAs: kind,
-            message: `the rig's source policy names the ${kind} source "${id}", which is not in your source registry; add it with \`${addCommand(id, kind)}\``,
+            message: missingSourceMessage(id, kind),
           });
         } else if (entry.type !== kind) {
           problems.push({

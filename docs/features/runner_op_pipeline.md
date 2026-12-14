@@ -15,11 +15,11 @@ It also adds the **learn-rig home** (your settings, the job logs and the rig lib
 **source registry** (the folders and MCP servers your rigs may read), and the first two ops:
 `rig review` and `rig revert`.
 
-> **Status:** `rig review` and `rig revert` are the only ops so far. Both are deterministic:
-> they don't run an agent. The agent parts of the pipeline (sandboxed agent runs, retries,
-> runner-assigned ids and the source recorder) are built and tested, but no `rig` command
-> uses them until the content ops arrive (`rig new`, `author`, `assess`, `quiz`, `refresh`,
-> `grade`). For how the pipeline is built inside the packages, see
+> **Status:** the ops so far are `rig review`, `rig revert` and the Designer commands
+> `rig new`, `rig revise`, `rig approve` and `rig bridge add` (see
+> [Rig Designer](rig_designer.md)). `rig new` and `rig revise` run an agent through this
+> pipeline; the others are deterministic. The content ops (`author`, `assess`, `quiz`,
+> `refresh`, `grade`) are still to come. For how the pipeline is built inside the packages, see
 > [Architecture](../architecture.md#op-pipeline-packagesrunnersrcpipeline).
 
 ## What It Does
@@ -103,7 +103,8 @@ Every op goes through the same steps.
    | The committed rig has errors, or can't be loaded (`rig revert` is exempt)                        | 2    |
    | An unknown track or node (`rig review`)                                                          | 2    |
    | git not on PATH, or older than 2.30                                                              | 3    |
-   | The rig isn't inside a git repository, or the repository has no commits yet                      | 3    |
+   | The rig isn't inside a git repository (see "Rigs outside a git repository" below)                | 3    |
+   | The repository has no commits yet (except for an op that creates a rig)                          | 3    |
    | HEAD is detached                                                                                 | 3    |
    | A rebase, `git am`, merge, cherry-pick, revert or bisect is in progress                          | 3    |
    | git doesn't know your name and email                                                             | 3    |
@@ -116,6 +117,9 @@ Every op goes through the same steps.
 
    Changes **outside** the rig folder (for example elsewhere in a parent project) never stop an
    op.
+
+   An op that creates a rig (`rig new`) expects a repository with no commits, or one with no
+   rig committed at that folder yet; that is not a problem for it.
 2. **The rig lock.** One op at a time per rig. A second op on the same rig stops at once with
    exit 3: "the rig is locked by job `<id>` (pid `<n>`); wait for it to finish". A lock left
    behind by a crashed `rig` process on the same computer is replaced automatically. A lock
@@ -125,12 +129,57 @@ Every op goes through the same steps.
    whole scope for `review` and `revert`). Tasks run at most **2 at a time** by default.
 4. **One commit per task** (see "Commits" below), or none when the task has nothing to change.
 
+#### Rigs outside a git repository
+
+learn-rig makes a folder a git repository **only when you ask**. Every op command takes
+`--git-init` and `--no-git-init`; when you give neither, your `git-init` setting decides
+(`ask`, the default, or `always`):
+
+| What you gave                                           | What happens for a rig outside any repository                               |
+| ------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `--git-init`, or the setting `always`                   | The rig becomes its own repository before the op runs.                      |
+| `--no-git-init`                                         | Nothing is created; preflight stops the op (exit 3).                        |
+| Neither, setting `ask`, at a terminal (and no `--json`) | You are asked: "Make the rig its own repository?" The default answer is No. |
+| Neither, setting `ask`, no terminal or `--json`         | Nothing is created; preflight stops the op (exit 3).                        |
+
+The exit 3 message names the fix: "`<dir>` is not inside a git repository. learn-rig commits
+every change so it can be undone; pass --git-init (or set `rig config set git-init always`) to
+make the rig its own repository, or create it inside an existing one".
+
+When the rig becomes its own repository:
+
+- **The rig must be valid first.** Otherwise nothing is created and the command exits 2 with
+  the first 10 errors ("fix it first (see `rig validate <dir>`)").
+- **Only rig files are committed:** `rig.yaml`, `curriculum.yaml`, `README.md`, `LICENSE`,
+  `.gitignore`, the files a node folder may hold (`L<n>.md`, `practice.yaml`, `sources.yaml`,
+  `bridges/*.md`) and `proposals/*.md`. Any other file that git would see (the rig's
+  `.gitignore` applies) is **stray**: the command refuses with exit 2, lists up to 20 of them,
+  and removes the new `.git` folder. Move them out or list them in the rig's `.gitignore`, then
+  run the command again.
+- **No git identity** (`user.name` and `user.email`) is exit 3, and the new `.git` folder is
+  removed.
+- **One commit** holds the rig's files: subject `rig git-init: <rig-id>`, with the trailers
+  `Rig-Op: git-init`, `Rig-Op-Version: 1.0.0`, `Rig-Job` and `Rig-Scope: rig`. Your
+  `init.defaultBranch` applies. The command prints "made `<dir>` a git repository
+  (`<why>`); committed `<n>` files", then the op runs as usual.
+- **`--dry-run`** creates nothing: it prints "would run git init in `<dir>` and commit `<n>`
+  files" (or the stray-file refusal) and stops there, because the op's own dry run needs the
+  repository.
+- **Already inside a repository**, `--git-init` is ignored with a note.
+
+`rig new` settles the same question before its interview, for the folder it creates; see
+[Rig Designer](rig_designer.md#rig-new-where-the-rig-goes-and-git).
+
 #### How a task runs (agent ops)
 
-This is what every agent op will get. No current command runs an agent.
+This is what every agent op gets (today `rig new` and `rig revise`).
 
 - **Staging.** The agent works in a fresh staging folder under the system temp folder, outside
   any git repository. It is removed when the task ends, whatever happens.
+- **Starting pages.** When the rig's `rig.yaml` sets `startPages`, every agent op stages a
+  `start-pages.md` listing them, headed "Start reading here; cite only what you read." A
+  starting page is a place to begin reading, **never a source record** by itself: it becomes a
+  source only when the agent reads it and cites it, like any other page.
 - **A sandbox profile built for you.** What the agent may do comes only from the op's
   capabilities, the rig's source policy (ids and web domains) and your registry. No op can run
   code. See [Agent Adapter and Claude Code](agent_adapter.md) for what a run may do.
@@ -146,15 +195,30 @@ This is what every agent op will get. No current command runs an agent.
   never read fails the gates (`source.unrecorded`).
   - Web reads follow at most 5 redirects, each of which must stay https and on a domain the
     rig allows. Pages must be HTML, plain text or Markdown. No cookies or credentials are sent.
+  - **A web page needs at least 200 characters of readable text** after its main text is
+    extracted. A site built with JavaScript usually has almost none without running it, so it
+    can't be a source: the read is refused as `too_little_text` and the agent sees
+    `source.unreadable` ("`<url>` has almost no readable text without running JavaScript
+    (`<n>` characters), so it can't be cited; cite another page, or add an MCP source that
+    returns this site's documentation as text"). For such a site, cite another page that is
+    plain HTML or text, or register an MCP server that returns the docs as text
+    (`rig sources add <id> --mcp-command …`, see "Register sources" below) and name it in the
+    rig's source policy.
   - Every read has a 5 MiB limit. A local read must stay inside the registered folder after
     links are followed, and must be UTF-8 text. Web reads time out after 30 seconds.
 - **Gates and retries.** The result is checked with the full contract gates, including id
   stability against the rig's last commit and citations against the sources actually recorded,
-  plus a check that the task wrote only where it may. A task gets **up to 3 attempts**; each
-  retry tells the agent which gate errors to fix. Errors the agent can retry
-  (`agent_failed`, `structured_output_missing`, `timeout`) also use an attempt.
-- **Budget.** Each task has a spending limit (default **$1**) shared by all its attempts; a
-  task with less than $0.01 left fails with `budget_exceeded`.
+  plus a check that the task wrote only where it may. Problems the op itself finds while
+  collecting the agent's work (for example an edit the op's mode doesn't allow) count like gate
+  errors. A task gets **up to 3 attempts**; each retry tells the agent which errors to fix.
+  Errors the agent can retry (`agent_failed`, `structured_output_missing`, `timeout`) also use
+  an attempt.
+- **Notes for you.** An op can return lines for the user (the Designer's suggested web domains
+  and questions, for example). They appear in the command's output and in the `--json`
+  result's `tasks[].notes`, never in the job log.
+- **Budget.** Each task has a spending limit shared by all its attempts: **$1** by default, or
+  the op's own default (**$3** for `rig new` and `rig revise`). A task with less than $0.01
+  left fails with `budget_exceeded`.
 
 #### Commits
 
@@ -178,7 +242,8 @@ This is what every agent op will get. No current command runs an agent.
   ```
 
   Agent ops also add `Rig-Agent`, `Rig-Agent-Version` and `Rig-Model` (`agent-default` when no
-  model was chosen). A revert adds `Rig-Reverts: <job-id>`.
+  model was chosen). A revert adds `Rig-Reverts: <job-id>`. The commit that makes a rig its
+  own repository has `Rig-Op: git-init` (see "Rigs outside a git repository" above).
 
 #### Stopping a job
 
@@ -214,15 +279,18 @@ $ rig config get agent --json        # {"key":"agent","value":null}
 $ rig config set library /data/rigs  # library = /data/rigs (the folder is created)
 $ rig config set library ""          # library cleared
 $ rig config set agent claude-code   # agent = claude-code
+$ rig config set git-init always    # git-init = always
 ```
 
-The settable keys are `library` (an absolute path) and `agent` (a known agent; `claude-code`
-is the only one, and the default). Anything else exits 2:
+The settable keys are `library` (an absolute path), `agent` (a known agent; `claude-code`
+is the only one, and the default) and `git-init` (`ask`, the default, or `always`; see "Rigs
+outside a git repository" above). An empty value clears a setting. Anything else exits 2:
 
 ```text
-rig: unknown setting "foo"; valid settings: library, agent
+rig: unknown setting "foo"; valid settings: library, agent, git-init
 rig: library must be an absolute path (`~` is not expanded); got "rel/path"
 rig: unknown agent "nope"; known agents: claude-code
+rig: git-init must be one of: ask, always; got "never"
 ```
 
 `roots` (extra folders whose child folders hold rigs) and `rigs` (registered rig folders) have
@@ -258,14 +326,17 @@ removed wiki
 
 Every op command takes:
 
-| Flag        | What it does                                            |
-| ----------- | ------------------------------------------------------- |
-| `--json`    | Print the job result as JSON instead of progress lines. |
-| `--dry-run` | Show what would run, without running it.                |
+| Flag            | What it does                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `--json`        | Print the job result as JSON instead of progress lines.                                           |
+| `--dry-run`     | Show what would run, without running it.                                                          |
+| `--git-init`    | Make a rig that is outside any git repository its own repository first (one commit of its files). |
+| `--no-git-init` | Never make a repository, whatever the `git-init` setting says.                                    |
 
-Agent ops (none yet) will also take `--model <model>`, `--concurrency <n>` (1–8) and
+Agent ops (`rig new`, `rig revise`) also take `--model <model>`, `--concurrency <n>` (1–8) and
 `--max-budget-usd <usd>` (per task). Each falls back to the rig's `ops.<op>` setting in
-`rig.yaml`, then to the default: the agent's own model, 2 tasks at a time, $1 per task.
+`rig.yaml`, then to the default: the agent's own model, 2 tasks at a time, and the op's own
+budget ($3 for `rig new` and `rig revise`), else $1 per task.
 
 **Progress.** Without `--json`, an op prints one line per thing that happens to a task, then a
 summary:
@@ -285,8 +356,9 @@ tasks and shows the cost when there was one.
 
 **`--json`** prints the job result: `jobId`, `op`, `rig` (`uuid`, `id`, `path`), `status`
 (`succeeded`, `failed` or `cancelled`), `exitCode`, `tasks` (each with `id`, `scope`,
-`status`, `attempts`, and `commit` or `error`), `commits`, `costUsd`, and `stop` when the job
-stopped early.
+`status`, `attempts`, `commit` or `error`, and `notes` when the op returned any), `commits`,
+`costUsd`, and `stop` when the job stopped early. For an op that creates a rig, `rig` holds the
+new rig's `uuid` and `id`.
 
 **`--dry-run`** runs every preflight check and plans the tasks, then prints what a real run
 would do. It takes no lock, writes no job log and changes no file. It exits with the code a
@@ -404,12 +476,12 @@ A job undone by hand has no `Rig-Reverts` commit, so `rig revert` doesn't know i
 
 ### Exit codes
 
-| Code | Meaning for an op                                                                                                                                                                              |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Every task succeeded or had nothing to change.                                                                                                                                                 |
-| 1    | A task failed or was cancelled, or the job was stopped (Ctrl+C, a usage limit, an isolation violation). Committed tasks are kept; failed tasks left the rig unchanged. Also unexpected errors. |
-| 2    | Bad arguments or flags, an unreadable `config.json`, a rig that can't be found or whose id is ambiguous, a committed rig with errors, or a `rig revert` that can't find the job.               |
-| 3    | An unmet precondition: see the preflight table, a locked rig, a login problem during a run, a refused `rig revert`, a home inside the installed package, or `config.json` busy.                |
+| Code | Meaning for an op                                                                                                                                                                                                                                               |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Every task succeeded or had nothing to change.                                                                                                                                                                                                                  |
+| 1    | A task failed or was cancelled, or the job was stopped (Ctrl+C, a usage limit, an isolation violation). Committed tasks are kept; failed tasks left the rig unchanged. Also unexpected errors.                                                                  |
+| 2    | Bad arguments or flags, an unreadable `config.json`, a rig that can't be found or whose id is ambiguous, a committed rig with errors, a `rig revert` that can't find the job, or a git-init refused because the rig is invalid or its folder holds stray files. |
+| 3    | An unmet precondition: see the preflight table, a locked rig, a login problem during a run, a refused `rig revert`, a home inside the installed package, or `config.json` busy.                                                                                 |
 
 Set `RIG_DEBUG=1` to see the stack trace of an unexpected error.
 
@@ -432,7 +504,7 @@ line has `v` (1), `jobId`, `at` (UTC time), `seq` and `type`:
 | `usage`             | Tokens and cost of an attempt.                                                                                          |
 | `commit`            | The commit's sha, scope, time and repository-relative paths.                                                            |
 | `task_end`          | `succeeded`, `failed`, `cancelled` or `skipped`, with the error.                                                        |
-| `job_end`           | `succeeded`, `failed` or `cancelled`, the exit code, the number of commits and the cost.                                |
+| `job_end`           | `succeeded`, `failed` or `cancelled`, the exit code, the number of commits and the cost (and `rigUuid` for a new rig).  |
 
 A job that crashes leaves no `job_end` line. Prompts, skill text, MCP secrets and raw source
 content are never written to the log. `rig revert` uses the log to find the rig; the job's
@@ -451,14 +523,16 @@ commits are found from git, so a missing log only means you pass `--rig`.
 ```
 
 `library` (absolute path), `roots` and `rigs` (absolute paths), `sources` (the registry, keyed
-by source id) and `settings.agent`. Unknown fields are refused.
+by source id), `settings.agent` and `settings["git-init"]`. Unknown fields are refused.
 
 ## Configuration and Permissions
 
 - **`LEARN_RIG_HOME`**: where the home lives (absolute). Default `<your home folder>/learn-rig`.
 - **`LEARN_RIG_LIBRARY`**: the rig library (absolute); overrides the `library` setting. This
   folder is not created for you.
-- **`rig config set library|agent`**: see above.
+- **`rig config set library|agent|git-init`**: see above.
+- **`--git-init` / `--no-git-init`** on every op command, else the `git-init` setting: whether
+  learn-rig may make a rig outside any repository its own repository.
 - **`RIG_LOG_LEVEL`**: diagnostic logs on stderr (default `warn`).
 - **`RIG_KEEP_STAGING=1`**: keep agent staging folders after a task, for debugging; their paths
   are logged as warnings.
@@ -471,14 +545,20 @@ by source id) and `settings.agent`. Unknown fields are refused.
 
 ## Limitations
 
-- **Only `rig review` and `rig revert` exist.** No command runs an agent yet, so the model,
-  concurrency and budget flags, agent dry runs, retries, id assignment and the source recorder
-  aren't reachable from the command line until the content ops arrive.
-- **`rig review` needs an approved curriculum**, and `rig approve` doesn't exist yet.
+- **Only `rig new` and `rig revise` run an agent.** The content ops (`author`, `assess`,
+  `quiz`, `refresh`, `grade`) don't exist yet.
+- **`rig review` needs an approved curriculum** (see `rig approve` in
+  [Rig Designer](rig_designer.md)).
 - **No command manages `roots` or registered rigs.** Edit `config.json` by hand until
   `rig add` / `rig remove` arrive.
 - **The rig must be committed in a git repository** on a checked-out branch, with no
-  uncommitted changes in the rig folder.
+  uncommitted changes in the rig folder. learn-rig makes a rig its own repository only with
+  `--git-init`, the `git-init always` setting or a "yes" at the prompt, and only when the folder
+  holds nothing but rig files.
+- **`--dry-run` with git-init** describes only the git-init step; the op's own dry run needs
+  the repository to exist.
+- **Web pages built with JavaScript can't be sources** (under 200 characters of readable
+  text). Cite another page, or add an MCP source that returns the docs as text.
 - **`rig revert` refuses when later commits changed the same files**, and can't restore files
   that weren't UTF-8 text; use git by hand in those cases.
 - **MCP sources can be recorded only through read-only tools** (marked by the server or listed

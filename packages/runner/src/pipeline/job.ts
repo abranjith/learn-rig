@@ -1,6 +1,14 @@
-import { type Manifest, type RigReader, ulidSchema } from "@learn-rig/contract";
+import { randomUUID } from "node:crypto";
+import {
+  type Manifest,
+  parseManifest,
+  RIG_MANIFEST_FILE,
+  type RigReader,
+  ulidSchema,
+} from "@learn-rig/contract";
 import pLimit from "p-limit";
-import { statusPaths } from "../git/repo.js";
+import { readHead, statusPaths } from "../git/repo.js";
+import { createGitRefReader } from "../git/rig-at-ref.js";
 import { IdReservations } from "../ids/reserve.js";
 import { createJobLog, type JobLog, type JobLogDraft } from "../job/log.js";
 import type { HeldLock } from "../locks/lock-file.js";
@@ -35,6 +43,8 @@ export interface JobResult {
     readonly attempts: number;
     readonly commit?: string;
     readonly error?: { readonly code: string; readonly message: string };
+    /** Notes for the user from the task's output (the Designer's suggestions, FEAT-005). */
+    readonly notes?: readonly string[];
   }[];
   readonly commits: number;
   readonly costUsd: number;
@@ -42,9 +52,12 @@ export interface JobResult {
   readonly stop?: TaskStop;
 }
 
-/** Concurrency, budget and model for a job: flag → rig `ops.<op>` → default (D7). */
+/**
+ * Concurrency, budget and model for a job: flag → rig `ops.<op>` → default (D7). The budget
+ * falls back to the op's own default before the global one (FEAT-005 D8).
+ */
 export function jobSettings(
-  op: { readonly name: string },
+  op: { readonly name: string; readonly defaultBudgetUsd?: number },
   rigOps: Manifest["ops"] | undefined,
   options: JobOptions,
 ): { concurrency: number; budgetUsd: number; model?: string } {
@@ -53,12 +66,31 @@ export function jobSettings(
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_CONCURRENCY) {
     throw new PipelineError(2, [`concurrency must be a whole number from 1 to ${MAX_CONCURRENCY}`]);
   }
-  const budgetUsd = options.maxBudgetUsd ?? fromRig.maxBudgetUsd ?? DEFAULT_TASK_BUDGET_USD;
+  const budgetUsd =
+    options.maxBudgetUsd ?? fromRig.maxBudgetUsd ?? op.defaultBudgetUsd ?? DEFAULT_TASK_BUDGET_USD;
   if (!(budgetUsd > 0) || !Number.isFinite(budgetUsd)) {
     throw new PipelineError(2, ["the budget must be a positive number of dollars"]);
   }
   const model = options.model ?? fromRig.model;
   return { concurrency, budgetUsd, ...(model === undefined ? {} : { model }) };
+}
+
+/** The uuid and human id of the rig committed at HEAD, when its manifest reads. */
+async function committedIdentity(
+  repo: JobRun<unknown>["repo"],
+): Promise<{ uuid: string; id: string } | undefined> {
+  const commit = (await readHead(repo)).commit;
+  if (commit === null) {
+    return undefined;
+  }
+  try {
+    const reader = createGitRefReader({ repoRoot: repo.repoRoot, rigPath: repo.rigPath, commit });
+    const parsed = parseManifest(await reader.read(RIG_MANIFEST_FILE));
+    const manifest = parsed.manifest;
+    return manifest === undefined ? undefined : { uuid: manifest.uuid, id: manifest.id };
+  } catch {
+    return undefined;
+  }
 }
 
 /** The context an op sees (plan §4 "Op"); shared by real and dry runs. */
@@ -72,7 +104,7 @@ export function createOpContext<Args>(input: {
   readonly headReader: RigReader | undefined;
   readonly agent: OpContext["agent"];
   readonly model: string | undefined;
-  readonly env: Pick<RunnerEnv, "jobsDir" | "clock" | "logger">;
+  readonly env: Pick<RunnerEnv, "jobsDir" | "clock" | "logger" | "newUuid">;
 }): OpContext<Args> {
   return {
     args: input.args,
@@ -92,6 +124,7 @@ export function createOpContext<Args>(input: {
     ...(input.model === undefined ? {} : { model: input.model }),
     jobsDir: input.env.jobsDir,
     now: input.env.clock,
+    newUuid: input.env.newUuid ?? randomUUID,
     logger: input.env.logger.child({ jobId: input.jobId }),
   };
 }
@@ -325,26 +358,32 @@ async function runTasks<Args>(
         ? "failed"
         : "succeeded";
   const exitCode: ExitCode = stop?.exitCode ?? (status === "succeeded" ? 0 : 1);
+  // An op that created the rig reports its identity, read from what it committed (FEAT-005).
+  const created =
+    op.createsRig === true && commits > 0 ? await committedIdentity(job.repo) : undefined;
+  const finalRig = created === undefined ? rigInfo : { ...created, path: rigDir };
   log.write({
     type: "job_end",
     status,
     exitCode,
+    ...(created === undefined ? {} : { rigUuid: created.uuid }),
     commits,
     costUsd,
   });
   return {
     jobId: job.jobId,
     op: op.name,
-    rig: rigInfo,
+    rig: finalRig,
     status,
     exitCode,
-    tasks: results.map(({ id, scope, status: taskStatus, attempts, commit, error }) => ({
+    tasks: results.map(({ id, scope, status: taskStatus, attempts, commit, error, notes }) => ({
       id,
       scope,
       status: taskStatus,
       attempts,
       ...(commit === undefined ? {} : { commit }),
       ...(error === undefined ? {} : { error }),
+      ...(notes === undefined ? {} : { notes }),
     })),
     commits,
     costUsd,

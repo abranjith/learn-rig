@@ -2,25 +2,28 @@
 # Usage
 
 This guide covers what you can do with learn-rig **today**: the workspace foundation (FEAT-001),
-the Rig Contract (FEAT-002) and the op pipeline (FEAT-004). You get a `rig` command that:
+the Rig Contract (FEAT-002), the op pipeline (FEAT-004) and the Rig Designer (FEAT-005). You get
+a `rig` command that:
 
 - validates a rig (`rig validate`);
 - keeps your settings and your source registry in the learn-rig home (`rig config`,
   `rig sources`);
+- designs a new rig and changes its design (`rig new`, `rig revise`, `rig approve`,
+  `rig bridge add`);
 - marks draft content reviewed (`rig review`) and undoes any job in one step (`rig revert`).
 
 There is also a placeholder shell page. For setup, see [Quickstart](quickstart.md).
 
-> **Coming in later features:** `rig` commands that create and change rig content with an agent
-> (such as `rig new` and `author`), and a working learning shell. They don't exist yet, and this
-> guide will document them when they ship.
+> **Coming in later features:** the commands that write lessons and practice (such as
+> `rig author`), and a working learning shell. They don't exist yet, and this guide will
+> document them when they ship.
 
 ### Claude Code, for agent-driven commands
 
-The agent-driven `rig` commands coming in later features need
+`rig new` and `rig revise` run an agent. They need
 [Claude Code](https://claude.com/claude-code) installed and logged in, at a version in the
-supported range `>=2.1.327 <2.2.0`. No current `rig` command uses the agent yet, and
-`rig validate` doesn't need it.
+supported range `>=2.1.327 <2.2.0`. The other commands (`rig validate`, `rig approve`,
+`rig bridge add`, `rig review`, `rig revert`, `rig config`, `rig sources`) don't need it.
 
 The agent uses your existing Claude Code login. API keys set in your environment are not passed
 through to it. See [Agent Adapter and Claude Code](features/agent_adapter.md) for the supported
@@ -38,7 +41,7 @@ pnpm build
 
 ```text
 $ pnpm rig --version
-rig 0.0.0 (contract 1.0.0)
+rig 0.0.0 (contract 1.1.0)
 ```
 
 `-v` works too. The output shows the CLI version and the version of the contract it was built
@@ -53,21 +56,31 @@ Usage: rig [options] [command]
 Create, maintain and serve learning rigs.
 
 Options:
-  -v, --version              print the rig and contract versions
-  -h, --help                 show help
+  -v, --version                  print the rig and contract versions
+  -h, --help                     show help
 
 Commands:
-  validate [options] <rig>   check a rig against the Rig Contract (no LLM)
-  config                     show or change learn-rig settings (stored in
-                             <home>/config.json)
-  sources                    manage the folders and MCP servers your rigs may
-                             use as sources
-  review [options] <rig>     mark the draft layers and bridge overlays in a
-                             scope reviewed, in one commit (learner flags are
-                             kept)
-  revert [options] <job-id>  undo everything a job committed, in one new commit
-                             (refused when later commits changed the same files)
-  help [command]             display help for command
+  validate [options] <rig>       check a rig against the Rig Contract (no LLM)
+  config                         show or change learn-rig settings (stored in
+                                 <home>/config.json)
+  sources                        manage the folders and MCP servers your rigs
+                                 may use as sources
+  new [options] <id>             design a new rig: a short interview, then a
+                                 proposed profile and topic list
+  review [options] <rig>         mark the draft layers and bridge overlays in a
+                                 scope reviewed, in one commit (learner flags
+                                 are kept)
+  revert [options] <job-id>      undo everything a job committed, in one new
+                                 commit (refused when later commits changed the
+                                 same files)
+  revise [options] <rig> <note>  ask the Designer to change a rig's design:
+                                 rewrites a proposed topic list, or proposes a
+                                 change set for an approved one
+  approve [options] <rig>        approve a proposed topic list, or apply its
+                                 pending change set (from `rig revise`), in one
+                                 commit
+  bridge                         manage a rig's bridges
+  help [command]                 display help for command
 ```
 
 `-h`, or running `pnpm rig` with no arguments, shows the same help. `pnpm rig <command> --help`
@@ -92,7 +105,7 @@ Both exit with code 2.
 | 0    | Success, including `--help`, `--version` and no arguments, an op with nothing to change, and a dry run that found no problems.                                                                                                     |
 | 1    | An op task failed or was cancelled, or the job was stopped (Ctrl+C, a usage limit). Committed tasks are kept; failed tasks left the rig unchanged. Also any unexpected error.                                                      |
 | 2    | Usage error: an unknown option or setting, bad arguments, a relative `LEARN_RIG_HOME`, an unreadable `config.json`, a rig that can't be found or whose id is ambiguous, a rig that is not valid, or a job `rig revert` can't find. |
-| 3    | A precondition was not met: `--against` outside a git repository, an op's git or rig checks (see [Run an op](#run-an-op)), a locked rig, a refused `rig revert`.                                                                   |
+| 3    | A precondition was not met: `--against` outside a git repository, an op's git or rig checks (see [Run an op](#run-an-op)), a rig outside any repository with no consent to create one, a locked rig, a refused `rig revert`.       |
 
 If `rig` reports `rig: internal error: …`, set `RIG_DEBUG=1` and run it again to print the
 stack trace.
@@ -132,8 +145,9 @@ Each line says where the value comes from: `LEARN_RIG_HOME` or `default` for the
 
 ### Read and change settings
 
-There are two settings: `library` (an absolute path) and `agent` (`claude-code`, the only agent
-and the default).
+There are three settings: `library` (an absolute path), `agent` (`claude-code`, the only agent
+and the default) and `git-init` (`ask`, the default, or `always`; see
+[Rigs outside a git repository](#rigs-outside-a-git-repository)).
 
 ```text
 $ pnpm rig config get agent --json
@@ -146,6 +160,10 @@ $ pnpm rig config set library <absolute-folder>
 library = <absolute-folder>
 $ pnpm rig config set library ""
 library cleared
+$ pnpm rig config set git-init always
+git-init = always
+$ pnpm rig config set git-init ""
+git-init = ask
 ```
 
 - `rig config get <key>` prints nothing when the setting isn't set.
@@ -156,9 +174,10 @@ library cleared
 Errors exit 2:
 
 ```text
-rig: unknown setting "foo"; valid settings: library, agent
+rig: unknown setting "foo"; valid settings: library, agent, git-init
 rig: library must be an absolute path (`~` is not expanded); got "rel/path"
 rig: unknown agent "nope"; known agents: claude-code
+rig: git-init must be one of: ask, always; got "bogus"
 ```
 
 `roots` (extra folders whose child folders hold rigs) and `rigs` (registered rig folders) have
@@ -213,7 +232,8 @@ rig: no source named "wiki"
 
 ## Name a rig
 
-Every `<rig>` argument (`rig validate`, `rig review`, `rig revert --rig`) is a folder or a rig id:
+Every `<rig>` argument (`rig validate`, `rig revise`, `rig approve`, `rig bridge add`,
+`rig review`, `rig revert --rig`) is a folder or a rig id:
 
 1. **An existing path wins.** It must be the rig folder or its `rig.yaml`; a relative path is
    resolved against the folder you run the command from (`pnpm rig` runs from the repository
@@ -349,8 +369,9 @@ All of these go to stderr and exit with code 2:
 
 ## Run an op
 
-An **op** is a `rig` command that changes a rig. Today the ops are `rig review` and
-`rig revert`; neither runs an agent. Every op checks the rig first, commits each piece of work
+An **op** is a `rig` command that changes a rig. Today the ops are `rig new`, `rig revise`,
+`rig approve`, `rig bridge add`, `rig review` and `rig revert`; only `rig new` and `rig revise`
+run an agent. Every op checks the rig first, commits each piece of work
 with `Rig-*` trailers, writes a job log to `<home>/jobs/<job-id>.jsonl`, and can be undone with
 `rig revert <job-id>`. How this works inside is in
 [Op Pipeline, Learn-rig Home and Source Registry](features/runner_op_pipeline.md) and
@@ -371,17 +392,74 @@ rig: the rig has uncommitted changes; commit or discard them first:
 
 That one exits 3. The full list of checks and their exit codes is in
 [How an op runs](features/runner_op_pipeline.md#how-an-op-runs). One op at a time can run on a
-rig; a second one stops at once with exit 3 ("the rig is locked by job …").
+rig; a second one stops at once with exit 3 ("the rig is locked by job …"). A rig that is not
+inside any git repository needs your consent first; see
+[Rigs outside a git repository](#rigs-outside-a-git-repository).
 
 ### Common flags
 
-| Flag        | What it does                                                           |
-| ----------- | ---------------------------------------------------------------------- |
-| `--json`    | Print the job result as JSON instead of progress lines.                |
-| `--dry-run` | Run every check and show what would happen, without changing anything. |
+Every op takes these:
 
-Agent ops (none exist yet) will also take `--model <model>`, `--concurrency <n>` (1–8) and
-`--max-budget-usd <usd>` (per task).
+| Flag            | What it does                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `--json`        | Print the job result as JSON instead of progress lines.                                           |
+| `--dry-run`     | Run every check and show what would happen, without changing anything.                            |
+| `--git-init`    | Make a rig that is outside any git repository its own repository first (one commit of its files). |
+| `--no-git-init` | Never make a repository, whatever the `git-init` setting says.                                    |
+
+The agent ops (`rig new` and `rig revise`) also take:
+
+| Flag                     | What it does                                                                                                                      |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `--model <model>`        | The model the agent uses (default: the rig's setting, else the agent's own).                                                      |
+| `--concurrency <n>`      | Tasks run at once, 1–8 (default: the rig's setting, else 2).                                                                      |
+| `--max-budget-usd <usd>` | Spending limit per task in US dollars, shared by the task's attempts. Default: the rig's setting, else $3 for `new` and `revise`. |
+
+### Rigs outside a git repository
+
+Every op commits to git, so a rig must live in a git repository. A rig inside an existing
+repository (for example a `rigs/` folder in a project) is committed to that repository, and
+learn-rig never creates a second one there. A rig **outside any repository**, which includes the
+default rig library `<home>/rigs`, becomes its own repository only when you ask:
+
+1. `--git-init` on the command;
+2. the `git-init` setting set to `always`:
+
+   ```text
+   $ pnpm rig config set git-init always
+   git-init = always
+   ```
+
+3. or "yes" at the prompt a command asks at a terminal (the default answer is No).
+
+`--no-git-init` wins over the setting. Without consent the op stops with exit 3 before anything
+happens:
+
+```text
+rig: <folder> is not inside a git repository. learn-rig commits every change so it can be undone; pass --git-init (or set `rig config set git-init always`) to make the rig its own repository, or create it inside an existing one
+```
+
+For an existing rig (one you copied or wrote by hand), `--git-init` first checks that it
+validates (exit 2 with the errors otherwise) and that the folder holds only rig files, then runs
+`git init` and makes one commit `rig git-init: <id>` before the op itself. Any other file stops
+it with exit 2:
+
+```text
+rig: <folder> holds files that are not part of a rig: stray.txt. Move them out, or list them in the rig's .gitignore, then run the command again.
+```
+
+With `--dry-run` it only says what it would do, because the op's own dry run needs the
+repository:
+
+```text
+$ pnpm rig approve <folder> --git-init --dry-run
+would run git init in <folder> and commit 12 files
+the op's own dry run needs the repository; run the command without --dry-run
+```
+
+For a rig already inside a repository, `--git-init` is ignored with a note
+(`note: <folder> is already inside a git repository; --git-init is ignored`). Details:
+[Existing rigs outside a repository](features/rig_designer.md#existing-rigs-outside-a-repository).
 
 ### Progress output
 
@@ -464,12 +542,250 @@ commits the job did make.
 
 ### Usage limits (agent ops)
 
-This applies once agent ops exist; `rig review` and `rig revert` never hit it. When the agent's
+This applies to `rig new` and `rig revise`; the ops that run no agent never hit it. When the agent's
 usage limit is reached (`usage_limited`), the job stops: no new task starts and running tasks are
 stopped. The command exits 1 with:
 
 ```text
 The agent's usage limit was reached. It resets at <time>. Tasks already committed are kept; run the same command again to continue.
+```
+
+## Design a rig
+
+Designing a rig takes three steps: `rig new` proposes a teaching profile and a topic list,
+`rig revise` changes the proposal, and `rig approve` locks it in. Each is an op: one commit,
+undone with `rig revert <job-id>`. The full behavior (what the Designer writes, the fields
+learn-rig keeps for itself, the change-set rules) is in
+[Rig Designer](features/rig_designer.md); [Quickstart](quickstart.md#design-your-first-rig) has
+a walkthrough.
+
+### Create a rig: `rig new`
+
+```text
+rig new <id> [--in <dir>] [--topic <text>] [--goal <text>] [--prior <text>] [--time <text>]
+  [--compare <familiar>] [--license <id>] [--web <domain>]… [--search | --no-search]
+  [--local <id>=<dir>]… [--mcp <id>]… [--url <https-url>]… [--yes] [op flags]
+```
+
+`rig new` asks a short interview, then runs the Designer agent. The rig goes in
+`<library>/<id>`, or `<dir>/<id>` with `--in <dir>`; that folder must not exist yet, or must be
+empty (exit 2 otherwise). The id is lowercase letters and digits joined by single hyphens.
+
+| Flag                       | Meaning                                                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------- |
+| `--in <dir>`               | Create the rig in this folder instead of the library.                                     |
+| `--topic <text>`           | What to learn. Required without a terminal.                                               |
+| `--goal <text>`            | What you want to be able to do.                                                           |
+| `--prior <text>`           | What you already know.                                                                    |
+| `--time <text>`            | How much time you have.                                                                   |
+| `--compare <familiar>`     | Something you already know, to compare new ideas with. It becomes the rig's first bridge. |
+| `--license <id>`           | The content license (default `CC-BY-4.0`).                                                |
+| `--web <domain>`           | A web domain the rig may read, as a bare hostname (repeatable).                           |
+| `--search` / `--no-search` | Allow web search to find pages, or not (the default).                                     |
+| `--local <id>=<dir>`       | A folder of your notes, registered under the id if it is new (repeatable).                |
+| `--mcp <id>`               | An MCP source already in your registry (repeatable).                                      |
+| `--url <https-url>`        | A page to start reading from (repeatable); see [Starting pages](#starting-pages---url).   |
+| `--yes`                    | Add new sources to your registry without asking.                                          |
+
+It also takes every [common flag](#common-flags), including `--git-init` / `--no-git-init` and
+the agent flags.
+
+- **Flags or prompts.** At a terminal, `rig new` asks for anything you didn't pass. Without a
+  terminal (or with `--json`) only the flags are used.
+- **Checks come first.** The folder, git (2.30 or newer, with your name and email) and git
+  consent are checked before the first question, so a problem stops the command before you
+  type anything.
+- **Sources** are asked about at the prompt only when you passed no source flag. New local
+  folders (and MCP servers added at the prompt) are listed and added to your
+  [source registry](#register-sources) only after you confirm, or with `--yes`. `--mcp` can
+  only name a server you already registered (`rig sources add`).
+- **If the job fails**, `rig new` removes the folder and the `.git` it created. Sources you
+  confirmed stay in your registry, and it says so.
+
+Check what would happen first with `--dry-run`. It runs the checks and the interview but not the
+agent, and creates nothing:
+
+```text
+$ pnpm rig new tea-brewing --in <work> --topic "brewing tea" --local tea-notes=<notes-folder> --git-init --dry-run
+would create the rig tea-brewing with:
+  topic: brewing tea
+  sources: local [tea-notes], mcp [], web [], search off
+would add these sources to your source registry:
+  tea-notes  local  <notes-folder>
+dry run: new 1.0.0 on <work>\tea-brewing (job 01M9SGT4V4TQYWK531VBJF5AV8)
+agent: claude-code 2.1.346
+settings: concurrency 2, budget $3.00 per task, model the agent's default
+gates: rig loader, contract gates, id stability against HEAD, citations against the sources recorded in the task, new gates
+task design (rig)
+  may write: rig.yaml, curriculum.yaml, proposals/*.md, README.md, LICENSE, .gitignore
+  ...
+note: would create <work>\tea-brewing
+note: would run git init in <work>\tea-brewing
+no problems: a real run would start
+```
+
+(Abridged: the `...` stands for the staging folder and the agent invocation.)
+
+A real run prints the job progress and summary, then `Created the rig at <folder> (commit
+<hash>)`, the proposed topic list, the levels and mentor, any kind proposals, the Designer's
+notes (suggested web domains and questions; they are never applied for you), and:
+
+```text
+Next: read <folder>/curriculum.yaml, then ask for changes with `rig revise <rig> "<note>"` or approve it with `rig approve <rig>`.
+```
+
+Errors (on stderr):
+
+| Message (after `rig:`)                                                                                                                                                          | Exit |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| `"Tea_Brewing" is not a valid rig id: use lowercase letters and digits joined by single hyphens`                                                                                | 2    |
+| `the topic is required: pass --topic <text> (and optionally --goal, --prior, --time, --compare)`                                                                                | 2    |
+| `--web: "https://x.org" is not a domain; give a bare hostname such as docs.example.com`                                                                                         | 2    |
+| `pass --yes to add these sources, or add them first with` `` `rig sources add` ``                                                                                               | 2    |
+| `<folder> is not inside a git repository. …` (see [Rigs outside a git repository](#rigs-outside-a-git-repository))                                                              | 3    |
+| ``the rig's source policy names the mcp source "<id>", which is not in your source registry; add it with `rig sources add <id> --mcp-command <program> (or --mcp-url <url>)` `` | 3    |
+
+### Starting pages (`--url`)
+
+A starting page is a web page you want the Designer, and every later agent op on the rig, to
+begin reading from. It is kept in `rig.yaml` as `startPages`.
+
+- **Plain `https:` only.** The part after `#` is removed. A page that isn't https, holds
+  credentials or uses a port other than 443 is refused (exit 2):
+
+  ```text
+  rig: --url: http://tea.example.org/x is not https; only https pages can be read
+  rig: --url: https://user:pw@tea.example.org/x: must not hold credentials
+  ```
+
+- **Why the page's host is added to the web domains.** An agent can read only pages on the
+  domains in the rig's source policy; a page on any other host could never be read. So
+  `rig new` adds the page's exact host (unless a domain you gave already covers it), and tells
+  you, because the rig may then read **any** page on that host:
+
+  ```text
+  Web domains added for your starting pages: <host> (the rig may read any page on them)
+  ```
+
+- **A starting page is not a citation.** It only tells the agent where to begin. Lessons cite
+  only what an agent actually read during a run, and learn-rig records those sources itself.
+- **Each page is read before the job starts** (also on `--dry-run`), with the same web reader
+  later ops use, and listed as `Starting pages:` with `readable` or the problem. A page that
+  can't be read, such as a PDF or a page that shows its text only with JavaScript, stops the
+  command **with exit 2 when there is no terminal**:
+
+  ```text
+  rig: these starting pages can't be read, so the rig was not created:
+    <url>: <problem>
+  remove them, or give pages that are plain HTML or text
+  ```
+
+  At a terminal you are asked `Drop <url> and continue?` (default yes) instead; a domain only
+  that page brought in is removed again.
+
+See [Starting pages](features/rig_designer.md#starting-pages---url) for the details, and
+[Rig Contract](features/rig_contract.md) for the `startPages` field (it makes the rig declare
+`contract: ^1.1.0`).
+
+### Change the design: `rig revise`
+
+```text
+rig revise <rig> "<note>" [op flags]
+```
+
+`rig revise` runs the Designer again with your note, in your own words. It needs Claude Code.
+
+- **Proposed topic list:** the Designer rewrites the profile and topic list to follow the note.
+  The output is a diff of `curriculum.yaml`, the new outline, the Designer's notes and
+  ``Next: `rig approve <rig>` when it looks right, or revise it again.``
+- **Approved topic list:** nothing changes yet. The Designer writes a **change set** (add,
+  retire, rename, move, reorder, requires), stored as pending in `curriculum.yaml`. The output
+  lists the changes as `Proposed change set ("<note>"):`, shows `curriculum.yaml` as it will be
+  after approval, and ends with
+  ``Run `rig approve <rig>` to apply it, or `rig revert <job-id>` to drop it.``
+  A second `rig revise` replaces the pending set.
+
+`rig revise` can't change the sources, starting pages, your interview answers, the license or
+the bridges. See [`rig revise`](features/rig_designer.md#rig-revise-change-the-design).
+
+### Lock it in: `rig approve`
+
+```text
+rig approve <rig> [--json] [--dry-run] [--git-init | --no-git-init]
+```
+
+`rig approve` runs no agent and makes one commit.
+
+- **A proposed topic list** is marked approved. This unlocks ops that need an approved topic
+  list, such as `rig review`. The output is `Approved topic list (approved):` with the outline,
+  any open kind proposals, and `Next:` with the command for the first phase of the plan (that
+  command doesn't exist yet).
+- **A pending change set** is applied and removed: `Applied the change set ("<note>"):` with the
+  changes, and `moved nodes/<old>/ to nodes/<new>/` for each renamed node.
+- **Nothing to approve** makes no commit and exits 0.
+
+```text
+$ pnpm rig approve <rig> --dry-run
+dry run: approve 1.0.0 on <rig-id> (job 01M9SGVTAVC920DJAY3C5VS4R0)
+settings: concurrency 2
+gates: rig loader, contract gates, id stability against HEAD
+task approve (curriculum)
+  may write: rig.yaml, curriculum.yaml, proposals/*.md
+note: would approve the proposed curriculum (status: approved)
+no problems: a real run would start
+$ pnpm rig approve <rig>
+approve 1.0.0 on <rig-id> (job 01M9SGV2QN8TYSSEQSRM1TJTDK)
+  approve: started
+  approve: no changes
+the curriculum is already approved; nothing to approve
+```
+
+(The second command ran on a rig that was already approved.) A file in a renamed node's folder
+that isn't UTF-8 text stops the command with exit 3; move that folder with `git mv`. See
+[`rig approve`](features/rig_designer.md#rig-approve-lock-it-in).
+
+### Add a bridge: `rig bridge add`
+
+```text
+rig bridge add <rig> <bridge> --label <text> [--familiar <text>] [--json] [--dry-run] [--git-init | --no-git-init]
+```
+
+A **bridge** is something you already know that new ideas get compared with. `rig bridge add`
+declares one in `rig.yaml`, in one commit, with no agent. `<bridge>` is an id (lowercase words
+joined by hyphens), `--label` is the short name learners see (up to 64 characters, required),
+and `--familiar` says what the bridge maps from (default: the label). It works before the topic
+list is approved.
+
+For each level that already has lessons, it queues an `author` phase that writes the bridge's
+overlays; with no lessons yet it queues nothing (`no layers are authored yet: overlays will be
+written with each layer`).
+
+```text
+$ pnpm rig bridge add <rig> cooking --label "Cooking" --dry-run
+dry run: bridge-add 1.0.0 on <rig-id> (job 01M9SGV8243938T7XZ2TZF142X)
+settings: concurrency 2
+gates: rig loader, contract gates, id stability against HEAD
+task bridge-add (bridge:cooking)
+  may write: rig.yaml, curriculum.yaml, proposals/*.md
+note: would declare bridge cooking (label "Cooking", familiar "Cooking")
+note: queued phase bridge-cooking-l0: Cooking bridge, L0
+no problems: a real run would start
+$ pnpm rig bridge add <rig> cooking --label "Cooking" --familiar "following a recipe"
+bridge-add 1.0.0 on <rig-id> (job 01M9SGVBTN95ZMWJA006H04M9Y)
+  bridge-add: started
+  bridge-add: committed 156ccca
+succeeded: 1 commit (job 01M9SGVBTN95ZMWJA006H04M9Y)
+Undo it with: rig revert 01M9SGVBTN95ZMWJA006H04M9Y
+queued phase bridge-cooking-l0: Cooking bridge, L0
+```
+
+Errors exit 2:
+
+```text
+$ pnpm rig bridge add <rig> cooking --label "Cooking"
+rig: bridge `cooking` is already declared
+$ pnpm rig bridge add <rig> cooking
+error: required option '--label <text>' not specified
 ```
 
 ## Mark drafts reviewed: `rig review`
@@ -593,7 +909,7 @@ ops refuse a rig with uncommitted changes. A job undone by hand has no revert co
 | `LEARN_RIG_HOME`     | Where the learn-rig home lives (absolute path). Default `<your home folder>/learn-rig`.                                                                                  |
 | `LEARN_RIG_LIBRARY`  | The rig library (absolute path); overrides the `library` setting. Not created for you.                                                                                   |
 | `RIG_LOG_LEVEL`      | Level of the diagnostic logs ops write to stderr as JSON lines: `fatal`, `error`, `warn` (default), `info`, `debug`, `trace` or `silent`. An unknown value means `warn`. |
-| `RIG_KEEP_STAGING=1` | Keep agent staging folders after a task, for debugging; each kept folder is logged as a warning. Only agent ops (none yet) use staging folders.                          |
+| `RIG_KEEP_STAGING=1` | Keep agent staging folders after a task, for debugging; each kept folder is logged as a warning. Only agent ops (`rig new`, `rig revise`) use staging folders.           |
 | `RIG_DEBUG=1`        | Print the stack trace of an unexpected error.                                                                                                                            |
 | `GIT_*`              | Passed on to the git commands ops run.                                                                                                                                   |
 
@@ -653,4 +969,5 @@ repository checks, the browser smoke test and CI.
 - [Rig Contract and `rig validate`](features/rig_contract.md)
 - [Agent Adapter and Claude Code](features/agent_adapter.md)
 - [Op Pipeline, Learn-rig Home and Source Registry](features/runner_op_pipeline.md)
+- [Rig Designer](features/rig_designer.md)
 - [Architecture](architecture.md)

@@ -65,6 +65,14 @@ export class GitCommitError extends Error {
   override readonly name = "GitCommitError";
 }
 
+/**
+ * Why an op cannot run on a rig outside any repository, and the two ways to consent to making it
+ * one (FEAT-005 D3): learn-rig commits every change so it can be undone, and never assumes.
+ */
+export function notInRepoMessage(rigDir: string): string {
+  return `${rigDir} is not inside a git repository. learn-rig commits every change so it can be undone; pass --git-init (or set \`rig config set git-init always\`) to make the rig its own repository, or create it inside an existing one`;
+}
+
 /** Repo-relative path of a rig-relative path. */
 export function repoPath(repo: Repo, rigRelative: string): string {
   return repo.rigPath === "" ? rigRelative : `${repo.rigPath}/${rigRelative}`;
@@ -177,7 +185,7 @@ export async function inspectRepo(
       problems: [
         {
           code: "not_in_repo",
-          message: `${rigDir} is not inside a git repository; run \`git init\` in the rig folder (or a parent) and commit the rig first`,
+          message: notInRepoMessage(rigDir),
         },
       ],
     };

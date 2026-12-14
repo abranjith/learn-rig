@@ -212,6 +212,24 @@ describe("structure gate", () => {
       ]);
     });
 
+    it("accepts a reference to a node added or renamed earlier in the set", async () => {
+      const files = await paperRigFiles("aws-mini");
+      files[CURRICULUM] = `${files[CURRICULUM]}${changeSet(
+        "    - type: add\n      track: compute\n      node: { id: autoscaling, title: Auto Scaling }\n    - type: rename\n      id: vpc-basics\n      newId: vpcs\n    - type: requires\n      id: compute-boss\n      requires: [autoscaling, vpcs]\n",
+      )}`;
+      expect(withCode((await check(files)).diagnostics, "changeSet.ref.unknown")).toEqual([]);
+    });
+
+    it("rejects a reference to a node added later in the set", async () => {
+      const files = await paperRigFiles("aws-mini");
+      files[CURRICULUM] = `${files[CURRICULUM]}${changeSet(
+        "    - type: requires\n      id: compute-boss\n      requires: [autoscaling]\n    - type: add\n      track: compute\n      node: { id: autoscaling, title: Auto Scaling }\n",
+      )}`;
+      expect(withCode((await check(files)).diagnostics, "changeSet.ref.unknown")).toEqual([
+        expect.objectContaining({ field: "pendingChangeSet.changes[0].requires[0]" }),
+      ]);
+    });
+
     it("rejects an unknown change type", async () => {
       const files = await paperRigFiles("aws-mini");
       files[CURRICULUM] =

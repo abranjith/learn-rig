@@ -59,6 +59,7 @@ function collect(rig: Rig): IdSets {
  * Plan §7: ids that learner history points to never disappear or come back. Compares a rig with
  * its previous state (the last commit, or a git ref for `rig validate --against`). Beats, rows
  * and source records are out of scope (decision D7): flags on them are tied to content hashes.
+ * When the previous curriculum is `proposed`, track and node ids are not checked (FEAT-005 D4).
  */
 export function idStabilityGate(current: Rig, previous: Rig): Diagnostic[] {
   const out: Diagnostic[] = [];
@@ -109,14 +110,19 @@ export function idStabilityGate(current: Rig, previous: Rig): Diagnostic[] {
     }
   };
 
-  checkEntity("track", before.tracks, now.tracks, new Set(), "mark it `retired: true`");
-  checkEntity(
-    "node",
-    before.nodes,
-    now.nodes,
-    now.nodeAliases,
-    "mark it `retired: true` or list it in the new node's `formerly`",
-  );
+  // FEAT-005 D4: a proposed curriculum is not id-stable. Nothing can point to its tracks and
+  // nodes yet, because every content op requires an approved curriculum.
+  const proposed = previous.curriculum?.status === "proposed";
+  if (!proposed) {
+    checkEntity("track", before.tracks, now.tracks, new Set(), "mark it `retired: true`");
+    checkEntity(
+      "node",
+      before.nodes,
+      now.nodes,
+      now.nodeAliases,
+      "mark it `retired: true` or list it in the new node's `formerly`",
+    );
+  }
   checkEntity(
     "practice item",
     before.items,
@@ -143,7 +149,7 @@ export function idStabilityGate(current: Rig, previous: Rig): Diagnostic[] {
 
   const known = (id: string, map: ReadonlyMap<string, IdState>, aliases: ReadonlySet<string>) =>
     map.has(id) || aliases.has(id);
-  for (const alias of now.nodeAliases) {
+  for (const alias of proposed ? [] : now.nodeAliases) {
     if (!before.nodeAliases.has(alias) && !known(alias, before.nodes, before.nodeAliases)) {
       out.push(
         warning(

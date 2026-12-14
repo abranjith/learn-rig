@@ -1,6 +1,10 @@
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ulidSchema } from "@learn-rig/contract";
+import { formatPath, ulidSchema } from "@learn-rig/contract";
+import { AgentPreflightError } from "../agent/adapter.js";
 import type { AgentInfo, AgentInvocationDescription } from "../agent/types.js";
+import { findRepoRoot } from "../git/rig-at-ref.js";
+import { describeFolderPlan, planRigFolder } from "../new-rig/prepare.js";
 import type { OpDefinition, TaskPlan } from "../ops/types.js";
 import { buildSandboxProfile } from "../profile/build-profile.js";
 import { loadSkill } from "../skills/load.js";
@@ -12,7 +16,7 @@ import {
   type RunnerEnv,
 } from "./context.js";
 import { checkPlan, createOpContext, jobSettings } from "./job.js";
-import { preflight } from "./preflight.js";
+import { type PreflightResult, preflight } from "./preflight.js";
 import { buildRunSpec } from "./task.js";
 
 export interface DryRunTask {
@@ -72,6 +76,90 @@ function gateNames(op: OpDefinition<unknown>): string[] {
   ];
 }
 
+/** True when `dir` exists and is inside a git repository. */
+async function insideRepo(dir: string): Promise<boolean> {
+  return existsSync(dir) && (await findRepoRoot(dir)) !== null;
+}
+
+/**
+ * The dry-run preflight of an op that creates a rig before its folder exists: the args, the
+ * folder plan (its lines go into `notes`), the source policy and the agent. The repository is
+ * the one the plan names; nothing is created.
+ */
+async function newRigPreflight<Args>(
+  op: OpDefinition<Args>,
+  rigDir: string,
+  rawArgs: unknown,
+  options: JobOptions,
+  env: RunnerEnv,
+  notes: string[],
+): Promise<PreflightResult<Args>> {
+  const problems: PipelineProblem[] = [];
+  const parsed = op.argsSchema.safeParse(rawArgs);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const where =
+        issue.path.length === 0 ? "" : `${formatPath(issue.path as (string | number)[])}: `;
+      problems.push({
+        exitCode: 2,
+        message: `invalid ${op.name} arguments: ${where}${issue.message}`,
+      });
+    }
+  }
+  const plan = await planRigFolder(rigDir, {
+    gitInit: options.gitConsent ?? "no",
+    ...(env.gitEnv === undefined ? {} : { env: env.gitEnv }),
+  });
+  problems.push(...plan.problems);
+  notes.push(...describeFolderPlan(plan));
+  if (plan.needsConsent) {
+    notes.push(`would ask whether to make ${plan.dir} its own git repository`);
+  }
+  const repoRoot = plan.repoRoot ?? rigDir;
+  let agent: AgentInfo | undefined;
+  if (op.mode === "agent") {
+    if (parsed.success) {
+      const policy = op.sourcePolicy?.({ args: parsed.data });
+      if (policy !== undefined) {
+        const profile = buildSandboxProfile(
+          op.capabilities,
+          policy,
+          env.registry,
+          join(env.tmpDir, "learn-rig-preflight"),
+          env.platform,
+        );
+        if ("problems" in profile) {
+          problems.push(
+            ...profile.problems.map((p) => ({ exitCode: 3 as const, message: p.message })),
+          );
+        }
+      }
+    }
+    if (env.adapter === undefined) {
+      problems.push({
+        exitCode: 3,
+        message: "no agent is configured; set one with `rig config set agent <id>`",
+      });
+    } else {
+      try {
+        agent = await env.adapter.preflight();
+      } catch (cause) {
+        if (!(cause instanceof AgentPreflightError)) {
+          throw cause;
+        }
+        problems.push({ exitCode: 3, message: cause.message });
+      }
+    }
+  }
+  return {
+    ...(parsed.success ? { args: parsed.data } : {}),
+    repo: { repoRoot, gitCommonDir: join(repoRoot, ".git"), rigPath: plan.rigPath },
+    head: { branch: null, commit: null },
+    ...(agent === undefined ? {} : { agent }),
+    problems,
+  };
+}
+
 /**
  * The dry run (plan §5, the dry-run flag): preflight (every problem, not just the first), the planned
  * tasks, the agent invocation each would start with, the paths each may write and the gates
@@ -93,7 +181,13 @@ export async function dryRunJob<Args>(
   }
   const jobId =
     options.jobId !== undefined && problems.length === 0 ? options.jobId : env.newJobId();
-  const pre = await preflight(op, rigDir, rawArgs, env);
+  const notes: string[] = [];
+  // An op that creates a rig whose folder is not ready yet: describe the folder plan instead
+  // of the repository checks, and create nothing (FEAT-005).
+  const fresh = op.createsRig === true && !(await insideRepo(rigDir));
+  const pre = fresh
+    ? await newRigPreflight(op, rigDir, rawArgs, options, env, notes)
+    : await preflight(op, rigDir, rawArgs, env);
   problems.push(...pre.problems);
   const rig = pre.rig;
 
@@ -107,7 +201,6 @@ export async function dryRunJob<Args>(
     problems.push(...cause.problems.map((message) => ({ exitCode: 2 as const, message })));
   }
 
-  const notes: string[] = [];
   const tasks: DryRunTask[] = [];
   const placeholder: AgentInfo = {
     adapter: env.adapter?.id ?? "none",
@@ -150,12 +243,14 @@ export async function dryRunJob<Args>(
         scope: task.scope,
         mayWrite: mayWrite(op as OpDefinition<unknown>, task),
       };
-      if (op.mode === "agent" && rig !== undefined && env.adapter !== undefined) {
+      const policy =
+        rig?.manifest.sourcePolicy ?? (op.mode === "agent" ? op.sourcePolicy?.(ctx) : undefined);
+      if (op.mode === "agent" && policy !== undefined && env.adapter !== undefined) {
         const stagingPath = join(env.tmpDir, `learn-rig-${jobId}-${task.id}-XXXXXX`);
         entry.stagingPath = stagingPath;
         const built = buildSandboxProfile(
           op.capabilities,
-          rig.manifest.sourcePolicy,
+          policy,
           env.registry,
           stagingPath,
           env.platform,

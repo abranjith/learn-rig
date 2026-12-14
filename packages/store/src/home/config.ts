@@ -37,6 +37,11 @@ function win32Absolute(value: string): boolean {
   return /^[A-Za-z]:[\\/]/.test(value);
 }
 
+/** Values of the `git-init` setting: `ask` (the default) or `always`. */
+export const GIT_INIT_SETTINGS = ["ask", "always"] as const;
+export const gitInitSettingSchema = z.enum(GIT_INIT_SETTINGS);
+export type GitInitSetting = z.infer<typeof gitInitSettingSchema>;
+
 /** `config.json` for the given platform's path rules (data_model.md §1). */
 export function configSchemaFor(platform: PathPlatform) {
   return z.strictObject({
@@ -45,7 +50,13 @@ export function configSchemaFor(platform: PathPlatform) {
     roots: z.array(absolutePathSchema(platform)).default([]),
     rigs: z.array(absolutePathSchema(platform)).default([]),
     sources: sourceRegistrySchemaFor(platform).default({}),
-    settings: z.strictObject({ agent: z.string().min(1).max(64).optional() }).default({}),
+    settings: z
+      .strictObject({
+        agent: z.string().min(1).max(64).optional(),
+        /** Whether ops may make a rig folder its own git repository without asking (FEAT-005 D3). */
+        "git-init": gitInitSettingSchema.optional(),
+      })
+      .default({}),
   });
 }
 

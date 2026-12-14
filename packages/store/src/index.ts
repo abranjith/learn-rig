@@ -10,6 +10,9 @@ export {
   defaultConfig,
   type EnsureHomeOptions,
   ensureHome,
+  GIT_INIT_SETTINGS,
+  type GitInitSetting,
+  gitInitSettingSchema,
   type HomeContext,
   parseConfig,
   readConfig,
@@ -31,6 +34,7 @@ export {
 export {
   applySetting,
   getSetting,
+  gitInitSetting,
   isSettingKey,
   SETTING_KEYS,
   type SettingContext,

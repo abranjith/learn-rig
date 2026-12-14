@@ -84,3 +84,51 @@ export const semverRangeSchema = z
   .refine((value) => semver.validRange(value) !== null, {
     message: "must be a semver range such as `^1.0.0`",
   });
+
+/** Most starting pages a rig names (Rig Contract 1.1). */
+export const MAX_START_PAGES = 20;
+
+/** Why a starting page URL is not acceptable, or undefined when it is. */
+export function startPageProblem(value: string): string | undefined {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return "must be a URL";
+  }
+  if (url.protocol !== "https:") {
+    return "must be an https URL";
+  }
+  if (url.hash !== "" || value.includes("#")) {
+    return "must not have a fragment (`#…`)";
+  }
+  if (url.username !== "" || url.password !== "") {
+    return "must not hold credentials";
+  }
+  if (url.port !== "") {
+    return "must use the default https port";
+  }
+  return undefined;
+}
+
+/**
+ * A starting page (Rig Contract 1.1): an https URL with no fragment, no credentials and no port
+ * other than 443. A place to begin reading, never a citation.
+ */
+export const startPageSchema = z
+  .string()
+  .max(2000)
+  .superRefine((value, ctx) => {
+    const problem = startPageProblem(value);
+    if (problem !== undefined) {
+      ctx.addIssue({ code: "custom", message: `a starting page ${problem}` });
+    }
+  });
+
+/** The starting pages of a rig: unique, at most 20. */
+export const startPagesSchema = z
+  .array(startPageSchema)
+  .max(MAX_START_PAGES)
+  .refine((pages) => new Set(pages).size === pages.length, {
+    message: "starting pages must be unique",
+  });

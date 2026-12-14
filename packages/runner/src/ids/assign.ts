@@ -81,6 +81,11 @@ class Definitions {
     this.assignments = assignments;
   }
 
+  /** True when this output already defined `id` (a later definition is a duplicate). */
+  definedBefore(id: string): boolean {
+    return this.#used.has(id);
+  }
+
   /** The id to use for a definition of `id`. */
   define(id: string): string {
     if (this.reservations.isLive(this.namespace, id, this.home) && !this.#seen.has(id)) {
@@ -105,6 +110,8 @@ class Definitions {
  * Claims ids for new tracks and nodes in `curriculum.yaml`. A renamed definition is edited in
  * place; references follow it only when the HEAD id it collided with is not an active entry
  * (a retired node or a `formerly` alias), since a reference to an active id means that entry.
+ * A second definition of an id that is new in this output never moves references: they mean
+ * the first definition.
  */
 function assignCurriculum(
   text: string,
@@ -131,6 +138,8 @@ function assignCurriculum(
     if (id === undefined) {
       return;
     }
+    // An id new in this output and defined twice: references mean the first definition.
+    const duplicate = defs.definedBefore(id) && !reservations.existed(defs.namespace, id);
     const assigned = defs.define(id);
     if (assigned === id) {
       return;
@@ -139,7 +148,7 @@ function assignCurriculum(
     if (edit !== undefined) {
       edits.push(edit);
     }
-    if (!reservations.isActive(defs.namespace, id)) {
+    if (!duplicate && !reservations.isActive(defs.namespace, id)) {
       renames.set(id, assigned);
     }
   };

@@ -171,9 +171,17 @@ describe("addOpOptions", () => {
       "--model",
       "--concurrency",
       "--max-budget-usd",
+      "--git-init",
+      "--no-git-init",
       "--job-id",
     ]);
-    expect(names(plain)).toEqual(["--json", "--dry-run", "--job-id"]);
+    expect(names(plain)).toEqual([
+      "--json",
+      "--dry-run",
+      "--git-init",
+      "--no-git-init",
+      "--job-id",
+    ]);
     expect(agent.helpInformation()).not.toContain("--job-id");
   });
 });

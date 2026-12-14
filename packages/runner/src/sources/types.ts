@@ -40,6 +40,7 @@ export type ReadProblemCode =
   | "timeout"
   | "not_read_only"
   | "tool_error"
+  | "too_little_text"
   | "failed";
 
 export interface ReadProblem {

@@ -123,6 +123,40 @@ describe("assignIds", () => {
     expect(Object.keys(output.writes)).toContain("nodes/vpc-basics/L0.md");
   });
 
+  it("in a new rig, a second definition of a new id gets -2 and references keep the first", () => {
+    const curriculum = [
+      "status: proposed",
+      "tracks:",
+      "  - id: t",
+      "    title: T",
+      "    nodes:",
+      "      - { id: a, title: A }",
+      "      - { id: a, title: Also A, requires: [a] }",
+      "      - { id: b, title: B, requires: [a] }",
+      "",
+    ].join("\n");
+    const result = assignIds(
+      { writes: { "curriculum.yaml": curriculum }, message: "m" },
+      IdReservations.fromRig(undefined),
+      "design",
+    );
+    const nodes = (
+      parse(result.output.writes["curriculum.yaml"] ?? "") as {
+        tracks: { nodes: { id: string; requires?: string[] }[] }[];
+      }
+    ).tracks[0]?.nodes;
+    expect(nodes?.map((n) => [n.id, n.requires ?? []])).toEqual([
+      ["a", []],
+      ["a-2", ["a"]],
+      ["b", ["a"]],
+    ]);
+    expect(result.assignments).toContainEqual({
+      namespace: "node",
+      suggested: "a",
+      assigned: "a-2",
+    });
+  });
+
   it("keeps the rest of the file byte-identical", () => {
     const { output } = run({ [PRACTICE]: withNew(newItem("q-vpc-range", "New?")) });
     const text = output.writes[PRACTICE] ?? "";

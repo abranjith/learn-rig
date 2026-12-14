@@ -3,7 +3,9 @@
 
 A **rig** is a folder of plain files that teaches one subject. The **Rig Contract v1** is the
 format every rig uses, whatever the subject: a manifest, a curriculum, and per-node layers,
-bridge overlays, practice items and source records. `rig validate` checks a rig against the
+bridge overlays, practice items and source records. This learn-rig implements contract
+**1.1.0**; 1.1 adds optional starting pages, and every 1.0 rig is still valid (see
+[Contract versions](#contract-versions)). `rig validate` checks a rig against the
 contract and prints every problem by file, line and field, with a message that says how to fix
 it. It uses no LLM and changes no files, so you can hand-write or hand-edit a rig and check it
 before you commit.
@@ -11,11 +13,11 @@ before you commit.
 Three hand-written **paper rigs** in `fixtures/rigs/` show the format for very different
 subjects. They are the best worked examples:
 
-| Rig             | Subject           | What it shows                                                                                                                                   |
-| --------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `aws-mini`      | A technical topic | Two levels, an `azure` bridge, every block kind, scenarios on both bosses, a retired node, a retired item and renamed ids (`formerly`).         |
-| `spanish-mini`  | A language        | An `english` bridge with false friends, choice, flashcard and scenario practice, two web domains, and the `pronunciation-drill` kind proposal.  |
-| `swimming-mini` | A physical skill  | `citations: optional` with some uncited beats, a local-only source policy (`coaching-notes`), no bridges, and the `practice-log` kind proposal. |
+| Rig             | Subject           | What it shows                                                                                                                                                                   |
+| --------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aws-mini`      | A technical topic | Two levels, an `azure` bridge, every block kind, scenarios on both bosses, a retired node, a retired item, renamed ids (`formerly`) and one starting page (`contract: ^1.1.0`). |
+| `spanish-mini`  | A language        | An `english` bridge with false friends, choice, flashcard and scenario practice, two web domains, and the `pronunciation-drill` kind proposal.                                  |
+| `swimming-mini` | A physical skill  | `citations: optional` with some uncited beats, a local-only source policy (`coaching-notes`), no bridges, and the `practice-log` kind proposal.                                 |
 
 ## What It Does
 
@@ -29,6 +31,8 @@ subjects. They are the best worked examples:
   known, and a message.
 - **Checks stable ids against an earlier commit** with `--against <git-ref>`, so a hand edit
   can't silently delete or reuse an id that learner history points to.
+- **Defines how an approved curriculum changes.** A pending change set is checked by
+  `rig validate` and applied, all or nothing, by `rig approve`.
 - **Treats rigs as untrusted data.** Raw HTML, images, links to files, commands or paths in the
   source policy, and files outside the rig folder are all rejected.
 
@@ -153,7 +157,7 @@ within their layer, mapping-row ids within their overlay, and source ids within 
 Unknown keys are errors. From `fixtures/rigs/aws-mini/rig.yaml` (shortened):
 
 ```yaml
-contract: ^1.0.0
+contract: ^1.1.0
 uuid: 72b1b4b8-a232-4270-87ad-a64eb202e625
 id: aws-mini
 title: AWS architecture (paper rig)
@@ -192,6 +196,8 @@ sourcePolicy:
   web:
     domains: [docs.aws.amazon.com, learn.microsoft.com]
     search: false
+startPages:
+  - https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html
 phases:
   - id: l0-all
     title: Overview of every topic
@@ -201,7 +207,7 @@ phases:
 
 | Field          | Required | Rules                                                                                                                                                                              |
 | -------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contract`     | yes      | A semver range. This learn-rig implements contract `1.0.0`; a range it doesn't satisfy is `contract.incompatible` and nothing else is checked.                                     |
+| `contract`     | yes      | A semver range. This learn-rig implements contract `1.1.0`; a range it doesn't satisfy is `contract.incompatible` and nothing else is checked. See Contract versions.              |
 | `uuid`         | yes      | A lowercase UUID. It identifies the rig forever: never change it.                                                                                                                  |
 | `id`           | yes      | The rig's short id (see Ids).                                                                                                                                                      |
 | `title`        | yes      | 1–200 characters. `description` (optional) up to 2000.                                                                                                                             |
@@ -215,6 +221,7 @@ phases:
 | `boss`         | yes      | `flavor`, and an optional `noun`.                                                                                                                                                  |
 | `accent`       | no       | A color written `#rrggbb`.                                                                                                                                                         |
 | `sourcePolicy` | yes      | See Source policy.                                                                                                                                                                 |
+| `startPages`   | no       | Contract 1.1. Up to 20 pages to start reading from. See Starting pages.                                                                                                            |
 | `phases`       | no       | Each has a unique `id`, `title`, `op` (`author` or `assess`) and optional `args`: `level`, `tracks`, `what` (`cards` or `scenarios`), `bridgesOnly`. Levels and tracks must exist. |
 | `ops`          | no       | Map of op name → `{ model?, concurrency? (1–8), maxBudgetUsd? (positive) }`.                                                                                                       |
 
@@ -233,6 +240,36 @@ A key named `command`, `cmd`, `args`, `arguments`, `env`, `environment`, `url`, 
 `path`, `folder`, `dir` or `cwd`, at any depth, is `sourcePolicy.forbidden`. So is any value
 that isn't a valid id or hostname. Remove it; the person running the rig registers the real
 source on their machine.
+
+### Starting pages
+
+`startPages` (contract 1.1, optional) lists specific web pages where reading should begin.
+aws-mini has one:
+
+```yaml
+startPages:
+  - https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html
+```
+
+- Each entry is a plain `https` URL of at most 2000 characters, with no fragment (`#…`), no
+  user name or password, and no port other than the default. At most 20 entries, all different.
+  A page that breaks these rules is `schema.invalid`.
+- Each page's host must be one of `sourcePolicy.web.domains`, or a subdomain of one
+  (`startPage.domain`). A starting page grants no access of its own: it only points inside the
+  domains the policy already allows.
+- A starting page is a place to begin reading, never a citation. Claims still cite source
+  records.
+- A rig that sets `startPages` must declare a contract range that excludes 1.0.x, such as
+  `^1.1.0` (`manifest.contract.feature`), so an older learn-rig that doesn't know the field
+  refuses the rig instead of ignoring it. An empty list needs no such range.
+
+### Contract versions
+
+This learn-rig implements contract `1.1.0`. A rig's `contract` range must allow that version,
+or loading stops with `contract.incompatible`.
+
+- **1.0 rigs are still valid.** `^1.0.0` allows `1.1.0`, and 1.1 only adds an optional field.
+- **1.1 adds `startPages`.** Use `contract: ^1.1.0` when you set it (see above).
 
 ### The curriculum: `curriculum.yaml`
 
@@ -274,8 +311,52 @@ tracks:
   stay reserved.
 - An optional `pendingChangeSet` (`note` and a list of `changes` of type `add`, `retire`,
   `rename`, `move`, `reorder` or `requires`) is allowed only on an `approved` curriculum
-  (`changeSet.not-approved`), and every id it names must exist (`changeSet.ref.unknown`).
-  `rig validate` checks its shape only; nothing applies it yet.
+  (`changeSet.not-approved`), and every id it names must exist (`changeSet.ref.unknown`). A
+  change may name an id that an earlier change in the same set adds or renames to. `rig
+  validate` checks the set's shape and references; [`rig approve`](rig_designer.md) applies it
+  (see Change sets).
+
+#### Change sets
+
+A change set is how an approved curriculum changes. [`rig revise`](rig_designer.md) writes one
+and [`rig approve`](rig_designer.md) applies it. From the contract's point of view:
+
+```yaml
+pendingChangeSet:
+  note: Split routing out of subnets.
+  changes:
+    - type: add
+      track: networking
+      node: { id: route-tables, title: Route tables, requires: [subnets-and-routing] }
+      after: subnets-and-routing
+    - type: requires
+      id: networking-boss
+      requires: [route-tables]
+```
+
+| Change     | Fields                                                                                                       | Effect when applied                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `add`      | `track`, `node` (`id`, `title`, optional `summary`, `role`, `tags`, `aliases`, `requires`), optional `after` | Adds the node after `after`, or, without `after`, just before the track's active boss (at the end if it has none). |
+| `retire`   | `id`                                                                                                         | Marks the node or track `retired: true`.                                                                           |
+| `rename`   | `id`, `newId`, optional `title`                                                                              | Nodes only. Gives the node its new id, adds the old one to `formerly` and updates every `requires` that named it.  |
+| `move`     | `id`, `toTrack`, optional `after`                                                                            | Moves the node to another track, placed like `add`.                                                                |
+| `reorder`  | `track`, `order`                                                                                             | `order` lists every active node of the track exactly once; retired nodes stay at the end.                          |
+| `requires` | `id`, `requires`                                                                                             | Replaces the node's prerequisites (an empty list removes them).                                                    |
+
+- Changes apply **in order**, each one seeing the result of the ones before it.
+- Comments and key order in `curriculum.yaml` are kept, and `pendingChangeSet` is removed.
+- If any change can't apply, **nothing** is applied and each problem is reported at
+  `pendingChangeSet.changes[i]`:
+
+| Code                           | Means                                                                                                           |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `changeSet.apply.unknown`      | A track, node, prerequisite or `after` doesn't exist at that point in the set (or `after` is in another track). |
+| `changeSet.apply.retired`      | The change targets a retired node or track.                                                                     |
+| `changeSet.add.taken`          | The new node's id is already a node, track, retired or former id.                                               |
+| `changeSet.rename.taken`       | The new id is already used, retired or former. Ids are never reused.                                            |
+| `changeSet.rename.track`       | Tracks can't be renamed (they have no `formerly`).                                                              |
+| `changeSet.move.same-track`    | The node is already in that track; use `reorder`.                                                               |
+| `changeSet.reorder.incomplete` | `order` misses an active node, lists one twice, or names one that isn't an active node of the track.            |
 
 ### Layers: `nodes/<node>/L<n>.md`
 
@@ -621,14 +702,21 @@ With `--against <ref>`, these checks compare the working rig with the rig at tha
 Beats, rows and source records are not part of these checks; their ids only need to be unique
 within their file.
 
+**A proposed curriculum is not id-stable.** When the curriculum at the earlier state has
+`status: proposed`, track and node ids (and new `formerly` entries) are not compared, so a
+topic list can be reshaped freely until it is approved. Nothing can point at those ids yet,
+because content ops need an approved curriculum. The uuid, practice item and bridge checks
+still apply.
+
 ## Inputs and Outputs
 
 ### Arguments
 
 - `<rig>`: a rig folder or its `rig.yaml`, relative to the current folder. A missing path exits
   2 with `no such folder: <path>`; a folder without `rig.yaml` exits 2 with
-  `no rig.yaml in <path>`. A missing path that looks like a rig id (such as `aws-mini`) exits 2 with
-  `no folder named "aws-mini". Resolving rigs by id arrives with the learn-rig home; pass the rig folder path`.
+  `no rig.yaml in <path>`. When no such path exists and the argument is a rig id (such as
+  `aws-mini`), the rig is looked up by id in your library and known rigs; no match, or several,
+  exits 2.
 - `--json`: print the report as JSON instead of text.
 - `--against <git-ref>`: also run the id-stability checks.
 
@@ -671,7 +759,7 @@ and `(front matter)` mean the whole file, its body, the file itself or its front
 | ---- | --------------------------------------------------------------------------------------------- |
 | 0    | Valid: no errors. Warnings are allowed.                                                       |
 | 1    | Unexpected failure, such as a file that can't be read. Set `RIG_DEBUG=1` for the stack trace. |
-| 2    | The rig has errors, or a usage problem (bad path, bare id, unknown `--against` ref).          |
+| 2    | The rig has errors, or a usage problem (bad path, unknown rig id, unknown `--against` ref).   |
 | 3    | `--against` was used but the rig is not inside a git repository.                              |
 
 The report goes to stdout. With errors, `rig: <id> is not valid: N errors` also goes to stderr.
@@ -683,23 +771,51 @@ The report goes to stdout. With errors, `rig: <id> is not valid: N errors` also 
 | `yaml.syntax`                                                                            | The YAML can't be parsed (also duplicate keys, too many aliases). The line is given.                          |
 | `schema.invalid`                                                                         | A YAML field is missing, has the wrong type or format, or is unknown (`unknown field`).                       |
 | `curriculum.missing`                                                                     | There is no `curriculum.yaml`.                                                                                |
-| `contract.incompatible`                                                                  | `contract` in `rig.yaml` excludes `1.0.0`. Nothing else is checked.                                           |
+| `contract.incompatible`                                                                  | `contract` in `rig.yaml` excludes `1.1.0`. Nothing else is checked.                                           |
+| `startPage.domain`                                                                       | A starting page's host is not one of the source policy's web domains (or a subdomain of one).                 |
+| `manifest.contract.feature`                                                              | The rig sets `startPages` but its `contract` range also admits 1.0.x; declare `^1.1.0`.                       |
 | `bridge.meta.*`, `proposal.meta.*`                                                       | Missing or invalid front matter in an overlay or a proposal (like `layer.meta.*`).                            |
 | `phase.level.undeclared`, `phase.track.unknown`                                          | A phase names a level or track that doesn't exist.                                                            |
 | `kind.attributes`                                                                        | A directive has an unknown attribute or a bad value, such as `callout{type=danger}`.                          |
 | `file.unexpected`, `file.outside-rig`, `file.link.folder`, `file.link.broken` (warnings) | A file was ignored: not part of the contract, or a link that points outside the rig, at a folder, or nowhere. |
 
+### Using the contract from code
+
+`@learn-rig/contract` also exports the pieces the CLI's rig-design commands use (see
+[Rig Designer](rig_designer.md) for the commands themselves). They are pure: no files, no
+network.
+
+- **`applyChangeSet(curriculumText, curriculum)`** applies the curriculum's
+  `pendingChangeSet` to the `curriculum.yaml` text (see Change sets). It returns `text` (the
+  new file, or the input unchanged when anything failed), `renames` (one `{from, to}` per
+  renamed node, from its HEAD id to its final id, so `nodes/<from>/` can follow) and
+  `diagnostics`. Without a pending set the text comes back unchanged.
+- **`curriculumOutline(curriculum)`** prints the topic list as indented text: each track, then
+  its nodes with role, summary and prerequisites; retired ones are marked `[retired]`.
+- **`describeChange(change)`** prints one change as a line, such as
+  `+ add "Route tables" (route-tables) to networking after subnets-and-routing` or
+  `~ rename vpc-intro → vpc-basics`.
+- **Op argument schemas** for the new ops: `newArgsSchema` (`rig new`: rig id, topic, optional
+  goal, prior, time and `compare` bridge, `license` defaulting to `CC-BY-4.0`, `sources`, up to
+  20 `startPages` and the absolute rig folder; a starting page's fragment is dropped and its
+  host must be one of `sources.web.domains`), `reviseArgsSchema` (a non-empty `note`, up to
+  2000 characters), `approveArgsSchema` (no arguments) and `bridgeAddArgsSchema` (`bridge` id,
+  `label` up to 64 characters, optional `familiar` up to 200). `withoutFragment(url)` removes a
+  `#…` fragment and leaves the rest as is.
+
 ## Configuration and Permissions
 
-- No configuration. `rig validate` reads only the rig folder and, with `--against`, the git
-  repository that contains it. It never reads the network or a source registry.
+- No configuration. `rig validate` reads the rig folder and, with `--against`, the git
+  repository that contains it. When you name a rig by id it also reads the learn-rig config to
+  find the rig. It never reads the network or a source registry.
 - `--against` needs `git` on `PATH`.
 - `RIG_DEBUG=1` prints stack traces for unexpected errors.
 
 ## Limitations
 
-- **Folder paths only.** Rigs can't be named by id yet; pass the folder.
-- **Only the shape of `pendingChangeSet` is checked.** Nothing applies a change set yet.
+- **`rig validate` doesn't trial-apply a change set.** It checks the shape and that every id is
+  known; problems such as a taken id or a retired target show up only when `rig approve`
+  applies the set.
 - **Registered sources are not checked.** The source policy and records name source ids, but
   `rig validate` doesn't check that those sources are registered on your machine.
 - **Some profile settings aren't enforced.** `levels[].analogies` (for example `none`),

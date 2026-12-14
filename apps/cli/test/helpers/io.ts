@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll } from "vitest";
 import { defaultRegistrars } from "../../src/commands/index.js";
-import { type CliIo, run } from "../../src/main.js";
+import { type CliIo, type CliServices, run } from "../../src/main.js";
+import type { Prompter } from "../../src/prompts.js";
 
 export interface CapturedIo extends CliIo {
   readonly out: () => string;
@@ -30,6 +31,10 @@ export interface IoOptions {
   /** The OS home folder. Default: a fresh temporary folder, so no test touches the real home. */
   readonly homedir?: string;
   readonly signal?: AbortSignal;
+  /** Answers prompts as a terminal user would; absent = not a terminal. */
+  readonly prompter?: Prompter;
+  /** Replacements for the agent and the network. */
+  readonly services?: CliServices;
 }
 
 /** An io that captures stdout and stderr and never touches the real home. */
@@ -43,6 +48,8 @@ export function captureIo(options: IoOptions = {}): CapturedIo {
     cwd: options.cwd ?? process.cwd(),
     homedir: options.homedir ?? tempDir("learn-rig-home-"),
     signal: options.signal ?? new AbortController().signal,
+    ...(options.prompter === undefined ? {} : { prompter: options.prompter }),
+    ...(options.services === undefined ? {} : { services: options.services }),
     out: () => out,
     err: () => err,
   };

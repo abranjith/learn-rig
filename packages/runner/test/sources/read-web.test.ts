@@ -7,6 +7,11 @@ import { readWebSource, type WebReaderOptions } from "../../src/sources/read-web
  * A local server stands in for the web: the injected `fetch` sends every request for an
  * allowed-looking host to 127.0.0.1. Nothing here opens a real network connection.
  */
+/** Enough prose for a page to count as readable (at least 200 characters). */
+const PROSE =
+  "A private network keeps your machines apart from everyone else's. Each one has its own address range, and you decide which parts of it can reach the outside world and which cannot.";
+const LONG = `${PROSE} ${PROSE}`;
+
 let server: Server;
 let port = 0;
 const seen: { host: string; path: string; headers: IncomingHttpHeaders }[] = [];
@@ -29,12 +34,28 @@ beforeAll(async () => {
         return send(
           200,
           "text/html; charset=utf-8",
-          "<nav>menu</nav><main><p>Hello  VPC</p></main>",
+          `<nav>menu</nav><main><p>Hello  VPC</p><p>${LONG}</p></main>`,
         );
+      case "/spa":
+        return send(
+          200,
+          "text/html",
+          '<html><head><title>App</title><script src="/app.js"></script></head><body><div id="root"></div><script>start()</script></body></html>',
+        );
+      case "/nav-heavy":
+        return send(
+          200,
+          "text/html",
+          `<body><nav>${LONG}</nav><main><p>Short.</p></main><footer>${LONG}</footer></body>`,
+        );
+      case "/chars-199":
+        return send(200, "text/plain", "a".repeat(199));
+      case "/chars-200":
+        return send(200, "text/plain", "a".repeat(200));
       case "/plain":
-        return send(200, "text/plain", "plain text");
+        return send(200, "text/plain", `plain text ${LONG}`);
       case "/md":
-        return send(200, "text/markdown; charset=utf-8", "# Title");
+        return send(200, "text/markdown; charset=utf-8", `# Title\n\n${LONG}`);
       case "/to-page":
         return send(302, "text/plain", "", { location: "/page" });
       case "/to-sub":
@@ -104,15 +125,15 @@ async function problem(url: string, extra: Partial<WebReaderOptions> = {}) {
 describe("readWebSource", () => {
   it("reads an HTML page as its readable text", async () => {
     const result = await readWebSource("https://docs.example.com/page#frag", options());
-    expect(result).toEqual({ text: "Hello VPC" });
+    expect(result).toEqual({ text: `Hello VPC\n\n${LONG}` });
   });
 
   it("reads plain text and Markdown as they are", async () => {
     expect(await readWebSource("https://docs.example.com/plain", options())).toEqual({
-      text: "plain text",
+      text: `plain text ${LONG}`,
     });
     expect(await readWebSource("https://docs.example.com/md", options())).toEqual({
-      text: "# Title",
+      text: `# Title\n\n${LONG}`,
     });
   });
 
@@ -126,8 +147,26 @@ describe("readWebSource", () => {
   });
 
   it("follows a redirect on the same domain or a subdomain", async () => {
-    expect(await problem("https://docs.example.com/to-page")).toBe("text: Hello VPC");
-    expect(await problem("https://docs.example.com/to-sub")).toBe("text: Hello VPC");
+    expect(await problem("https://docs.example.com/to-page")).toMatch(/^text: Hello VPC/);
+    expect(await problem("https://docs.example.com/to-sub")).toMatch(/^text: Hello VPC/);
+  });
+
+  it("refuses a page built by JavaScript: too little text", async () => {
+    const result = await readWebSource("https://docs.example.com/spa", options());
+    expect(result).toMatchObject({ problem: { code: "too_little_text" } });
+    if ("problem" in result) {
+      expect(result.problem.message).toContain("almost no readable text");
+      expect(result.problem.message).toContain("rig sources add");
+    }
+  });
+
+  it("199 normalized characters are refused, 200 accepted", async () => {
+    expect(await problem("https://docs.example.com/chars-199")).toBe("too_little_text");
+    expect(await problem("https://docs.example.com/chars-200")).toBe(`text: ${"a".repeat(200)}`);
+  });
+
+  it("navigation and footers do not count toward the minimum", async () => {
+    expect(await problem("https://docs.example.com/nav-heavy")).toBe("too_little_text");
   });
 
   it("refuses a redirect to an unlisted domain without fetching it", async () => {

@@ -65,7 +65,7 @@ describe("inspectRepo", () => {
     // The temp folder may sit inside a repository on some machines; only check when it does not.
     if (inspection.repo === undefined) {
       expect(inspection.problems.map((p) => p.code)).toEqual(["not_in_repo"]);
-      expect(inspection.problems[0]?.message).toContain("git init");
+      expect(inspection.problems[0]?.message).toContain("--git-init");
     }
   });
 

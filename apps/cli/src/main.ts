@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { CONTRACT_VERSION } from "@learn-rig/contract";
+import type { AgentAdapter } from "@learn-rig/runner";
 import { HomeError } from "@learn-rig/store";
 import { Command, CommanderError } from "commander";
 import { z } from "zod";
 import { EXIT_CODES, RigCliError } from "./errors.js";
 import { homeFor } from "./home.js";
+import type { Prompter } from "./prompts.js";
 
 export { defaultRegistrars } from "./commands/index.js";
 export {
@@ -27,6 +29,16 @@ export interface CliIo {
   readonly homedir: string;
   /** Aborted on the first Ctrl+C (SIGINT) or SIGTERM: running ops stop cleanly. */
   readonly signal: AbortSignal;
+  /** Asks the user questions; present only when stdin is a terminal (FEAT-005). */
+  readonly prompter?: Prompter;
+  /** Replacements for outside services, injected by tests only. */
+  readonly services?: CliServices;
+}
+
+/** Outside services a test may replace: the agent and the network. */
+export interface CliServices {
+  readonly adapter?: AgentAdapter;
+  readonly fetch?: typeof fetch;
 }
 
 /** Adds commands to the program. Later features register their commands through this. */

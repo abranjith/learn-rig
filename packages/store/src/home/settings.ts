@@ -1,10 +1,10 @@
 import { mkdir } from "node:fs/promises";
 import { normalizeAbsolute, type PathPlatform, toPathPlatform } from "@learn-rig/contract/node";
-import { type Config, updateConfig } from "./config.js";
+import { type Config, GIT_INIT_SETTINGS, type GitInitSetting, updateConfig } from "./config.js";
 import { HomeError } from "./paths.js";
 
 /** The keys `rig config get|set` accepts. */
-export const SETTING_KEYS = ["library", "agent"] as const;
+export const SETTING_KEYS = ["library", "agent", "git-init"] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export function isSettingKey(key: string): key is SettingKey {
@@ -23,7 +23,15 @@ export function getSetting(config: Config, key: string): string | undefined {
   if (!isSettingKey(key)) {
     throw unknownKey(key);
   }
+  if (key === "git-init") {
+    return gitInitSetting(config);
+  }
   return key === "library" ? config.library : config.settings.agent;
+}
+
+/** The `git-init` setting; `ask` when unset (FEAT-005 D3: learn-rig never assumes). */
+export function gitInitSetting(config: Config): GitInitSetting {
+  return config.settings["git-init"] ?? "ask";
 }
 
 export interface SettingContext {
@@ -55,6 +63,19 @@ export function applySetting(
       );
     }
     return { ...config, library: path };
+  }
+  if (key === "git-init") {
+    if (value === "") {
+      const { "git-init": _cleared, ...settings } = config.settings;
+      return { ...config, settings };
+    }
+    if (!(GIT_INIT_SETTINGS as readonly string[]).includes(value)) {
+      throw new HomeError(
+        "usage",
+        `git-init must be one of: ${GIT_INIT_SETTINGS.join(", ")}; got "${value}"`,
+      );
+    }
+    return { ...config, settings: { ...config.settings, "git-init": value as GitInitSetting } };
   }
   if (value === "") {
     const { agent: _cleared, ...settings } = config.settings;

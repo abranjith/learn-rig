@@ -5,6 +5,7 @@ import {
   RIG_MANIFEST_FILE,
   type Rig,
   ROOT_FIELD,
+  type SourcePolicy,
 } from "@learn-rig/contract";
 import type { z } from "zod";
 import type { AgentInfo } from "../agent/types.js";
@@ -59,6 +60,16 @@ export interface TaskOutput {
   readonly message: string;
   /** `Rig-Reverts` for the revert op's commit. */
   readonly reverts?: string;
+  /**
+   * Lines for the user (the Designer's suggested domains and questions, FEAT-005). They reach
+   * `JobResult.tasks[].notes` and the CLI output, never the job log.
+   */
+  readonly notes?: readonly string[];
+  /**
+   * Problems the op found while collecting the agent's work (an edit the op's mode does not
+   * allow). Errors fail the attempt like gate errors, and go back to the agent with the retry.
+   */
+  readonly diagnostics?: readonly Diagnostic[];
 }
 
 /** Everything an op sees about the job it runs in. */
@@ -79,6 +90,8 @@ export interface OpContext<Args = unknown> {
   readonly model?: string;
   readonly jobsDir: string;
   readonly now: () => Date;
+  /** A new rig uuid (the injected generator, or `randomUUID`). */
+  readonly newUuid: () => string;
   readonly logger: Logger;
 }
 
@@ -120,12 +133,22 @@ interface OpBase<Args> {
   /** Semver; goes into `Rig-Op-Version` and the job log. */
   readonly version: string;
   readonly argsSchema: z.ZodType<Args>;
-  /** False only for ops that make or fix a curriculum (`new`, `revise`, `approve`, `revert`). */
+  /**
+   * False only for ops that make or fix a curriculum (`new`, `revise`, `approve`, `revert`), and
+   * `bridge-add`, which changes only `rig.yaml` (FEAT-005 D7).
+   */
   readonly requiresApproved: boolean;
   /** Refuse when the committed rig has errors (D9). Default true; `revert` turns it off. */
   readonly requiresValidHead?: boolean;
   /** Run the id-stability gate against HEAD (default true; `revert` turns it off, D10). */
   readonly idStability?: boolean;
+  /**
+   * The op creates the rig (`new`, FEAT-005): a repository with no commits, or no rig at HEAD,
+   * is expected rather than a problem, and the job reports the new rig's uuid.
+   */
+  readonly createsRig?: boolean;
+  /** The task budget when neither the flag nor the rig's `ops.<op>` sets one (FEAT-005 D8). */
+  readonly defaultBudgetUsd?: number;
   /** May write `README.md`, `LICENSE` and `.gitignore` at the rig root (`new` only). */
   readonly writesRootFiles?: boolean;
   /** May write any node folder (ops that create nodes). */
@@ -164,6 +187,11 @@ export interface AgentOpDefinition<Args = unknown> extends OpBase<Args> {
   readonly skill: string;
   /** Structured output the agent must return (exported with `z.toJSONSchema()`). */
   readonly outputSchema?: z.ZodType;
+  /**
+   * The source policy when there is no rig at HEAD (`new`, from the interview). An agent op
+   * without it needs a committed rig.
+   */
+  sourcePolicy?(ctx: Pick<OpContext<Args>, "args">): SourcePolicy;
   stage(ctx: OpContext<Args>, task: TaskPlan): Promise<StagedTask>;
   collect(ctx: OpContext<Args>, task: TaskPlan, staging: StagingResult): Promise<TaskOutput>;
 }

@@ -7,6 +7,7 @@ import {
   MAX_LEVELS,
   rigUuidSchema,
   semverRangeSchema,
+  startPagesSchema,
 } from "../ids.js";
 
 /** Plan §7: when a level's guidance calls for analogies. */
@@ -116,6 +117,11 @@ export const manifestSchema = z.strictObject({
     .regex(/^#[0-9a-fA-F]{6}$/, { message: "accent must be a color like `#3366cc`" })
     .optional(),
   sourcePolicy: sourcePolicySchema,
+  /**
+   * Pages to start reading from (Rig Contract 1.1). Outside `sourcePolicy` on purpose: each
+   * page's host must already be an allowed domain, and a page grants no access of its own.
+   */
+  startPages: startPagesSchema.optional(),
   phases: z.array(phaseSchema).default([]),
   ops: z.record(contentIdSchema, opSettingsSchema).default({}),
 });

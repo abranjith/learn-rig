@@ -189,7 +189,9 @@ export const structureGate: Gate = (rig) => {
         ),
       );
     }
-    const known = (id: string) => nodes.has(id) || trackIds.has(id);
+    // A change may name ids that earlier changes in the set introduced (FEAT-005 D5).
+    const introduced = new Set<string>();
+    const known = (id: string) => nodes.has(id) || trackIds.has(id) || introduced.has(id);
     for (const [c, change] of changeSet.changes.entries()) {
       const refs: [string, string][] = [];
       switch (change.type) {
@@ -237,6 +239,11 @@ export const structureGate: Gate = (rig) => {
             ),
           );
         }
+      }
+      if (change.type === "add") {
+        introduced.add(change.node.id);
+      } else if (change.type === "rename") {
+        introduced.add(change.newId);
       }
     }
   }

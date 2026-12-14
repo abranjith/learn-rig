@@ -15,6 +15,9 @@
 - [ ] Golden eval set for the `author` op: a few fixed nodes scored on structure, citation coverage and hand-checked facts, rerun when a skill file or model changes (discovered during: plan_critic)
 - [ ] Turn on `erasableSyntaxOnly` in `tsconfig.base.json` so typecheck catches syntax Node's strip-only type stripping rejects (a parameter property in `runner/src/ids/assign.ts` passed typecheck but failed when the CLI ran from source) (discovered during: FEAT-004 TASK-011 manual check)
 - [ ] `rig revert` restores file content but not the executable bit, and refuses files that were not UTF-8 text before the job (recover by hand with git); consider a byte-exact restore through git itself (discovered during: FEAT-004 TASK-012)
+- [ ] Run the FEAT-005 live Designer cases (`pnpm test:live`, `packages/runner/test/live/designer.live.test.ts`; about $3 per Designer run) and the manual `aws` milestone (`rig new aws --git-init --topic "AWS architecture for experienced engineers" --compare Azure`, then `rig revise` / `rig approve`; expect 6 tracks, about 60–80 nodes and an `azure` bridge). Both need a logged-in agent and were not run during implementation (discovered during: FEAT-005 TASK-010)
+- [ ] `apps/cli/test/revert.test.ts`: two cases time out at 30 s under a full parallel `vitest run` on Windows but pass alone (about 76 s for the file); raise their timeout or reduce the git work they do (discovered during: FEAT-005 full-suite run)
+- [ ] `rig new --url` checks each starting page once, before the job; a page that later becomes unreadable is only noticed when an op cites it. Consider a `rig sources check <rig>` that rereads the starting pages (discovered during: FEAT-005 TASK-008)
 
 ## Business Features
 
@@ -29,12 +32,15 @@
 ## User Experience
 
 - [ ] More themes once the token set settles: a high-contrast theme (AAA pairs) and a sepia reading theme; each is one CSS file plus the contrast test (discovered during: FEAT-014 spec)
+- [ ] Shell handling of rigs outside a git repository (FEAT-008/009/011): accept `--git-init` in the job runner's common flags, warn in `rig add <path>`, and offer a "Make it a git repository" action that reruns the job with `--git-init` after the user confirms, showing the stray-file refusal when there is one (discovered during: FEAT-005 spec, git opt-in)
 - [ ] In-shell topic-list editor (MVP edits the proposed curriculum in an external editor or via `rig revise`) (discovered during: planning FEAT-005/FEAT-009)
 - [ ] "Another analogy" button: generate an alternative analogy for a block on demand (discovered during: planning bridges and analogies)
+- [ ] `rig show <rig>`: print a rig's topic-list outline and any pending change set at any time, not only after `rig new` / `revise` / `approve` (discovered during: FEAT-005 spec)
 - [ ] Image block kind: rig-local images only (no remote URLs, which act as tracking pixels), with alt text required; Contract v1 rejects images (discovered during: FEAT-002 spec)
 
 ## Security
 
+- [ ] A command to edit a rig's source policy safely (add or remove web domains, local and MCP ids, with validation and a commit), which can also apply the Designer's suggested domains; today the user edits `rig.yaml` by hand (discovered during: FEAT-005 spec)
 - [ ] Rig trust prompt: the first op on a rig registered via `rig add` from outside the library shows its source policy and asks for confirmation (discovered during: plan_critic)
 
 ## Performance

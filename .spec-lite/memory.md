@@ -15,6 +15,7 @@
 
 - Keep each rig a self-contained folder that works unchanged from any location: the user's rig library by default (`<learn-rig home>/rigs/`, movable with the `library` setting or the `LEARN_RIG_LIBRARY` environment variable), an in-repo `rigs/` folder, or its own repository. Never assume a fixed rig location in code.
 - Keep only paper-rig fixtures (`fixtures/rigs/`) in this repository; real rigs live in the user's library or their own repositories.
+- Never turn a rig folder into a git repository unless the user asks: the `--git-init` flag, the user's own `git-init always` setting, or a prompt whose default is No. A rig outside any repository without that consent stops with exit 3, and the message names the flag and the setting; git stays required for every op. *(auto-captured 2026-12-13)*
 
 ## Architecture
 

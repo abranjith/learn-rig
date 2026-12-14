@@ -145,6 +145,72 @@ describe("id-stability gate", () => {
     expect(found[0]?.message).toContain("made-up");
   });
 
+  describe("a proposed previous curriculum (FEAT-005 D4)", () => {
+    const dropNode = (f: RigFiles) =>
+      edit(
+        f,
+        CURRICULUM,
+        "      - id: nat-gateways\n        title: NAT gateways\n        retired: true\n",
+        "",
+      );
+    const dropTrack = (f: RigFiles) => edit(f, CURRICULUM, / {2}- id: compute\n[\s\S]*$/, "");
+    const proposed = (f: RigFiles) => edit(f, CURRICULUM, "status: approved", "status: proposed");
+
+    async function versus(previous: RigFiles, current: RigFiles) {
+      return idStabilityGate(await rigOf(current), await rigOf(previous));
+    }
+
+    it("lets a node or a track disappear from a proposal", async () => {
+      const files = proposed(await paperRigFiles("aws-mini"));
+      expect(await versus(files, dropNode(files))).toEqual([]);
+      // A proposal has no authored content yet: compare the curricula without node folders.
+      const bare: RigFiles = {};
+      for (const [path, text] of Object.entries(files)) {
+        if (!path.startsWith("nodes/")) {
+          bare[path] = text;
+        }
+      }
+      expect(await versus(bare, dropTrack(bare))).toEqual([]);
+    });
+
+    it("lets a retired node come back in a proposal", async () => {
+      const files = proposed(await paperRigFiles("aws-mini"));
+      const back = edit(
+        files,
+        CURRICULUM,
+        "        title: NAT gateways\n        retired: true\n",
+        "        title: NAT gateways\n",
+      );
+      expect(await versus(files, back)).toEqual([]);
+    });
+
+    it("still fails a dropped node when the previous curriculum is approved", async () => {
+      const files = await paperRigFiles("aws-mini");
+      expect(withCode(await versus(files, dropNode(files)), "id.removed")).toHaveLength(1);
+    });
+
+    it("still fails a changed uuid in both cases", async () => {
+      for (const files of [
+        await paperRigFiles("aws-mini"),
+        proposed(await paperRigFiles("aws-mini")),
+      ]) {
+        const changed = edit(
+          files,
+          "rig.yaml",
+          "72b1b4b8-a232-4270-87ad-a64eb202e625",
+          "00000000-0000-4000-8000-000000000000",
+        );
+        expect(withCode(await versus(files, changed), "id.uuid.changed")).toHaveLength(1);
+      }
+    });
+
+    it("still checks bridges and practice items", async () => {
+      const files = proposed(await paperRigFiles("aws-mini"));
+      const changed = edit(files, PRACTICE, "What do you choose when", "What must you choose when");
+      expect(withCode(await versus(files, changed), "id.item.changed")).toHaveLength(1);
+    });
+  });
+
   it("runs through validateRig when a previous rig is given", async () => {
     const files = await paperRigFiles("aws-mini");
     const previous = await rigOf(files);

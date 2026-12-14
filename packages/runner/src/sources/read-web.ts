@@ -1,11 +1,29 @@
 import { hostAllowed } from "@learn-rig/contract";
-import { htmlToText } from "./normalize.js";
+import { htmlToText, normalizeSourceText } from "./normalize.js";
 import { MAX_SOURCE_BYTES, type ReadResult, readProblem } from "./types.js";
 
 /** How many redirects the runner follows for one source. */
 export const MAX_REDIRECTS = 5;
 /** How long one web source may take, in milliseconds. */
 export const WEB_TIMEOUT_MS = 30_000;
+
+/**
+ * Fewest characters of normalized text a web source must have (FEAT-005 TASK-009). A page built
+ * by JavaScript has almost none without running it, and its fingerprint would cover nothing.
+ */
+export const MIN_WEB_TEXT_CHARS = 200;
+
+/** The refusal of a page with too little readable text, or undefined when it has enough. */
+export function tooLittleText(url: string, text: string): ReadResult | undefined {
+  const length = normalizeSourceText(text).trim().length;
+  if (length >= MIN_WEB_TEXT_CHARS) {
+    return undefined;
+  }
+  return readProblem(
+    "too_little_text",
+    `${url} has almost no readable text without running JavaScript (${length} characters), so it can't be cited; cite another page, or add an MCP source that returns this site's documentation as text (\`rig sources add … --mcp-command …\`)`,
+  );
+}
 
 const TEXT_TYPES = new Set(["text/html", "text/plain", "text/markdown"]);
 
@@ -147,7 +165,8 @@ export async function readWebSource(url: string, options: WebReaderOptions): Pro
         ?.slice("charset=".length)
         .replace(/^"|"$/g, "");
       const text = decode(bytes, charset);
-      return { text: mediaType === "text/html" ? htmlToText(text) : text };
+      const extracted = mediaType === "text/html" ? htmlToText(text) : text;
+      return tooLittleText(checked.href, extracted) ?? { text: extracted };
     }
   } catch (cause) {
     if (timeout.aborted) {

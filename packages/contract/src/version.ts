@@ -1,5 +1,11 @@
 /** Version of the Rig Contract implemented by this package. */
-export const CONTRACT_VERSION = "1.0.0";
+export const CONTRACT_VERSION = "1.1.0";
+
+/**
+ * The first contract version of each optional manifest field added after 1.0.0. A rig that
+ * uses such a field must declare a contract range that excludes older versions.
+ */
+export const FIELD_SINCE: Readonly<Record<string, string>> = { startPages: "1.1.0" };
 
 /** File name of a rig's manifest; a folder containing it is a rig. */
 export const RIG_MANIFEST_FILE = "rig.yaml";

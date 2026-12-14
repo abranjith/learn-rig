@@ -3,7 +3,8 @@
 
 > This document describes what exists in the repository today (FEAT-001, Workspace foundation;
 > FEAT-002, Rig Contract v1 and `rig validate`; FEAT-003, the agent adapter; FEAT-004, the runner
-> op pipeline, the learn-rig home and the source registry). Several packages are still
+> op pipeline, the learn-rig home and the source registry; FEAT-005, the Rig Designer: `rig new`,
+> `rig revise`, `rig approve`, `rig bridge add` and Rig Contract 1.1). Several packages are still
 > placeholders that later features fill in, and they are marked as such below.
 
 ## System Context
@@ -16,8 +17,12 @@ learn-rig is a TypeScript monorepo managed with pnpm (`packageManager: pnpm@12.2
   - `rig validate <rig> [--json] [--against <git-ref>]` checks a rig against the Rig Contract;
   - `rig config get|set|path` and `rig sources add|list|remove` manage the learn-rig home's
     `config.json` (settings and the user's **source registry**);
-  - `rig review <rig>` and `rig revert <job-id>` are the first two **ops**. They run through the
-    runner's op pipeline and commit their result to the git repository that holds the rig.
+  - the **ops** run through the runner's op pipeline and commit their result to the git
+    repository that holds the rig:
+    - `rig new <id>` (an interview, then the **Designer** agent proposes a profile and topic list)
+      and `rig revise <rig> "<note>"` (the Designer follows a note) are agent ops;
+    - `rig approve <rig>`, `rig bridge add <rig> <bridge-id>`, `rig review <rig>` and
+      `rig revert <job-id>` are deterministic.
 - **The shell**, a React single-page app (`apps/web`). It renders a placeholder page titled
   "learn-rig".
 
@@ -30,13 +35,16 @@ The first `rig` command that runs an action creates the **learn-rig home** (`LEA
 in `jobs/`, the per-rig locks in `locks/`, and `cache/`.
 
 Ops read the committed rig with the `git` executable (2.30 or newer) and commit their result
-there. Each commit carries `Rig-*` trailers. An **agent op** runs a coding agent behind an
-agent-neutral adapter (FEAT-003); the first one is **Claude Code** (`claude`), which must be
-locally installed and logged in. Agent ops also run the **source recorder**, which reads again the
-sources the agent cited: the user's registered local folders, web pages on the rig's allowed
-domains, and registered MCP servers (read-only tools only). The registry has no shipped agent op
-yet: `review` and `revert` are deterministic. The agent path is exercised by unit tests with a
-scripted adapter and by the opt-in `pnpm test:live`.
+there. Each commit carries `Rig-*` trailers. A rig folder becomes a git repository only with the
+user's consent (`--git-init`, the `git-init always` setting, or "yes" at a prompt whose default is
+No). An **agent op** runs a coding agent behind an agent-neutral adapter (FEAT-003); the first one
+is **Claude Code** (`claude`), which must be locally installed and logged in. Agent ops also run
+the **source recorder**, which reads again the sources the agent cited: the user's registered
+local folders, web pages on the rig's allowed domains, and registered MCP servers (read-only tools
+only). `rig new` also reads the user's **starting pages** once, before the job, with the same web
+reader. The CLI asks questions (the interview, git consent, registry confirmation) only when stdin
+is a terminal. The agent path is exercised by unit tests with a scripted adapter and by the
+opt-in `pnpm test:live`.
 
 A developer works on the repository through root `pnpm` scripts. GitHub Actions CI runs the same
 scripts, including `rig validate` on the three paper rigs in `fixtures/rigs/`. No network
@@ -47,14 +55,14 @@ flowchart LR
   Who["Developer / CI"] -->|pnpm scripts| Repo["learn-rig workspace"]
   Repo -->|builds| Rig["rig CLI"]
   Repo -->|builds| Shell["Shell SPA"]
-  Author["Rig author / CI"] -->|"rig validate / config / sources / review / revert"| Rig
+  Author["Rig author / CI"] -->|"rig validate / config / sources / new / revise / approve / bridge add / review / revert"| Rig
   Rig -->|"reads and writes config.json, job logs, locks"| Home["learn-rig home (~/learn-rig)"]
-  Rig -->|reads files| RigDir["Rig folder (rig.yaml, curriculum.yaml, nodes/, proposals/)"]
-  Rig -->|"ls-tree, cat-file, status, add, commit --only, log"| Git["git executable (>= 2.30)"]
+  Rig -->|"reads files; creates the folder of a new rig"| RigDir["Rig folder (rig.yaml, curriculum.yaml, nodes/, proposals/)"]
+  Rig -->|"ls-tree, cat-file, status, add, commit --only, log; init only with consent"| Git["git executable (>= 2.30)"]
   Git -->|commits with Rig-* trailers| RigRepo["Repository that holds the rig"]
   Rig -->|"agent ops: spawns, prompt on stdin, stream-json on stdout"| Claude["claude executable (user-installed)"]
   Claude -->|starts| Mcp["MCP servers from the run profile"]
-  Rig -->|"source recorder: re-reads cited sources"| Sources["Registered local folders, policy web domains (https), registered MCP servers"]
+  Rig -->|"source recorder: re-reads cited sources; rig new: checks starting pages"| Sources["Registered local folders, policy web domains (https), registered MCP servers"]
 ```
 
 ## Components
@@ -64,21 +72,25 @@ flowchart LR
 `pnpm-workspace.yaml` includes `packages/*` and `apps/*`. There are seven workspace packages.
 All of them are `private`, `"type": "module"` and MIT-licensed.
 
-| Package               | Folder              | What it contains today                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@learn-rig/contract` | `packages/contract` | Rig Contract v1 (`CONTRACT_VERSION = "1.0.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig` / `parseManifest`, the validation gates (`validateRig`), the job log schema, op argument schemas and `setFrontMatterFields`. Browser-safe main entry; Node-only helpers (file reader, OS path rules, source registry schema) in the `./node` subpath.            |
-| `@learn-rig/runner`   | `packages/runner`   | The git layer (rig reader, repository checks, commits, trailers, history), the agent-neutral boundary (`src/agent/`) and the Claude Code adapter (`src/adapters/claude-code/`), and the op pipeline: `runJob` / `dryRunJob`, the ops registry (`OPS`: `review`, `revert`), the sandbox profile builder, runner-assigned ids, the source recorder, locks, the job log and op skill loading (`skills/`). |
-| `@learn-rig/store`    | `packages/store`    | The learn-rig home (`src/home/`): home and library resolution, `config.json` (schema, locked atomic writes, `ensureHome`) and the settable keys. No database yet.                                                                                                                                                                                                                                      |
-| `@learn-rig/ui`       | `packages/ui`       | Design system: tokens and light/dark themes, theme runtime (`ThemeProvider`, `getThemeTokens`), per-rig accent, icon registry, owned shadcn/ui components, learning patterns, Storybook. See [Design system](features/design_system.md).                                                                                                                                                               |
-| `@learn-rig/server`   | `apps/server`       | Placeholder: exports only `packageName`.                                                                                                                                                                                                                                                                                                                                                               |
-| `@learn-rig/web`      | `apps/web`          | The shell: Vite 8, React 19, Tailwind v4. `App` renders an `h1` "learn-rig" on a `bg-surface` container.                                                                                                                                                                                                                                                                                               |
-| `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, rig resolution (`resolve-rig.ts`, `rigs.ts`), the shared op runner (`op-command.ts`, `progress.ts`) and the commands in `src/commands/` (`validate`, `config`, `sources`, `review`, `revert`).    |
+| Package               | Folder              | What it contains today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@learn-rig/contract` | `packages/contract` | Rig Contract (`CONTRACT_VERSION = "1.1.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig` / `parseManifest`, the validation gates (`validateRig`), the job log schema, op argument schemas, `setFrontMatterFields`, and the curriculum helpers `applyChangeSet`, `curriculumOutline` and `describeChange` (`src/curriculum/`). Browser-safe main entry; Node-only helpers (file reader, OS path rules, source registry schema) in the `./node` subpath.                                                                                                                                                               |
+| `@learn-rig/runner`   | `packages/runner`   | The git layer (rig reader, repository checks, commits, trailers, history, consent-only `git init`), the agent-neutral boundary (`src/agent/`) and the Claude Code adapter (`src/adapters/claude-code/`), and the op pipeline: `runJob` / `dryRunJob`, the ops registry (`OPS`: `new`, `revise`, `approve`, `bridge-add`, `review`, `revert`), the Designer's helpers (`src/designer/`), new-rig folder preparation (`src/new-rig/`), the sandbox profile builder, runner-assigned ids, the source recorder and starting-page check, locks, the job log and op skill loading (`skills/`: `new`, `revise`).                                                      |
+| `@learn-rig/store`    | `packages/store`    | The learn-rig home (`src/home/`): home and library resolution, `config.json` (schema, locked atomic writes, `ensureHome`) and the settable keys (`library`, `agent`, `git-init`). No database yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `@learn-rig/ui`       | `packages/ui`       | Design system: tokens and light/dark themes, theme runtime (`ThemeProvider`, `getThemeTokens`), per-rig accent, icon registry, owned shadcn/ui components, learning patterns, Storybook. See [Design system](features/design_system.md).                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@learn-rig/server`   | `apps/server`       | Placeholder: exports only `packageName`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@learn-rig/web`      | `apps/web`          | The shell: Vite 8, React 19, Tailwind v4. `App` renders an `h1` "learn-rig" on a `bg-surface` container.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, rig resolution (`resolve-rig.ts`, `rigs.ts`), the shared op runner (`op-command.ts`, `progress.ts`), git consent (`git-consent.ts`), prompts (`prompts.ts`, on `@inquirer/prompts`), the `rig new` interview (`interview.ts`, `source-entry.ts`), curriculum printing (`curriculum-print.ts`, unified diffs with `diff`) and the commands in `src/commands/` (`validate`, `config`, `sources`, `new`, `review`, `revert`, `revise`, `approve`, `bridge`). |
 
 `apps/cli/src/main.ts` exports `run(argv, io, registrars)`. `io` (`CliIo`) injects stdout, stderr,
 env, `cwd` (the folder relative command-line paths resolve against), `homedir` (the OS home
-folder) and `signal` (an `AbortSignal`). Commands are added through `CommandRegistrar` functions,
-`(program, io) => void`; `src/commands/index.ts` exports `defaultRegistrars` (`registerValidate`,
-`registerConfig`, `registerSources`, `registerReview`, `registerRevert`). A commander `preAction`
+folder), `signal` (an `AbortSignal`), an optional `prompter` (`Prompter`, `prompts.ts`), and
+optional `services` (`CliServices`: an agent adapter and a `fetch`, injected by tests only).
+`bin.ts` provides the inquirer-based prompter only when stdin is a terminal; commands also skip
+prompts with `--json` or a shell `--job-id` (`canPrompt`). Commands are added through
+`CommandRegistrar` functions, `(program, io) => void`; `src/commands/index.ts` exports
+`defaultRegistrars` (`registerValidate`, `registerConfig`, `registerSources`, `registerNew`,
+`registerReview`, `registerRevert`, `registerRevise`, `registerApprove`, `registerBridge`). A commander `preAction`
 hook calls `homeFor(io)` (`home.ts`), which runs `ensureHome` once per invocation, so `--help` and
 `--version` create nothing. `handleError` is the only place that turns errors into exit codes:
 
@@ -120,8 +132,9 @@ flowchart TD
     Gates["gates/: one pure function per gate"]
     Diag["diagnostics.ts / report.ts: Diagnostic, ValidateReport"]
     JobLog["schemas/job-log.ts: jobLogEventSchema, parseJobLog"]
-    OpArgs["ops/args.ts: scopeArgsSchema, reviewArgsSchema, revertArgsSchema"]
+    OpArgs["ops/args.ts: review, revert, new, revise, approve, bridge-add args schemas"]
     FmEdit["markdown/front-matter-edit.ts: setFrontMatterFields"]
+    Curr["curriculum/: applyChangeSet, curriculumOutline, describeChange"]
   end
   subgraph node["@learn-rig/contract/node"]
     Fs["fs-reader.ts: createFsReader, findRigRoot"]
@@ -143,6 +156,8 @@ flowchart TD
   Gates --> Kinds
   Load --> Diag
   Gates --> Diag
+  Curr --> Schemas
+  Curr --> Diag
 ```
 
 - **Readers.** `RigReader` has two methods: `list()` returns rig-relative, forward-slash paths
@@ -185,6 +200,28 @@ flowchart TD
   - `setFrontMatterFields(text, fields)`, which edits front matter through the `yaml` Document API
     (comments and key order kept) and leaves the body byte for byte;
   - `parseManifest(text)`, the manifest step of `loadRig` on its own.
+- **Rig Contract 1.1 (FEAT-005).** `CONTRACT_VERSION` is `1.1.0`, and `FIELD_SINCE` (`version.ts`)
+  records the first version of each optional field added after 1.0.0. The one such field is
+  `startPages` (`schemas/manifest.ts`): up to 20 unique https URLs with no fragment, credentials or
+  port (`startPageSchema` in `ids.ts`). The manifest gate adds `startPage.domain` (a page's host
+  must be one of the source policy's web domains) and `manifest.contract.feature` (a rig that
+  sets the field must declare a range that excludes 1.0.x). Every 1.0 rig is still valid.
+- **Change sets and outlines (FEAT-005, `src/curriculum/`).**
+  - `applyChangeSet(text, curriculum)` applies a curriculum's `pendingChangeSet` in order (add,
+    retire, rename with `formerly`, move, reorder, requires) through the YAML Document API, so
+    comments and key order are kept. Each change sees the result of the ones before it, and
+    problems come back as diagnostics, never exceptions. It returns the new text and the
+    renames (`nodes/<from>/` → `nodes/<to>/`).
+  - The structure gate accepts a change that names an id an earlier change in the same set added
+    or renamed.
+  - `curriculumOutline` and `describeChange` print plain-text views for the CLI (and, later, the
+    shell).
+- **Proposed curricula are not id-stable.** `idStabilityGate` skips track and node ids (and new
+  `formerly` aliases) when the previous curriculum is `proposed`, because every content op needs
+  an approved one, so nothing can point to them yet. Practice items are still checked.
+- **New op argument schemas** in `ops/args.ts`: `newArgsSchema` (the interview, with the absolute
+  rig `dir` and starting pages whose hosts must be in `sources.web.domains`), `reviseArgsSchema`,
+  `approveArgsSchema` and `bridgeAddArgsSchema`.
 - **Node-only additions.** `@learn-rig/contract/node` now holds the OS path rules (`paths.ts`) and
   the **source registry** schemas (`source-registry.ts`): a `local` entry (`root`, an absolute
   folder) or an `mcp` entry (`server`, a stdio or http `McpServerDefinition`, plus `readTools`).
@@ -328,7 +365,7 @@ will use it later.
   `homeLayout(home)` names `config.json`, `rigs/`, `jobs/`, `locks/` and `cache/`.
 - **`config.json` (`config.ts`).** `configSchema` is a strict Zod object: `version: 1`,
   `library?`, `roots[]`, `rigs[]` (absolute paths), `sources` (the source registry, schema from
-  `@learn-rig/contract/node`) and `settings` (`agent?`).
+  `@learn-rig/contract/node`) and `settings` (`agent?`, `git-init?`).
   - `readConfig` returns the default config when the file is missing. An unparseable or invalid
     file throws `ConfigError` (exit 2), which names the file, field and line.
   - `updateConfig(home, mutate)` takes a `proper-lockfile` lock on `config.json.lock` (100 ms
@@ -339,9 +376,10 @@ will use it later.
     (exclusive create, 0600). It creates `rigs/` only when the library is the default. It is
     idempotent. A home inside the CLI's own install folder is refused (exit 3).
 - **Settings (`settings.ts`).** `SETTING_KEYS` = `library` (an absolute path; the folder is
-  created; an empty value clears it) and `agent` (an adapter id from the runner's
-  `KNOWN_AGENT_ADAPTERS`, passed in by the CLI so the store never imports the runner). Any other
-  key is a usage error that lists the valid keys.
+  created; an empty value clears it), `agent` (an adapter id from the runner's
+  `KNOWN_AGENT_ADAPTERS`, passed in by the CLI so the store never imports the runner) and
+  `git-init` (`ask` or `always`; an empty value clears it). `gitInitSetting(config)` returns `ask`
+  when it is unset. Any other key is a usage error that lists the valid keys.
 - **CLI commands.** `rig config get [key] [--json]` prints the config with registry secrets
   redacted, `rig config set <key> <value>` changes a setting, and `rig config path` prints the
   home, the config file and the library with their origins. `rig sources add <id>` takes exactly
@@ -362,13 +400,15 @@ Every op runs through one pipeline. `runJob(op, rigDir, args, options, env)` run
 - a pino logger, a clock and a job id factory;
 - the platform, a factory for the source readers, an abort signal and the git environment.
 
-The other entries are optional: whether to keep staging folders, the skills folder, an agent
-timeout and an `onEvent` hook (the CLI's progress feed).
+The other entries are optional: a rig uuid factory (`newUuid`, default `randomUUID`, for `new`),
+whether to keep staging folders, the skills folder, an agent timeout and an `onEvent` hook (the
+CLI's progress feed). `JobOptions` may also carry `gitConsent` (`yes`, `no` or `ask`), which the
+dry run of an op that creates a rig uses to describe whether `git init` would run.
 
 ```mermaid
 flowchart TD
   subgraph cli["apps/cli"]
-    OpCmd["op-command.ts: addOpOptions, runOpCommand"]
+    OpCmd["op-command.ts: addOpOptions, runOpCommand, git consent"]
     Progress["progress.ts: progress printer, job summary, dry-run text"]
   end
   subgraph pipeline["runner src/pipeline"]
@@ -381,11 +421,13 @@ flowchart TD
     Overlay["overlay-reader.ts: createOverlayReader"]
     Gen["generated.ts: generatedFor"]
   end
-  Ops["ops/: OPS registry, review, revert, validateWrites"]
+  Ops["ops/: OPS registry, new, revise, approve, bridge-add, review, revert, validateWrites"]
+  Designer["designer/: owned fields, Designer gates, notes, reference, root files"]
+  NewRig["new-rig/prepare.ts: planRigFolder, prepareRigFolder, cleanupRigFolder"]
   Profile["profile/build-profile.ts: buildSandboxProfile"]
   Ids["ids/: IdReservations, assignIds, reconcilePracticeItems"]
-  Rec["sources/: observeReads, recordSources, readers"]
-  GitL["git/: inspectRepo, commitTask, restorePaths, trailers, history"]
+  Rec["sources/: observeReads, recordSources, readers, startPagesFiles"]
+  GitL["git/: inspectRepo, commitTask, restorePaths, trailers, history, initRigRepository"]
   Locks["locks/: rig lock, repo lock"]
   Log["job/: job ids, createJobLog, createLogger"]
   Skills["skills/load.ts: loadSkill"]
@@ -411,6 +453,9 @@ flowchart TD
   Task --> Locks
   Job --> Ops
   Task --> Ops
+  Ops --> Designer
+  Dry --> NewRig
+  OpCmd --> GitL
 ```
 
 - **Preflight (`preflight.ts`).** It collects every problem, then reports them together
@@ -419,11 +464,13 @@ flowchart TD
   - `inspectRepo` problems (exit 3; see "Git safety" below);
   - the rig at HEAD, loaded through the git reader. An incompatible contract is exit 3. Errors in
     the committed rig are exit 2 and point to `rig validate`, unless the op sets
-    `requiresValidHead: false` (`revert`). No commits yet is exit 3;
+    `requiresValidHead: false` (`revert`). No commits yet is exit 3. An op with `createsRig`
+    (`new`) instead expects an unborn branch or no `rig.yaml` at HEAD, and loads nothing;
   - the op's own `checkArgs` (exit 2) and `checkRepo` (exit 2 or 3);
   - `requiresApproved` with a curriculum that is not `approved` (exit 3);
   - agent ops: `buildSandboxProfile` problems (exit 3), a missing adapter, or an
-    `AgentPreflightError` from `adapter.preflight()` (exit 3).
+    `AgentPreflightError` from `adapter.preflight()` (exit 3). The profile uses the HEAD rig's
+    source policy, else the op's own `sourcePolicy(ctx)` (`new`, from the interview).
 - **Job (`job.ts`).** After preflight, the job:
   1. takes the **rig lock** (no waiting) and checks again that the rig folder is clean;
   2. loads the op's skill (agent ops) and opens the job log;
@@ -433,7 +480,8 @@ flowchart TD
 
   `jobSettings` sets concurrency (1–8), the per-task budget and the model, in this order: the CLI
   flag, then the rig's `ops.<op>` setting, then the default (2 tasks, $1.00, the agent's default
-  model). A task that stops the job aborts an internal controller, combined with `env.signal`
+  model). An op's `defaultBudgetUsd` comes before the global budget default (`new` and `revise`:
+  $3). A task that stops the job aborts an internal controller, combined with `env.signal`
   through `AbortSignal.any`. Tasks not yet started are then `cancelled`. The job ends with
   `job_end` and returns a `JobResult`. Its exit code is 0 when every task succeeded or was
   skipped, the stop's code (1 or 3) when a task stopped the job, and 1 otherwise. The lock is
@@ -444,7 +492,8 @@ flowchart TD
      - the staging folder is `mkdtemp(<tmpDir>/learn-rig-<job>-<task>-)`. It is refused if it lies
        inside a git repository, and removed in `finally` unless `RIG_KEEP_STAGING=1`;
      - `op.stage()` writes its files there and the profile is built with the staging folder as
-       the workspace;
+       the workspace. When the HEAD rig sets `startPages`, `start-pages.md` is staged for every
+       agent op (`startPagesFiles`); an op's own file of that name wins;
      - `buildRunSpec` assembles the prompt (with a feedback section on retries: the agent error
        and up to 50 gate diagnostics), the skill text, the profile, the JSON Schema of
        `outputSchema`, the model, the budget left and the timeout;
@@ -455,13 +504,15 @@ flowchart TD
      task with less than $0.01 left fails with `budget_exceeded`.
   2. **Deterministic ops** call `op.apply(ctx, task)` instead.
   3. **Output checks** (`checkOutput`):
+     - the output's own `diagnostics` (problems the op found while collecting, such as an edit
+       its mode does not allow) count like gate errors;
      - `validateWrites`: rig-relative paths only. A task may write `rig.yaml`,
        `curriculum.yaml`, `nodes/<node>/**` for its own nodes and `proposals/*.md`. An op with
        `writesAnyNode` may write any node folder, and one with `writesRootFiles` may also write
        `README.md`, `LICENSE` and `.gitignore`. Agent ops may not write `sources.yaml` themselves;
      - `assignIds`, skipped for `exactWrites` ops;
      - for agent ops, `recordSources`. Its new records are appended to each node's `sources.yaml`
-       write;
+       write. Without a rig at HEAD (`new`), it runs only when the agent proposed node sources;
      - `runGates` on an **overlay reader**, which shows the HEAD tree with the writes applied
        (`null` deletes). The gates are the loader's checks plus `validateRig` with
        `previous` = the HEAD rig (unless the op sets `idStability: false`), plus the
@@ -480,24 +531,38 @@ flowchart TD
        writes;
      - the target paths must still be clean;
      - the files are written into the rig (UTF-8 without BOM and LF line endings, unless the op
-       sets `exactWrites`), then `commitTask` commits them with the subject `rig <op>: <message>`
-       and the trailers;
+       sets `exactWrites`). Deletions go first, and folders they leave empty are removed, so a
+       moved node folder is gone before its new copy is written. Then `commitTask` commits them
+       with the subject `rig <op>: <message>` and the trailers;
      - any failure after writing calls `restorePaths`, so **a failed task leaves the rig
        unchanged**.
 
-     A task with no writes, or no change to commit, ends `skipped`.
+     A task with no writes, or no change to commit, ends `skipped`. The output's `notes` (the
+     Designer's suggestions) reach `JobResult.tasks[].notes`, never the job log.
 - **Dry run (`dry-run.ts`).** `dryRunJob` runs preflight and `planTasks`, then reports for each
   task the paths it may write, the would-be staging path and, for agent ops,
   `adapter.describe(spec, info)`. That description has secrets redacted, and it uses a
   placeholder `AgentInfo` when the agent is unavailable. It also reports the gates that would run,
   the settings and the op's `describeDryRun` notes. It takes no lock, creates no staging folder
-  and writes no job log or rig file. Its `exitCode` is what preflight would give.
+  and writes no job log or rig file. Its `exitCode` is what preflight would give. For a
+  `createsRig` op whose folder is not inside a repository yet, it runs a reduced preflight
+  (args, `planRigFolder` with the `gitConsent` option, source profile, agent) and prints the
+  folder plan as notes; nothing is created.
 - **Generation metadata.** `generatedFor(ctx, op)` returns the contract's
   `generated: { by: "runner", op, opVersion, agent, agentVersion, model, job, at }` for ops to put
   in the front matter they write.
 - **CLI wiring (`op-command.ts`).**
-  - `addOpOptions` adds `--json` and `--dry-run`; for agent ops also `--model`, `--concurrency` and
-    `--max-budget-usd`; and a hidden `--job-id <ulid>`, whose presence sets `origin: shell`.
+  - `addOpOptions` adds `--json`, `--dry-run`, `--git-init` and `--no-git-init`; for agent ops
+    also `--model`, `--concurrency` and `--max-budget-usd`; and a hidden `--job-id <ulid>`,
+    whose presence sets `origin: shell`.
+  - **Git consent** (`git-consent.ts`, `resolveGitInit`): either flag wins; else the `git-init`
+    setting `always` means yes; else (`ask`) the command asks when it may prompt (default No),
+    and otherwise it is no. For an existing rig outside any repository (every op except one that
+    creates a rig), consent first validates the rig on disk (exit 2 when invalid), then
+    `initRigRepository` runs `git init` and commits the rig's files (`Rig-Op: git-init`);
+    stray non-rig files are refused (exit 2). Without consent nothing happens and preflight
+    reports `not_in_repo` (exit 3), naming both ways to consent. With `--dry-run` the step is
+    only described.
   - `runOpCommand` resolves the rig (or runs a `RigLocator`, used by `revert`), re-reads
     `config.json` and builds the `RunnerEnv`:
     - the adapter from `settings.agent` (default `claude-code`), for agent ops;
@@ -507,6 +572,10 @@ flowchart TD
     - the caller's `GIT_*` variables.
   - It prints progress lines from `onEvent` (`progress.ts`), or the `JobResult` / `DryRunResult`
     as JSON with `--json`, and maps a non-zero exit code to the matching `RigCliError`.
+  - Commands customize it through `OpOutput`: `gitConsent` (already settled by `rig new`),
+    `extraSources` (registry entries not saved yet, for `rig new --dry-run`), and the hooks
+    `beforeRun`, `afterSuccess(rigDir, result)` and `afterDryRun`, which print outlines, diffs
+    and next steps.
 
 ### Ops (`packages/runner/src/ops`)
 
@@ -514,19 +583,25 @@ An op (`ops/types.ts`) is an `AgentOpDefinition` or a `DeterministicOpDefinition
 
 - `name` (also the command name), a semver `version` (`Rig-Op-Version`) and an `argsSchema` from
   the contract;
-- `requiresApproved` and the optional flags `requiresValidHead`, `idStability`, `exactWrites`,
-  `mayRemoveRig`, `writesAnyNode` and `writesRootFiles`;
+- `requiresApproved` and the optional flags `requiresValidHead`, `idStability`, `createsRig`,
+  `exactWrites`, `mayRemoveRig`, `writesAnyNode` and `writesRootFiles`, plus an optional
+  `defaultBudgetUsd`;
 - the optional hooks `checkArgs`, `checkRepo`, `gates` and `describeDryRun`;
 - `planTasks(ctx)`, which returns `TaskPlan`s: `{ id, scope, nodes, data? }`.
 
 An agent op adds `capabilities` (`files.read/write`, `sources`, `webSearch`; there is no field for
-running code), a `skill` folder name, an optional `outputSchema`, `stage()` and `collect()`. A
+running code), a `skill` folder name, an optional `outputSchema`, an optional
+`sourcePolicy(ctx)` (the policy when there is no rig at HEAD), `stage()` and `collect()`. A
 deterministic op adds `apply()`. Both return a `TaskOutput`:
 
 - `writes`, a map from path to content, or `null` to delete;
 - `proposedSources`;
 - `message`;
-- `reverts`, for the revert op.
+- `reverts`, for the revert op;
+- `notes`, lines for the user (never logged);
+- `diagnostics`, problems the op found while collecting, which fail the attempt like gate errors.
+
+`OpContext` also gives ops `newUuid()`.
 
 `OPS` (`registry.ts`) holds the shipped ops; `getOp(name)` looks one up.
 
@@ -542,6 +617,75 @@ deterministic op adds `apply()`. Both return a `TaskOutput`:
   `idStability: false`, `exactWrites`, `mayRemoveRig`, `writesAnyNode` and `writesRootFiles`.
   `planRevert` reads the branch history and returns one task that restores each touched path; see
   the `rig revert` data flow below.
+- **`new`** (agent, skill `new`, `createsRig`, `writesRootFiles`, `requiresApproved: false`,
+  budget $3). It plans one `design` task with the runner-owned fields fixed for every attempt
+  (`ownedFieldsForNew`, with a uuid from `newUuid`). It stages `interview.json` (answers, source
+  ids and domains; no paths or commands), a `rig.yaml` skeleton, `start-pages.md` and the format
+  reference. `collect` imposes the owned fields on the agent's `rig.yaml`, normalizes the proposed
+  `curriculum.yaml`, sets `created` and `status: proposed` on kind proposals, adds the root files
+  when the rig is the repository root, and turns `notes.json` into notes. Its gates are the
+  Designer gates. The capabilities include web search, which the profile grants only when the
+  interview's policy allows it.
+- **`revise`** (agent, skill `revise`, budget $3). Its mode follows the HEAD curriculum:
+  - `proposed`: like `new`, but HEAD's owned fields are kept (`ownedFieldsFromHead`), and a kind
+    proposal whose status is no longer `proposed` may not change (`designer.proposal.locked`). Gates: the
+    Designer gates;
+  - `approved`: the agent may write only `change-set.yaml`, which becomes the curriculum's
+    `pendingChangeSet` (replacing any earlier one, staged as `pending-change-set.yaml`). Gates
+    (`changeSetGates`): the set applies (`designer.changeSet.apply`), the applied rig passes
+    `validateRig` against HEAD and the Designer curriculum rules, and no active node requires a
+    node the set retires (`node.requires.retired`, an error here).
+- **`approve`** (deterministic, `exactWrites`). `planApproval` reads the committed rig: a
+  `proposed` curriculum gets only `status: approved` (every other byte kept); a pending change set
+  is applied with `applyChangeSet`, and each renamed node's committed files move byte for byte to
+  the new folder, so layer hashes are unchanged. A file that is not UTF-8 text is refused in
+  `checkRepo` (exit 3). Nothing to approve ends skipped.
+- **`bridge-add`** (deterministic, `requiresApproved: false`; command `rig bridge add`). It
+  appends the bridge to `rig.yaml` `bridges` (`familiar` defaults to the label) and queues one
+  `author` phase with `bridgesOnly: true` per level already authored, through `appendToTopLevelList` (`manifest-edit.ts`), a text edit that
+  keeps every other byte. A bridge id already declared is exit 2.
+
+### Designer (`packages/runner/src/designer`)
+
+Shared by `new` and `revise`:
+
+- **Owned fields (`owned-fields.ts`).** The runner owns the contract range (`contractRangeFor`:
+  `^1.1.0` when there are starting pages, else `^1.0.0`), uuid, id, license, citation mode (`optional` when the
+  policy names no source, else `required`), the learner's answers, bridges (one from the "compare
+  with" answer), the source policy, `startPages` and `ops`. `imposeOwnedFields` sets them over the
+  agent's `rig.yaml` after every attempt through the YAML Document API, so an agent can neither
+  change a rig's identity nor widen its access. `normalizeProposedCurriculum` sets
+  `status: proposed` and drops `pendingChangeSet`, `retired` and `formerly`.
+- **Gates (`gates.ts`, pure).** `designer.track.order` (a track's first active node is its
+  overview, its last the boss), `designer.summary.missing` (every active concept has a summary),
+  `designer.levels.budget` (word budgets do not decrease with depth) and
+  `designer.phases.first` (the phase plan starts with `author` at L0).
+- **Reference (`reference.ts`).** `reference/format.md` and `reference/kinds.md`, generated from
+  the contract's schemas and the kind registry on every run, so they never drift from the gates.
+- **Notes (`notes.ts`).** `notes.json`: suggested web domains with reasons, and open questions.
+  An invalid file is ignored with a warning. Notes are printed, never applied, committed or
+  logged.
+- **Collect (`collect.ts`)** reads the staged proposals and every other staged file through the
+  staging reader, so `validateWrites` reports anything the agent should not have written.
+- **Root files (`root-files.ts`).** `README.md`, `LICENSE` (with a canonical URL for common
+  Creative Commons ids) and `.gitignore`, written only by `new`, only when the rig folder is the
+  repository root, and never over an existing file.
+
+### New rig folders and git init (`src/new-rig/prepare.ts`, `src/git/init.ts`)
+
+- `planRigFolder(dir, { gitInit, env, flagGiven })` reads only. The folder must be absent or
+  empty (exit 2), git must be 2.30 or newer and know the user's identity (exit 3). Inside an
+  existing repository the plan records `repoRoot` and `rigPath`. Outside one, consent `no` is a
+  problem (exit 3, `noConsentMessage`), `ask` sets `needsConsent`, and `yes` plans a `git init`.
+- `prepareRigFolder` creates the folder and runs `git init` when planned; the `new` op then runs
+  on the unborn branch. `cleanupRigFolder` undoes exactly that when the job made no commit, and
+  leaves alone a folder that holds anything else.
+- `initRigRepository(rigDir, { commitExisting, … })` runs `git init -q` (the user's
+  `init.defaultBranch` applies). With `commitExisting` it commits the rig's files (`isRigFile`:
+  the root files, node files the loader knows, kind proposals) with the trailers `Rig-Op:
+  git-init`, `Rig-Op-Version` (`GIT_INIT_VERSION` 1.0.0), `Rig-Job` and `Rig-Scope: rig`. Stray
+  files are exit 2 and a missing identity exit 3; either way the new `.git` is removed.
+  `previewRigFiles` lists what it would commit, for dry runs.
 
 ### Sandbox profile builder (`packages/runner/src/profile/build-profile.ts`)
 
@@ -611,7 +755,9 @@ The agent proposes source records (`{ id, via, section? }`), and the runner prov
   - `read-web.ts`: `fetch` with `redirect: "manual"` and `credentials: "omit"`. It follows at most
     5 redirects, each re-checked for https and an allowed domain. It has a 30 s timeout and a
     5 MiB cap, and accepts only `text/html`, `text/plain` and `text/markdown`. The User-Agent is
-    `learn-rig/<version>`;
+    `learn-rig/<version>`. A page with fewer than `MIN_WEB_TEXT_CHARS` (200) characters of
+    normalized text, typically one built by JavaScript, is refused as `too_little_text`, which
+    reaches the agent as `source.unreadable`;
   - `read-mcp.ts`: an `@modelcontextprotocol/sdk` client (stdio or Streamable HTTP), one per
     server per task. It calls a tool only when the entry lists it in `readTools` or the server
     marks it `readOnlyHint: true`; otherwise the problem is `not_read_only`.
@@ -619,6 +765,11 @@ The agent proposes source records (`{ id, via, section? }`), and the runner prov
   whitespace runs within lines and blank-line runs. `htmlToText` (`rehype-parse` +
   `hast-util-to-text`) drops navigation, headers, footers, scripts, forms and hidden elements, then
   takes `<main>`, else `<article>`, else `<body>`.
+- **Starting pages (`check-pages.ts`, FEAT-005).** `checkStartPages(urls, policy, options)` reads
+  each page once, in order, with `readWebSource` under the policy's domains; `rig new` calls it
+  before the job so a page the runner could never read is caught before any spend.
+  `startPagesFiles(pages)` builds the staged `start-pages.md` ("start reading here; cite only what
+  you read"). A starting page is a hint, never a source record.
 
 ### Git safety and commits (`packages/runner/src/git`)
 
@@ -629,7 +780,8 @@ Every git call goes through `runGit` / `runGitBytes` (`run.ts`): execa with an a
   `rigPath`), the HEAD (`branch`, `commit` or null when unborn) and the `RepoProblem`s, each with a
   fix in its message:
   - `git_missing`, or `git_too_old` (below `MIN_GIT_VERSION` 2.30.0);
-  - `not_in_repo` and `detached_head`;
+  - `not_in_repo` (`notInRepoMessage`: pass `--git-init` or set `git-init always`, or create the
+    rig inside an existing repository) and `detached_head`;
   - `operation_in_progress` (rebase, `git am`, merge, cherry-pick, revert or bisect markers,
     found through `git rev-parse --git-path`);
   - `no_identity`;
@@ -699,8 +851,10 @@ Agent op instructions are files, `skills/<op>/SKILL.md`, with front matter
 - the body is non-empty and at most `MAX_INSTRUCTIONS_BYTES` (256 KiB).
 
 The body becomes `AgentRunSpec.instructions`. `SKILLS_DIR` resolves from both `src/` and `dist/`,
-and the package publishes `skills/` (`files`). FEAT-004 ships only `skills/README.md`, the format;
-the content ops add their skills later. The `domain-terms` check scans `packages/runner/skills/**`.
+and the package publishes `skills/` (`files`). `skills/README.md` describes the format. FEAT-005
+ships the Designer's skills, `skills/new/SKILL.md` and `skills/revise/SKILL.md`; the content ops
+add theirs later, and each inherits the staged `start-pages.md`. The `domain-terms` check scans
+`packages/runner/skills/**`.
 
 ### Dependency direction
 
@@ -1026,6 +1180,67 @@ sequenceDiagram
 - Commits outside the rig folder, including unrelated commits in a parent repository, never block
   a revert.
 
+### `rig new <id> [--in <dir>] …`
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant Cmd as commands/new.ts
+  participant Prep as new-rig/prepare.ts
+  participant Int as interview.ts
+  participant Pages as checkStartPages
+  participant Store as config.json (store)
+  participant Op as runOpCommand(newOp)
+  participant Designer as agent (skill new)
+  User->>Cmd: rig new id [interview flags] [--git-init]
+  Cmd->>Cmd: valid id? folder = library (or --in) / id
+  Cmd->>Prep: planRigFolder (folder empty, git >= 2.30, identity, repository or consent)
+  opt outside a repository and consent is "ask"
+    Cmd->>User: make the folder its own git repository? (default No)
+  end
+  Cmd->>Int: runInterview (flags, else prompts at a terminal)
+  Int-->>Cmd: args, registry additions, domains added for starting pages
+  Cmd->>Pages: read each starting page with the runner's web reader
+  alt unreadable page
+    Pages-->>User: exit 2 without a terminal, or offer to drop it
+  end
+  Cmd->>User: confirm new registry sources (or --yes)
+  Cmd->>Store: save the confirmed sources
+  Cmd->>Prep: prepareRigFolder (mkdir, git init only with consent)
+  Cmd->>Op: run the job (createsRig: unborn branch allowed)
+  Op->>Designer: interview.json, rig.yaml skeleton, start-pages.md, reference/
+  Designer-->>Op: rig.yaml, curriculum.yaml, proposals/, notes.json
+  Op->>Op: impose owned fields, normalize curriculum, gates (contract + Designer), commit
+  alt job made no commit
+    Cmd->>Prep: cleanupRigFolder (removes only what it created)
+  else
+    Op-->>User: outline, levels, mentor, proposals, Designer notes, next step
+  end
+```
+
+- Every check that can refuse runs before the first question, and nothing is saved or created
+  until every answer is in and confirmed. Confirmed sources stay in the registry if the job
+  fails.
+- `--dry-run` runs the checks and the interview, then the reduced dry-run preflight, with the
+  unsaved sources passed as `extraSources`; nothing is created.
+
+### `rig revise <rig> "<note>"` and `rig approve <rig>`
+
+```mermaid
+flowchart LR
+  Proposed["curriculum: proposed"] -->|"rig revise: Designer rewrites (owned fields kept)"| Proposed
+  Proposed -->|"rig approve: status approved"| Approved["curriculum: approved"]
+  Approved -->|"rig revise: change set only"| Pending["approved + pendingChangeSet"]
+  Pending -->|"rig revise: replaces the set"| Pending
+  Pending -->|"rig approve: applyChangeSet, move renamed node folders"| Approved
+  Pending -->|"rig revert job-id"| Approved
+```
+
+- Each step is one commit. `rig revise` prints a unified diff of `curriculum.yaml` (proposed) or
+  the change list and the diff approval would make (approved), plus the Designer's notes.
+- `rig approve` prints the approved outline, the pending kind proposals and the first phase's
+  command, or the applied changes and moved folders.
+
 ### Claude Code `run(spec, signal)`
 
 ```mermaid
@@ -1082,14 +1297,16 @@ content.
 ## Data Model
 
 There is still no database. The persisted data is **rig files**, which commit trailers link to
-jobs, plus the files of the **learn-rig home** (described after the rig format). Rig Contract v1
-defines the rig file format (Zod schemas in `packages/contract/src/schemas/`; parsed types in
+jobs, plus the files of the **learn-rig home** (described after the rig format). The Rig Contract
+(1.1) defines the rig file format (Zod schemas in `packages/contract/src/schemas/`; parsed types in
 `model.ts`):
 
 ```text
 <rig>/
   rig.yaml                     # manifest: contract range, uuid, id, license, citations, kinds,
-                               # learner, levels, bridges, mentor, boss, sourcePolicy, phases, ops
+                               # learner, levels, bridges, mentor, boss, sourcePolicy,
+                               # startPages (1.1, optional), phases, ops
+  README.md, LICENSE, .gitignore  # only when `rig new` made the rig its own repository
   curriculum.yaml              # status, tracks -> nodes (role, requires, formerly, retired),
                                # optional pendingChangeSet
   nodes/<node-id>/
@@ -1121,6 +1338,11 @@ erDiagram
 - Content ids (tracks, nodes, items, bridges, beats, rows, sources, proposals, phases) match
   `^[a-z0-9]+(?:-[a-z0-9]+)*$` and are 1–128 characters; the rig `uuid` is a lowercase UUID.
 - Retired tracks and nodes stay in `curriculum.yaml` as tombstones; `formerly` lists old ids.
+- A curriculum is `proposed` (written by `rig new` / `rig revise`, no history, not id-stable) or
+  `approved` (by `rig approve`). An approved curriculum may hold one `pendingChangeSet` (from
+  `rig revise`), applied by the next `rig approve`.
+- `startPages` are places to start reading, outside `sourcePolicy` on purpose: each host must
+  already be an allowed web domain, and a page is never a source record.
 - Derived values are computed by the loader and never stored: layer, overlay and practice-item
   `contentHash` (`sha256:<64 hex>`), word and beat counts, and practice-item `reviewable`.
 - Check configuration (`scripts/checks/config/*.json`) and check output (`Violation` in
@@ -1140,7 +1362,8 @@ erDiagram
 ```
 
 - **`config.json`** (`configSchema`, `@learn-rig/store`):
-  `{ version: 1, library?, roots[], rigs[], sources, settings: { agent? } }`. `sources` is the
+  `{ version: 1, library?, roots[], rigs[], sources, settings: { agent?, "git-init"? } }`
+  (`git-init`: `ask` or `always`). `sources` is the
   source registry: content id → `{ type: "local", root, addedAt }` or
   `{ type: "mcp", server, readTools[], addedAt }`. FEAT-004 reads `rigs` but has no command that
   writes it.
@@ -1159,7 +1382,9 @@ erDiagram
   - every runner commit has `Rig-Op`, `Rig-Op-Version`, `Rig-Job` and `Rig-Scope`;
   - agent-op commits add `Rig-Agent`, `Rig-Agent-Version` and `Rig-Model` (`agent-default` when
     no model was chosen);
-  - revert commits add `Rig-Reverts`.
+  - revert commits add `Rig-Reverts`;
+  - the consent-only git-init commit of an existing rig has `Rig-Op: git-init`,
+    `Rig-Op-Version`, `Rig-Job` and `Rig-Scope: rig`.
 
 ```mermaid
 erDiagram
@@ -1309,13 +1534,41 @@ erDiagram
     removed by hand.
 - **Ops need a valid rig at HEAD (FEAT-004 D9).** Preflight refuses (exit 2) a committed rig with errors,
   so every gate error after a task is the task's own and retry feedback never asks the agent to
-  fix someone else's problem. `revert` is exempt so it can undo a bad state.
+  fix someone else's problem. `revert` is exempt so it can undo a bad state, and `new`
+  (`createsRig`) expects no rig at HEAD at all.
 - **Revert is one restoring commit, not `git revert` per commit (FEAT-004 D10).**
   - The touched paths get their pre-job bytes back in one `--only` commit with a `Rig-Reverts`
     trailer.
   - It refuses when later commits touched the same files, which guarantees the result equals the
     pre-job state.
   - The id-stability gate is off, because removing ids a job added is the point.
+- **The runner owns a rig's identity and access fields (FEAT-005 D1).** The Designer writes the
+  teaching parts of `rig.yaml`; after every attempt the runner sets the contract range, uuid, id,
+  license, citation mode, learner answers, bridges, source policy, `startPages` and `ops` itself.
+  An agent can neither change a rig's identity nor widen what it may read. **Tradeoff:** the
+  agent's values for those fields are silently replaced (logged at debug level).
+- **Git only with consent (FEAT-005 D3).** learn-rig commits every change so it can be undone,
+  but never runs `git init` on its own: only `--git-init`, the `git-init always` setting or a
+  "yes" at a prompt whose default is No. Without consent an op outside a repository is exit 3.
+  `rig new` runs every check before its first question and removes what it created when the job
+  made no commit.
+- **A proposed curriculum is not id-stable (FEAT-005 D4).** Nothing can point to its tracks or
+  nodes, because every content op requires an approved curriculum, so `rig revise` may rewrite it
+  freely and it carries no `retired` or `formerly` history.
+- **Changes to an approved curriculum wait in a change set (FEAT-005 D5, D10, D11).** On an
+  approved rig, `rig revise` writes only `pendingChangeSet` (levels, budgets and the mentor stay
+  manual edits), and its gates check that the set applies and that the result validates, so
+  `rig approve` cannot fail on it. Changes apply in order and may name ids added earlier in the
+  set; `applyChangeSet` lives in the contract so the shell can preview a set without the runner.
+  Approval moves renamed node folders byte for byte, keeping content hashes and the learner flags
+  tied to them. A pending set is dropped with `rig revert <revise-job>`. **Tradeoff:** a second
+  revise replaces the pending set rather than adding to it.
+- **Starting pages are hints, not sources (Rig Contract 1.1).** They need a host already in the
+  policy, grant no access, and are checked with the runner's own reader before `rig new` spends
+  anything. A rig that uses them declares `^1.1.0`, so older runners refuse it as incompatible
+  instead of misreading it.
+- **Designer notes are advice (FEAT-005 D10).** Suggested domains and questions are printed,
+  never applied to the policy, committed or logged.
 - **The home is created by commands that run an action (FEAT-004 D12).** The `preAction` hook creates it;
   `--help` and `--version` create nothing. The home may not lie inside the installed CLI.
 - **Rigs choose nothing that runs or reads.** The sandbox profile is built only from the op's
@@ -1353,7 +1606,11 @@ checked by preflight) and, for agent ops, for the agent. It writes:
 - OS temp staging folders (`learn-rig-<job>-<task>-*`), which must lie outside any git
   repository;
 - the commit lock in the repository's git common dir;
-- the rig's own files and commits.
+- the rig's own files and commits; `rig new` also creates the rig folder, and a `.git` only
+  with the user's consent.
+
+`rig new` and the git-consent question read from stdin only when it is a terminal; without one,
+every answer must come from flags.
 
 The runtime is configured through these environment variables:
 
@@ -1366,18 +1623,18 @@ The runtime is configured through these environment variables:
 | `RIG_DEBUG`         | `1` prints stack traces for unexpected errors.                 |
 | `GIT_*`             | Passed on to every git call the runner makes.                  |
 
-| Script                                                                       | What it runs                                                                                                                                                                                                                                                                                                            |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm build`                                                                 | `pnpm -r build`: `tsc -p tsconfig.build.json` (`src` → `dist`) for `contract`, `runner`, `store`, `server` and `cli`; `vite build` for `web`. `ui` has no build.                                                                                                                                                        |
-| `pnpm typecheck`                                                             | `typecheck` in every package, in parallel, then `tsc -p scripts/tsconfig.json` and `tsc -p e2e/tsconfig.json` (the Playwright specs, with DOM types).                                                                                                                                                                   |
-| `pnpm lint`                                                                  | `biome ci .`                                                                                                                                                                                                                                                                                                            |
-| `pnpm test`                                                                  | `vitest run` over the projects `packages/*`, `apps/*` and `scripts` (`node` environment, or `jsdom` for `ui` and `web`).                                                                                                                                                                                                |
-| `pnpm verify`                                                                | `lint` → `typecheck` → `test` → `check` → `build` → `validate:fixtures`.                                                                                                                                                                                                                                                |
-| `pnpm e2e`                                                                   | Playwright (Chromium), two projects: `chromium` (shell smoke against `vite preview` of the built shell on `127.0.0.1:4173`) and `ui` (theme-runtime checks and pattern screenshots against the static Storybook build on `127.0.0.1:6007`). Needs `pnpm build` and `pnpm --filter @learn-rig/ui build-storybook` first. |
-| `pnpm rig`                                                                   | `node apps/cli/dist/bin.js`                                                                                                                                                                                                                                                                                             |
-| `pnpm --filter @learn-rig/ui storybook` / `build-storybook` / `test:stories` | Storybook dev server; static build to `packages/ui/storybook-static`; every story in Chromium (Vitest browser mode) with axe, failing on WCAG 2.2 AA violations.                                                                                                                                                        |
-| `sh scripts/ui-baselines.sh [--check]`                                       | Regenerates (or checks) the Linux screenshot baselines in the pinned Playwright Docker image.                                                                                                                                                                                                                           |
-| `pnpm test:live`                                                             | `vitest run --config vitest.live.config.ts` in `runner`: the Claude Code live smoke and isolation tests, plus one pipeline job (`pipeline.live.test.ts`) that checks the real agent's source read, commit trailers and recorded hash. Needs a real, logged-in `claude`; never run in CI.                                |
+| Script                                                                       | What it runs                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm build`                                                                 | `pnpm -r build`: `tsc -p tsconfig.build.json` (`src` → `dist`) for `contract`, `runner`, `store`, `server` and `cli`; `vite build` for `web`. `ui` has no build.                                                                                                                                                                                                                             |
+| `pnpm typecheck`                                                             | `typecheck` in every package, in parallel, then `tsc -p scripts/tsconfig.json` and `tsc -p e2e/tsconfig.json` (the Playwright specs, with DOM types).                                                                                                                                                                                                                                        |
+| `pnpm lint`                                                                  | `biome ci .`                                                                                                                                                                                                                                                                                                                                                                                 |
+| `pnpm test`                                                                  | `vitest run` over the projects `packages/*`, `apps/*` and `scripts` (`node` environment, or `jsdom` for `ui` and `web`).                                                                                                                                                                                                                                                                     |
+| `pnpm verify`                                                                | `lint` → `typecheck` → `test` → `check` → `build` → `validate:fixtures`.                                                                                                                                                                                                                                                                                                                     |
+| `pnpm e2e`                                                                   | Playwright (Chromium), two projects: `chromium` (shell smoke against `vite preview` of the built shell on `127.0.0.1:4173`) and `ui` (theme-runtime checks and pattern screenshots against the static Storybook build on `127.0.0.1:6007`). Needs `pnpm build` and `pnpm --filter @learn-rig/ui build-storybook` first.                                                                      |
+| `pnpm rig`                                                                   | `node apps/cli/dist/bin.js`                                                                                                                                                                                                                                                                                                                                                                  |
+| `pnpm --filter @learn-rig/ui storybook` / `build-storybook` / `test:stories` | Storybook dev server; static build to `packages/ui/storybook-static`; every story in Chromium (Vitest browser mode) with axe, failing on WCAG 2.2 AA violations.                                                                                                                                                                                                                             |
+| `sh scripts/ui-baselines.sh [--check]`                                       | Regenerates (or checks) the Linux screenshot baselines in the pinned Playwright Docker image.                                                                                                                                                                                                                                                                                                |
+| `pnpm test:live`                                                             | `vitest run --config vitest.live.config.ts` in `runner`: the Claude Code live smoke and isolation tests, plus one pipeline job (`pipeline.live.test.ts`) that checks the real agent's source read, commit trailers and recorded hash, and the Designer flows (`designer.live.test.ts`: `new` → `approve`, approved `revise` → `approve`). Needs a real, logged-in `claude`; never run in CI. |
 
 `pnpm test` excludes `packages/runner/test/live/**`. The runner's unit tests drive the adapter
 through `test/fixtures/fake-claude.mjs` and recorded stream fixtures

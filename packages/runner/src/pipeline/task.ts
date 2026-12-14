@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   countDiagnostics,
@@ -10,6 +10,7 @@ import {
   type Rig,
   type RigReader,
   ROOT_FIELD,
+  type SourcePolicy,
   type SourceRecord,
 } from "@learn-rig/contract";
 import { z } from "zod";
@@ -46,6 +47,7 @@ import {
   validateWrites,
 } from "../ops/types.js";
 import { buildSandboxProfile } from "../profile/build-profile.js";
+import { startPagesFiles } from "../sources/check-pages.js";
 import { observeReads } from "../sources/observe.js";
 import { recordSources } from "../sources/record.js";
 import { appendSourceRecords } from "../sources/sources-file.js";
@@ -104,6 +106,8 @@ export interface TaskResult {
   readonly error?: { readonly code: string; readonly message: string };
   readonly costUsd: number;
   readonly stop?: TaskStop;
+  /** The task output's notes for the user (FEAT-005), when it produced any. */
+  readonly notes?: readonly string[];
 }
 
 /** What the next attempt is told about the last one. */
@@ -176,15 +180,32 @@ function toRigText(content: string): string {
   return content.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
 }
 
+/** Removes the folders of a deleted rig file that are now empty, up to the rig folder. */
+async function removeEmptyFolders(rigDir: string, path: string): Promise<void> {
+  const parts = path.split("/");
+  for (let depth = parts.length - 1; depth > 0; depth -= 1) {
+    try {
+      await rmdir(join(rigDir, ...parts.slice(0, depth)));
+    } catch {
+      return;
+    }
+  }
+}
+
 async function writeIntoRig(
   rigDir: string,
   writes: Readonly<Record<string, string | null>>,
   exact: boolean,
 ): Promise<void> {
-  for (const [path, content] of Object.entries(writes)) {
+  // Deletions first, so a folder emptied by a move is gone before files are written elsewhere.
+  const entries = Object.entries(writes).sort(
+    ([, a], [, b]) => (a === null ? 0 : 1) - (b === null ? 0 : 1),
+  );
+  for (const [path, content] of entries) {
     const target = join(rigDir, ...path.split("/"));
     if (content === null) {
       await rm(target, { force: true });
+      await removeEmptyFolders(rigDir, path);
     } else {
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, exact ? content : toRigText(content), "utf8");
@@ -250,6 +271,17 @@ export function buildRunSpec(
   };
 }
 
+/**
+ * The source policy an agent op runs under: the rig's at HEAD, else the op's own (an op that
+ * creates the rig, FEAT-005). Undefined for a deterministic op or when neither exists.
+ */
+function policyOf<Args>(job: JobRun<Args>): SourcePolicy | undefined {
+  if (job.rig !== undefined) {
+    return job.rig.manifest.sourcePolicy;
+  }
+  return job.op.mode === "agent" ? job.op.sourcePolicy?.(job.ctx) : undefined;
+}
+
 /** Runs the agent once in a fresh staging folder and collects what it produced. */
 async function agentAttempt<Args>(
   job: JobRun<Args>,
@@ -261,8 +293,8 @@ async function agentAttempt<Args>(
 ): Promise<{ outcome: AttemptOutcome; costUsd: number }> {
   const { env, ctx, log } = job;
   const adapter = env.adapter;
-  const rig = job.rig;
-  if (adapter === undefined || rig === undefined) {
+  const policy = policyOf(job);
+  if (adapter === undefined || policy === undefined) {
     return {
       outcome: {
         kind: "stop",
@@ -281,14 +313,12 @@ async function agentAttempt<Args>(
     },
     async (dir) => {
       const staged = await op.stage(ctx, task);
-      await writeStagedFiles(dir, staged.files);
-      const built = buildSandboxProfile(
-        op.capabilities,
-        rig.manifest.sourcePolicy,
-        env.registry,
-        dir,
-        env.platform,
-      );
+      // Every agent op sees the rig's starting pages (FEAT-005 TASK-008); an op's own file wins.
+      await writeStagedFiles(dir, {
+        ...startPagesFiles(ctx.head?.manifest.startPages),
+        ...staged.files,
+      });
+      const built = buildSandboxProfile(op.capabilities, policy, env.registry, dir, env.platform);
       if ("problems" in built) {
         return {
           outcome: {
@@ -405,7 +435,10 @@ async function checkOutput<Args>(
   observed: readonly ObservedRead[],
 ): Promise<CheckedOutput> {
   const { op, env, ctx, log } = job;
-  const diagnostics: Diagnostic[] = validateWrites(output.writes, task, op);
+  const diagnostics: Diagnostic[] = [
+    ...(output.diagnostics ?? []),
+    ...validateWrites(output.writes, task, op),
+  ];
   if (op.mode === "agent") {
     for (const path of Object.keys(output.writes)) {
       if (SOURCES_FILE.test(path)) {
@@ -440,7 +473,12 @@ async function checkOutput<Args>(
   const writes: Record<string, string | null> = { ...assigned.output.writes };
 
   let recordedSourceIds: Map<string, Set<string>> | undefined;
-  if (op.mode === "agent" && job.rig !== undefined) {
+  const policy = policyOf(job);
+  // Without a rig at HEAD, the recorder runs only when the agent proposed node sources.
+  const proposedAny = Object.values(assigned.output.proposedSources ?? {}).some(
+    (records) => records.length > 0,
+  );
+  if (op.mode === "agent" && policy !== undefined && (job.rig !== undefined || proposedAny)) {
     const proposed: Record<string, ProposedSourceRecord[]> = {};
     for (const [node, records] of Object.entries(assigned.output.proposedSources ?? {})) {
       proposed[node] = [];
@@ -462,11 +500,7 @@ async function checkOutput<Args>(
     }
     const rig = job.rig;
     const head = new Map(Object.keys(proposed).map((node) => [node, headRecords(rig, node)]));
-    const readers = env.readers({
-      registry: env.registry,
-      policy: rig.manifest.sourcePolicy,
-      signal: job.signal,
-    });
+    const readers = env.readers({ registry: env.registry, policy, signal: job.signal });
     let recorded: Awaited<ReturnType<typeof recordSources>>;
     try {
       recorded = await recordSources({
@@ -600,7 +634,12 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
 
   const end = (
     status: TaskStatus,
-    extra: { commit?: string; error?: { code: string; message: string }; stop?: TaskStop } = {},
+    extra: {
+      commit?: string;
+      error?: { code: string; message: string };
+      stop?: TaskStop;
+      notes?: readonly string[];
+    } = {},
   ): TaskResult => {
     log.write({
       type: "task_end",
@@ -701,8 +740,12 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
         },
       });
     }
+    const notes =
+      outcome.kind === "output" && (outcome.output.notes?.length ?? 0) > 0
+        ? { notes: outcome.output.notes ?? [] }
+        : {};
     if (outcome.kind !== "output" || Object.keys(checked.writes).length === 0) {
-      return end("skipped");
+      return end("skipped", notes);
     }
 
     // A task already committing finishes; one that has not started its commit is cancelled.
@@ -718,7 +761,7 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
       return end("failed", { error: { code: "commit", message: (cause as Error).message } });
     }
     if (sha === null) {
-      return end("skipped");
+      return end("skipped", notes);
     }
     log.write({
       type: "commit",
@@ -728,7 +771,7 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
       committedAt: env.clock().toISOString(),
       paths: Object.keys(checked.writes).map((path) => repoPath(job.repo, path)),
     });
-    return end("succeeded", { commit: sha });
+    return end("succeeded", { commit: sha, ...notes });
   }
   // Unreachable: every attempt returns or continues, and the last cannot continue.
   return end("failed", { error: { code: "attempts", message: "no attempts left" } });

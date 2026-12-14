@@ -1,11 +1,60 @@
+import semver from "semver";
 import { type Diagnostic, error } from "../diagnostics.js";
 import { levelIndex } from "../ids.js";
-import { RIG_MANIFEST_FILE } from "../version.js";
+import { FIELD_SINCE, RIG_MANIFEST_FILE } from "../version.js";
 import type { Gate } from "./context.js";
+import { hostAllowed } from "./source-policy.js";
+
+/**
+ * Starting pages (Rig Contract 1.1): each host is an allowed web domain (`startPage.domain`),
+ * and a rig that sets them declares a contract range without 1.0.x (`manifest.contract.feature`).
+ */
+function startPagesRules(rig: Parameters<Gate>[0]): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const pages = rig.manifest.startPages ?? [];
+  const at = (path: (string | number)[]) => rig.locate(RIG_MANIFEST_FILE, path);
+  for (const [index, page] of pages.entries()) {
+    let host = "";
+    try {
+      host = new URL(page).hostname;
+    } catch {
+      continue;
+    }
+    if (!hostAllowed(host, rig.manifest.sourcePolicy.web.domains)) {
+      out.push(
+        error(
+          "startPage.domain",
+          RIG_MANIFEST_FILE,
+          `startPages[${index}]`,
+          `the starting page's host \`${host}\` is not one of the source policy's web domains`,
+          at(["startPages", index]),
+        ),
+      );
+    }
+  }
+  const since = FIELD_SINCE.startPages ?? "1.1.0";
+  const range = rig.manifest.contract;
+  if (
+    pages.length > 0 &&
+    semver.validRange(range) !== null &&
+    semver.intersects(range, `<${since}`)
+  ) {
+    out.push(
+      error(
+        "manifest.contract.feature",
+        RIG_MANIFEST_FILE,
+        "contract",
+        `\`startPages\` needs Rig Contract ${since}; declare a range such as \`^${since}\` (\`${range}\` also admits older versions that do not know the field)`,
+        at(["contract"]),
+      ),
+    );
+  }
+  return out;
+}
 
 /** Cross-field rules of `rig.yaml`: unique bridge and phase ids, phases that point at real things. */
 export const manifestGate: Gate = (rig) => {
-  const out: Diagnostic[] = [];
+  const out: Diagnostic[] = [...startPagesRules(rig)];
   const { manifest } = rig;
   const at = (path: (string | number)[]) => rig.locate(RIG_MANIFEST_FILE, path);
   const seenBridges = new Set<string>();

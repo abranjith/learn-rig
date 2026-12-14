@@ -4,6 +4,7 @@ import {
   type Diagnostic,
   formatPath,
   loadRig,
+  RIG_MANIFEST_FILE,
   type Rig,
   type RigReader,
   validateRig,
@@ -85,11 +86,17 @@ export async function preflight<Args>(
 
   const repo = inspection.repo;
   const commit = inspection.head?.commit ?? null;
+  // An op that creates the rig (FEAT-005) expects no commits, or no rig at HEAD.
+  const rigAbsent = async (reader: RigReader) =>
+    op.createsRig === true &&
+    !(await reader.list()).files.some((file) => file.path === RIG_MANIFEST_FILE);
   if (repo !== undefined && commit !== null) {
     const reader = createGitRefReader({ repoRoot: repo.repoRoot, rigPath: repo.rigPath, commit });
     result.headReader = reader;
-    const loaded = await loadRig(reader);
-    if (loaded.compatibility === "incompatible") {
+    const loaded = (await rigAbsent(reader)) ? undefined : await loadRig(reader);
+    if (loaded === undefined) {
+      // Nothing committed for this rig yet: expected for an op that creates it.
+    } else if (loaded.compatibility === "incompatible") {
       problems.push({
         exitCode: 3,
         message:
@@ -111,7 +118,7 @@ export async function preflight<Args>(
         message: `the committed rig cannot be loaded; fix it first (see \`rig validate ${rigDir}\`):\n${listDiagnostics(loaded.diagnostics)}`,
       });
     }
-  } else if (repo !== undefined && op.requiresValidHead !== false) {
+  } else if (repo !== undefined && op.requiresValidHead !== false && op.createsRig !== true) {
     problems.push({
       exitCode: 3,
       message: "the repository has no commits yet; commit the rig before running an op on it",
@@ -135,10 +142,13 @@ export async function preflight<Args>(
   }
 
   if (op.mode === "agent") {
-    if (rig !== undefined) {
+    const policy =
+      rig?.manifest.sourcePolicy ??
+      (result.args === undefined ? undefined : op.sourcePolicy?.({ args: result.args }));
+    if (policy !== undefined) {
       const profile = buildSandboxProfile(
         op.capabilities,
-        rig.manifest.sourcePolicy,
+        policy,
         env.registry,
         join(env.tmpDir, "learn-rig-preflight"),
         env.platform,

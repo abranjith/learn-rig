@@ -23,7 +23,7 @@ describe("loadRig", () => {
     const files = edit(
       await paperRigFiles("aws-mini"),
       "rig.yaml",
-      "contract: ^1.0.0",
+      "contract: ^1.1.0",
       "contract: ^2.0.0",
     );
     const result = await loadRig(createMemoryReader(files));

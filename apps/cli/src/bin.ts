@@ -2,6 +2,7 @@
 import { homedir } from "node:os";
 import { defaultRegistrars } from "./commands/index.js";
 import { run } from "./main.js";
+import { createInquirerPrompter } from "./prompts.js";
 
 // The first Ctrl+C (or SIGTERM) asks running ops to stop cleanly: committed tasks are kept and
 // the rest are cancelled. A second one exits at once.
@@ -25,6 +26,7 @@ process.exitCode = await run(
     cwd: process.cwd(),
     homedir: homedir(),
     signal: controller.signal,
+    ...(process.stdin.isTTY === true ? { prompter: await createInquirerPrompter() } : {}),
   },
   defaultRegistrars,
 );

@@ -35,6 +35,21 @@ describe("applySetting", () => {
     expect(applySetting(set, "agent", "", ctx).settings).toEqual({});
   });
 
+  it("sets, reads and clears git-init; a fresh config reads as ask", () => {
+    expect(getSetting(defaultConfig(), "git-init")).toBe("ask");
+    const always = applySetting(defaultConfig(), "git-init", "always", ctx);
+    expect(always.settings["git-init"]).toBe("always");
+    expect(getSetting(always, "git-init")).toBe("always");
+    expect(applySetting(always, "git-init", "ask", ctx).settings["git-init"]).toBe("ask");
+    expect(applySetting(always, "git-init", "", ctx).settings).toEqual({});
+  });
+
+  it("refuses another git-init value and lists the valid ones", () => {
+    expect(() => applySetting(defaultConfig(), "git-init", "sometimes", ctx)).toThrow(
+      /git-init must be one of: ask, always; got "sometimes"/,
+    );
+  });
+
   it("refuses an unknown agent and names the known ones", () => {
     expect(() => applySetting(defaultConfig(), "agent", "other", ctx)).toThrow(
       /known agents: claude-code/,

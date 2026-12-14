@@ -1,6 +1,12 @@
 // Rig Contract v1: schemas, kind registry, parsing, hashing and validation gates.
 // Browser-safe: Node-only helpers live in `@learn-rig/contract/node`.
 
+export {
+  type ApplyChangeSetResult,
+  applyChangeSet,
+  type ChangeSetRename,
+} from "./curriculum/apply-change-set.js";
+export { curriculumOutline, describeChange } from "./curriculum/outline.js";
 export * from "./diagnostics.js";
 export { budgetsGate } from "./gates/budgets.js";
 export { citationsGate } from "./gates/citations.js";

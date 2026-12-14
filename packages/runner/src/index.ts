@@ -15,6 +15,24 @@ export {
   KNOWN_AGENT_ADAPTERS,
 } from "./agent/registry.js";
 export {
+  designerCurriculumGates,
+  designerGates,
+  designerManifestGates,
+} from "./designer/gates.js";
+export { type DesignerNotes, designerNotesSchema, parseDesignerNotes } from "./designer/notes.js";
+export {
+  bridgeFromCompare,
+  citationModeFor,
+  contractRangeFor,
+  type FieldEdit,
+  imposeOwnedFields,
+  normalizeProposedCurriculum,
+  type OwnedFields,
+  ownedFieldsForNew,
+  ownedFieldsFromHead,
+} from "./designer/owned-fields.js";
+export { designerReference } from "./designer/reference.js";
+export {
   findJobCommits,
   findRevertOf,
   laterChanges,
@@ -24,12 +42,22 @@ export {
   rigHistory,
   touchedPaths,
 } from "./git/history.js";
+export {
+  GIT_INIT_VERSION,
+  type InitRigOptions,
+  type InitRigResult,
+  initRigRepository,
+  isRigFile,
+  previewRigFiles,
+  strayFilesMessage,
+} from "./git/init.js";
 // FEAT-004: the op pipeline and the parts every op reuses.
 export {
   commitTask,
   GitCommitError,
   inspectRepo,
   MIN_GIT_VERSION,
+  notInRepoMessage,
   type Repo,
   type RepoHead,
   type RepoInspection,
@@ -68,9 +96,44 @@ export {
 } from "./job/logger.js";
 export { LockHeldError } from "./locks/lock-file.js";
 export { RigLockedError } from "./locks/rig-lock.js";
+export {
+  cleanupRigFolder,
+  describeFolderPlan,
+  type GitConsent,
+  noConsentMessage,
+  type PreparedRigFolder,
+  planRigFolder,
+  prepareRigFolder,
+  type RigFolderPlan,
+} from "./new-rig/prepare.js";
+export {
+  type ApprovalPlan,
+  approveOp,
+  approveStatus,
+  planApproval,
+} from "./ops/approve.js";
+export {
+  authoredLevels,
+  type BridgePlan,
+  bridgeAddOp,
+  describePhases,
+  planBridge,
+} from "./ops/bridge-add.js";
+export { appendToTopLevelList } from "./ops/manifest-edit.js";
+export { INTERVIEW_FILE, interviewFor, manifestSkeleton, NOTES_FILE, newOp } from "./ops/new.js";
 export { getOp, OPS } from "./ops/registry.js";
 export { locateRevertRig, planRevert, type RevertPlan, revertOp } from "./ops/revert.js";
 export { draftsInScope, reviewOp, reviewScope } from "./ops/review.js";
+export {
+  appliedRig,
+  CHANGE_SET_FILE,
+  changeSetGates,
+  NOTE_FILE,
+  PENDING_FILE,
+  type ReviseMode,
+  reviseOp,
+  withPendingChangeSet,
+} from "./ops/revise.js";
 export {
   type AgentOpDefinition,
   type DeterministicOpDefinition,
@@ -101,8 +164,19 @@ export { type DryRunResult, type DryRunTask, dryRunJob } from "./pipeline/dry-ru
 export { generatedFor } from "./pipeline/generated.js";
 export { type JobResult, type JobStatus, runJob } from "./pipeline/job.js";
 export type { TaskResult, TaskStatus, TaskStop } from "./pipeline/task.js";
-export { buildSandboxProfile, type SourceProblem } from "./profile/build-profile.js";
+export {
+  buildSandboxProfile,
+  missingSourceMessage,
+  type SourceProblem,
+} from "./profile/build-profile.js";
 export { loadSkill, SKILLS_DIR } from "./skills/load.js";
+export {
+  checkStartPages,
+  START_PAGES_FILE,
+  type StartPageCheck,
+  type StartPageCheckOptions,
+  startPagesFiles,
+} from "./sources/check-pages.js";
 export {
   hashSourceText,
   htmlToText,
