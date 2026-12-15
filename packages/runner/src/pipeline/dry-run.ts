@@ -269,6 +269,9 @@ export async function dryRunJob<Args>(
       }
       tasks.push(entry);
     }
+    if (op.describePlan !== undefined && settings !== undefined) {
+      notes.push(...op.describePlan(ctx, planned, settings.budgetUsd));
+    }
     if (op.describeDryRun !== undefined) {
       notes.push(...(await op.describeDryRun(ctx, planned)));
     }

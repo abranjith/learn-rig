@@ -18,6 +18,8 @@
 - [ ] Run the FEAT-005 live Designer cases (`pnpm test:live`, `packages/runner/test/live/designer.live.test.ts`; about $3 per Designer run) and the manual `aws` milestone (`rig new aws --git-init --topic "AWS architecture for experienced engineers" --compare Azure`, then `rig revise` / `rig approve`; expect 6 tracks, about 60–80 nodes and an `azure` bridge). Both need a logged-in agent and were not run during implementation (discovered during: FEAT-005 TASK-010)
 - [ ] `apps/cli/test/revert.test.ts`: two cases time out at 30 s under a full parallel `vitest run` on Windows but pass alone (about 76 s for the file); raise their timeout or reduce the git work they do (discovered during: FEAT-005 full-suite run)
 - [ ] `rig new --url` checks each starting page once, before the job; a page that later becomes unreadable is only noticed when an op cites it. Consider a `rig sources check <rig>` that rereads the starting pages (discovered during: FEAT-005 TASK-008)
+- [ ] Real learner-flag reader for `rig status` (open the database read-only; show flagged layers per node), replacing FEAT-006's `unavailableFlags()` stub once FEAT-008 creates the database and FEAT-010 records flags (discovered during: FEAT-006 spec, D4)
+- [ ] `rig next --all`: run phases one after another until done, or until a spending ceiling is reached (discovered during: FEAT-006 spec)
 
 ## Business Features
 
@@ -37,6 +39,8 @@
 - [ ] "Another analogy" button: generate an alternative analogy for a block on demand (discovered during: planning bridges and analogies)
 - [ ] `rig show <rig>`: print a rig's topic-list outline and any pending change set at any time, not only after `rig new` / `revise` / `approve` (discovered during: FEAT-005 spec)
 - [ ] Image block kind: rig-local images only (no remote URLs, which act as tracking pixels), with alt text required; Contract v1 rejects images (discovered during: FEAT-002 spec)
+- [ ] Overlays that grow with each level: let deeper `rig author` levels append mapping rows to a bridge overlay without rewriting earlier rows (FEAT-006 writes an overlay once, D3) (discovered during: FEAT-006 spec)
+- [ ] `rig read <rig> <node> [--level L]`: print a layer's hunch, beats and questions as plain text, for reading before the shell exists (discovered during: FEAT-006 spec)
 
 ## Security
 

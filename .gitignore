@@ -14,7 +14,9 @@ yarn-error.log*
 # ---------------------------------------------------------------------------
 # Test and tool output
 # ---------------------------------------------------------------------------
-coverage/
+/coverage/
+/apps/*/coverage/
+/packages/*/coverage/
 playwright-report/
 test-results/
 storybook-static/

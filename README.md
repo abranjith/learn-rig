@@ -16,7 +16,7 @@ Early development. These features exist today:
   `swimming-mini`), and `rig validate`, which checks a rig folder against the contract without
   an LLM.
 - **Agent adapter** (FEAT-003): an internal boundary between learn-rig and a coding agent, with
-  a Claude Code adapter. No `rig` command uses it yet.
+  a Claude Code adapter used by the Rig Designer and lesson authoring.
 - **Op pipeline** (FEAT-004): one pipeline for every `rig` command that changes a rig (an
   **op**): git and rig checks before it starts, a per-rig lock, a commit per task with `Rig-*`
   trailers, and a job log. It adds the learn-rig home (`rig config`), the source registry
@@ -26,13 +26,15 @@ Early development. These features exist today:
   proposes a teaching profile and a topic list; `rig revise` changes it from a note in your own
   words, and `rig approve` locks it in. `rig bridge add` declares a bridge. `--git-init` gives a
   rig outside any repository its own, and `--url` sets starting pages for the agent to read.
+- **Lesson authoring** (FEAT-006) turns approved topics into Markdown lessons, follow-up
+  questions and bridge overlays with `rig author`. Use `rig status` to see lesson coverage and
+  phase progress, and `rig next` to advance the rig's phase plan one authoring phase at a time.
 - **Design system** (FEAT-014): tokens, themes and components in `@learn-rig/ui`, used by the
   placeholder shell page.
 
 The `rig` commands today are `validate`, `config`, `sources`, `new`, `revise`, `approve`,
-`bridge add`, `review` and `revert`. An approved rig has a topic list and a plan but no lessons
-yet. _Planned:_ `rig` commands that write lessons and practice with a coding agent, and a shell
-for reading, practice and spaced review.
+`bridge add`, `author`, `status`, `next`, `review` and `revert`. Read generated lessons in the rig
+folder while the learning shell remains a placeholder. The AWS L0 milestone is pending.
 
 ## Getting started
 
@@ -46,23 +48,23 @@ pnpm verify
 pnpm rig validate fixtures/rigs/aws-mini
 ```
 
-`rig new` and `rig revise` run an agent, so they also need git 2.30 or newer with a name and
-email set, and [Claude Code](https://claude.com/claude-code) installed and logged in, at a
-version in `>=2.1.327 <2.2.0`. To preview a first rig without running the agent (after
-`pnpm verify`, which builds the CLI):
+`rig new`, `rig revise`, `rig author` and `rig next` can run an agent. Live runs need git 2.30 or
+newer with a name and email set, and [Claude Code](https://claude.com/claude-code) installed and
+logged in, at a version in `>=2.1.327 <2.2.0`. After `pnpm verify` builds the CLI, preview a first
+rig with a dry run.
 
 ```sh
 pnpm rig new tea-brewing --topic "brewing tea" --git-init --dry-run
 ```
 
-See [Quickstart](docs/quickstart.md) for the full walkthrough (`new`, `revise`, `approve`), then
-[Usage](docs/usage.md) for everything you can do today.
+See [Quickstart](docs/quickstart.md) to design and approve a rig, then generate, read and review
+its first L0 lessons. [Usage](docs/usage.md) covers all commands.
 
 ## Documentation
 
 | Document                                                      | What it covers                                                                             |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [Quickstart](docs/quickstart.md)                              | Prerequisites, install, first run.                                                         |
+| [Quickstart](docs/quickstart.md)                              | Prerequisites, install, and a walkthrough from rig creation to the first L0 lessons.       |
 | [Usage](docs/usage.md)                                        | Every `rig` command, op flags, environment variables, exit codes, the shell, scripts.      |
 | [Architecture](docs/architecture.md)                          | Packages, dependency rules, the op pipeline, data flow, repository checks, build and CI.   |
 | [Workspace foundation](docs/features/workspace_foundation.md) | Developer scripts, repository checks, browser smoke test and CI in detail.                 |
@@ -70,6 +72,7 @@ See [Quickstart](docs/quickstart.md) for the full walkthrough (`new`, `revise`, 
 | [Agent adapter](docs/features/agent_adapter.md)               | Agent boundary, Claude Code requirements, isolation, errors, live tests.                   |
 | [Op pipeline](docs/features/runner_op_pipeline.md)            | Learn-rig home, source registry, how an op runs, `--git-init`, `rig review`, `rig revert`. |
 | [Rig Designer](docs/features/rig_designer.md)                 | `rig new` interview, starting pages, `rig revise`, `rig approve`, `rig bridge add`.        |
+| [Lesson authoring](docs/features/authoring.md)                | `rig author`, `rig status`, `rig next`, lesson coverage and phase progress.                |
 | [Design system](docs/features/design_system.md)               | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests.  |
 
 ## Development

@@ -86,8 +86,17 @@ Source spec: [spec.md](features/FEAT-005-rig_designer/spec.md)
 - **`--url <https-url>`** (repeatable): the fragment is removed, and anything other than plain https is exit 2. The page's host is added to the web domains exactly, unless a given domain already covers it, and the output lists the domains added this way. Each page is read with the runner's own web reader before the job. Without a terminal, an unreadable page is exit 2; at a terminal, the user may drop it. A starting page is a place to start reading, never a source record. The rig then declares `contract: ^1.1.0`.
 - **`rig revise <rig> "<note>"`:** on a proposed topic list, the Designer rewrites it. HEAD's owned fields are kept, and accepted or rejected proposals are locked (`designer.proposal.locked`). On an approved list, the Designer writes only a change set. The change set must apply, and the result must validate: a retirement that strands a `requires` is an error. It is committed as the curriculum's `pendingChangeSet`, which replaces any earlier one. The output is a diff (proposed) or the change list (approved).
 - **`rig approve <rig>`:** marks a proposed list `approved`, or applies the pending change set, in one commit. Pending kind proposals are listed; nothing to approve → exit 0 with a message.
-- **`rig bridge add <rig> <bridge-id> --label <text> [--familiar <text>]`:** declares a bridge in `rig.yaml` (one commit). It works before the curriculum is approved. The overlays are written later by FEAT-006.
+- **`rig bridge add <rig> <bridge-id> --label <text> [--familiar <text>]`:** declares a bridge in `rig.yaml` (one commit). It works before curriculum approval and queues bridge-only author phases for levels that already have lessons.
 - **Live checks:** `pnpm test:live` includes `new` → `approve` and approved `revise` → `approve` with the real agent (opt-in, never in CI).
+
+---
+
+## Rig Authoring
+
+**FEAT-006 — Lesson authoring, coverage, and phase execution** *(updated: 2026-12-14 by implement)*
+Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
+
+`rig author` writes draft lessons with cited beats and question pools for an approved curriculum, one commit per node. Concepts get every declared level and overviews get L0. Bridge overlays are written when missing, with per-level bridge questions, and regeneration keeps unchanged question IDs while retiring replaced questions. `rig status` reads working-tree coverage and phase progress, and reports learner flags as unavailable until the learner database exists. `rig next` runs the first unfinished phase from HEAD, supports limiting the number of tasks, and resumes from commits after an interruption.
 
 ---
 

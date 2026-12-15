@@ -1,4 +1,4 @@
-import { isMap, isScalar, isSeq, type Node, stringify } from "yaml";
+import { isMap, isScalar, isSeq, type Node, stringify, type YAMLMap } from "yaml";
 
 /**
  * Small text edits on YAML files, located through the parser's node ranges. The runner edits
@@ -58,7 +58,7 @@ export function renameEdits(node: unknown, map: ReadonlyMap<string, string>): Te
 
 /**
  * An edit adding `key: value` to a block mapping, on its own line after the mapping's first
- * pair, at the indentation of the mapping's keys. Undefined for a flow mapping.
+ * pair, at the indentation of the mapping's keys. Inserts after the brace for a flow mapping.
  */
 export function insertPairEdit(
   text: string,
@@ -66,8 +66,12 @@ export function insertPairEdit(
   key: string,
   value: string,
 ): TextEdit | undefined {
-  if (!isMap(map) || map.flow === true || map.items.length === 0) {
+  if (!isMap(map) || map.items.length === 0) {
     return undefined;
+  }
+  if (map.flow === true && map.range) {
+    const at = map.range[0] + 1;
+    return { start: at, end: at, text: `${key}: ${value}, ` };
   }
   const first = map.items[0];
   const firstKey = first?.key;
@@ -85,18 +89,63 @@ export function insertPairEdit(
   return { start: at, end: at, text: `${lead}${indent}${key}: ${value}\n` };
 }
 
+/** Updates an optional scalar key without rewriting the surrounding block mapping. */
+export function updatePairEdit(
+  text: string,
+  map: YAMLMap,
+  key: string,
+  value: string | undefined,
+): TextEdit | undefined {
+  const pair = map.items.find((entry) => isScalar(entry.key) && entry.key.value === key);
+  if (pair === undefined) {
+    return value === undefined ? undefined : insertPairEdit(text, map, key, value);
+  }
+  if (value !== undefined) return replaceScalar(pair.value, value);
+  if (!isScalar(pair.key) || !pair.key.range || !isScalar(pair.value) || !pair.value.range) {
+    return undefined;
+  }
+  const keyStart = pair.key.range[0];
+  if (map.flow === true) {
+    const token = map.srcToken;
+    if (token?.type !== "flow-collection") return undefined;
+    const index = map.items.indexOf(pair);
+    const after = token.items[index + 1]?.start.find(({ type }) => type === "comma");
+    if (after !== undefined) return { start: keyStart, end: after.offset + 1, text: "" };
+    const before = token.items[index]?.start.find(({ type }) => type === "comma");
+    return { start: before?.offset ?? keyStart, end: pair.value.range[1], text: "" };
+  }
+  const start = keyStart - columnOf(text, keyStart);
+  if (text.slice(start, keyStart).trim() !== "") return undefined;
+  return { start, end: endOfLine(text, pair.value.range[1]), text: "" };
+}
+
 /**
  * An edit appending items to a block sequence, at the indentation of its existing items.
- * Undefined when the sequence is empty or flow-styled (the caller rewrites the file then).
+ * Appends before the closing bracket for a flow sequence.
  */
 export function appendToSeqEdit(
   text: string,
   seq: Node,
   items: readonly unknown[],
 ): TextEdit | undefined {
-  if (!isSeq(seq) || seq.flow === true || seq.items.length === 0 || !seq.range) {
+  if (!isSeq(seq) || !seq.range) {
     return undefined;
   }
+  if (seq.flow === true) {
+    const at = seq.range[1] - 1;
+    const token = seq.srcToken;
+    if (token?.type !== "flow-collection") return undefined;
+    const trailingComma =
+      token.items.at(-1)?.value === undefined &&
+      token.items.at(-1)?.start.some(({ type }) => type === "comma") === true;
+    const inline = stringify(items, { collectionStyle: "flow", lineWidth: 0 })
+      .trim()
+      .slice(1, -1)
+      .trim();
+    const separator = seq.items.length > 0 && !trailingComma ? ", " : "";
+    return { start: at, end: at, text: `${separator}${inline}` };
+  }
+  if (seq.items.length === 0) return undefined;
   const indent = " ".repeat(columnOf(text, seq.range[0]));
   const block = stringify(items, { lineWidth: 0 })
     .split("\n")

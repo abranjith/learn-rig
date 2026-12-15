@@ -81,6 +81,13 @@ export const jobLogEventSchema = z.discriminatedUnion("type", [
     type: z.literal("ids_assigned"),
     taskId,
     attempt,
+    practice: z
+      .strictObject({
+        kept: z.array(contentIdSchema),
+        retired: z.array(contentIdSchema),
+        added: z.array(contentIdSchema),
+      })
+      .optional(),
     assignments: z.array(
       z.strictObject({
         namespace: z.enum(["node", "track", "item", "beat"]),

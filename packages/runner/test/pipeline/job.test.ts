@@ -4,6 +4,7 @@ import { parseJobLog, type SourceRecord, sha256 } from "@learn-rig/contract";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { AgentPreflightError } from "../../src/agent/adapter.js";
+import { type ProposedPracticeItem, reconcilePracticeItems } from "../../src/ids/reconcile.js";
 import { jobLogPath } from "../../src/job/log.js";
 import { acquireRigLock } from "../../src/locks/rig-lock.js";
 import { PipelineError } from "../../src/pipeline/context.js";
@@ -59,6 +60,45 @@ const goodAttempt = (ws: Parameters<Parameters<typeof workspaceAgent>[0]>[0]) =>
 };
 
 describe("runJob: a task from preflight to commit", { timeout: 60_000 }, () => {
+  it("preserves a practice id claimed during collection", async () => {
+    const path = `nodes/${NODE}/practice.yaml`;
+    const op = {
+      ...testPoolOp,
+      async collect(
+        ctx: Parameters<typeof testPoolOp.collect>[0],
+        task: Parameters<typeof testPoolOp.collect>[1],
+        staging: Parameters<typeof testPoolOp.collect>[2],
+      ) {
+        const previous = await ctx.readHead(path);
+        const { items } = parse(previous ?? "items: []") as { items: ProposedPracticeItem[] };
+        const proposed = (
+          parse(`items:\n${followUp("q-collected", "Try another prediction?")}`) as {
+            items: ProposedPracticeItem[];
+          }
+        ).items;
+        const result = await reconcilePracticeItems(
+          previous,
+          [...items, ...proposed],
+          { role: "follow_up", level: "L0" },
+          staging.reservations,
+          staging.taskId,
+        );
+        return { message: task.scope, writes: { [path]: result.text } };
+      },
+    } satisfies typeof testPoolOp;
+    const result = await runJob(
+      op,
+      temp.rigDir,
+      ARGS,
+      {},
+      testEnv(temp, dirs, { adapter: workspaceAgent(() => []) }),
+    );
+    expect(result).toMatchObject({ exitCode: 0, commits: 1 });
+    const text = await temp.git("show", `HEAD:${path}`);
+    expect(text).toContain("id: q-collected\n");
+    expect(text).not.toContain("id: q-collected-2");
+  });
+
   it("commits once with every trailer, completes sources.yaml and logs in order", async () => {
     const adapter = workspaceAgent(goodAttempt);
     const before = await commitCount();

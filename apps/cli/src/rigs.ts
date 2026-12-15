@@ -49,7 +49,10 @@ async function childFolders(dir: string): Promise<string[]> {
  * extra root that hold a `rig.yaml`, plus the registered rig paths (plan §4). Reads manifests
  * only. A registered path that no longer exists is a warning, never an error.
  */
-export async function discoverRigs(home: HomeContext, config: Config): Promise<DiscoveryResult> {
+export async function discoverRigs(
+  home: Pick<HomeContext, "library" | "platform">,
+  config: Config,
+): Promise<DiscoveryResult> {
   const rigs: RigCandidate[] = [];
   const warnings: string[] = [];
   const seen = new Set<string>();

@@ -20,7 +20,7 @@ export {
 
 /** Where the CLI writes output. Injected so tests never touch the real process streams. */
 export interface CliIo {
-  readonly stdout: { write(chunk: string): unknown };
+  readonly stdout: { readonly isTTY?: boolean; write(chunk: string): unknown };
   readonly stderr: { write(chunk: string): unknown };
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Folder that relative paths on the command line are resolved against. */
@@ -69,9 +69,9 @@ function buildProgram(io: CliIo, registrars: readonly CommandRegistrar[]): Comma
     })
     .exitOverride()
     .allowExcessArguments(false)
-    // The home is created by the first command that runs an action, never by --help or --version.
-    .hook("preAction", async () => {
-      await homeFor(io);
+    // Status can inspect a rig before a learn-rig home exists.
+    .hook("preAction", async (_program, command) => {
+      if (command.name() !== "status") await homeFor(io);
     });
   for (const register of registrars) {
     register(program, io);

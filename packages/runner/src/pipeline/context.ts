@@ -52,6 +52,8 @@ export interface RunnerEnv {
   readonly agentTimeoutMs?: number;
   /** Called with every job log event after it is written (the CLI's progress feed). */
   readonly onEvent?: (event: JobLogEvent) => void;
+  /** Human-readable plan details, emitted before the first task starts. */
+  readonly onPlan?: (lines: readonly string[]) => void;
 }
 
 /** What the caller chose for this job (flags); each falls back to the rig's `ops.<op>`. */

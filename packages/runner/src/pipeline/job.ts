@@ -301,6 +301,9 @@ async function runTasks<Args>(
   try {
     tasks = await op.planTasks(ctx);
     checkPlan(tasks);
+    if (op.describePlan !== undefined && env.onPlan !== undefined) {
+      env.onPlan(op.describePlan(ctx, tasks, settings.budgetUsd));
+    }
   } catch (cause) {
     planError = (cause as Error).message;
     tasks = [];

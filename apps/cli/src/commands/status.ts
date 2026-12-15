@@ -1,0 +1,68 @@
+import {
+  countDiagnostics,
+  loadRig,
+  nextPhase,
+  phaseStates,
+  rigCoverage,
+  validateRig,
+} from "@learn-rig/contract";
+import { createFsReader } from "@learn-rig/contract/node";
+import { OPS } from "@learn-rig/runner";
+import type { Command } from "commander";
+import { UsageError } from "../errors.js";
+import { type FlagSource, unavailableFlags } from "../flags.js";
+import { readRigLibrary } from "../home.js";
+import type { CliIo } from "../main.js";
+import { resolveRig } from "../resolve-rig.js";
+import { formatStatus, type StatusReport } from "../status-print.js";
+
+interface StatusOptions {
+  readonly json?: boolean;
+  readonly track?: string;
+}
+
+async function status(
+  rigArg: string,
+  options: StatusOptions,
+  io: CliIo,
+  flagSource: FlagSource,
+): Promise<void> {
+  const library = await readRigLibrary(io);
+  const path = await resolveRig(rigArg, io, library.config, library);
+  const loaded = await loadRig(await createFsReader(path));
+  const rig = loaded.rig;
+  if (rig === undefined) {
+    throw new UsageError(`could not load ${rigArg}; run rig validate ${rigArg}`);
+  }
+  const coverage = rigCoverage(rig);
+  const track = options.track;
+  if (track !== undefined && !coverage.tracks.some(({ id }) => id === track)) {
+    throw new UsageError(`unknown track "${track}"`);
+  }
+  const phases = phaseStates(rig, coverage, { availableOps: Object.keys(OPS) });
+  const { id, uuid, title } = rig.manifest;
+  const report: StatusReport = {
+    rig: { id, uuid, title, path },
+    coverage: track === undefined ? coverage : rigCoverage(rig, track),
+    phases,
+    next: nextPhase(phases)?.id ?? null,
+    flags: await flagSource.open(uuid),
+    diagnostics: countDiagnostics([...loaded.diagnostics, ...validateRig(rig)]),
+  };
+  const plain = io.stdout.isTTY !== true || io.env.NO_COLOR !== undefined || io.env.TERM === "dumb";
+  io.stdout.write(
+    options.json === true
+      ? `${JSON.stringify(report, null, 2)}\n`
+      : formatStatus(report, rigArg, plain),
+  );
+}
+
+export function registerStatus(program: Command, io: CliIo, flags = unavailableFlags()): void {
+  program
+    .command("status")
+    .description("show lesson coverage and phase progress")
+    .argument("<rig>", "rig id or folder")
+    .option("--track <id>", "show coverage for one track")
+    .option("--json", "print coverage and phase progress as JSON")
+    .action((rigArg: string, options: StatusOptions) => status(rigArg, options, io, flags));
+}

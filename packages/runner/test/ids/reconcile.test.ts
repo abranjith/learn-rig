@@ -31,6 +31,54 @@ const run = (proposed: ProposedPracticeItem[], scope = L0) =>
   reconcilePracticeItems(previous, proposed, scope, IdReservations.fromRig(head), "t1");
 
 describe("reconcilePracticeItems", () => {
+  it("keeps other entries byte-identical in a flow-style pool", async () => {
+    const foreign =
+      "{id: foreign, kind: choice, role: follow_up, level: L1, tests: b1, payload: {ref: two}}";
+    const flow = `items: [{id: target, kind: choice, role: follow_up, level: L0, tests: b1, payload: {ref: one}}, ${foreign}, ]\n`;
+    const result = await reconcilePracticeItems(
+      flow,
+      [
+        {
+          id: "fresh",
+          kind: "choice",
+          role: "follow_up",
+          level: "L0",
+          tests: "b2",
+          payload: { ref: "three" },
+        },
+      ],
+      L0,
+      IdReservations.fromRig(undefined),
+      "flow",
+    );
+    expect(result.text).toContain(foreign);
+    expect(items(result.text)).toMatchObject([
+      { id: "target", retired: true },
+      { id: "foreign" },
+      { id: "fresh" },
+    ]);
+  });
+  it("keeps a question id and retargets just the references", async () => {
+    const [region, range] = currentL0();
+    if (region === undefined || range === undefined) throw new Error("fixture changed");
+    const result = await run([region, { ...range, tests: "b4", from: "related" }]);
+    expect(result.retargeted).toEqual([
+      { id: range.id, from: { tests: range.tests }, to: { tests: "b4", from: "related" } },
+    ]);
+    expect(result.text).toBe(
+      previous
+        .replace(`  - id: ${range.id}\n`, `  - id: ${range.id}\n    from: related\n`)
+        .replace(`    tests: ${range.tests}\n`, "    tests: b4\n"),
+    );
+  });
+
+  it("keeps only one id when a proposal repeats the same previous question", async () => {
+    const [region] = currentL0();
+    if (region === undefined) throw new Error("fixture changed");
+    const result = await run([region, region]);
+    expect(result.kept).toEqual([region.id]);
+    expect(result.added.map(({ assigned }) => assigned)).toEqual([`${region.id}-2`]);
+  });
   it("an unchanged pool keeps every id and the file byte-identical", async () => {
     const result = await run(currentL0());
     expect(result.kept).toEqual(["q-vpc-region", "q-vpc-range"]);

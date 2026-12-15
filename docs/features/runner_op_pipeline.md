@@ -11,16 +11,14 @@ pipeline, so each one is safe in the same ways:
 - it works wherever the rig lives: in your rig library, inside another project's repository,
   or in its own repository.
 
-It also adds the **learn-rig home** (your settings, the job logs and the rig library), the
-**source registry** (the folders and MCP servers your rigs may read), and the first two ops:
-`rig review` and `rig revert`.
+The **learn-rig home** holds your settings, job logs and rig library. Its **source registry**
+lists the folders and MCP servers your rigs may read.
 
-> **Status:** the ops so far are `rig review`, `rig revert` and the Designer commands
-> `rig new`, `rig revise`, `rig approve` and `rig bridge add` (see
-> [Rig Designer](rig_designer.md)). `rig new` and `rig revise` run an agent through this
-> pipeline; the others are deterministic. The content ops (`author`, `assess`, `quiz`,
-> `refresh`, `grade`) are still to come. For how the pipeline is built inside the packages, see
-> [Architecture](../architecture.md#op-pipeline-packagesrunnersrcpipeline).
+`rig new`, `rig revise` and `rig author` run an agent through this pipeline. `rig next` uses
+the same author operation when it runs an author phase. `rig approve`, `rig bridge add`,
+`rig review` and `rig revert` are deterministic.
+[Rig Designer](rig_designer.md) · [Lesson authoring](authoring.md) ·
+[Architecture](../architecture.md#op-pipeline-packagesrunnersrcpipeline)
 
 ## What It Does
 
@@ -111,7 +109,7 @@ Every op goes through the same steps.
    | The rig folder is ignored by git                                                                 | 3    |
    | The rig folder has uncommitted changes, including untracked files (up to 10 are listed)          | 3    |
    | The rig needs a newer learn-rig (incompatible contract or kind versions)                         | 3    |
-   | The curriculum isn't approved (ops that need it, such as `rig review`)                           | 3    |
+   | The curriculum isn't approved (ops that need it, such as `rig review` and `rig author`)          | 3    |
    | A source id in the rig's policy is missing from your registry, or has the wrong type (agent ops) | 3    |
    | No agent configured, Claude Code missing or outside the supported range (agent ops)              | 3    |
 
@@ -125,8 +123,10 @@ Every op goes through the same steps.
    behind by a crashed `rig` process on the same computer is replaced automatically. A lock
    taken on another computer (a home on a network drive) is never removed for you; the message
    gives the lock file to delete if that job is no longer running.
-3. **Tasks.** The op splits its work into tasks (one per node for content ops; one for the
-   whole scope for `review` and `revert`). Tasks run at most **2 at a time** by default.
+3. **Tasks.** `rig author` plans one task per eligible node for the requested level. Each
+   task can include the node's layer, its follow-up questions and any planned bridge
+   overlays and questions. `rig review` and `rig revert` each use one task for the whole
+   scope. Tasks run at most **2 at a time** by default.
 4. **One commit per task** (see "Commits" below), or none when the task has nothing to change.
 
 #### Rigs outside a git repository
@@ -172,10 +172,14 @@ When the rig becomes its own repository:
 
 #### How a task runs (agent ops)
 
-This is what every agent op gets (today `rig new` and `rig revise`).
-
-- **Staging.** The agent works in a fresh staging folder under the system temp folder, outside
-  any git repository. It is removed when the task ends, whatever happens.
+- **Staging.** Each agent attempt uses a fresh staging folder under the system temp folder,
+  outside the rig's git repository. The runner removes the folder after the attempt by default.
+- **Author output.** `rig author` stages context from the committed rig. The runner reads
+  the task's lesson, overlay and question proposals from fixed paths under `out/` and source
+  proposals from `sources.json`. It builds the draft front matter and `practice.yaml` and
+  limits committed writes to the task's node folder. A task can fill in a missing bridge
+  overlay or add questions for an existing overlay. Rewriting an existing overlay requires
+  `--bridges-only --regenerate`. [Lesson authoring](authoring.md#bridge-only-runs-and-regeneration)
 - **Starting pages.** When the rig's `rig.yaml` sets `startPages`, every agent op stages a
   `start-pages.md` listing them, headed "Start reading here; cite only what you read." A
   starting page is a place to begin reading, **never a source record** by itself: it becomes a
@@ -187,12 +191,19 @@ This is what every agent op gets (today `rig new` and `rig revise`).
   learn-rig turns each suggestion into a valid id and makes it unique; an id that was ever used
   in the rig (including retired ids and ids in a `formerly` list) is never reused (`-2`, `-3`, …
   are added). References follow the rename. Existing ids are never changed.
-- **The source recorder.** The agent proposes source records; learn-rig keeps only those that
-  match a read the agent **actually made** in this run (a local source file, an https fetch, or
-  an MCP tool call). It then reads the source again itself and stores the hash of the
-  normalized text (fetched pages are reduced to their main text first). Searches are never
-  sources. Unchanged records already in the rig are carried over. A cited source the agent
-  never read fails the gates (`source.unrecorded`).
+- **Practice reconciliation.** When `rig author` regenerates a question pool, the runner
+  matches active questions in the same node, role, level and bridge scope by kind and payload.
+  A match keeps its id and updates its `tests` reference to the new beat or bridge row.
+  Changed or omitted questions are marked `retired: true` and retain their original references
+  as history, even when the old beat or bridge row is gone. During collection, the runner
+  reserves new ids for the task across the job and honors those reservations during final id
+  assignment and retries.
+- **The source recorder.** Each new source record must match a read the agent **actually made**
+  in this attempt (a local source file, an HTTPS fetch, or an MCP tool call). The runner then
+  reads the source again and stores the hash of the normalized text (fetched pages are reduced
+  to their main text first). Searches are never sources. For author tasks, the runner adds
+  verified records to the node's `sources.yaml` alongside existing records. A new source
+  proposal with no matching read fails the gates (`source.unrecorded`).
   - Web reads follow at most 5 redirects, each of which must stay https and on a domain the
     rig allows. Pages must be HTML, plain text or Markdown. No cookies or credentials are sent.
   - **A web page needs at least 200 characters of readable text** after its main text is
@@ -333,10 +344,11 @@ Every op command takes:
 | `--git-init`    | Make a rig that is outside any git repository its own repository first (one commit of its files). |
 | `--no-git-init` | Never make a repository, whatever the `git-init` setting says.                                    |
 
-Agent ops (`rig new`, `rig revise`) also take `--model <model>`, `--concurrency <n>` (1–8) and
-`--max-budget-usd <usd>` (per task). Each falls back to the rig's `ops.<op>` setting in
-`rig.yaml`, then to the default: the agent's own model, 2 tasks at a time, and the op's own
-budget ($3 for `rig new` and `rig revise`), else $1 per task.
+Agent ops (`rig new`, `rig revise`, `rig author`) also take `--model <model>`,
+`--concurrency <n>` (1–8) and `--max-budget-usd <usd>` (per task). Each falls back to the rig's
+`ops.<op>` setting in `rig.yaml`, then to the default. The default model is the agent's own,
+with 2 tasks at a time. The default budget per task is $3 for `rig new` and `rig revise`, and
+$1 for `rig author`.
 
 **Progress.** Without `--json`, an op prints one line per thing that happens to a task, then a
 summary:
@@ -383,6 +395,10 @@ and model, and for each task the staging folder and the exact agent invocation: 
 arguments, folder, the names of the environment variables passed, the prompt's size and the
 private files, with MCP secrets shown as `<redacted>`. `--dry-run --json` prints the same as
 JSON.
+
+`rig author` previews the task count, spending ceiling (task count × per-task budget),
+skip reasons and any reviewed layers that would return to draft. This preview appears before
+tasks start in a regular terminal run and in the dry run's `notes` with `--json`.
 
 ### Mark drafts reviewed: `rig review`
 
@@ -506,6 +522,9 @@ line has `v` (1), `jobId`, `at` (UTC time), `seq` and `type`:
 | `task_end`          | `succeeded`, `failed`, `cancelled` or `skipped`, with the error.                                                        |
 | `job_end`           | `succeeded`, `failed` or `cancelled`, the exit code, the number of commits and the cost (and `rigUuid` for a new rig).  |
 
+For author attempts that log question reconciliation, `ids_assigned.practice` lists the
+`kept`, `retired` and `added` question ids.
+
 A job that crashes leaves no `job_end` line. Prompts, skill text, MCP secrets and raw source
 content are never written to the log. `rig revert` uses the log to find the rig; the job's
 commits are found from git, so a missing log only means you pass `--rig`.
@@ -545,9 +564,7 @@ by source id), `settings.agent` and `settings["git-init"]`. Unknown fields are r
 
 ## Limitations
 
-- **Only `rig new` and `rig revise` run an agent.** The content ops (`author`, `assess`,
-  `quiz`, `refresh`, `grade`) don't exist yet.
-- **`rig review` needs an approved curriculum** (see `rig approve` in
+- **`rig review` and `rig author` need an approved curriculum** (see `rig approve` in
   [Rig Designer](rig_designer.md)).
 - **No command manages `roots` or registered rigs.** Edit `config.json` by hand until
   `rig add` / `rig remove` arrive.

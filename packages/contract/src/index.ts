@@ -1,6 +1,9 @@
 // Rig Contract v1: schemas, kind registry, parsing, hashing and validation gates.
 // Browser-safe: Node-only helpers live in `@learn-rig/contract/node`.
 
+export * from "./coverage/applicability.js";
+export * from "./coverage/coverage.js";
+export * from "./coverage/phases.js";
 export {
   type ApplyChangeSetResult,
   applyChangeSet,
@@ -45,7 +48,9 @@ export type {
   LayerBody,
   OutlineEntry,
 } from "./markdown/layer.js";
+export { analogiesOf, buildLayerBody } from "./markdown/layer.js";
 export type { MappingRow, OverlayBody, OverlaySection } from "./markdown/overlay.js";
+export { buildOverlayBody, mapRowAttributesSchema } from "./markdown/overlay.js";
 export { type LinkRef, parseMarkdown, splitFrontMatter } from "./markdown/parse.js";
 export type * from "./model.js";
 export * from "./ops/args.js";

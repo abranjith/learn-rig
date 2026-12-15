@@ -3,6 +3,7 @@ import {
   changeSetSchema,
   curriculumSchema,
   KIND_REGISTRY,
+  type Kind,
   MAX_LEVELS,
   manifestSchema,
   PROPOSAL_SECTIONS,
@@ -21,7 +22,7 @@ import { z } from "zod";
 export const REFERENCE_FORMAT_FILE = "reference/format.md";
 export const REFERENCE_KINDS_FILE = "reference/kinds.md";
 
-function schemaBlock(schema: z.ZodType): string {
+export function schemaBlock(schema: z.ZodType): string {
   const json = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
   return ["```json", JSON.stringify(json, null, 2), "```"].join("\n");
 }
@@ -99,7 +100,7 @@ export function formatReference(): string {
 }
 
 /** `reference/kinds.md`: every registered kind, its category and one-line purpose. */
-export function kindsReference(): string {
+export function kindsReference(kinds: Iterable<Kind> = KIND_REGISTRY.values()): string {
   const lines = [
     "# Registered kinds",
     "",
@@ -109,7 +110,7 @@ export function kindsReference(): string {
     "| Kind | Category | Core | Version | Purpose |",
     "| --- | --- | --- | --- | --- |",
   ];
-  for (const kind of KIND_REGISTRY.values()) {
+  for (const kind of kinds) {
     const purpose = purposeOf(kind.guidance).replaceAll("|", "\\|");
     lines.push(
       `| ${kind.id} | ${kind.category} | ${kind.core ? "yes" : "no"} | ${kind.version} | ${purpose} |`,

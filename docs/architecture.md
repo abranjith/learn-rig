@@ -4,23 +4,30 @@
 > This document describes what exists in the repository today (FEAT-001, Workspace foundation;
 > FEAT-002, Rig Contract v1 and `rig validate`; FEAT-003, the agent adapter; FEAT-004, the runner
 > op pipeline, the learn-rig home and the source registry; FEAT-005, the Rig Designer: `rig new`,
-> `rig revise`, `rig approve`, `rig bridge add` and Rig Contract 1.1). Several packages are still
-> placeholders that later features fill in, and they are marked as such below.
+> `rig revise`, `rig approve`, `rig bridge add` and Rig Contract 1.1; FEAT-006, authoring,
+> coverage and phase selection with `rig author`, `rig status` and `rig next`). Several packages
+> are still placeholders that later features fill in, and they are marked as such below.
 
 ## System Context
 
 learn-rig is a TypeScript monorepo managed with pnpm (`packageManager: pnpm@12.27.0`, Node
 `^24.15.0 || >=26.15.0`, `engine-strict=true`). Right now it produces two runnable things:
 
-- **`rig`**, a command-line program (`apps/cli`). It prints `--version` and `--help`, maps
-  errors to exit codes, and has these commands:
-  - `rig validate <rig> [--json] [--against <git-ref>]` checks a rig against the Rig Contract;
+- **`rig`**, a command-line program (`apps/cli`). It prints `--version` and `--help` and maps
+  errors to exit codes.
+  - `rig validate <rig> [--json] [--against <git-ref>]` checks a rig against the Rig Contract.
+  - `rig status <rig> [--track <id>] [--json]` reads lesson and bridge coverage and phase
+    progress from the working tree.
+  - `rig next <rig> [--limit <n>]` selects the first unfinished phase at HEAD and runs its
+    author job when it can proceed.
   - `rig config get|set|path` and `rig sources add|list|remove` manage the learn-rig home's
-    `config.json` (settings and the user's **source registry**);
+    `config.json` (settings and the user's **source registry**).
   - the **ops** run through the runner's op pipeline and commit their result to the git
-    repository that holds the rig:
+    repository that holds the rig.
     - `rig new <id>` (an interview, then the **Designer** agent proposes a profile and topic list)
-      and `rig revise <rig> "<note>"` (the Designer follows a note) are agent ops;
+      and `rig revise <rig> "<note>"` (the Designer follows a note) are agent ops.
+    - `rig author <rig> --level <L>` is an agent op that writes draft lessons, question
+      pools and bridge content for an approved curriculum.
     - `rig approve <rig>`, `rig bridge add <rig> <bridge-id>`, `rig review <rig>` and
       `rig revert <job-id>` are deterministic.
 - **The shell**, a React single-page app (`apps/web`). It renders a placeholder page titled
@@ -30,9 +37,10 @@ A **rig** is a folder of YAML and Markdown files with a `rig.yaml` manifest. A c
 path or by its rig id. Rigs are found in the user's library, in extra rig roots and in registered
 rig paths. Rigs are treated as untrusted data and are never executed.
 
-The first `rig` command that runs an action creates the **learn-rig home** (`LEARN_RIG_HOME`, else
+The first action that needs the **learn-rig home** creates it (`LEARN_RIG_HOME`, else
 `<os home>/learn-rig`). It holds `config.json`, the default rig library `rigs/`, the JSONL job logs
-in `jobs/`, the per-rig locks in `locks/`, and `cache/`.
+in `jobs/`, the per-rig locks in `locks/`, and `cache/`. Status reads optional home configuration
+and works before the home exists.
 
 Ops read the committed rig with the `git` executable (2.30 or newer) and commit their result
 there. Each commit carries `Rig-*` trailers. A rig folder becomes a git repository only with the
@@ -55,7 +63,9 @@ flowchart LR
   Who["Developer / CI"] -->|pnpm scripts| Repo["learn-rig workspace"]
   Repo -->|builds| Rig["rig CLI"]
   Repo -->|builds| Shell["Shell SPA"]
-  Author["Rig author / CI"] -->|"rig validate / config / sources / new / revise / approve / bridge add / review / revert"| Rig
+  Author["Rig author / CI"] -->|"rig validate / config / sources / new / revise / approve / bridge add / author / next / review / revert"| Rig
+  Learner["Learner"] -->|"rig status"| Rig
+  Learner -->|"reads authored Markdown"| RigDir
   Rig -->|"reads and writes config.json, job logs, locks"| Home["learn-rig home (~/learn-rig)"]
   Rig -->|"reads files; creates the folder of a new rig"| RigDir["Rig folder (rig.yaml, curriculum.yaml, nodes/, proposals/)"]
   Rig -->|"ls-tree, cat-file, status, add, commit --only, log; init only with consent"| Git["git executable (>= 2.30)"]
@@ -72,15 +82,15 @@ flowchart LR
 `pnpm-workspace.yaml` includes `packages/*` and `apps/*`. There are seven workspace packages.
 All of them are `private`, `"type": "module"` and MIT-licensed.
 
-| Package               | Folder              | What it contains today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@learn-rig/contract` | `packages/contract` | Rig Contract (`CONTRACT_VERSION = "1.1.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig` / `parseManifest`, the validation gates (`validateRig`), the job log schema, op argument schemas, `setFrontMatterFields`, and the curriculum helpers `applyChangeSet`, `curriculumOutline` and `describeChange` (`src/curriculum/`). Browser-safe main entry; Node-only helpers (file reader, OS path rules, source registry schema) in the `./node` subpath.                                                                                                                                                               |
-| `@learn-rig/runner`   | `packages/runner`   | The git layer (rig reader, repository checks, commits, trailers, history, consent-only `git init`), the agent-neutral boundary (`src/agent/`) and the Claude Code adapter (`src/adapters/claude-code/`), and the op pipeline: `runJob` / `dryRunJob`, the ops registry (`OPS`: `new`, `revise`, `approve`, `bridge-add`, `review`, `revert`), the Designer's helpers (`src/designer/`), new-rig folder preparation (`src/new-rig/`), the sandbox profile builder, runner-assigned ids, the source recorder and starting-page check, locks, the job log and op skill loading (`skills/`: `new`, `revise`).                                                      |
-| `@learn-rig/store`    | `packages/store`    | The learn-rig home (`src/home/`): home and library resolution, `config.json` (schema, locked atomic writes, `ensureHome`) and the settable keys (`library`, `agent`, `git-init`). No database yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `@learn-rig/ui`       | `packages/ui`       | Design system: tokens and light/dark themes, theme runtime (`ThemeProvider`, `getThemeTokens`), per-rig accent, icon registry, owned shadcn/ui components, learning patterns, Storybook. See [Design system](features/design_system.md).                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@learn-rig/server`   | `apps/server`       | Placeholder: exports only `packageName`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@learn-rig/web`      | `apps/web`          | The shell: Vite 8, React 19, Tailwind v4. `App` renders an `h1` "learn-rig" on a `bg-surface` container.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, rig resolution (`resolve-rig.ts`, `rigs.ts`), the shared op runner (`op-command.ts`, `progress.ts`), git consent (`git-consent.ts`), prompts (`prompts.ts`, on `@inquirer/prompts`), the `rig new` interview (`interview.ts`, `source-entry.ts`), curriculum printing (`curriculum-print.ts`, unified diffs with `diff`) and the commands in `src/commands/` (`validate`, `config`, `sources`, `new`, `review`, `revert`, `revise`, `approve`, `bridge`). |
+| Package               | Folder              | What it contains today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@learn-rig/contract` | `packages/contract` | Rig Contract (`CONTRACT_VERSION = "1.1.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig` / `parseManifest`, the validation gates (`validateRig`), the job log schema, op argument schemas, `setFrontMatterFields`, the curriculum helpers `applyChangeSet`, `curriculumOutline` and `describeChange` (`src/curriculum/`), and the coverage and phase helpers (`src/coverage/`). Browser-safe main entry; Node-only helpers (file reader, OS path rules, source registry schema) in the `./node` subpath.                                                                                                                                         |
+| `@learn-rig/runner`   | `packages/runner`   | The git layer (rig reader, repository checks, commits, trailers, history, consent-only `git init`), the agent-neutral boundary (`src/agent/`) and the Claude Code adapter (`src/adapters/claude-code/`), and the op pipeline: `runJob` / `dryRunJob`, the ops registry (`OPS`: `new`, `revise`, `approve`, `bridge-add`, `author`, `review`, `revert`), the Designer's helpers (`src/designer/`), the Author's helpers (`src/author/`), new-rig folder preparation (`src/new-rig/`), the sandbox profile builder, runner-assigned ids, the source recorder and starting-page check, locks, the job log and op skill loading (`skills/`: `new`, `revise`, `author`).                        |
+| `@learn-rig/store`    | `packages/store`    | The learn-rig home (`src/home/`): home and library resolution, `config.json` (schema, locked atomic writes, `ensureHome`) and the settable keys (`library`, `agent`, `git-init`). No database yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `@learn-rig/ui`       | `packages/ui`       | Design system: tokens and light/dark themes, theme runtime (`ThemeProvider`, `getThemeTokens`), per-rig accent, icon registry, owned shadcn/ui components, learning patterns, Storybook. See [Design system](features/design_system.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `@learn-rig/server`   | `apps/server`       | Placeholder: exports only `packageName`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `@learn-rig/web`      | `apps/web`          | The shell: Vite 8, React 19, Tailwind v4. `App` renders an `h1` "learn-rig" on a `bg-surface` container.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, rig resolution (`resolve-rig.ts`, `rigs.ts`), the shared op runner (`op-command.ts`, `progress.ts`), git consent (`git-consent.ts`), prompts (`prompts.ts`, on `@inquirer/prompts`), the `rig new` interview (`interview.ts`, `source-entry.ts`), curriculum printing (`curriculum-print.ts`, unified diffs with `diff`) and the commands in `src/commands/` (`validate`, `config`, `sources`, `new`, `review`, `revert`, `revise`, `approve`, `bridge`, `author`, `status`, `next`). |
 
 `apps/cli/src/main.ts` exports `run(argv, io, registrars)`. `io` (`CliIo`) injects stdout, stderr,
 env, `cwd` (the folder relative command-line paths resolve against), `homedir` (the OS home
@@ -89,10 +99,10 @@ optional `services` (`CliServices`: an agent adapter and a `fetch`, injected by 
 `bin.ts` provides the inquirer-based prompter only when stdin is a terminal; commands also skip
 prompts with `--json` or a shell `--job-id` (`canPrompt`). Commands are added through
 `CommandRegistrar` functions, `(program, io) => void`; `src/commands/index.ts` exports
-`defaultRegistrars` (`registerValidate`, `registerConfig`, `registerSources`, `registerNew`,
-`registerReview`, `registerRevert`, `registerRevise`, `registerApprove`, `registerBridge`). A commander `preAction`
-hook calls `homeFor(io)` (`home.ts`), which runs `ensureHome` once per invocation, so `--help` and
-`--version` create nothing. `handleError` is the only place that turns errors into exit codes:
+`defaultRegistrars` including `registerAuthor`, `registerStatus` and `registerNext`. For actions
+that use the home, a commander `preAction` hook calls `homeFor(io)` (`home.ts`), which runs
+`ensureHome` once per invocation. `rig status` uses `readRigLibrary(io)` to resolve the library
+from optional config. `handleError` is the only place that turns errors into exit codes:
 
 | Exit code | Meaning                                                                                                                                                                            |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -421,8 +431,9 @@ flowchart TD
     Overlay["overlay-reader.ts: createOverlayReader"]
     Gen["generated.ts: generatedFor"]
   end
-  Ops["ops/: OPS registry, new, revise, approve, bridge-add, review, revert, validateWrites"]
+  Ops["ops/: OPS registry, new, revise, approve, bridge-add, author, review, revert, validateWrites"]
   Designer["designer/: owned fields, Designer gates, notes, reference, root files"]
+  Author["author/: plan, stage, collect, gates"]
   NewRig["new-rig/prepare.ts: planRigFolder, prepareRigFolder, cleanupRigFolder"]
   Profile["profile/build-profile.ts: buildSandboxProfile"]
   Ids["ids/: IdReservations, assignIds, reconcilePracticeItems"]
@@ -454,6 +465,8 @@ flowchart TD
   Job --> Ops
   Task --> Ops
   Ops --> Designer
+  Ops --> Author
+  Author --> Ids
   Dry --> NewRig
   OpCmd --> GitL
 ```
@@ -510,7 +523,9 @@ flowchart TD
        `curriculum.yaml`, `nodes/<node>/**` for its own nodes and `proposals/*.md`. An op with
        `writesAnyNode` may write any node folder, and one with `writesRootFiles` may also write
        `README.md`, `LICENSE` and `.gitignore`. Agent ops may not write `sources.yaml` themselves;
-     - `assignIds`, skipped for `exactWrites` ops;
+     - `assignIds`, skipped for `exactWrites` ops. When collection reconciles practice pools,
+       it shares the task's id reservations with this pass, and the task logs the
+       reconciliation results;
      - for agent ops, `recordSources`. Its new records are appended to each node's `sources.yaml`
        write. Without a rig at HEAD (`new`), it runs only when the agent proposed node sources;
      - `runGates` on an **overlay reader**, which shows the HEAD tree with the writes applied
@@ -538,13 +553,14 @@ flowchart TD
        unchanged**.
 
      A task with no writes, or no change to commit, ends `skipped`. The output's `notes` (the
-     Designer's suggestions) reach `JobResult.tasks[].notes`, never the job log.
+     Designer's suggestions or the Author's file paths and regeneration summary) reach
+     `JobResult.tasks[].notes`, never the job log.
 - **Dry run (`dry-run.ts`).** `dryRunJob` runs preflight and `planTasks`, then reports for each
   task the paths it may write, the would-be staging path and, for agent ops,
   `adapter.describe(spec, info)`. That description has secrets redacted, and it uses a
   placeholder `AgentInfo` when the agent is unavailable. It also reports the gates that would run,
-  the settings and the op's `describeDryRun` notes. It takes no lock, creates no staging folder
-  and writes no job log or rig file. Its `exitCode` is what preflight would give. For a
+  the settings and the op's `describePlan` or `describeDryRun` notes. It takes no lock,
+  creates no staging folder and writes no job log or rig file. Its `exitCode` is what preflight would give. For a
   `createsRig` op whose folder is not inside a repository yet, it runs a reduced preflight
   (args, `planRigFolder` with the `gitConsent` option, source profile, agent) and prints the
   folder plan as notes; nothing is created.
@@ -574,8 +590,8 @@ flowchart TD
     as JSON with `--json`, and maps a non-zero exit code to the matching `RigCliError`.
   - Commands customize it through `OpOutput`: `gitConsent` (already settled by `rig new`),
     `extraSources` (registry entries not saved yet, for `rig new --dry-run`), and the hooks
-    `beforeRun`, `afterSuccess(rigDir, result)` and `afterDryRun`, which print outlines, diffs
-    and next steps.
+    `beforeRun`, `afterResult`, `afterSuccess` and `afterDryRun`, which print phase progress,
+    outlines, diffs and next steps.
 
 ### Ops (`packages/runner/src/ops`)
 
@@ -586,7 +602,7 @@ An op (`ops/types.ts`) is an `AgentOpDefinition` or a `DeterministicOpDefinition
 - `requiresApproved` and the optional flags `requiresValidHead`, `idStability`, `createsRig`,
   `exactWrites`, `mayRemoveRig`, `writesAnyNode` and `writesRootFiles`, plus an optional
   `defaultBudgetUsd`;
-- the optional hooks `checkArgs`, `checkRepo`, `gates` and `describeDryRun`;
+- the optional hooks `checkArgs`, `checkRepo`, `gates`, `describePlan` and `describeDryRun`;
 - `planTasks(ctx)`, which returns `TaskPlan`s: `{ id, scope, nodes, data? }`.
 
 An agent op adds `capabilities` (`files.read/write`, `sources`, `webSearch`; there is no field for
@@ -596,12 +612,14 @@ deterministic op adds `apply()`. Both return a `TaskOutput`:
 
 - `writes`, a map from path to content, or `null` to delete;
 - `proposedSources`;
+- `practiceIds` when collection reconciles practice pools;
 - `message`;
 - `reverts`, for the revert op;
 - `notes`, lines for the user (never logged);
 - `diagnostics`, problems the op found while collecting, which fail the attempt like gate errors.
 
-`OpContext` also gives ops `newUuid()`.
+`OpContext` also gives ops `newUuid()`. The collection stage receives the task's id and the
+job's shared id reservations through `StagingResult`.
 
 `OPS` (`registry.ts`) holds the shipped ops; `getOp(name)` looks one up.
 
@@ -644,6 +662,10 @@ deterministic op adds `apply()`. Both return a `TaskOutput`:
   appends the bridge to `rig.yaml` `bridges` (`familiar` defaults to the label) and queues one
   `author` phase with `bridgesOnly: true` per level already authored, through `appendToTopLevelList` (`manifest-edit.ts`), a text edit that
   keeps every other byte. A bridge id already declared is exit 2.
+- **`author`** (agent, `requiresApproved: true`). Both the CLI and `rig next` call this op
+  through the shared pipeline. It has read and write access to staging and can read sources
+  or search within the committed rig's policy. It plans one task per eligible node in
+  curriculum order.
 
 ### Designer (`packages/runner/src/designer`)
 
@@ -670,6 +692,54 @@ Shared by `new` and `revise`:
 - **Root files (`root-files.ts`).** `README.md`, `LICENSE` (with a canonical URL for common
   Creative Commons ids) and `.gitignore`, written only by `new`, only when the rig folder is the
   repository root, and never over an existing file.
+
+### Authoring (`packages/runner/src/author`)
+
+- **Planning (`plan.ts`).** `expectedLayer` applies all declared levels to active concept
+  nodes and L0 to active overviews. Bosses have scenario work in a later feature. Retired
+  tracks and nodes are excluded. A deeper layer requires the immediately preceding level.
+  The caller can scope one level to the whole rig, repeat `--track`, or select one `--node`.
+  `--limit` caps the job's tasks. Existing layers are skipped by default and `--regenerate`
+  rewrites them as drafts.
+- **Bridges.** A concept node with a layer has one overlay per declared bridge, shared across
+  levels. A task writes a missing overlay and adds questions for its level as needed, reusing
+  existing mapping rows. `--bridges-only` fills gaps for concept nodes that already have the
+  selected layer. With `--regenerate` it rewrites their overlays and the bridge pools at that
+  level. Active questions at other levels retain their references, so rewritten overlays must
+  keep any mapping row ids they still use. Coverage and authoring consider all declared bridges.
+  Selecting an active bridge for a learner is a planned shell preference.
+- **Staging (`stage.ts`).** A fresh workspace contains the task, the rig's level guidance,
+  word budget and persona, the node and its neighbors and prerequisites, lower layers,
+  current overlays and source records, and format and kind references. Regeneration adds
+  the prior material in scope. The Author writes Markdown bodies and question proposals under
+  `out/` and newly cited source proposals in `sources.json`.
+- **Collection and validation (`collect.ts`, `gates.ts`).** The runner reads fixed paths,
+  builds draft front matter and practice entries, and reconciles the selected pools.
+  The shared source recorder re-reads newly cited sources under the rig policy and writes
+  per-node `sources.yaml`. Existing source records can be reused. The contract checks
+  the hunch, 3–6 beats, budgets and citations. Author-specific gates enforce analogy guidance,
+  4–6 follow-ups for a layer and 1–2 questions for each bridge pool written. Active bridge
+  questions require a declared bridge, the layer at their level, and a mapping row in that
+  node's overlay. Each task commits only its own node after the gates pass.
+  [Author op](../packages/runner/src/ops/author.ts)
+
+### Coverage and phase progress (`packages/contract/src/coverage`)
+
+`rigCoverage` derives the coverage matrix, totals, active follow-up and bridge question
+counts, and uncited beat counts from a loaded rig. Each cell is `none`, `draft`, `reviewed`
+or `n/a`. The runner shares the applicability rules with coverage. `rig status` loads
+the working tree with the filesystem reader, so it can report content diagnostics and
+reflect local edits without git. Its track filter narrows only coverage. Its read-only
+`FlagSource` interface looks up learner flags by rig UUID. The shipped implementation
+reports that flags are unavailable until the learner database is available.
+[Learner flag lookup](../apps/cli/src/flags.ts)
+
+`phaseStates` walks the manifest in order. A lesson phase counts a layer as written when
+it is draft or reviewed. A bridge-only phase counts one unit per declared bridge on each
+in-scope concept node with the selected layer. The unit is written once it has both an
+overlay and an active bridge question at that level. A phase is `done`, `partial`,
+`pending`, `waiting` when all missing units need a lower layer, or `unsupported` when
+its op is absent from the runner's registry.
 
 ### New rig folders and git init (`src/new-rig/prepare.ts`, `src/git/init.ts`)
 
@@ -724,9 +794,12 @@ user's registry.
   It returns the `IdAssignment`s for the `ids_assigned` job log event.
 - `toContentId` turns a suggestion into a valid content id: lowercase, accents folded, at most
   120 characters.
-- `reconcilePracticeItems(previous, proposed, scope)` is for ops that regenerate a pool. It keeps
-  the id of an item whose `hashPracticeItem` is unchanged, retires unmatched old items (never
-  deleting them) and gives changed items new ids. No FEAT-004 op calls it yet.
+- `reconcilePracticeItems` matches active questions by the hash of `{kind, payload}` in
+  one node's `practice.yaml` for a single role, level and bridge. Author calls it for the
+  ordinary follow-up pool and for each bridge pool it writes. Matched questions keep their ids
+  and can update `tests` to the new beat or mapping row. The runner retires changed or dropped
+  questions and claims ids for new ones. The text edit preserves retired items and items
+  outside the selected pool. The `ids_assigned` event reports kept, retired and added ids.
 
 ### Source recorder (`packages/runner/src/sources`)
 
@@ -851,10 +924,10 @@ Agent op instructions are files, `skills/<op>/SKILL.md`, with front matter
 - the body is non-empty and at most `MAX_INSTRUCTIONS_BYTES` (256 KiB).
 
 The body becomes `AgentRunSpec.instructions`. `SKILLS_DIR` resolves from both `src/` and `dist/`,
-and the package publishes `skills/` (`files`). `skills/README.md` describes the format. FEAT-005
-ships the Designer's skills, `skills/new/SKILL.md` and `skills/revise/SKILL.md`; the content ops
-add theirs later, and each inherits the staged `start-pages.md`. The `domain-terms` check scans
-`packages/runner/skills/**`.
+and the package publishes `skills/` (`files`). `skills/README.md` describes the format. The
+Designer uses `skills/new/SKILL.md` and `skills/revise/SKILL.md`. The Author uses
+`skills/author/SKILL.md`. The pipeline stages `start-pages.md` when the rig declares starting
+pages. The `domain-terms` check scans `packages/runner/skills/**`.
 
 ### Dependency direction
 
@@ -1001,7 +1074,7 @@ sequenceDiagram
   User->>Bin: rig <args>
   Bin->>Run: run(argv, {stdout, stderr, env, cwd, homedir, signal})
   Run->>Cmd: parseAsync(args or ["--help"])
-  opt a command action runs (not --help / --version)
+  opt a command action uses the initialized home
     Cmd->>Home: preAction hook: homeFor(io)
     Home-->>Cmd: HomeContext (home, layout, config, library)
   end
@@ -1241,6 +1314,31 @@ flowchart LR
 - `rig approve` prints the approved outline, the pending kind proposals and the first phase's
   command, or the applied changes and moved folders.
 
+### `rig status`, `rig next` and `rig author`
+
+`rig next` requires an approved curriculum at HEAD. It selects the first phase whose state
+is unfinished, including when that phase is waiting for a lower level or needs an unregistered
+op such as `assess`. Either blocker exits 3. It reports completion when there is no unfinished
+phase. An author phase forwards its level, tracks and bridge option to `rig author`, and its
+id is recorded in the job's args. After the job, `next` rereads HEAD to report progress.
+Running it again after a partial job plans only the missing work.
+
+```mermaid
+flowchart TD
+  Status["rig status"] --> Working["Load rig files from the working tree"]
+  Working --> Report["Derive coverage and phase progress"]
+  Flags["Read-only learner flag lookup"] --> Report
+  Next["rig next"] --> Head["Load the committed rig at HEAD"]
+  Head --> Select["Derive phase states and select the first unfinished phase"]
+  Select -->|runnable author phase| Plan["Plan one task per eligible node"]
+  Direct["rig author"] --> Plan
+  Plan --> Stage["Stage node context and run the Author agent"]
+  Stage --> Collect["Collect draft content and reconcile selected question pools"]
+  Collect --> Sources["Record sources and validate the proposed node files"]
+  Sources -->|passes| Commit["Commit the node"]
+  Sources -->|retryable failure| Stage
+```
+
 ### Claude Code `run(spec, signal)`
 
 ```mermaid
@@ -1320,6 +1418,7 @@ jobs, plus the files of the **learn-rig home** (described after the rig format).
 ```mermaid
 erDiagram
   RIG ||--|| MANIFEST : "rig.yaml"
+  MANIFEST ||--o{ PHASE : "phases"
   RIG ||--o| CURRICULUM : "curriculum.yaml"
   CURRICULUM ||--|{ TRACK : has
   TRACK ||--|{ NODE : has
@@ -1345,6 +1444,8 @@ erDiagram
   already be an allowed web domain, and a page is never a source record.
 - Derived values are computed by the loader and never stored: layer, overlay and practice-item
   `contentHash` (`sha256:<64 hex>`), word and beat counts, and practice-item `reviewable`.
+- Phase definitions live in `rig.yaml`. The coverage matrix and phase progress are derived
+  from the loaded rig.
 - Check configuration (`scripts/checks/config/*.json`) and check output (`Violation` in
   `scripts/checks/types.ts`) remain the repository tooling's own structured data.
 
@@ -1569,8 +1670,12 @@ erDiagram
   instead of misreading it.
 - **Designer notes are advice (FEAT-005 D10).** Suggested domains and questions are printed,
   never applied to the policy, committed or logged.
-- **The home is created by commands that run an action (FEAT-004 D12).** The `preAction` hook creates it;
-  `--help` and `--version` create nothing. The home may not lie inside the installed CLI.
+- **Home initialization follows the command (FEAT-004 D12, FEAT-006).** The `preAction` hook
+  initializes the home for actions that use it. `rig status` can read a rig and its optional
+  library configuration before initialization. The home may not lie inside the installed CLI.
+- **Coverage and phase execution start from different snapshots (FEAT-006 D11).** Status starts
+  from the working tree to reflect the files the learner sees. Authoring and phase selection
+  use committed files, so committing a manifest edit is what changes the executable phase plan.
 - **Rigs choose nothing that runs or reads.** The sandbox profile is built only from the op's
   capabilities, the rig's ids and domains, and the user's registry. Staging sits outside any
   repository and is removed after each task. Only path-checked, gate-passed files are copied into

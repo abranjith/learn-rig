@@ -1,5 +1,12 @@
 import { fileURLToPath } from "node:url";
-import { ensureHome, type HomeContext } from "@learn-rig/store";
+import { toPathPlatform } from "@learn-rig/contract/node";
+import {
+  ensureHome,
+  type HomeContext,
+  readConfig,
+  resolveHome,
+  resolveLibrary,
+} from "@learn-rig/store";
 import type { CliIo } from "./main.js";
 
 /** The installed CLI package's folder (from `src/` or `dist/`): the home may never be inside it. */
@@ -19,4 +26,20 @@ export function homeFor(io: CliIo): Promise<HomeContext> {
     homes.set(io, home);
   }
   return home;
+}
+
+/** Resolves a rig library from optional config without initializing the home. */
+export async function readRigLibrary(
+  io: CliIo,
+): Promise<Pick<HomeContext, "config" | "library" | "platform">> {
+  const platform = toPathPlatform(process.platform);
+  const home = resolveHome(io.env, io.homedir, platform);
+  const config = await readConfig(home.path, platform);
+  const library = resolveLibrary({
+    env: io.env,
+    home: home.path,
+    platform,
+    ...(config.library === undefined ? {} : { setting: config.library }),
+  });
+  return { config, library, platform };
 }

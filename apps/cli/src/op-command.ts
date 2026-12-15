@@ -74,7 +74,7 @@ export function addOpOptions(cmd: Command, options: { readonly agent: boolean })
   return cmd;
 }
 
-function parseNumber(
+export function parseNumber(
   value: string | undefined,
   flag: string,
   integer: boolean,
@@ -145,7 +145,7 @@ async function insideRepo(dir: string): Promise<boolean> {
  * files. Without consent nothing happens, and preflight refuses with exit 3. Returns false when
  * the command must stop here (a dry run that described the step).
  */
-async function applyGitConsent(input: {
+export async function applyGitConsent(input: {
   readonly io: CliIo;
   readonly rigDir: string;
   readonly flags: OpFlags;
@@ -230,6 +230,8 @@ export interface OpOutput {
   readonly extraSources?: SourceRegistry;
   /** A note printed after a successful job's summary (not with the JSON output). */
   readonly afterSuccess?: (rigDir: string, result: JobResult) => Promise<string | undefined>;
+  /** A note after the summary, including when some tasks failed or were cancelled. */
+  readonly afterResult?: (rigDir: string, result: JobResult) => Promise<string | undefined>;
   /** Text printed after a dry run's description (not with the JSON output). */
   readonly afterDryRun?: (rigDir: string) => Promise<string | undefined>;
 }
@@ -313,7 +315,12 @@ export async function runOpCommand<Args>(
     signal: io.signal,
     gitEnv,
     keepStaging: io.env.RIG_KEEP_STAGING === "1",
-    ...(json ? {} : { onEvent: printer }),
+    ...(json
+      ? {}
+      : {
+          onEvent: printer,
+          onPlan: (lines: readonly string[]) => io.stdout.write(`${lines.join("\n")}\n`),
+        }),
   };
 
   await output.beforeRun?.(rigDir);
@@ -345,7 +352,12 @@ export async function runOpCommand<Args>(
     io.stdout.write(`${output.emptyMessage}\n`);
   } else {
     io.stdout.write(formatJobSummary(result));
-    const note = result.exitCode === 0 ? await output.afterSuccess?.(rigDir, result) : undefined;
+    const note =
+      output.afterResult === undefined
+        ? result.exitCode === 0
+          ? await output.afterSuccess?.(rigDir, result)
+          : undefined
+        : await output.afterResult(rigDir, result);
     if (note !== undefined) {
       io.stdout.write(`${note}\n`);
     }

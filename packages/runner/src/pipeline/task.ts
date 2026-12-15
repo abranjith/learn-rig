@@ -393,6 +393,8 @@ async function agentAttempt<Args>(
       try {
         output = await op.collect(ctx, task, {
           dir,
+          reservations: job.reservations,
+          taskId: task.id,
           ...(run.structuredOutput === undefined ? {} : { output: run.structuredOutput.value }),
           read: (path) => readStagedFile(dir, path),
         });
@@ -462,12 +464,33 @@ async function checkOutput<Args>(
     op.exactWrites === true
       ? { output, assignments: [] }
       : assignIds(output, job.reservations, task.id);
-  if (assigned.assignments.length > 0) {
+  const practice = output.practiceIds;
+  const reconciled = new Map(
+    practice?.added.map((assignment) => [assignment.assigned, assignment]),
+  );
+  const assignments = assigned.assignments.map((assignment) =>
+    assignment.namespace === "item"
+      ? (reconciled.get(assignment.assigned) ?? assignment)
+      : assignment,
+  );
+  if (
+    assignments.length > 0 ||
+    (practice !== undefined && practice.kept.length + practice.retired.length > 0)
+  ) {
     log.write({
       type: "ids_assigned",
       taskId: task.id,
       attempt,
-      assignments: [...assigned.assignments],
+      assignments,
+      ...(practice === undefined
+        ? {}
+        : {
+            practice: {
+              kept: [...practice.kept],
+              retired: [...practice.retired],
+              added: practice.added.map(({ assigned }) => assigned),
+            },
+          }),
     });
   }
   const writes: Record<string, string | null> = { ...assigned.output.writes };
@@ -523,8 +546,8 @@ async function checkOutput<Args>(
       const fresh = records.filter((record) => !known.includes(record));
       const path = `${NODES_DIR}/${node}/sources.yaml`;
       const previous = writes[path] ?? (await ctx.readHead(path));
-      const merged = appendSourceRecords(previous ?? undefined, fresh);
-      if (merged !== undefined && merged !== previous) {
+      const merged = appendSourceRecords(previous ?? undefined, fresh) ?? "records: []\n";
+      if (merged !== previous) {
         writes[path] = merged;
       }
     }

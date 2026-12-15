@@ -31,6 +31,26 @@ export const reviewArgsSchema = scopeArgsSchema
   });
 export type ReviewArgs = z.infer<typeof reviewArgsSchema>;
 
+const taskLimit = z.number().int().min(1).max(500).optional();
+
+export const authorArgsSchema = z
+  .strictObject({
+    level: levelIdSchema,
+    tracks: z.array(contentIdSchema).min(1).max(50).optional(),
+    node: contentIdSchema.optional(),
+    bridgesOnly: z.boolean().default(false),
+    regenerate: z.boolean().default(false),
+    limit: taskLimit,
+    phase: contentIdSchema.optional(),
+  })
+  .refine((args) => args.tracks === undefined || args.node === undefined, {
+    message: "give --track or --node, not both",
+  });
+export type AuthorArgs = z.infer<typeof authorArgsSchema>;
+
+export const nextArgsSchema = z.strictObject({ limit: taskLimit });
+export type NextArgs = z.infer<typeof nextArgsSchema>;
+
 /** `rig revert <job-id> [--rig <rig>]`. */
 export const revertArgsSchema = z.strictObject({
   job: ulidSchema,

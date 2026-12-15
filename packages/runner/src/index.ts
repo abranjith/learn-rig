@@ -14,6 +14,7 @@ export {
   createAgentAdapter,
   KNOWN_AGENT_ADAPTERS,
 } from "./agent/registry.js";
+export { planAuthor } from "./author/plan.js";
 export {
   designerCurriculumGates,
   designerGates,
@@ -112,6 +113,7 @@ export {
   approveStatus,
   planApproval,
 } from "./ops/approve.js";
+export { authorOp } from "./ops/author.js";
 export {
   authoredLevels,
   type BridgePlan,

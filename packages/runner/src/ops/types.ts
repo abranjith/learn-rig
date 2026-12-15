@@ -10,6 +10,7 @@ import {
 import type { z } from "zod";
 import type { AgentInfo } from "../agent/types.js";
 import type { Repo } from "../git/repo.js";
+import type { IdAssignment, IdReservations } from "../ids/reserve.js";
 import type { Logger } from "../job/logger.js";
 import type { ProposedSourceRecord } from "../sources/types.js";
 
@@ -56,6 +57,12 @@ export interface TaskOutput {
   readonly writes: Readonly<Record<string, string | null>>;
   /** Node id → the sources the agent says it used for that node. */
   readonly proposedSources?: Readonly<Record<string, readonly ProposedSourceRecord[]>>;
+  /** Id changes from reconciling an explicitly scoped practice pool. */
+  readonly practiceIds?: {
+    readonly kept: readonly string[];
+    readonly retired: readonly string[];
+    readonly added: readonly IdAssignment[];
+  };
   /** The commit subject. */
   readonly message: string;
   /** `Rig-Reverts` for the revert op's commit. */
@@ -107,6 +114,8 @@ export interface StagedTask {
 /** What `collect` sees after an agent run. */
 export interface StagingResult {
   readonly dir: string;
+  readonly reservations: IdReservations;
+  readonly taskId: string;
   /** The run's structured output, when the op asked for one. */
   readonly output?: unknown;
   /** Reads a staging-relative file the agent wrote (undefined when absent). */
@@ -176,6 +185,12 @@ interface OpBase<Args> {
   planTasks(ctx: OpContext<Args>): Promise<readonly TaskPlan[]>;
   /** Extra, op-specific gates on the result. Pure. */
   gates?(ctx: OpContext<Args>, task: TaskPlan, rig: Rig): readonly Diagnostic[];
+  /** Summary shown before running the plan and in dry runs. */
+  describePlan?(
+    ctx: OpContext<Args>,
+    tasks: readonly TaskPlan[],
+    budgetUsd: number,
+  ): readonly string[];
   /** Lines a dry run prints about what the op would do (deterministic ops). */
   describeDryRun?(ctx: OpContext<Args>, tasks: readonly TaskPlan[]): Promise<readonly string[]>;
 }

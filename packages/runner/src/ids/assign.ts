@@ -18,7 +18,7 @@ export interface AssignResult {
 }
 
 const PRACTICE_FILE = /^nodes\/([^/]+)\/practice\.yaml$/;
-const LAYER_FILE = /^nodes\/([^/]+)\/(?:L\d\.md|bridges\/[^/]+\.md)$/;
+const LAYER_FILE = /^nodes\/([^/]+)\/(L\d)\.md$/;
 
 function parse(text: string): Document | undefined {
   const doc = parseDocument(text, { uniqueKeys: false });
@@ -220,7 +220,7 @@ function assignPractice(
   folder: string,
   reservations: IdReservations,
   taskId: string,
-  beatRenames: ReadonlyMap<string, string>,
+  beatRenames: ReadonlyMap<string, ReadonlyMap<string, string>> | undefined,
   assignments: IdAssignment[],
 ): string {
   const doc = parse(text);
@@ -240,7 +240,15 @@ function assignPractice(
         edits.push(edit);
       }
     }
-    edits.push(...renameEdits(doc.getIn(["items", i, "tests"], true), beatRenames));
+    const level = stringAt(doc, ["items", i, "level"]);
+    const renames = level === undefined ? undefined : beatRenames?.get(level);
+    if (
+      renames !== undefined &&
+      doc.getIn(["items", i, "bridge"]) === undefined &&
+      doc.getIn(["items", i, "retired"]) !== true
+    ) {
+      edits.push(...renameEdits(doc.getIn(["items", i, "tests"], true), renames));
+    }
   }
   return edits.length === 0 ? text : applyEdits(text, edits);
 }
@@ -274,16 +282,14 @@ export function assignIds(
     renamed.set(next === undefined ? path : ["nodes", next, ...parts.slice(2)].join("/"), content);
   }
 
-  const beatRenames = new Map<string, Map<string, string>>();
+  const beatRenames = new Map<string, Map<string, ReadonlyMap<string, string>>>();
   for (const [path, content] of renamed) {
     const layer = LAYER_FILE.exec(path);
-    if (layer?.[1] !== undefined && typeof content === "string") {
+    if (layer?.[1] !== undefined && layer[2] !== undefined && typeof content === "string") {
       const result = normalizeBeatIds(content, assignments);
       renamed.set(path, result.text);
-      const forNode = beatRenames.get(layer[1]) ?? new Map<string, string>();
-      for (const [from, to] of result.renames) {
-        forNode.set(from, to);
-      }
+      const forNode = beatRenames.get(layer[1]) ?? new Map<string, ReadonlyMap<string, string>>();
+      forNode.set(layer[2], result.renames);
       beatRenames.set(layer[1], forNode);
     }
   }
@@ -297,7 +303,7 @@ export function assignIds(
           practice[1],
           reservations,
           taskId,
-          beatRenames.get(practice[1]) ?? new Map(),
+          beatRenames.get(practice[1]),
           assignments,
         ),
       );

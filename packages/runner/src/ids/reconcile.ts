@@ -1,7 +1,7 @@
 import { hashPracticeItem, type PracticeRole } from "@learn-rig/contract";
-import { isMap, isSeq, parseDocument } from "yaml";
+import { isMap, isSeq, parseDocument, stringify } from "yaml";
 import type { IdAssignment, IdReservations } from "./reserve.js";
-import { appendToSeqEdit, applyEdits, insertPairEdit, type TextEdit } from "./yaml-text.js";
+import { appendToSeqEdit, applyEdits, type TextEdit, updatePairEdit } from "./yaml-text.js";
 
 /**
  * Reconciles a regenerated practice pool with the previous one (plan §7): an unchanged question
@@ -40,7 +40,19 @@ export interface ReconcileResult {
   readonly retired: readonly string[];
   /** New items and the ids they got. */
   readonly added: readonly IdAssignment[];
+  /** A retained item's references before and after reconciliation. */
+  readonly retargeted: readonly RetargetedItem[];
 }
+
+type References = Pick<ProposedPracticeItem, "tests" | "from">;
+
+interface RetargetedItem {
+  readonly id: string;
+  readonly from: References;
+  readonly to: References;
+}
+
+const referenceKeys = ["tests", "from"] as const;
 
 interface PreviousItem {
   readonly index: number;
@@ -48,6 +60,7 @@ interface PreviousItem {
   readonly retired: boolean;
   readonly inScope: boolean;
   readonly hash: string | undefined;
+  readonly references: References;
 }
 
 function inScope(item: Record<string, unknown>, scope: PracticeScope): boolean {
@@ -80,7 +93,7 @@ export async function reconcilePracticeItems(
   reservations: IdReservations,
   taskId: string,
 ): Promise<ReconcileResult> {
-  const doc = parseDocument(previousText ?? "items: []\n");
+  const doc = parseDocument(previousText ?? "items: []\n", { keepSourceTokens: true });
   if (doc.errors.length > 0) {
     throw new Error(`the previous practice.yaml cannot be parsed: ${doc.errors[0]?.message ?? ""}`);
   }
@@ -110,6 +123,10 @@ export async function reconcilePracticeItems(
       retired: item.retired === true,
       inScope: inScope(item, scope),
       hash,
+      references: {
+        ...(typeof item.tests === "string" ? { tests: item.tests } : {}),
+        ...(typeof item.from === "string" ? { from: item.from } : {}),
+      },
     });
   }
 
@@ -117,6 +134,12 @@ export async function reconcilePracticeItems(
   const kept: string[] = [];
   const added: IdAssignment[] = [];
   const fresh: Record<string, unknown>[] = [];
+  const retargeted: RetargetedItem[] = [];
+  const referenceUpdates: {
+    index: number;
+    key: (typeof referenceKeys)[number];
+    value: string | undefined;
+  }[] = [];
   // Ids already in the file, and those handed out below, are never handed out again.
   const used = new Set(previous.map((item) => item.id));
   for (const item of proposed) {
@@ -126,6 +149,19 @@ export async function reconcilePracticeItems(
     if (found !== undefined) {
       unmatched.splice(match, 1);
       kept.push(found.id);
+      const changed = referenceKeys.filter((key) => found.references[key] !== item[key]);
+      if (changed.length > 0) {
+        retargeted.push({
+          id: found.id,
+          from: found.references,
+          to: {
+            ...(item.tests === undefined ? {} : { tests: item.tests }),
+            ...(item.from === undefined ? {} : { from: item.from }),
+          },
+        });
+        for (const key of changed)
+          referenceUpdates.push({ index: found.index, key, value: item[key] });
+      }
       continue;
     }
     const assigned = reservations.claim("item", item.id, taskId, "item", used);
@@ -138,11 +174,25 @@ export async function reconcilePracticeItems(
   const seq = isSeq(items) ? items : undefined;
   const edits: TextEdit[] = [];
   let editable = previousText !== undefined && seq !== undefined;
+  for (const { index, key, value } of referenceUpdates) {
+    const node = seq?.items[index];
+    const edit =
+      isMap(node) && previousText !== undefined
+        ? updatePairEdit(
+            previousText,
+            node,
+            key,
+            value === undefined ? undefined : stringify(value).trimEnd(),
+          )
+        : undefined;
+    if (edit === undefined) editable = false;
+    else edits.push(edit);
+  }
   for (const item of unmatched) {
     const node = seq?.items[item.index];
     const edit =
       isMap(node) && previousText !== undefined
-        ? insertPairEdit(previousText, node, "retired", "true")
+        ? updatePairEdit(previousText, node, "retired", "true")
         : undefined;
     if (edit === undefined) {
       editable = false;
@@ -165,7 +215,13 @@ export async function reconcilePracticeItems(
   if (editable && previousText !== undefined) {
     text = applyEdits(previousText, edits);
   } else {
-    // An empty or flow-styled pool has nothing worth preserving byte for byte: rewrite it.
+    for (const { index, key, value } of referenceUpdates) {
+      const node = seq?.items[index];
+      if (isMap(node)) {
+        if (value === undefined) node.delete(key);
+        else node.set(key, value);
+      }
+    }
     for (const item of unmatched) {
       const node = seq?.items[item.index];
       if (isMap(node)) {
@@ -182,5 +238,6 @@ export async function reconcilePracticeItems(
     kept,
     retired,
     added,
+    retargeted,
   };
 }

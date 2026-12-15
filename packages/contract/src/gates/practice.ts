@@ -84,14 +84,15 @@ export const practiceGate: Gate = (rig) => {
           );
         }
         const layer = level === undefined ? undefined : layerAt(content, level);
-        if (level !== undefined && layer === undefined) {
+        if (!item.retired && level !== undefined && layer === undefined) {
           err(
             "practice.followup.layer",
             "level",
             `there is no ${item.level} layer for node \`${content.folder}\``,
           );
         }
-        if (item.bridge !== undefined) {
+        // A tombstone keeps its historical target even when a lesson or overlay changes.
+        if (!item.retired && item.bridge !== undefined) {
           const overlay = content.overlays.find((entry) => entry.bridge === item.bridge);
           if (!declaredBridges.has(item.bridge)) {
             err(
@@ -115,7 +116,7 @@ export const practiceGate: Gate = (rig) => {
               `a bridge question tests a mapping row of its overlay; \`${item.tests}\` is not one`,
             );
           }
-        } else if (layer !== undefined && item.tests !== undefined) {
+        } else if (!item.retired && layer !== undefined && item.tests !== undefined) {
           if (!layer.beats.some((beat) => beat.id === item.tests)) {
             err(
               "practice.tests.unknown",
@@ -126,7 +127,7 @@ export const practiceGate: Gate = (rig) => {
         }
       }
 
-      if (item.role === "flashcard" && item.from !== undefined) {
+      if (!item.retired && item.role === "flashcard" && item.from !== undefined) {
         const found = content.layers.some((layer) =>
           layer.cheatsheets.some((sheet) => sheet.rows.some((row) => row.id === item.from)),
         );

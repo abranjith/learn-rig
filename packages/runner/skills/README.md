@@ -39,5 +39,5 @@ Rules:
 - **Ids are suggested, never assigned.** The runner assigns new node and practice-item ids, and
   keeps the ids of unchanged items.
 
-FEAT-005 ships the Designer's skills, `new` and `revise`. The content ops (`author`, `assess`,
-`quiz`, `refresh`, `grade`) add theirs in later features; each inherits `start-pages.md`.
+The runner ships the Designer skills `new` and `revise` and the lesson-writing skill
+`author`. Each receives `start-pages.md` when the rig declares starting pages.
