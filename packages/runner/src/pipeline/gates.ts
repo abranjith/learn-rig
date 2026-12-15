@@ -28,6 +28,7 @@ export async function runGates<Args>(
   context: {
     readonly previous?: Rig;
     readonly recordedSourceIds?: ReadonlyMap<string, ReadonlySet<string>>;
+    readonly staleSourceIds?: ReadonlyMap<string, ReadonlySet<string>>;
   },
 ): Promise<GateRun> {
   if (op.mayRemoveRig === true) {
@@ -58,6 +59,7 @@ export async function runGates<Args>(
       ...(context.previous === undefined || op.idStability === false
         ? {}
         : { previous: context.previous }),
+      ...(context.staleSourceIds === undefined ? {} : { staleSourceIds: context.staleSourceIds }),
       ...(context.recordedSourceIds === undefined
         ? {}
         : { recordedSourceIds: context.recordedSourceIds }),

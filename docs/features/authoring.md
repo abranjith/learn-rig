@@ -104,12 +104,14 @@ one layer.
 | `n/a`      | Blank      | This node does not need a file in the column.                                                      |
 
 The report gives written, expected and reviewed counts per level and bridge, the number of
-drafts awaiting review, and uncited beats. When citations are optional, the text matrix includes
-uncited beats per node. `--track <id>` narrows coverage and totals while the phase plan stays
-rig-wide. `--json` also gives active question counts by node, level and bridge, the phase states,
-the next phase ID or `null`, flag availability, and error and warning counts. If the rig can be
-loaded with content errors, status still reports coverage and points to `rig validate <rig>`
-for details.
+drafts awaiting review, and uncited beats. The `cards` column shows covered rows over rows with
+IDs. Boss rows show their active scenario count against four. Totals also count cheat-sheet rows
+without IDs and bosses with at least four active scenarios. When citations are optional, the text
+matrix includes uncited beats per node. `--track <id>` narrows coverage and totals while the
+phase plan stays rig-wide. `--json` also gives active question counts by node, level and bridge,
+the phase states, the next phase ID or `null`, flag availability, and error and warning counts.
+If the rig can be loaded with content errors, status still reports coverage and points to
+`rig validate <rig>` for details.
 
 ### Run a phase
 
@@ -121,18 +123,27 @@ concept with an existing layer at that level counts as one unit. That unit is co
 overlay exists and the level has at least one active question for the bridge. A valid author
 phase with no applicable units is complete.
 
-| State         | Meaning                                                                                 |
-| ------------- | --------------------------------------------------------------------------------------- |
-| `done`        | All units are written.                                                                  |
-| `partial`     | Some units are written and at least one missing unit can be written now.                |
-| `pending`     | No units are written and at least one can be written now.                               |
-| `waiting`     | Every missing unit needs its lower level first, even if some units are already written. |
-| `unsupported` | The phase needs an operation this version lacks, such as `rig assess`.                  |
+An `assess` phase names `what: cards` or `what: scenarios` and can specify `tracks` and `level`.
+For cards, each cheat-sheet row with an ID counts as one unit. The phase completes when the
+applicable layers are written and each counted row has an active card. It can complete at `0/0`
+when all applicable layers are written and none has eligible rows. For scenarios, each active
+boss counts as one unit and needs four active scenarios for completion. An unfinished boss is
+ready once its track's active concepts have the requested layer, L0 by default.
+[Practice generation and source refresh](practice_and_refresh.md)
+
+| State         | Meaning                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| `done`        | All units and prerequisites are complete.                                                        |
+| `partial`     | Work has started and the phase can schedule more tasks. A boss can be partway to four scenarios. |
+| `pending`     | Work has yet to start, or the phase is missing a required argument.                              |
+| `waiting`     | Missing units or layers need prerequisite lessons before another task can run.                   |
+| `unsupported` | The phase names an operation unavailable in this version.                                        |
 
 `rig next` reads the committed phase plan and coverage at `HEAD`, then selects the first
 unfinished phase. It stops with exit 3 and names the prerequisite if that phase is `waiting`
-or `unsupported`. If every phase is done, the command reports that and exits 0. If a phase has
-an absent or undeclared level, it needs a corrected `rig.yaml` before the run can proceed.
+or `unsupported`. If every phase is done, the command reports that and exits 0. A missing
+author `level`, a missing assess `what` or an undeclared level exits 2 and needs a correction in
+`rig.yaml` before the run can proceed.
 
 ```text
 rig next tea-brewing --limit 3 --dry-run
@@ -141,9 +152,9 @@ rig next tea-brewing
 ```
 
 After an interruption, usage limit or smaller batch, run `rig next` again to pick up missing
-units from the committed state. If a lower-level prerequisite is blocking the next phase, write
-it explicitly with `rig author` before retrying. A phase-driven author job records the phase ID
-in its job log arguments.
+units from the committed state. If a lesson prerequisite is blocking the next phase, write
+it explicitly with `rig author` before retrying. A phase-driven author or assess job records
+the phase ID in its job log arguments.
 
 ## Inputs and Outputs
 
@@ -174,9 +185,9 @@ Writing lessons with `rig author` or `rig next` requires an approved curriculum 
 in a Git repository with a branch checked out. If the rig is outside a repository, `--git-init`, the user's
 `git-init always` setting or consent at the terminal allows initialization. `--no-git-init`
 disables it for a run. The commands support `--dry-run`, `--json`, `--model`, `--concurrency`
-and `--max-budget-usd`. Both use `ops.author` in `rig.yaml` for settings that the command line
-does not override. The defaults are the agent's model, two concurrent tasks and a $1 per-task
-budget. A dry run previews the plan without calling the agent or committing content.
+and `--max-budget-usd`. Settings fall back to `ops.author` or `ops.assess` in `rig.yaml` according
+to the operation, then to the agent's model, two concurrent tasks and a $1 per-task budget. A
+dry run previews the plan without calling the agent or committing content.
 
 Live authoring uses the supported Claude Code adapter and the user's existing login. The agent
 writes in staging and reads sources through the rig's source policy and the user's source
@@ -188,7 +199,7 @@ registry. The policy controls allowed web domains, web search, local sources and
 - `rig status` reports learner flags as unavailable in this release. It has a read-only flag
   lookup interface keyed by rig UUID. A learner database reader can provide open flags with a
   node, optional level or bridge, and a count. Coverage and phases already come from rig files.
-- `rig next` runs one phase per invocation and can run author and bridge-only phases. Assessment
-  phases are shown as unsupported and stay at their place in the plan.
+- `rig next` runs one phase per invocation. Scenario phases target four active scenarios per boss.
+  Use `rig assess --what scenarios --count <n>` for a different target.
 - The manual AWS L0 milestone is pending. The local rig library has no approved `aws` rig for
   that run.

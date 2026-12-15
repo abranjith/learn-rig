@@ -4,6 +4,7 @@
 export * from "./coverage/applicability.js";
 export * from "./coverage/coverage.js";
 export * from "./coverage/phases.js";
+export * from "./coverage/practice.js";
 export {
   type ApplyChangeSetResult,
   applyChangeSet,
@@ -51,7 +52,7 @@ export type {
 export { analogiesOf, buildLayerBody } from "./markdown/layer.js";
 export type { MappingRow, OverlayBody, OverlaySection } from "./markdown/overlay.js";
 export { buildOverlayBody, mapRowAttributesSchema } from "./markdown/overlay.js";
-export { type LinkRef, parseMarkdown, splitFrontMatter } from "./markdown/parse.js";
+export { type LinkRef, parseMarkdown, splitFrontMatter, textOf } from "./markdown/parse.js";
 export type * from "./model.js";
 export * from "./ops/args.js";
 export * from "./reader.js";

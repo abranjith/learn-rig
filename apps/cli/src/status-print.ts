@@ -1,4 +1,9 @@
-import type { Cell, PhaseState, RigCoverage } from "@learn-rig/contract";
+import {
+  type Cell,
+  DEFAULT_SCENARIOS,
+  type PhaseState,
+  type RigCoverage,
+} from "@learn-rig/contract";
 import type { FlagResult } from "./flags.js";
 
 export interface StatusReport {
@@ -31,6 +36,7 @@ function matrix(coverage: RigCoverage, plain: boolean): string[] {
     ...coverage.bridges.map(({ id }) => id),
   ];
   const optional = coverage.citations === "optional";
+  header.push("cards", "scenarios");
   if (optional) header.push("uncited");
   const output: string[] = [];
   for (const track of coverage.tracks) {
@@ -49,6 +55,8 @@ function matrix(coverage: RigCoverage, plain: boolean): string[] {
         node.id + marker,
         ...coverage.levels.map(({ id }) => cells[node.levels[id] ?? "n/a"]),
         ...coverage.bridges.map(({ id }) => cells[node.bridges[id] ?? "n/a"]),
+        node.cards?.rows ? `${node.cards.carded}/${node.cards.rows}` : "",
+        node.scenarios === undefined ? "" : `${node.scenarios}/${DEFAULT_SCENARIOS}`,
         ...(optional ? [String(node.uncitedBeats)] : []),
       ];
     });
@@ -99,7 +107,10 @@ export function formatStatus(report: StatusReport, rigArg: string, plain: boolea
     ]) {
       lines.push(`  ${id}  ${total.written}/${total.expected} (${total.reviewed} reviewed)`);
     }
+    const { cards, scenarios } = coverage.totals;
     lines.push(
+      `  cards ${cards.carded}/${cards.rows} (${cards.rowsWithoutId} rows without id)`,
+      `  bosses with enough scenarios ${scenarios.withEnough}/${scenarios.bosses}`,
       `  ${coverage.totals.drafts} drafts awaiting rig review`,
       `  ${coverage.totals.uncitedBeats} uncited beats`,
     );

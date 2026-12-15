@@ -38,3 +38,9 @@ export function withSuffix(id: string, n: number): string {
   const base = id.slice(0, MAX_CONTENT_ID_LENGTH - suffix.length).replace(/-+$/, "");
   return `${base}${suffix}`;
 }
+
+/** Keeps task ids valid for long curriculum ids without truncation collisions. */
+export function scopedTaskId(prefix: string, node: string, ordinal: number, suffix = ""): string {
+  const id = `${prefix}-${node}${suffix}`;
+  return id.length <= MAX_CONTENT_ID_LENGTH ? id : `long-${prefix}-${ordinal}${suffix}`;
+}

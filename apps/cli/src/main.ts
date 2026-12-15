@@ -69,9 +69,14 @@ function buildProgram(io: CliIo, registrars: readonly CommandRegistrar[]): Comma
     })
     .exitOverride()
     .allowExcessArguments(false)
-    // Status can inspect a rig before a learn-rig home exists.
+    // These commands can inspect a rig before a learn-rig home exists.
     .hook("preAction", async (_program, command) => {
-      if (command.name() !== "status") await homeFor(io);
+      if (
+        command.name() === "status" ||
+        (command.name() === "refresh" && command.opts().checkOnly === true)
+      )
+        return;
+      await homeFor(io);
     });
   for (const register of registrars) {
     register(program, io);

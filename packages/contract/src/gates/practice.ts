@@ -32,6 +32,30 @@ function line(rig: Rig, item: PracticeItem, key?: ItemKey): number | undefined {
   return rig.locate(item.file, itemPath(item, key));
 }
 
+function checkScenarioIds(
+  payload: ScenarioPayload,
+  err: (code: string, key: ItemKey, message: string) => void,
+): void {
+  const duplicate = (seen: Set<string>, id: string, key: DocPath) => {
+    if (seen.has(id))
+      err("scenario.id.duplicate", key, `scenario id \`${id}\` is used twice in this list`);
+    seen.add(id);
+  };
+  const sections = new Set<string>();
+  const dimensions = new Set<string>();
+  const properties = new Set<string>();
+  for (const [index, section] of payload.template.entries()) {
+    duplicate(sections, section.id, ["payload", "template", index, "id"]);
+  }
+  for (const [index, dimension] of payload.rubric.dimensions.entries()) {
+    const path = ["payload", "rubric", "dimensions", index];
+    duplicate(dimensions, dimension.id, [...path, "id"]);
+    for (const [propertyIndex, property] of dimension.properties.entries()) {
+      duplicate(properties, property.id, [...path, "properties", propertyIndex, "id"]);
+    }
+  }
+}
+
 /** Practice items: roles fit kinds, questions test real beats, pools are big enough, ids unique. */
 export const practiceGate: Gate = (rig) => {
   const out: Diagnostic[] = [];
@@ -170,6 +194,7 @@ export const practiceGate: Gate = (rig) => {
         }
         if (item.kind === "scenario" && item.payloadValid) {
           const payload = item.payload as ScenarioPayload;
+          checkScenarioIds(payload, err);
           const total = payload.rubric.dimensions.reduce(
             (sum, dimension) => sum + dimension.properties.reduce((s, p) => s + p.points, 0),
             0,

@@ -11,7 +11,9 @@ import type { z } from "zod";
 import type { AgentInfo } from "../agent/types.js";
 import type { Repo } from "../git/repo.js";
 import type { IdAssignment, IdReservations } from "../ids/reserve.js";
+import type { JobLogDraft } from "../job/log.js";
 import type { Logger } from "../job/logger.js";
+import type { TaskSourceReaders } from "../sources/readers.js";
 import type { ProposedSourceRecord } from "../sources/types.js";
 
 /**
@@ -57,6 +59,8 @@ export interface TaskOutput {
   readonly writes: Readonly<Record<string, string | null>>;
   /** Node id → the sources the agent says it used for that node. */
   readonly proposedSources?: Readonly<Record<string, readonly ProposedSourceRecord[]>>;
+  /** Node id to source records that need a read before they can be cited again. */
+  readonly staleSources?: Readonly<Record<string, readonly string[]>>;
   /** Id changes from reconciling an explicitly scoped practice pool. */
   readonly practiceIds?: {
     readonly kept: readonly string[];
@@ -100,6 +104,10 @@ export interface OpContext<Args = unknown> {
   /** A new rig uuid (the injected generator, or `randomUUID`). */
   readonly newUuid: () => string;
   readonly logger: Logger;
+  readonly signal?: AbortSignal | undefined;
+  /** Opens readers with the committed source policy. The caller closes the readers. */
+  readonly openSourceReaders: () => TaskSourceReaders;
+  readonly recordPlanningEvent: (event: Extract<JobLogDraft, { type: "source_checked" }>) => void;
 }
 
 /** The files and prompt of one staged agent task. */
@@ -107,6 +115,8 @@ export interface StagedTask {
   /** Staging-relative path → content, written into the agent's workspace. */
   readonly files: Readonly<Record<string, string>>;
   readonly prompt: string;
+  /** A task that cannot be staged fails before an agent runs. */
+  readonly problem?: Diagnostic;
   /** Staging-relative file in which the agent writes its proposed source records (JSON). */
   readonly proposedSourcesFile?: string;
 }
@@ -167,6 +177,8 @@ interface OpBase<Args> {
    * normalization. `revert` restores committed content exactly.
    */
   readonly exactWrites?: boolean;
+  /** Keep the bytes of existing documents when an op supplies its own text edits. */
+  readonly preserveWriteText?: boolean;
   /**
    * The result may have no `rig.yaml` at all (reverting the job that created the rig); the
    * gates are then skipped.
@@ -191,6 +203,8 @@ interface OpBase<Args> {
     tasks: readonly TaskPlan[],
     budgetUsd: number,
   ): readonly string[];
+  /** Structured details produced while planning, also included in JSON results. */
+  planReport?(ctx: OpContext<Args>): unknown;
   /** Lines a dry run prints about what the op would do (deterministic ops). */
   describeDryRun?(ctx: OpContext<Args>, tasks: readonly TaskPlan[]): Promise<readonly string[]>;
 }
@@ -200,8 +214,11 @@ export interface AgentOpDefinition<Args = unknown> extends OpBase<Args> {
   readonly capabilities: OpCapabilities;
   /** Folder name under `packages/runner/skills/`. */
   readonly skill: string;
+  /** Keep source text and generated prose out of per-step job log events. */
+  readonly redactAgentContent?: boolean;
   /** Structured output the agent must return (exported with `z.toJSONSchema()`). */
   readonly outputSchema?: z.ZodType;
+  outputSchemaFor?(args: Args): z.ZodType | undefined;
   /**
    * The source policy when there is no rig at HEAD (`new`, from the interview). An agent op
    * without it needs a committed rig.

@@ -1,10 +1,13 @@
 import type { CommandRegistrar } from "../main.js";
 import { registerApprove } from "./approve.js";
+import { registerAssess } from "./assess.js";
 import { registerAuthor } from "./author.js";
 import { registerBridge } from "./bridge.js";
 import { registerConfig } from "./config.js";
 import { registerNew } from "./new.js";
 import { registerNext } from "./next.js";
+import { registerQuiz } from "./quiz.js";
+import { registerRefresh } from "./refresh.js";
 import { registerRevert } from "./revert.js";
 import { registerReview } from "./review.js";
 import { registerRevise } from "./revise.js";
@@ -25,5 +28,8 @@ export const defaultRegistrars: readonly CommandRegistrar[] = [
   registerBridge,
   registerStatus,
   registerAuthor,
+  registerQuiz,
+  registerAssess,
+  registerRefresh,
   registerNext,
 ];

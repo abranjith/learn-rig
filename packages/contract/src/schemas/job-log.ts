@@ -98,6 +98,16 @@ export const jobLogEventSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({
     ...base,
+    type: z.literal("source_checked"),
+    node: contentIdSchema,
+    recordId: contentIdSchema,
+    via: sourceViaSchema,
+    result: z.enum(["unchanged", "changed", "unreadable"]),
+    hash: contentHashSchema.optional(),
+    problem: z.strictObject({ code: z.string().min(1), message: z.string().min(1) }).optional(),
+  }),
+  z.strictObject({
+    ...base,
     type: z.literal("source_recorded"),
     taskId,
     node: contentIdSchema,

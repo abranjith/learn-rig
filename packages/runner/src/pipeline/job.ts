@@ -48,6 +48,7 @@ export interface JobResult {
   }[];
   readonly commits: number;
   readonly costUsd: number;
+  readonly planReport?: unknown;
   /** Why the job stopped early (usage limit, isolation, precondition). */
   readonly stop?: TaskStop;
 }
@@ -104,7 +105,12 @@ export function createOpContext<Args>(input: {
   readonly headReader: RigReader | undefined;
   readonly agent: OpContext["agent"];
   readonly model: string | undefined;
-  readonly env: Pick<RunnerEnv, "jobsDir" | "clock" | "logger" | "newUuid">;
+  readonly env: Pick<
+    RunnerEnv,
+    "jobsDir" | "clock" | "logger" | "newUuid" | "readers" | "registry"
+  >;
+  readonly signal?: AbortSignal | undefined;
+  readonly recordPlanningEvent?: OpContext["recordPlanningEvent"];
 }): OpContext<Args> {
   return {
     args: input.args,
@@ -126,6 +132,17 @@ export function createOpContext<Args>(input: {
     now: input.env.clock,
     newUuid: input.env.newUuid ?? randomUUID,
     logger: input.env.logger.child({ jobId: input.jobId }),
+    signal: input.signal,
+    openSourceReaders: () => {
+      const policy = input.rig?.manifest.sourcePolicy;
+      if (policy === undefined) throw new Error("source readers require a committed rig");
+      return input.env.readers({
+        registry: input.env.registry,
+        policy,
+        ...(input.signal === undefined ? {} : { signal: input.signal }),
+      });
+    },
+    recordPlanningEvent: input.recordPlanningEvent ?? (() => {}),
   };
 }
 
@@ -293,6 +310,10 @@ async function runTasks<Args>(
     agent: job.agent,
     model: settings.model,
     env,
+    signal,
+    recordPlanningEvent: (event) => {
+      log.write(event);
+    },
   });
 
   let tasks: readonly TaskPlan[] = [];
@@ -379,6 +400,7 @@ async function runTasks<Args>(
     rig: finalRig,
     status,
     exitCode,
+    ...(op.planReport === undefined ? {} : { planReport: op.planReport(ctx) }),
     tasks: results.map(({ id, scope, status: taskStatus, attempts, commit, error, notes }) => ({
       id,
       scope,

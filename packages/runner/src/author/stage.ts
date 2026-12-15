@@ -7,7 +7,8 @@ import {
 } from "@learn-rig/contract";
 import { stringify } from "yaml";
 import type { OpContext, StagedTask, TaskPlan } from "../ops/types.js";
-import type { AuthorTaskData } from "./plan.js";
+import { type AuthorPaths, authorPaths } from "./paths.js";
+import { type AuthorTaskData, type AuthorUnit, authorQuestionLimit } from "./plan.js";
 import { authorReference } from "./reference.js";
 
 function rigContext({ manifest }: Rig): string {
@@ -63,8 +64,56 @@ function nodeContext(rig: Rig, id: string): string {
   ].join("\n");
 }
 
-export async function stageAuthor(ctx: OpContext<AuthorArgs>, task: TaskPlan): Promise<StagedTask> {
+export function stageAuthor(ctx: OpContext<AuthorArgs>, task: TaskPlan): Promise<StagedTask> {
   const data = task.data as AuthorTaskData;
+  return stageAuthorUnits(ctx, data.node, [data], {
+    regenerate: ctx.args.regenerate,
+    grouped: false,
+  });
+}
+
+export async function stageAuthorUnits(
+  ctx: OpContext,
+  node: string,
+  units: readonly AuthorUnit[],
+  options: { regenerate: boolean; grouped: boolean },
+): Promise<StagedTask> {
+  const files: Record<string, string> = {};
+  const taskDescriptions: string[] = [];
+  const rewritten = new Set(
+    units.flatMap(({ bridges }) =>
+      bridges.filter(({ writeOverlay }) => writeOverlay).map(({ id }) => id),
+    ),
+  );
+  for (const unit of units) {
+    const staged = await stageAuthorUnit(
+      ctx,
+      { ...unit, node },
+      authorPaths(unit.level, options.grouped),
+      options.regenerate,
+      rewritten,
+      options.grouped,
+    );
+    const { "task.md": description, ...context } = staged;
+    taskDescriptions.push(description ?? "");
+    Object.assign(files, context);
+  }
+  return {
+    files: { "task.md": taskDescriptions.join("\n"), ...files },
+    prompt:
+      "Read task.md, the context, the format references, and start-pages.md if present. Complete the authoring task described in task.md.",
+    proposedSourcesFile: "sources.json",
+  };
+}
+
+async function stageAuthorUnit(
+  ctx: OpContext,
+  data: AuthorTaskData,
+  paths: AuthorPaths,
+  regenerate: boolean,
+  rewritten: ReadonlySet<string>,
+  grouped: boolean,
+): Promise<Record<string, string>> {
   const rig = ctx.head;
   const depth = levelIndex(data.level);
   const level = depth === undefined ? undefined : rig?.manifest.levels[depth];
@@ -72,9 +121,7 @@ export async function stageAuthor(ctx: OpContext<AuthorArgs>, task: TaskPlan): P
     throw new Error("author needs a committed rig and declared level");
   const folder = `nodes/${data.node}`;
   const content = rig.content.get(data.node);
-  const current = ctx.args.regenerate
-    ? content?.layers.find((layer) => layer.level === depth)
-    : undefined;
+  const current = regenerate ? content?.layers.find((layer) => layer.level === depth) : undefined;
   const flashcardRows =
     data.writeLayer && current !== undefined
       ? current.cheatsheets
@@ -88,10 +135,11 @@ export async function stageAuthor(ctx: OpContext<AuthorArgs>, task: TaskPlan): P
           )
           .map(({ id }) => id)
       : [];
+  const maxQuestions = grouped ? authorQuestionLimit(content, data.level) : 6;
   const bridgeLines = data.bridges.flatMap(({ id, writeOverlay }) => {
     const bridge = rig.manifest.bridges.find((entry) => entry.id === id);
     return [
-      `- ${id} (${bridge?.label}, familiar: ${bridge?.familiar}): ${writeOverlay ? `write out/bridges/${id}.md` : `use context/overlays/${id}.md`}, and write 1–2 questions for ${data.level}`,
+      `- ${id} (${bridge?.label}, familiar: ${bridge?.familiar}): ${writeOverlay ? `write out/bridges/${id}.md` : rewritten.has(id) ? `use the rewritten out/bridges/${id}.md` : `use context/overlays/${id}.md`}, and write 1–2 questions for ${data.level}`,
     ];
   });
   const files: Record<string, string> = {
@@ -104,10 +152,13 @@ export async function stageAuthor(ctx: OpContext<AuthorArgs>, task: TaskPlan): P
       "",
       "Write these files:",
       ...(data.writeLayer
-        ? [`- out/${data.level}.md: layer body`, "- out/questions.yaml: 4–6 follow-up questions"]
-        : ["- Use context/layer.md as the existing lesson for this bridge-only task."]),
+        ? [
+            `- ${paths.layer}: layer body`,
+            `- ${paths.questions}: 4–${maxQuestions} follow-up questions`,
+          ]
+        : [`- Use ${paths.existingLayer} as the existing lesson for this bridge-only task.`]),
       ...(data.bridges.length > 0
-        ? ["- out/bridge-questions.yaml: bridge questions as specified below"]
+        ? [`- ${paths.bridgeQuestions}: bridge questions as specified below`]
         : []),
       "- sources.json: records for newly read sources (an empty array is fine)",
       ...(bridgeLines.length > 0 ? ["", "Bridges:", ...bridgeLines] : []),
@@ -139,14 +190,14 @@ export async function stageAuthor(ctx: OpContext<AuthorArgs>, task: TaskPlan): P
     if (data.writeLayer) {
       const text = await ctx.readHead(current.file);
       if (text !== undefined) files[`current/${data.level}.md`] = text;
-      files["current/questions.yaml"] = stringify({
+      files[paths.currentQuestions] = stringify({
         items: questions
           .filter((item) => item.bridge === undefined)
           .map(({ id, kind, tests, payload }) => ({ id, kind, tests, payload })),
       });
     }
     if (data.bridges.length > 0) {
-      files["current/bridge-questions.yaml"] = stringify({
+      files[paths.currentBridgeQuestions] = stringify({
         items: questions
           .filter((item) => data.bridges.some(({ id }) => id === item.bridge))
           .map(({ id, bridge, kind, tests, payload }) => ({ id, bridge, kind, tests, payload })),
@@ -158,7 +209,7 @@ export async function stageAuthor(ctx: OpContext<AuthorArgs>, task: TaskPlan): P
     const text = await ctx.readHead(layer.file);
     if (text !== undefined) {
       const path =
-        layer.level === depth ? "context/layer.md" : `context/layers/${levelId(layer.level)}.md`;
+        layer.level === depth ? paths.existingLayer : `context/layers/${levelId(layer.level)}.md`;
       files[path] = text;
     }
   }
@@ -171,10 +222,5 @@ export async function stageAuthor(ctx: OpContext<AuthorArgs>, task: TaskPlan): P
       }
     }
   }
-  return {
-    files,
-    prompt:
-      "Read task.md, the context, the format references, and start-pages.md if present. Complete the authoring task described in task.md.",
-    proposedSourcesFile: "sources.json",
-  };
+  return files;
 }

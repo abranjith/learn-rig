@@ -1,7 +1,9 @@
 import { levelId, levelIndex } from "../ids.js";
 import type { Rig } from "../model.js";
+import { DEFAULT_SCENARIOS } from "../ops/args.js";
 import type { PhaseDef } from "../schemas/manifest.js";
 import type { Cell, RigCoverage } from "./coverage.js";
+import { cardCoverage, missingScenarioLayers } from "./practice.js";
 
 export interface PhaseState extends PhaseDef {
   state: "done" | "partial" | "pending" | "waiting" | "unsupported";
@@ -54,6 +56,57 @@ function authorState(phase: PhaseDef, coverage: RigCoverage): PhaseState {
   return { ...phase, state: done > 0 ? "partial" : "pending", done, total, waiting };
 }
 
+export function assessState(phase: PhaseDef, rig: Rig, coverage: RigCoverage): PhaseState {
+  const { what, level, tracks } = phase.args;
+  const empty = { ...phase, state: "pending" as const, done: 0, total: 0, waiting: 0 };
+  if (what === undefined) return { ...empty, reason: "phase names no what" };
+  if (level !== undefined && !coverage.levels.some(({ id }) => id === level)) {
+    return { ...empty, reason: `level ${level} is not declared` };
+  }
+  const scope = coverage.tracks.filter(({ id }) => tracks === undefined || tracks.includes(id));
+  let done = 0;
+  let total = 0;
+  let waiting = 0;
+  let progress = false;
+  const requiredLevel = level ?? "L0";
+  for (const track of scope) {
+    if (what === "cards") {
+      for (const node of track.nodes) {
+        if (node.role === "boss") continue;
+        const cards = cardCoverage(rig.content.get(node.id), level);
+        done += cards.carded;
+        total += cards.rows;
+        waiting += Object.entries(node.levels).filter(
+          ([id, cell]) => (level === undefined || level === id) && cell === "none",
+        ).length;
+      }
+      continue;
+    }
+    const definition = rig.curriculum?.tracks.find(({ id }) => id === track.id);
+    for (const node of track.nodes) {
+      if (node.scenarios === undefined) continue;
+      total += 1;
+      if (node.scenarios > 0) progress = true;
+      if (node.scenarios >= DEFAULT_SCENARIOS) done += 1;
+      else if (
+        definition !== undefined &&
+        missingScenarioLayers(rig, definition, requiredLevel).length > 0
+      )
+        waiting += 1;
+    }
+  }
+  const counts = { ...phase, done, total, waiting };
+  if (done === total && waiting === 0) return { ...counts, state: "done" };
+  if (waiting > 0 && (what === "cards" ? done === total : waiting === total - done)) {
+    return {
+      ...counts,
+      state: "waiting",
+      reason: what === "cards" ? "waiting for layers" : `waiting for ${requiredLevel} layers`,
+    };
+  }
+  return { ...counts, state: done > 0 || progress ? "partial" : "pending" };
+}
+
 /** Phase progress is derived in manifest order, independent of the runner. */
 export function phaseStates(
   rig: Rig,
@@ -72,9 +125,7 @@ export function phaseStates(
         reason: `needs rig ${phase.op}`,
       };
     }
-    return phase.op === "author"
-      ? authorState(phase, coverage)
-      : { ...phase, state: "pending", done: 0, total: 0, waiting: 0 };
+    return phase.op === "author" ? authorState(phase, coverage) : assessState(phase, rig, coverage);
   });
 }
 

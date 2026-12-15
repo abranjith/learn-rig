@@ -4,6 +4,7 @@ import { parseJobLog } from "@learn-rig/contract";
 import { createScriptedAdapter } from "@learn-rig/runner";
 import { describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
+import { scenario } from "../../../packages/runner/test/helpers/scenario.js";
 import { type GitRig, gitRig, looseRig } from "./helpers/git-rig.js";
 import { rig, tempDir } from "./helpers/io.js";
 
@@ -87,23 +88,36 @@ function updateManifest(repo: GitRig, update: (manifest: Record<string, unknown>
   writeFileSync(path, stringify(manifest));
 }
 
-function jobArgs(homedir: string) {
+function jobArgs(homedir: string, op = "author") {
   const folder = join(homedir, "learn-rig", "jobs");
   return readdirSync(folder)
     .filter((name) => name.endsWith(".jsonl"))
     .flatMap((name) =>
       parseJobLog(readFileSync(join(folder, name), "utf8")).events.flatMap((event) =>
-        event.type === "job_start" && event.op === "author" ? [event.args] : [],
+        event.type === "job_start" && event.op === op ? [event.args] : [],
       ),
     );
 }
 
 describe("rig next", { timeout: 90_000 }, () => {
-  it("runs the phase at HEAD and stops at the following unsupported op", async () => {
+  it("runs author and assess phases from HEAD", async () => {
     const repo = await gitRig("aws-mini");
     const homedir = tempDir();
     const adapter = createScriptedAdapter({
-      script: ({ profile }) => {
+      script: ({ profile, op }) => {
+        if (op === "assess")
+          return [
+            {
+              type: "structured_output",
+              value: {
+                scenarios: [
+                  scenario("one", "First design"),
+                  scenario("two", "Second design"),
+                  scenario("three", "Third design"),
+                ],
+              },
+            },
+          ];
         writeAuthorOutput(profile.workspace, { level: "L1", cite: "s1", bridge: "azure" });
         return [];
       },
@@ -127,12 +141,19 @@ describe("rig next", { timeout: 90_000 }, () => {
         limit: 1,
       }),
     ]);
-    expect(await rig(["next", repo.rigDir], io)).toMatchObject({
-      code: 3,
-      err: expect.stringContaining(
-        'the next phase, "networking-bosses" (assess), needs rig assess',
-      ),
+    const beforeAssess = await repo.git("rev-parse", "HEAD");
+    expect(await rig(["next", repo.rigDir, "--dry-run"], io)).toMatchObject({
+      code: 0,
+      out: expect.stringContaining("phase networking-bosses"),
     });
+    expect(await repo.git("rev-parse", "HEAD")).toBe(beforeAssess);
+    expect(await rig(["next", repo.rigDir], io)).toMatchObject({
+      code: 0,
+      out: expect.stringContaining("every phase is done"),
+    });
+    expect(jobArgs(homedir, "assess")).toEqual([
+      { what: "scenarios", tracks: ["networking"], phase: "networking-bosses" },
+    ]);
   });
 
   it("resumes a phase from committed coverage after a usage stop", async () => {

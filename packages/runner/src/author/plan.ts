@@ -11,11 +11,27 @@ import {
 } from "@learn-rig/contract";
 import type { TaskPlan } from "../ops/types.js";
 
-export interface AuthorTaskData {
-  readonly node: string;
+/** The refresh pool can keep valid questions previously appended by quiz. */
+export function authorQuestionLimit(content: NodeContent | undefined, level: string): number {
+  const existing =
+    content?.practice.filter(
+      (item) =>
+        !item.retired &&
+        item.role === "follow_up" &&
+        item.level === level &&
+        item.bridge === undefined,
+    ).length ?? 0;
+  return Math.max(6, existing);
+}
+
+export interface AuthorUnit {
   readonly level: string;
   readonly writeLayer: boolean;
   readonly bridges: readonly { id: string; writeOverlay: boolean }[];
+}
+
+export interface AuthorTaskData extends AuthorUnit {
+  readonly node: string;
 }
 
 export interface AuthorTask extends TaskPlan {

@@ -113,6 +113,7 @@ export {
   approveStatus,
   planApproval,
 } from "./ops/approve.js";
+export { assessOp } from "./ops/assess.js";
 export { authorOp } from "./ops/author.js";
 export {
   authoredLevels,
@@ -123,6 +124,8 @@ export {
 } from "./ops/bridge-add.js";
 export { appendToTopLevelList } from "./ops/manifest-edit.js";
 export { INTERVIEW_FILE, interviewFor, manifestSkeleton, NOTES_FILE, newOp } from "./ops/new.js";
+export { quizOp } from "./ops/quiz.js";
+export { refreshOp } from "./ops/refresh.js";
 export { getOp, OPS } from "./ops/registry.js";
 export { locateRevertRig, planRevert, type RevertPlan, revertOp } from "./ops/revert.js";
 export { draftsInScope, reviewOp, reviewScope } from "./ops/review.js";
@@ -171,6 +174,9 @@ export {
   missingSourceMessage,
   type SourceProblem,
 } from "./profile/build-profile.js";
+export { checkSources, type SourceCheck } from "./refresh/check.js";
+export { checkRefreshScope, citedRecords } from "./refresh/cited.js";
+export { describeRefresh, type RefreshReport, refreshReport } from "./refresh/report.js";
 export { loadSkill, SKILLS_DIR } from "./skills/load.js";
 export {
   checkStartPages,

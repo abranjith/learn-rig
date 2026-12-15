@@ -33,11 +33,11 @@ Rules:
 - **An unreadable source is never cited.** When the runner reports a page as unreadable (for
   example a page built by JavaScript, which has almost no text without running it), every
   content skill tells the agent to cite another page, or drop the claim.
-- **Starting pages are hints, not citations.** When a rig sets `startPages`, the runner stages
-  `start-pages.md` for every agent op. Every skill tells the agent to start reading there, and
-  to cite only the pages it actually read.
+- **Starting pages guide research.** The runner stages `start-pages.md` when the rig declares
+  starting pages and the op has source access. A source record requires a successful read.
 - **Ids are suggested, never assigned.** The runner assigns new node and practice-item ids, and
   keeps the ids of unchanged items.
 
-The runner ships the Designer skills `new` and `revise` and the lesson-writing skill
-`author`. Each receives `start-pages.md` when the rig declares starting pages.
+The Designer uses `new` and `revise`. The `author` and `refresh` skills share
+lesson and practice output formats. The `quiz` and `assess` skills get their
+context in the prompt and return structured practice output without tools.

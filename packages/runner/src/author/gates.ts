@@ -9,7 +9,7 @@ import {
 } from "@learn-rig/contract";
 import type { AuthorTaskData } from "./plan.js";
 
-function layerGates(rig: Rig, node: string, level: string): Diagnostic[] {
+function layerGates(rig: Rig, node: string, level: string, maxQuestions: number): Diagnostic[] {
   const depth = levelIndex(level);
   const layer = rig.content.get(node)?.layers.find((entry) => entry.level === depth);
   if (layer === undefined || depth === undefined) return [];
@@ -24,13 +24,13 @@ function layerGates(rig: Rig, node: string, level: string): Diagnostic[] {
           !item.retired,
       ) ?? [];
   const diagnostics: Diagnostic[] = [];
-  if (questions.length < 4 || questions.length > 6) {
+  if (questions.length < 4 || questions.length > maxQuestions) {
     diagnostics.push(
       error(
         "author.followups.pool",
         `nodes/${node}/practice.yaml`,
         "items",
-        `write 4–6 follow-up questions for ${level}; found ${questions.length}`,
+        `write 4–${maxQuestions} follow-up questions for ${level}; found ${questions.length}`,
       ),
     );
   }
@@ -58,8 +58,9 @@ export function authorGates(
   rig: Rig,
   { node, level, writeLayer, bridges }: AuthorTaskData,
   declaredBridges: readonly string[],
+  maxQuestions = 6,
 ): Diagnostic[] {
-  const diagnostics = writeLayer ? layerGates(rig, node, level) : [];
+  const diagnostics = writeLayer ? layerGates(rig, node, level, maxQuestions) : [];
   if (indexNodes(rig.curriculum).get(node)?.node.role !== "concept") return diagnostics;
   const content = rig.content.get(node);
   const folder = `nodes/${node}`;

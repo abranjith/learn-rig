@@ -30,6 +30,7 @@ import {
   parseNumber,
 } from "../op-command.js";
 import { resolveRig } from "../resolve-rig.js";
+import { runAssess } from "./assess.js";
 import { runAuthor } from "./author.js";
 
 interface NextOptions extends OpFlags {
@@ -113,18 +114,43 @@ async function runNext(rigArg: string, flags: NextOptions, io: CliIo): Promise<v
     );
     return;
   }
-  if (phase.state === "unsupported" || phase.op !== "author") {
+  if (phase.state === "unsupported") {
     throw new PreconditionError(
       `the next phase, "${phase.id}" (${phase.op}), needs rig ${phase.op}, which this version of learn-rig does not have yet`,
     );
   }
   if (phase.state === "waiting") {
-    const lower = lowerPhase(states, phase);
+    const lower = phase.op === "author" ? lowerPhase(states, phase) : undefined;
     throw new PreconditionError(
       `the next phase, "${phase.id}", is ${phase.reason ?? "waiting"}${lower === undefined ? "" : ` (phase "${lower.id}" writes it)`}`,
     );
   }
-  const { level, tracks, bridgesOnly } = phase.args;
+  const { level, tracks, bridgesOnly, what } = phase.args;
+  const output = {
+    async beforeRun() {
+      if (flags.json !== true) io.stdout.write(`${formatPhase(phase)}\n`);
+    },
+    async afterResult() {
+      const currentStates = statesFor(await loadHead(rigDir, repoRoot));
+      const current = currentStates.find(({ id }) => id === phase.id);
+      const next = nextPhase(currentStates);
+      const progress = current === undefined ? [] : [`${formatPhase(current)} - ${current.state}`];
+      return [...progress, next === undefined ? "every phase is done" : `next: ${next.id}`].join(
+        "\n",
+      );
+    },
+  };
+  if (phase.op === "assess") {
+    if (what === undefined) throw new UsageError(`phase "${phase.id}" names no what; fix rig.yaml`);
+    await runAssess(
+      io,
+      rigDir,
+      { what, tracks, level, phase: phase.id, limit: parsed.data.limit },
+      opFlags,
+      output,
+    );
+    return;
+  }
   if (level === undefined) throw new UsageError(`phase "${phase.id}" names no level; fix rig.yaml`);
   await runAuthor(
     io,
@@ -138,21 +164,7 @@ async function runNext(rigArg: string, flags: NextOptions, io: CliIo): Promise<v
       limit: parsed.data.limit,
     },
     opFlags,
-    {
-      async beforeRun() {
-        if (flags.json !== true) io.stdout.write(`${formatPhase(phase)}\n`);
-      },
-      async afterResult() {
-        const currentStates = statesFor(await loadHead(rigDir, repoRoot));
-        const current = currentStates.find(({ id }) => id === phase.id);
-        const next = nextPhase(currentStates);
-        const progress =
-          current === undefined ? [] : [`${formatPhase(current)} - ${current.state}`];
-        return [...progress, next === undefined ? "every phase is done" : `next: ${next.id}`].join(
-          "\n",
-        );
-      },
-    },
+    output,
   );
 }
 

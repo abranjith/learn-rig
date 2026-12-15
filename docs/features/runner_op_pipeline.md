@@ -84,9 +84,9 @@ entry.
   another tool fails the task with `source.unreadable` (`not_read_only`). List a tool with
   `--read-tool` only if calling it again has no side effects.
 
-When an agent op starts, every source id in the rig's policy must be in your registry with the
-same type; otherwise the op stops before it starts (exit 3) and the message names the
-`rig sources add` command to run.
+When an agent op uses the rig's source policy, every source id in that policy must be in your
+registry with the same type. A missing or mismatched source stops the op with exit 3 and names
+the `rig sources add` command to run. Quiz and assess use only the material in their prompts.
 
 ### How an op runs
 
@@ -95,23 +95,23 @@ Every op goes through the same steps.
 1. **Preflight.** Everything is checked first and **all problems are reported together**.
    If any problem is a usage or rig error the exit code is 2, otherwise 3:
 
-   | Problem                                                                                          | Exit |
-   | ------------------------------------------------------------------------------------------------ | ---- |
-   | Invalid arguments (for example `--track` and `--node` together)                                  | 2    |
-   | The committed rig has errors, or can't be loaded (`rig revert` is exempt)                        | 2    |
-   | An unknown track or node (`rig review`)                                                          | 2    |
-   | git not on PATH, or older than 2.30                                                              | 3    |
-   | The rig isn't inside a git repository (see "Rigs outside a git repository" below)                | 3    |
-   | The repository has no commits yet (except for an op that creates a rig)                          | 3    |
-   | HEAD is detached                                                                                 | 3    |
-   | A rebase, `git am`, merge, cherry-pick, revert or bisect is in progress                          | 3    |
-   | git doesn't know your name and email                                                             | 3    |
-   | The rig folder is ignored by git                                                                 | 3    |
-   | The rig folder has uncommitted changes, including untracked files (up to 10 are listed)          | 3    |
-   | The rig needs a newer learn-rig (incompatible contract or kind versions)                         | 3    |
-   | The curriculum isn't approved (ops that need it, such as `rig review` and `rig author`)          | 3    |
-   | A source id in the rig's policy is missing from your registry, or has the wrong type (agent ops) | 3    |
-   | No agent configured, Claude Code missing or outside the supported range (agent ops)              | 3    |
+   | Problem                                                                                 | Exit |
+   | --------------------------------------------------------------------------------------- | ---- |
+   | Invalid arguments (for example `--track` and `--node` together)                         | 2    |
+   | The committed rig has errors, or can't be loaded (`rig revert` is exempt)               | 2    |
+   | An unknown track or node (`rig review`)                                                 | 2    |
+   | git not on PATH, or older than 2.30                                                     | 3    |
+   | The rig isn't inside a git repository (see "Rigs outside a git repository" below)       | 3    |
+   | The repository has no commits yet (except for an op that creates a rig)                 | 3    |
+   | HEAD is detached                                                                        | 3    |
+   | A rebase, `git am`, merge, cherry-pick, revert or bisect is in progress                 | 3    |
+   | git doesn't know your name and email                                                    | 3    |
+   | The rig folder is ignored by git                                                        | 3    |
+   | The rig folder has uncommitted changes, including untracked files (up to 10 are listed) | 3    |
+   | The rig needs a newer learn-rig (incompatible contract or kind versions)                | 3    |
+   | The curriculum isn't approved (ops that need it, such as `rig review` and `rig author`) | 3    |
+   | A source id in the rig's policy is missing or has the wrong type (ops that use sources) | 3    |
+   | No agent configured, Claude Code missing or outside the supported range (agent ops)     | 3    |
 
    Changes **outside** the rig folder (for example elsewhere in a parent project) never stop an
    op.
@@ -125,8 +125,10 @@ Every op goes through the same steps.
    gives the lock file to delete if that job is no longer running.
 3. **Tasks.** `rig author` plans one task per eligible node for the requested level. Each
    task can include the node's layer, its follow-up questions and any planned bridge
-   overlays and questions. `rig review` and `rig revert` each use one task for the whole
-   scope. Tasks run at most **2 at a time** by default.
+   overlays and questions. `rig quiz` plans one task for a layer, `rig assess` plans a task per
+   eligible node or boss, and `rig refresh` plans one task per node after checking the sources.
+   `rig review` and `rig revert` each use one task for the whole scope. Tasks run at most
+   **2 at a time** by default.
 4. **One commit per task** (see "Commits" below), or none when the task has nothing to change.
 
 #### Rigs outside a git repository
@@ -180,30 +182,43 @@ When the rig becomes its own repository:
   limits committed writes to the task's node folder. A task can fill in a missing bridge
   overlay or add questions for an existing overlay. Rewriting an existing overlay requires
   `--bridges-only --regenerate`. [Lesson authoring](authoring.md#bridge-only-runs-and-regeneration)
-- **Starting pages.** When the rig's `rig.yaml` sets `startPages`, every agent op stages a
+- **Starting pages.** When the rig's `rig.yaml` sets `startPages`, agent ops with source access stage a
   `start-pages.md` listing them, headed "Start reading here; cite only what you read." A
   starting page is a place to begin reading, **never a source record** by itself: it becomes a
   source only when the agent reads it and cites it, like any other page.
 - **A sandbox profile built for you.** What the agent may do comes only from the op's
   capabilities, the rig's source policy (ids and web domains) and your registry. No op can run
   code. See [Agent Adapter and Claude Code](agent_adapter.md) for what a run may do.
+- **Structured practice.** Quiz and assess get a prompt drawn from written rig content, plus
+  an output schema for the selected practice type. Their sandbox has no file access, web or MCP
+  tools. The runner validates the structured response and appends practice items itself. Each
+  commit is limited to the node's `practice.yaml`. [Practice generation and source refresh](practice_and_refresh.md)
 - **Runner-assigned ids.** The agent only suggests ids for new nodes, tracks and practice items.
   learn-rig turns each suggestion into a valid id and makes it unique; an id that was ever used
   in the rig (including retired ids and ids in a `formerly` list) is never reused (`-2`, `-3`, …
   are added). References follow the rename. Existing ids are never changed.
-- **Practice reconciliation.** When `rig author` regenerates a question pool, the runner
+- **Practice reconciliation.** When `rig author` or `rig refresh` regenerates a question pool, the runner
   matches active questions in the same node, role, level and bridge scope by kind and payload.
   A match keeps its id and updates its `tests` reference to the new beat or bridge row.
   Changed or omitted questions are marked `retired: true` and retain their original references
   as history, even when the old beat or bridge row is gone. During collection, the runner
   reserves new ids for the task across the job and honors those reservations during final id
   assignment and retries.
+- **Refresh planning.** Before scheduling any agent work, `rig refresh` calls the runner's
+  `openSourceReaders` with the committed rig's policy and the job's cancellation signal. The
+  runner replays distinct reads once, compares normalized hashes and closes the readers.
+  `source_checked` records each result during planning. The job and dry run expose the check
+  report under `planReport` in JSON. `--check-only` reads the working tree without starting a job.
 - **The source recorder.** Each new source record must match a read the agent **actually made**
   in this attempt (a local source file, an HTTPS fetch, or an MCP tool call). The runner then
   reads the source again and stores the hash of the normalized text (fetched pages are reduced
   to their main text first). Searches are never sources. For author tasks, the runner adds
   verified records to the node's `sources.yaml` alongside existing records. A new source
   proposal with no matching read fails the gates (`source.unrecorded`).
+  - A refresh task excludes stale records from citation carryover. To cite a changed record
+    again the agent must read the same source in the task. The recorder replaces the record in
+    place using the original ID and source locator and updates its fetch time and hash. A stale
+    record that the rewritten material stops citing stays in the file with its prior hash.
   - Web reads follow at most 5 redirects, each of which must stay https and on a domain the
     rig allows. Pages must be HTML, plain text or Markdown. No cookies or credentials are sent.
   - **A web page needs at least 200 characters of readable text** after its main text is
@@ -227,9 +242,9 @@ When the rig becomes its own repository:
 - **Notes for you.** An op can return lines for the user (the Designer's suggested web domains
   and questions, for example). They appear in the command's output and in the `--json`
   result's `tasks[].notes`, never in the job log.
-- **Budget.** Each task has a spending limit shared by all its attempts: **$1** by default, or
-  the op's own default (**$3** for `rig new` and `rig revise`). A task with less than $0.01
-  left fails with `budget_exceeded`.
+- **Budget.** Each task has a spending limit shared by its attempts. The default is **$0.25**
+  for `rig quiz`, **$3** for `rig new` and `rig revise`, and **$1** for other agent ops. A task
+  with less than $0.01 left fails with `budget_exceeded`.
 
 #### Commits
 
@@ -240,7 +255,8 @@ When the rig becomes its own repository:
 - **Your git setup applies:** your hooks and signing run as for any commit.
 - **A failed task leaves the rig unchanged.** If the gates fail on the last attempt, or a hook
   rejects the commit, the files are put back exactly as they were.
-- **Files are written** as UTF-8 without a BOM, with LF line endings.
+- **File encoding.** Generated files use UTF-8 and LF line endings. Practice appends preserve
+  the previous entries byte for byte, and revert restores the original bytes.
 - **The commit message** is `rig <op>: <description>`, followed by trailers:
 
   ```text
@@ -344,11 +360,11 @@ Every op command takes:
 | `--git-init`    | Make a rig that is outside any git repository its own repository first (one commit of its files). |
 | `--no-git-init` | Never make a repository, whatever the `git-init` setting says.                                    |
 
-Agent ops (`rig new`, `rig revise`, `rig author`) also take `--model <model>`,
+Agent ops also take `--model <model>`,
 `--concurrency <n>` (1–8) and `--max-budget-usd <usd>` (per task). Each falls back to the rig's
 `ops.<op>` setting in `rig.yaml`, then to the default. The default model is the agent's own,
-with 2 tasks at a time. The default budget per task is $3 for `rig new` and `rig revise`, and
-$1 for `rig author`.
+with two tasks at a time. The default budget per task is $0.25 for `rig quiz`, $3 for `rig new`
+and `rig revise`, and $1 for other agent ops.
 
 **Progress.** Without `--json`, an op prints one line per thing that happens to a task, then a
 summary:
@@ -514,6 +530,7 @@ line has `v` (1), `jobId`, `at` (UTC time), `seq` and `type`:
 | `agent_event`       | Each agent event (tool results cut to 2,048 characters). Never the prompt.                                              |
 | `ids_assigned`      | Suggested ids and the ids learn-rig assigned.                                                                           |
 | `source_recorded`   | A recorded source: node, record id, how it was read, its hash and the normalization version.                            |
+| `source_checked`    | Refresh planning result for a cited record, with node, record ID, read locator and the new hash or a read problem.      |
 | `source_unrecorded` | A cited source that could not be recorded, and why.                                                                     |
 | `gate_result`       | Whether the gates passed, error and warning counts, and the first 50 diagnostics.                                       |
 | `retry`             | Why a task is retried: `gates` or an agent error code.                                                                  |

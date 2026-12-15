@@ -2,15 +2,15 @@
 # Usage
 
 Use the `rig` CLI to validate rigs, manage settings and sources, design a curriculum, generate
-Markdown lessons with follow-up questions, review drafts and undo jobs. For setup and a first
+Markdown lessons, add practice, refresh lessons from their sources, review drafts and undo jobs. For setup and a first
 rig to read, see [Quickstart](quickstart.md).
 
 ### Claude Code, for agent-driven commands
 
-`rig new`, `rig revise`, `rig author` and `rig next` use an agent. They need
+`rig new`, `rig revise`, `rig author`, `rig quiz`, `rig assess`, `rig next` when it runs a phase,
+and `rig refresh` when it regenerates content use an agent. They need
 [Claude Code](https://claude.com/claude-code) installed and logged in, at a version in the
-supported range `>=2.1.327 <2.2.0`. You can inspect coverage and the phase plan with `rig status`
-without installing Claude Code.
+supported range `>=2.1.327 <2.2.0`. `rig status` and `rig refresh --check-only` work without an agent.
 
 The agent uses your existing Claude Code login. API keys set in your environment are not passed
 through to it. See [Agent Adapter and Claude Code](features/agent_adapter.md) for the supported
@@ -70,6 +70,10 @@ Commands:
   status [options] <rig>         show lesson coverage and phase progress
   author [options] <rig>         write lessons and question pools for approved
                                  topics
+  quiz [options] <rig>           add follow-up questions for one layer
+  assess [options] <rig>         add practice grounded in written lessons
+  refresh [options] <rig>        check cited sources and regenerate affected
+                                 lessons
   next [options] <rig>           run the first unfinished phase in the committed
                                  phase plan
   help [command]                 display help for command
@@ -226,7 +230,8 @@ rig: no source named "wiki"
 ## Name a rig
 
 Use a folder or rig id for `<rig>` in `rig validate`, `rig revise`, `rig approve`, `rig bridge add`,
-`rig author`, `rig status`, `rig next`, `rig review` and `rig revert --rig`.
+`rig author`, `rig quiz`, `rig assess`, `rig refresh`, `rig status`, `rig next`, `rig review`
+and `rig revert --rig`.
 
 1. **An existing path wins.** It must be the rig folder or its `rig.yaml`; a relative path is
    resolved against the folder you run the command from (`pnpm rig` runs from the repository
@@ -362,8 +367,9 @@ All of these go to stderr and exit with code 2:
 
 ## Run an op
 
-An **op** is a `rig` command that changes a rig. `rig new`, `rig revise` and `rig author` use
-an agent, and `rig next` runs an author op from the phase plan. `rig approve`, `rig bridge add`,
+An **op** is a `rig` command that changes a rig. `rig new`, `rig revise`, `rig author`, `rig quiz`,
+`rig assess` and `rig refresh` use an agent. `rig next` runs an author or assess op from the phase plan.
+`rig approve`, `rig bridge add`,
 `rig review` and `rig revert` are deterministic. Every op checks the rig first, commits each piece of work
 with `Rig-*` trailers, writes a job log to `<home>/jobs/<job-id>.jsonl`, and can be undone with
 `rig revert <job-id>`. How this works inside is in
@@ -400,13 +406,13 @@ Every op takes these:
 | `--git-init`    | Make a rig that is outside any git repository its own repository first (one commit of its files). |
 | `--no-git-init` | Never make a repository, whatever the `git-init` setting says.                                    |
 
-The agent-driven commands (`rig new`, `rig revise`, `rig author` and `rig next`) also take these options.
+Agent-driven commands also take these options.
 
-| Flag                     | What it does                                                                                                                                                 |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--model <model>`        | The model the agent uses (default: the rig's setting, else the agent's own).                                                                                 |
-| `--concurrency <n>`      | Tasks run at once, 1–8 (default: the rig's setting, else 2).                                                                                                 |
-| `--max-budget-usd <usd>` | Spending limit per task in US dollars, shared by the task's attempts. Uses the rig's setting, or defaults to $3 for `new` and `revise` and $1 for authoring. |
+| Flag                     | What it does                                                                                                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--model <model>`        | The model the agent uses (default: the rig's setting, else the agent's own).                                                                                                                           |
+| `--concurrency <n>`      | Tasks run at once, 1–8 (default: the rig's setting, else 2).                                                                                                                                           |
+| `--max-budget-usd <usd>` | Spending limit per task in US dollars, shared by the task's attempts. Uses the rig's setting, or defaults to $3 for `new` and `revise`, $0.25 for `quiz`, and $1 for `author`, `assess` and `refresh`. |
 
 ### Rigs outside a git repository
 
@@ -797,7 +803,7 @@ is missing.
 
 `--limit` takes a whole number from 1 to 500. It caps the planned node tasks in curriculum
 order, and those tasks can then run concurrently. Use `--dry-run` to see the budget and reasons
-for skipped nodes. `rig author` and `rig next` use `ops.author` in `rig.yaml` for settings with
+for skipped nodes. `rig author` and author phases run by `rig next` use `ops.author` in `rig.yaml` for settings with
 no command-line override. An authoring task defaults to $1 across its attempts. Override that
 amount for the run with `--max-budget-usd`.
 
@@ -823,6 +829,92 @@ Rewriting a question pool preserves the IDs of questions with the same kind and 
 Replaced or dropped questions are marked `retired`. See [Lesson authoring](features/authoring.md)
 for how the runner checks the generated content.
 
+## Add follow-up questions with `rig quiz`
+
+```text
+rig quiz <rig> --node <id> --level <L> [--count <n>]
+```
+
+Choose a written layer on an active concept or overview node in an approved, clean committed rig.
+`--count` takes a whole number from 1 to 6 and defaults to 2. The agent gets the selected layer
+and its existing questions, including retired ones. It has no tools or source access. A successful
+task appends the new follow-up questions to `nodes/<node-id>/practice.yaml` in one commit and prints
+their IDs. The existing question pool is preserved. For example, preview adding two L0 questions
+for the `vpc-basics` node in the paper rig.
+
+```sh
+pnpm rig quiz fixtures/rigs/aws-mini --node vpc-basics --level L0 --dry-run
+```
+
+Use `ops.quiz` in `rig.yaml` to set rig defaults. The default spending limit is $0.25 per task.
+
+## Generate flashcards and boss scenarios with `rig assess`
+
+```text
+rig assess <rig> --what cards [--track <id> … | --node <id>] [--level <L>] [--limit <n>]
+rig assess <rig> --what scenarios [--track <id> … | --node <boss-id>] [--level <L>] [--count <n>] [--limit <n>]
+```
+
+Assess uses the written material in an approved, clean committed rig. The agent gets its context
+in the prompt and works without tools or source access. By default the scope is the whole rig.
+Repeat `--track` to select up to 50 tracks or give `--node` for one node. `--limit` takes a whole
+number from 1 to 500 and caps the planned node tasks in curriculum order. Preview the tasks, skip
+reasons and spending limit with `--dry-run`.
+
+- `--what cards` adds one flashcard per cheat-sheet row with an ID and without an active card.
+  `--level` limits the layers used. Omit it to use every written layer in scope.
+- `--what scenarios` adds scenarios until each eligible boss reaches its target active count.
+  `--count` takes a whole number from 1 to 6 and defaults to 4. Each active concept in the boss's
+  track needs a written layer at `--level`, which defaults to L0. Generated scenarios come from
+  the track's written layers and include an answer template, a points rubric and a reference design.
+
+When there is practice to add, declare the relevant kind under `kinds` in `rig.yaml`. Cards use
+`flashcard: ^1.0.0` and scenarios use `scenario: ^1.0.0`. Commit the manifest changes before
+running assess. Both kinds are already declared in the `aws-mini` fixture, so you can preview
+its networking practice.
+
+```sh
+pnpm rig assess fixtures/rigs/aws-mini --what cards --track networking --dry-run
+pnpm rig assess fixtures/rigs/aws-mini --what scenarios --track networking --dry-run
+```
+
+Each successful task appends to the node's `practice.yaml` and reports how many items it wrote.
+Use `ops.assess` to set rig defaults. The default spending limit is $1 per task.
+
+## Check and refresh lesson sources with `rig refresh`
+
+```text
+rig refresh <rig> [--track <id> | --node <id>] --check-only [--include-unreadable] [--json]
+rig refresh <rig> [--track <id> | --node <id>] [--include-unreadable] [--limit <n>]
+```
+
+Start with `--check-only`. The command reads the working tree and checks each cited source for
+changes through the rig's source policy and your registry. Each record is `unchanged`, `changed`
+or `unreadable`. A missing registration is reported as unreadable. The report counts uncited
+records it skipped and lists affected layers and overlays. Use `--json` to read these results
+in another program. `--check-only` works outside Git without an agent, lock or job log and does
+not change files. It exits 0 when it produces a report, including when a source is unreadable.
+
+```sh
+pnpm rig refresh tea-brewing --check-only
+```
+
+To regenerate, use an approved, clean committed rig and run without `--check-only`. This checks
+the citations from the committed rig and schedules one task per node with affected material.
+`--include-unreadable` also schedules material that cites unreadable sources, for rewriting with
+readable citations or removal of unsupported claims. `--limit` accepts 1 to 500 node tasks. A dry
+run replays the source reads and previews the regeneration plan without running the agent.
+
+```sh
+pnpm rig refresh tea-brewing --dry-run
+pnpm rig refresh tea-brewing
+```
+
+Rewritten layers and overlays return to draft. Unchanged questions keep their IDs. A changed
+source still cited after the rewrite is read again and gets a fresh hash in its existing record.
+Refresh does not update flashcards or scenarios. Use `ops.refresh` to set rig defaults. The
+default spending limit is $1 per task. [Practice generation and source refresh](features/practice_and_refresh.md)
+
 ## Check coverage with `rig status`
 
 ```sh
@@ -833,7 +925,9 @@ pnpm rig status tea-brewing --json
 `rig status` reads the working tree, including uncommitted edits. It works on folders outside
 Git. For a proposed curriculum it shows the topic count and prompts you to approve it. For an
 approved curriculum it lists nodes in curriculum order by track, with a column for each level
-and bridge. `--track <id>` filters that matrix and its totals. Phases are always shown for the
+and bridge. The cards column shows covered cheat-sheet rows over eligible rows with IDs. Each boss
+row shows its active scenarios against the default target of 4. `--track <id>` filters that matrix
+and its totals. Phases are always shown for the
 whole rig.
 
 | Cell       | Meaning                                                                                            |
@@ -844,7 +938,8 @@ whole rig.
 | Blank      | The layer or bridge overlay is inapplicable to this node.                                          |
 
 Totals show written, expected and reviewed counts per level and bridge, drafts awaiting review,
-and uncited beats. Optional citation mode also shows uncited beats per node. `--json` includes
+uncited beats, card coverage and how many rows lack IDs, and bosses with at least four scenarios.
+Optional citation mode also shows uncited beats per node. `--json` includes
 active follow-up and bridge question counts, the next phase ID, flag availability, and error
 and warning counts. Learner flags are currently listed as unavailable because they require a
 learner database. If status reports validation errors, run `rig validate <rig>` for details.
@@ -861,18 +956,25 @@ pnpm rig next tea-brewing --limit 3 --dry-run
 pnpm rig next tea-brewing --limit 3
 ```
 
-The ordered `phases` list in `rig.yaml` saves authoring scopes. Regular phases count applicable
+The ordered `phases` list in `rig.yaml` saves authoring and assess scopes. Regular author phases count applicable
 layers at the selected level. Both draft and reviewed layers count as written. A bridge-only
 phase counts each declared bridge for each concept with a layer at that level. Each of those
 units needs an overlay and at least one active bridge question at the level to count as done.
 
-| Phase state   | Meaning                                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `done`        | All applicable units are written, or the phase has no applicable units.                                                                     |
-| `partial`     | Some units are written and at least one missing unit can be written now.                                                                    |
-| `pending`     | No units are written and at least one can be written now. A phase with a missing or undeclared level also shows as pending with the reason. |
-| `waiting`     | Every missing unit needs the preceding level first.                                                                                         |
-| `unsupported` | The phase needs a command this version lacks, such as `rig assess`.                                                                         |
+An `assess` phase uses `args.what: cards` or `args.what: scenarios`. A card phase counts cheat-sheet
+rows with IDs and reaches `done` when its applicable layers are written and each eligible row has
+an active card. A scenario phase counts bosses with at least four active scenarios and waits for
+the requested concept layers. Both assess modes accept a scope in `args.tracks` and a depth in
+`args.level`. A phase with no `what` shows the missing setting in `rig status` and exits 2 when selected
+by `rig next`.
+
+| Phase state   | Meaning                                                              |
+| ------------- | -------------------------------------------------------------------- |
+| `done`        | The phase meets all its completion requirements.                     |
+| `partial`     | The phase has some progress and work it can run now.                 |
+| `pending`     | The phase has no progress yet, or the phase settings need attention. |
+| `waiting`     | The phase needs more written layers before it can continue.          |
+| `unsupported` | The phase needs a command this version lacks.                        |
 
 `rig next` reads the phase plan and coverage at Git `HEAD`. Commit any intended edits before
 running it. It selects the first unfinished phase and runs at most that one phase. If that
@@ -881,7 +983,7 @@ reports that and exits 0.
 
 After a limited batch, interruption or usage limit, run `rig next` again. Each successful node
 task has its own commit, so the next run picks up the missing work from the latest committed
-state. If a lower level blocks the next phase, write it with `rig author` and retry.
+state. If missing layers block the next phase, write them with `rig author` and retry.
 
 ## Mark drafts reviewed: `rig review`
 
@@ -1066,4 +1168,5 @@ repository checks, the browser smoke test and CI.
 - [Op Pipeline, Learn-rig Home and Source Registry](features/runner_op_pipeline.md)
 - [Rig Designer](features/rig_designer.md)
 - [Lesson authoring](features/authoring.md)
+- [Practice generation and source refresh](features/practice_and_refresh.md)
 - [Architecture](architecture.md)

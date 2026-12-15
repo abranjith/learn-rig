@@ -60,7 +60,7 @@ export function createSourceReaders(setup: SourceReaderSetup): TaskSourceReaders
       if (reader === undefined) {
         reader = openMcpSourceReader(
           { server: entry.server, readTools: entry.readTools },
-          { clientVersion: setup.clientVersion },
+          { clientVersion: setup.clientVersion, signal: setup.signal },
         );
         mcp.set(sourceId, reader);
       }

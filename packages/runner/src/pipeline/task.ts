@@ -50,7 +50,7 @@ import { buildSandboxProfile } from "../profile/build-profile.js";
 import { startPagesFiles } from "../sources/check-pages.js";
 import { observeReads } from "../sources/observe.js";
 import { recordSources } from "../sources/record.js";
-import { appendSourceRecords } from "../sources/sources-file.js";
+import { mergeSourceRecords } from "../sources/sources-file.js";
 import {
   type ObservedRead,
   type ProposedSourceRecord,
@@ -128,6 +128,7 @@ type AttemptOutcome =
       readonly message: string;
       readonly resetsAt?: string;
     }
+  | { readonly kind: "stage_error"; readonly problem: Diagnostic }
   | { readonly kind: "invalid"; readonly diagnostics: readonly Diagnostic[] }
   | { readonly kind: "stop"; readonly stop: TaskStop };
 
@@ -241,9 +242,9 @@ class TaskCommitError extends Error {
 }
 
 /** The agent-neutral run spec for one attempt (also what a dry run describes). */
-export function buildRunSpec(
-  op: Pick<AgentOpDefinition<unknown>, "name" | "version" | "outputSchema">,
-  ctx: Pick<OpContext, "model">,
+export function buildRunSpec<Args>(
+  op: Pick<AgentOpDefinition<Args>, "name" | "version" | "outputSchema" | "outputSchemaFor">,
+  ctx: Pick<OpContext<Args>, "model" | "args">,
   input: {
     readonly prompt: string;
     readonly instructions: string | undefined;
@@ -253,6 +254,7 @@ export function buildRunSpec(
     readonly timeoutMs?: number | undefined;
   },
 ): AgentRunSpec {
+  const outputSchema = op.outputSchemaFor?.(ctx.args) ?? op.outputSchema;
   return {
     op: op.name,
     opVersion: op.version,
@@ -262,9 +264,9 @@ export function buildRunSpec(
         : `${input.prompt}${feedbackSection(input.feedback)}`,
     ...(input.instructions === undefined ? {} : { instructions: input.instructions }),
     profile: input.profile,
-    ...(op.outputSchema === undefined
+    ...(outputSchema === undefined
       ? {}
-      : { outputSchema: z.toJSONSchema(op.outputSchema) as Record<string, unknown> }),
+      : { outputSchema: z.toJSONSchema(outputSchema, { target: "draft-7" }) }),
     ...(ctx.model === undefined ? {} : { model: ctx.model }),
     maxBudgetUsd: input.budgetUsd,
     ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
@@ -313,9 +315,12 @@ async function agentAttempt<Args>(
     },
     async (dir) => {
       const staged = await op.stage(ctx, task);
-      // Every agent op sees the rig's starting pages (FEAT-005 TASK-008); an op's own file wins.
+      if (staged.problem !== undefined) {
+        return { outcome: { kind: "stage_error", problem: staged.problem }, costUsd: 0 };
+      }
+      // Source-enabled ops receive the rig’s starting pages as reading hints.
       await writeStagedFiles(dir, {
-        ...startPagesFiles(ctx.head?.manifest.startPages),
+        ...startPagesFiles(op.capabilities.sources ? ctx.head?.manifest.startPages : undefined),
         ...staged.files,
       });
       const built = buildSandboxProfile(op.capabilities, policy, env.registry, dir, env.platform);
@@ -341,9 +346,30 @@ async function agentAttempt<Args>(
         feedback,
         timeoutMs: env.agentTimeoutMs,
       });
+      const promptOnly =
+        !op.capabilities.sources &&
+        !op.capabilities.files.read &&
+        !op.capabilities.files.write &&
+        !op.capabilities.webSearch;
+      const redact = promptOnly || op.redactAgentContent === true;
       async function* logged(events: AsyncIterable<AgentEvent>): AsyncGenerator<AgentEvent> {
         for await (const event of events) {
-          log.write({ type: "agent_event", taskId: task.id, attempt, event });
+          if (!redact || event.type !== "text") {
+            let loggedEvent: AgentEvent = event;
+            if (redact && event.type === "structured_output")
+              loggedEvent = { ...event, value: null };
+            if (redact && event.type === "tool_call" && event.tool.kind === "file_write") {
+              loggedEvent = { ...event, input: null };
+            }
+            if (redact && event.type === "tool_result") {
+              loggedEvent = {
+                ...event,
+                content: "",
+                truncated: event.content.length > 0 || event.truncated === true,
+              };
+            }
+            log.write({ type: "agent_event", taskId: task.id, attempt, event: loggedEvent });
+          }
           yield event;
         }
       }
@@ -423,6 +449,7 @@ interface CheckedOutput {
   readonly writes: Readonly<Record<string, string | null>>;
   readonly diagnostics: readonly Diagnostic[];
   readonly recordedSourceIds?: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly staleSourceIds?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /**
@@ -475,13 +502,14 @@ async function checkOutput<Args>(
   );
   if (
     assignments.length > 0 ||
-    (practice !== undefined && practice.kept.length + practice.retired.length > 0)
+    (practice !== undefined &&
+      practice.kept.length + practice.retired.length + practice.added.length > 0)
   ) {
     log.write({
       type: "ids_assigned",
       taskId: task.id,
       attempt,
-      assignments,
+      assignments: op.exactWrites === true ? [...(practice?.added ?? [])] : assignments,
       ...(practice === undefined
         ? {}
         : {
@@ -501,7 +529,14 @@ async function checkOutput<Args>(
   const proposedAny = Object.values(assigned.output.proposedSources ?? {}).some(
     (records) => records.length > 0,
   );
-  if (op.mode === "agent" && policy !== undefined && (job.rig !== undefined || proposedAny)) {
+  const stale = assigned.output.staleSources ?? {};
+  const staleSourceIds = new Map(Object.entries(stale).map(([node, ids]) => [node, new Set(ids)]));
+  if (
+    op.mode === "agent" &&
+    op.capabilities.sources &&
+    policy !== undefined &&
+    (job.rig !== undefined || proposedAny)
+  ) {
     const proposed: Record<string, ProposedSourceRecord[]> = {};
     for (const [node, records] of Object.entries(assigned.output.proposedSources ?? {})) {
       proposed[node] = [];
@@ -531,6 +566,7 @@ async function checkOutput<Args>(
         proposed,
         observed,
         head,
+        stale,
         readers,
         clock: env.clock,
       });
@@ -546,7 +582,9 @@ async function checkOutput<Args>(
       const fresh = records.filter((record) => !known.includes(record));
       const path = `${NODES_DIR}/${node}/sources.yaml`;
       const previous = writes[path] ?? (await ctx.readHead(path));
-      const merged = appendSourceRecords(previous ?? undefined, fresh) ?? "records: []\n";
+      const merged =
+        mergeSourceRecords(previous ?? undefined, fresh, staleSourceIds.get(node)) ??
+        "records: []\n";
       if (merged !== previous) {
         writes[path] = merged;
       }
@@ -558,7 +596,9 @@ async function checkOutput<Args>(
         node,
         new Set([
           ...(recorded.recordedSourceIds.get(node) ?? []),
-          ...headRecords(rig, node).map((record) => record.id),
+          ...headRecords(rig, node)
+            .map((record) => record.id)
+            .filter((id) => !staleSourceIds.get(node)?.has(id)),
         ]),
       );
     }
@@ -568,9 +608,15 @@ async function checkOutput<Args>(
   const gate = await runGates(op, ctx, task, createOverlayReader(job.headReader, writes), {
     ...(job.rig === undefined ? {} : { previous: job.rig }),
     ...(recordedSourceIds === undefined ? {} : { recordedSourceIds }),
+    staleSourceIds,
   });
   diagnostics.push(...gate.diagnostics);
-  return { writes, diagnostics, ...(recordedSourceIds === undefined ? {} : { recordedSourceIds }) };
+  return {
+    writes,
+    diagnostics,
+    staleSourceIds,
+    ...(recordedSourceIds === undefined ? {} : { recordedSourceIds }),
+  };
 }
 
 /**
@@ -616,6 +662,7 @@ async function commitWrites<Args>(
         ...(checked.recordedSourceIds === undefined
           ? {}
           : { recordedSourceIds: checked.recordedSourceIds }),
+        ...(checked.staleSourceIds === undefined ? {} : { staleSourceIds: checked.staleSourceIds }),
       });
       const errors = gate.diagnostics.filter((d) => d.severity === "error");
       if (errors.length > 0) {
@@ -634,7 +681,11 @@ async function commitWrites<Args>(
       );
     }
     try {
-      await writeIntoRig(ctx.rigDir, checked.writes, op.exactWrites === true);
+      await writeIntoRig(
+        ctx.rigDir,
+        checked.writes,
+        op.exactWrites === true || op.preserveWriteText === true,
+      );
       return await commitTask(repo, { paths, subject: subjectFor(op, task, output), trailers });
     } catch (cause) {
       await restorePaths(repo, paths);
@@ -705,6 +756,11 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
       }
     }
 
+    if (outcome.kind === "stage_error") {
+      return end("failed", {
+        error: { code: outcome.problem.code, message: outcome.problem.message },
+      });
+    }
     if (outcome.kind === "stop") {
       return end("failed", {
         error: { code: outcome.stop.code, message: outcome.stop.message },

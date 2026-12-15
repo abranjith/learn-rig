@@ -1,7 +1,9 @@
 import { levelId } from "../ids.js";
 import type { NodeContent, Rig } from "../model.js";
+import { DEFAULT_SCENARIOS } from "../ops/args.js";
 import type { CurriculumNode } from "../schemas/curriculum.js";
 import { expectedLayer, expectsOverlay } from "./applicability.js";
+import { activeScenarioCount, cardCoverage } from "./practice.js";
 
 export type Cell = "none" | "draft" | "reviewed" | "n/a";
 export interface CoverageTotal {
@@ -19,6 +21,8 @@ export interface NodeCoverage {
   followUps: Record<string, number>;
   bridgeQuestions: Record<string, Record<string, number>>;
   uncitedBeats: number;
+  cards?: { rows: number; carded: number };
+  scenarios?: number;
 }
 
 export interface RigCoverage {
@@ -31,6 +35,8 @@ export interface RigCoverage {
     levels: Record<string, CoverageTotal>;
     bridges: Record<string, CoverageTotal>;
     drafts: number;
+    cards: { rows: number; carded: number; rowsWithoutId: number };
+    scenarios: { bosses: number; withEnough: number };
     uncitedBeats: number;
   };
 }
@@ -50,8 +56,12 @@ function coverNode(
   );
   const count = (level: string, bridge?: string) =>
     active.filter((item) => item.level === level && item.bridge === bridge).length;
+  const { rows, carded } = cardCoverage(content);
   return {
     id: node.id,
+    ...(node.role === "boss"
+      ? { scenarios: activeScenarioCount(content) }
+      : { cards: { rows, carded } }),
     title: node.title,
     role: node.role,
     levels: Object.fromEntries(
@@ -103,6 +113,19 @@ export function rigCoverage(rig: Rig, trackId?: string): RigCoverage {
         .map((node) => coverNode(node, rig.content.get(node.id), levels, bridges)),
     }));
   const nodes = tracks.flatMap((track) => track.nodes);
+  const cards = { rows: 0, carded: 0, rowsWithoutId: 0 };
+  const scenarios = { bosses: 0, withEnough: 0 };
+  for (const node of nodes) {
+    if (node.scenarios !== undefined) {
+      scenarios.bosses += 1;
+      if (node.scenarios >= DEFAULT_SCENARIOS) scenarios.withEnough += 1;
+    }
+    if (node.cards !== undefined) {
+      cards.rows += node.cards.rows;
+      cards.carded += node.cards.carded;
+      cards.rowsWithoutId += cardCoverage(rig.content.get(node.id)).rowsWithoutId;
+    }
+  }
   const levelTotals = levels.map(
     ({ id }) => [id, summarize(nodes.map((node) => node.levels[id]))] as const,
   );
@@ -116,6 +139,8 @@ export function rigCoverage(rig: Rig, trackId?: string): RigCoverage {
     curriculumStatus: rig.curriculum?.status ?? null,
     tracks,
     totals: {
+      cards,
+      scenarios,
       levels: Object.fromEntries(levelTotals),
       bridges: Object.fromEntries(bridgeTotals),
       drafts: [...levelTotals, ...bridgeTotals].reduce(

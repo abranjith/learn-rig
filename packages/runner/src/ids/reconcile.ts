@@ -1,7 +1,13 @@
 import { hashPracticeItem, type PracticeRole } from "@learn-rig/contract";
 import { isMap, isSeq, parseDocument, stringify } from "yaml";
 import type { IdAssignment, IdReservations } from "./reserve.js";
-import { appendToSeqEdit, applyEdits, type TextEdit, updatePairEdit } from "./yaml-text.js";
+import {
+  appendToSeqEdit,
+  applyEdits,
+  matchYamlLineEndings,
+  type TextEdit,
+  updatePairEdit,
+} from "./yaml-text.js";
 
 /**
  * Reconciles a regenerated practice pool with the previous one (plan §7): an unchanged question
@@ -71,7 +77,7 @@ function inScope(item: Record<string, unknown>, scope: PracticeScope): boolean {
   );
 }
 
-function cleanItem(item: ProposedPracticeItem, id: string): Record<string, unknown> {
+export function cleanItem(item: ProposedPracticeItem, id: string): Record<string, unknown> {
   const out: Record<string, unknown> = { id, kind: item.kind, role: item.role };
   for (const key of ["level", "bridge", "tests", "from"] as const) {
     if (item[key] !== undefined) {
@@ -213,7 +219,10 @@ export async function reconcilePracticeItems(
   }
   let text: string;
   if (editable && previousText !== undefined) {
-    text = applyEdits(previousText, edits);
+    text = applyEdits(
+      previousText,
+      edits.map((edit) => matchYamlLineEndings(previousText, edit)),
+    );
   } else {
     for (const { index, key, value } of referenceUpdates) {
       const node = seq?.items[index];

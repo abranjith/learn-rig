@@ -12,6 +12,11 @@ export interface TextEdit {
   readonly text: string;
 }
 
+/** Uses the original document's line endings for newly inserted YAML. */
+export function matchYamlLineEndings(previous: string, edit: TextEdit): TextEdit {
+  return previous.includes("\r\n") ? { ...edit, text: edit.text.replaceAll("\n", "\r\n") } : edit;
+}
+
 /** Applies non-overlapping edits (in any order). */
 export function applyEdits(text: string, edits: readonly TextEdit[]): string {
   let out = text;

@@ -11,6 +11,7 @@ export interface GateContext {
    * the layer's previous version (FEAT-004). When given, citations must be among them.
    */
   readonly recordedSourceIds?: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly staleSourceIds?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** A pure validation gate. */

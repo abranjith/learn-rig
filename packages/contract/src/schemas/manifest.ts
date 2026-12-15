@@ -64,6 +64,8 @@ export const FORBIDDEN_SOURCE_POLICY_KEYS: ReadonlySet<string> = new Set([
 export const SOURCE_POLICY_MESSAGE =
   "a rig's source policy names sources by id only; commands and folders are added by the user with `rig sources add`";
 
+export const assessKindSchema = z.enum(["cards", "scenarios"]);
+
 export const contentOpSchema = z.enum(["author", "assess"]);
 
 export const phaseSchema = z.strictObject({
@@ -74,7 +76,7 @@ export const phaseSchema = z.strictObject({
     .strictObject({
       level: levelIdSchema.optional(),
       tracks: z.array(contentIdSchema).optional(),
-      what: z.enum(["cards", "scenarios"]).optional(),
+      what: assessKindSchema.optional(),
       bridgesOnly: z.boolean().optional(),
     })
     .default({}),

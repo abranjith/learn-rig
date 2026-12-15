@@ -93,6 +93,10 @@ Source spec: [spec.md](features/FEAT-005-rig_designer/spec.md)
 
 ## Rig Authoring
 
+**FEAT-007 — Practice generation and source refresh** *(updated: 2026-12-14 by implement)*
+Source spec: [spec.md](features/FEAT-007-assess_quiz_refresh/spec.md)
+`rig quiz` appends follow-up questions to one written layer, and `rig assess` fills gaps in flashcards and boss scenarios using structured output without agent tools. `rig status` reports practice coverage, and `rig next` runs assess phases once their lessons are ready. `rig refresh --check-only` replays cited sources from the working tree and reports changes without writing files. A refresh job uses the committed rig, regenerates affected layers and overlays in one commit per node, and replaces a stale record after the agent reads and cites the source again.
+
 **FEAT-006 — Lesson authoring, coverage, and phase execution** *(updated: 2026-12-14 by implement)*
 Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 

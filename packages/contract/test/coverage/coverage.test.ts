@@ -31,6 +31,7 @@ describe("coverage", () => {
       levels: { L0: "draft", L1: "draft" },
       bridges: { azure: "draft" },
       followUps: { L0: 2, L1: 2 },
+      cards: { rows: 2, carded: 1 },
     });
     expect(node("subnets-and-routing")?.levels.L1).toBe("none");
     expect(node("networking-overview")?.levels.L1).toBe("n/a");
@@ -44,6 +45,8 @@ describe("coverage", () => {
         L1: { expected: 3, written: 1, reviewed: 0 },
       },
       bridges: { azure: { expected: 3, written: 3, reviewed: 0 } },
+      cards: { rows: 2, carded: 1, rowsWithoutId: 0 },
+      scenarios: { bosses: 2, withEnough: 0 },
       drafts: 8,
       uncitedBeats: 0,
     });
@@ -78,9 +81,45 @@ describe("coverage", () => {
     ]);
     expect(nextPhase(states)?.id).toBe("l1-networking");
     expect(phaseStates(rig, coverage, { availableOps: ["author", "assess"] })[2]?.state).toBe(
-      "pending",
+      "partial",
     );
     expect(nextPhase([])).toBeUndefined();
+  });
+
+  it("waits for expected cards layers and scenario prerequisites", async () => {
+    const loaded = await loadRig(createMemoryReader(await paperRigFiles("aws-mini")));
+    if (loaded.rig === undefined) throw new Error("fixture did not load");
+    const rig = {
+      ...loaded.rig,
+      manifest: {
+        ...loaded.rig.manifest,
+        phases: [
+          {
+            id: "cards-zero",
+            title: "Cards",
+            op: "assess" as const,
+            args: { what: "cards" as const, tracks: ["compute"], level: "L0" },
+          },
+          {
+            id: "cards-wait",
+            title: "Cards",
+            op: "assess" as const,
+            args: { what: "cards" as const, tracks: ["compute"], level: "L1" },
+          },
+          {
+            id: "boss-wait",
+            title: "Boss",
+            op: "assess" as const,
+            args: { what: "scenarios" as const, tracks: ["compute"], level: "L1" },
+          },
+        ],
+      },
+    };
+    expect(phaseStates(rig, rigCoverage(rig), { availableOps: ["assess"] })).toMatchObject([
+      { state: "done", done: 0, total: 0 },
+      { state: "waiting", done: 0, total: 0, reason: "waiting for layers" },
+      { state: "waiting", done: 0, total: 1, reason: "waiting for L1 layers" },
+    ]);
   });
 
   it("counts waiting units and bridge units independently", async () => {

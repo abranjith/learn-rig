@@ -20,6 +20,8 @@
 - [ ] `rig new --url` checks each starting page once, before the job; a page that later becomes unreadable is only noticed when an op cites it. Consider a `rig sources check <rig>` that rereads the starting pages (discovered during: FEAT-005 TASK-008)
 - [ ] Real learner-flag reader for `rig status` (open the database read-only; show flagged layers per node), replacing FEAT-006's `unavailableFlags()` stub once FEAT-008 creates the database and FEAT-010 records flags (discovered during: FEAT-006 spec, D4)
 - [ ] `rig next --all`: run phases one after another until done, or until a spending ceiling is reached (discovered during: FEAT-006 spec)
+- [ ] FEAT-007 milestone on the real `aws` rig, deferred by the user to the end of the project with the FEAT-005/006 milestones: after the L0 run, run the `l1-networking` phase, `rig assess aws --what cards --track networking` and the `networking-bosses` phase (4–6 scenarios), then check the cards and scenarios by hand and record the cost per op (discovered during: FEAT-007 spec, D9)
+- [ ] Section-level source hashes, so a change elsewhere on a long page does not make `rig refresh` regenerate layers that cite another section (needs a Rig Contract 1.x field next to the normalization version) (discovered during: FEAT-007 spec, D6)
 
 ## Business Features
 
@@ -41,6 +43,9 @@
 - [ ] Image block kind: rig-local images only (no remote URLs, which act as tracking pixels), with alt text required; Contract v1 rejects images (discovered during: FEAT-002 spec)
 - [ ] Overlays that grow with each level: let deeper `rig author` levels append mapping rows to a bridge overlay without rewriting earlier rows (FEAT-006 writes an overlay once, D3) (discovered during: FEAT-006 spec)
 - [ ] `rig read <rig> <node> [--level L]`: print a layer's hunch, beats and questions as plain text, for reading before the shell exists (discovered during: FEAT-006 spec)
+- [ ] `rig quiz --bridge <b>`: new bridge questions for one overlay (FEAT-007 quiz writes non-bridge follow-ups only) (discovered during: FEAT-007 spec)
+- [ ] `rig assess --regenerate` for cards and scenarios: retire and replace them while keeping learner history (FEAT-007 assess only adds) (discovered during: FEAT-007 spec, D2)
+- [ ] Stale flashcards: detect a card whose cheat-sheet row text changed after `rig author --regenerate` or `rig refresh` (for example by recording the row's hash when the card is made) and offer to regenerate it (discovered during: FEAT-007 spec)
 
 ## Security
 

@@ -59,7 +59,7 @@ export function addOpOptions(cmd: Command, options: { readonly agent: boolean })
       .option("--concurrency <n>", "tasks run at once, 1–8 (default: the rig's setting, else 2)")
       .option(
         "--max-budget-usd <usd>",
-        "spending limit per task in US dollars (default: the rig's setting, else the op's own: 1, or 3 for new and revise)",
+        "spending limit per task in US dollars (default: the rig's setting, else 0.25 for quiz, 3 for new and revise, or 1)",
       );
   }
   cmd

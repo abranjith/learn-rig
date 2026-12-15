@@ -45,6 +45,7 @@ export interface DryRunResult {
     readonly adapter: string;
     readonly version: string;
   };
+  readonly planReport?: unknown;
   readonly settings?: {
     readonly concurrency: number;
     readonly budgetUsd: number;
@@ -202,6 +203,7 @@ export async function dryRunJob<Args>(
   }
 
   const tasks: DryRunTask[] = [];
+  let planReport: unknown;
   const placeholder: AgentInfo = {
     adapter: env.adapter?.id ?? "none",
     version: "unknown",
@@ -220,11 +222,13 @@ export async function dryRunJob<Args>(
       agent: op.mode === "agent" ? info : undefined,
       model: settings?.model,
       env,
+      signal: env.signal,
     });
     let planned: readonly TaskPlan[] = [];
     try {
       planned = await op.planTasks(ctx);
       checkPlan(planned);
+      planReport = op.planReport?.(ctx);
     } catch (cause) {
       notes.push(`the op could not plan its tasks: ${(cause as Error).message}`);
       planned = [];
@@ -257,6 +261,11 @@ export async function dryRunJob<Args>(
         );
         if ("profile" in built) {
           const staged = await op.stage(ctx, task);
+          if (staged.problem !== undefined) {
+            notes.push(`${task.id}: ${staged.problem.code}: ${staged.problem.message}`);
+            tasks.push(entry);
+            continue;
+          }
           const spec = buildRunSpec(op, ctx, {
             prompt: staged.prompt,
             instructions,
@@ -298,6 +307,7 @@ export async function dryRunJob<Args>(
         }
       : {}),
     ...(settings === undefined ? {} : { settings }),
+    ...(planReport === undefined ? {} : { planReport }),
     gates: gateNames(op as OpDefinition<unknown>),
     tasks,
     notes,

@@ -21,6 +21,7 @@ export const citationsGate: Gate = (rig, context) => {
   for (const content of rig.content.values()) {
     const known = new Set(content.sources.map((record) => record.id));
     const recorded = context.recordedSourceIds?.get(content.folder);
+    const stale = context.staleSourceIds?.get(content.folder);
     const files: { file: string; listed: readonly string[] | undefined; citing: Citing[] }[] = [];
     for (const layer of content.layers) {
       const citing: Citing[] = layer.beats.map((beat, index) => ({
@@ -100,7 +101,7 @@ export const citationsGate: Gate = (rig, context) => {
           } else if (recorded !== undefined && !recorded.has(id)) {
             out.push(
               error(
-                "citation.unrecorded",
+                stale?.has(id) ? "source.unrecorded" : "citation.unrecorded",
                 claim.file,
                 claim.field,
                 `source \`${id}\` was not recorded in this task or carried over from the previous version`,

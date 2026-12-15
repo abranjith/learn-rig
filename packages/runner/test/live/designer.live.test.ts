@@ -96,12 +96,15 @@ describe("live Designer", () => {
     const options = { model: LIVE_MODEL, maxBudgetUsd: DESIGN_BUDGET_USD };
     expect((await runJob(newOp, rigDir, NEW_ARGS(rigDir), options, env)).status).toBe("succeeded");
     expect((await runJob(approveOp, rigDir, {}, {}, env)).status).toBe("succeeded");
-    const before = (await loaded(rigDir)).rig?.curriculum?.tracks.length ?? 0;
-
+    const before = (await loaded(rigDir)).rig?.curriculum?.tracks[0];
+    if (before === undefined) throw new Error("the approved curriculum has no tracks");
+    const title = "Compare two brew logs";
     const revised = await runJob(
       reviseOp,
       rigDir,
-      { note: "split the largest track into two" },
+      {
+        note: `Add one concept titled "${title}" to track "${before.id}", just before its boss. Give it a short summary and keep the existing topics.`,
+      },
       options,
       env,
     );
@@ -116,6 +119,8 @@ describe("live Designer", () => {
     const { rig, errors } = await loaded(rigDir);
     expect(errors).toEqual([]);
     expect(rig?.curriculum?.pendingChangeSet).toBeUndefined();
-    expect(rig?.curriculum?.tracks.length).toBeGreaterThan(before);
+    const nodes = rig?.curriculum?.tracks.find(({ id }) => id === before.id)?.nodes;
+    expect(nodes).toHaveLength(before.nodes.length + 1);
+    expect(nodes).toContainEqual(expect.objectContaining({ title, role: "concept" }));
   });
 });

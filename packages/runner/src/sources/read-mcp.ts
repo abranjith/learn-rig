@@ -26,6 +26,7 @@ export interface McpReaderOptions {
   readonly clientVersion: string;
   readonly timeoutMs?: number;
   readonly maxBytes?: number;
+  readonly signal?: AbortSignal | undefined;
 }
 
 interface ToolInfo {
@@ -58,17 +59,18 @@ export function openMcpSourceReader(
 ): McpSourceReader {
   const timeout = options.timeoutMs ?? MCP_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? MAX_SOURCE_BYTES;
+  const request = { timeout, ...(options.signal === undefined ? {} : { signal: options.signal }) };
   let client: Client | undefined;
   let tools: Promise<Map<string, ToolInfo>> | undefined;
 
   const connect = (): Promise<Map<string, ToolInfo>> => {
     tools ??= (async () => {
       client = new Client({ name: "learn-rig", version: options.clientVersion });
-      await client.connect(transportFor(entry.server), { timeout });
+      await client.connect(transportFor(entry.server), request);
       const out = new Map<string, ToolInfo>();
       let cursor: string | undefined;
       do {
-        const page = await client.listTools(cursor === undefined ? {} : { cursor }, { timeout });
+        const page = await client.listTools(cursor === undefined ? {} : { cursor }, request);
         for (const tool of page.tools) {
           out.set(tool.name, {
             name: tool.name,
@@ -105,7 +107,7 @@ export function openMcpSourceReader(
         );
       }
       try {
-        const result = await client?.callTool({ name, arguments: args }, undefined, { timeout });
+        const result = await client?.callTool({ name, arguments: args }, undefined, request);
         if (result === undefined) {
           return readProblem("failed", `MCP source ${id} is not connected`);
         }

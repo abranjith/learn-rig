@@ -14,6 +14,9 @@ it("prints ASCII coverage, phase progress, totals and flag availability", async 
   expect(out).toContain("next: l1-networking");
   expect(out).toMatch(/networking-overview \[overview\]/);
   expect(out).toContain("L0  5/5 (1 reviewed)");
+  expect(out).toContain("[~] networking-bosses  Networking reviews  0/1");
+  expect(out).toContain("cards 1/2 (0 rows without id)");
+  expect(out).toMatch(/networking-boss \[boss\]\s+1\/4/);
   expect(out).toContain("learner flags are not available yet");
   expect(out).not.toMatch(/[✓◐◇♛]/);
 });

@@ -9,6 +9,7 @@ import {
   startPageSchema,
   ulidSchema,
 } from "../ids.js";
+import { assessKindSchema } from "../schemas/manifest.js";
 
 /**
  * Argument schemas of the runner's ops (FEAT-004 D2). They live in the contract so the server
@@ -47,6 +48,48 @@ export const authorArgsSchema = z
     message: "give --track or --node, not both",
   });
 export type AuthorArgs = z.infer<typeof authorArgsSchema>;
+
+const practiceCount = z.number().int().min(1).max(6);
+
+export const quizArgsSchema = z.strictObject({
+  node: contentIdSchema,
+  level: levelIdSchema,
+  count: practiceCount.default(2),
+});
+export type QuizArgs = z.infer<typeof quizArgsSchema>;
+
+export const DEFAULT_SCENARIOS = 4;
+
+export const assessArgsSchema = z
+  .strictObject({
+    what: assessKindSchema,
+    tracks: z.array(contentIdSchema).min(1).max(50).optional(),
+    node: contentIdSchema.optional(),
+    level: levelIdSchema.optional(),
+    count: practiceCount.optional(),
+    limit: taskLimit,
+    phase: contentIdSchema.optional(),
+  })
+  .refine((args) => args.tracks === undefined || args.node === undefined, {
+    message: "give --track or --node, not both",
+  })
+  .refine((args) => args.what === "scenarios" || args.count === undefined, {
+    message: "--count applies to scenarios",
+  });
+export type AssessArgs = z.infer<typeof assessArgsSchema>;
+
+export const refreshArgsSchema = z
+  .strictObject({
+    track: contentIdSchema.optional(),
+    node: contentIdSchema.optional(),
+    checkOnly: z.boolean().default(false),
+    includeUnreadable: z.boolean().default(false),
+    limit: taskLimit,
+  })
+  .refine((args) => args.track === undefined || args.node === undefined, {
+    message: "give --track or --node, not both",
+  });
+export type RefreshArgs = z.infer<typeof refreshArgsSchema>;
 
 export const nextArgsSchema = z.strictObject({ limit: taskLimit });
 export type NextArgs = z.infer<typeof nextArgsSchema>;

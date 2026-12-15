@@ -29,6 +29,7 @@ export interface RecordSourcesInput {
   /** node id → the records the agent proposed for it. */
   readonly proposed: Readonly<Record<string, readonly ProposedSourceRecord[]>>;
   readonly observed: readonly ObservedRead[];
+  readonly stale?: Readonly<Record<string, readonly string[]>>;
   /** node id → its records in `sources.yaml` at HEAD. */
   readonly head: ReadonlyMap<string, readonly SourceRecord[]>;
   readonly readers: SourceReaders;
@@ -77,7 +78,7 @@ export function readMatches(via: SourceVia, read: ObservedRead): boolean {
   }
 }
 
-function readVia(via: SourceVia, readers: SourceReaders): Promise<ReadResult> {
+export function readVia(via: SourceVia, readers: SourceReaders): Promise<ReadResult> {
   switch (via.type) {
     case "local":
       return readers.local(via.source, via.path);
@@ -112,14 +113,14 @@ export async function recordSources(input: RecordSourcesInput): Promise<RecordSo
     const out: SourceRecord[] = [];
     const ids = new Set<string>();
     const head = input.head.get(node) ?? [];
+    const stale = new Set(input.stale?.[node]);
     for (const [index, proposal] of proposals.entries()) {
       const field = `records[${index}]`;
-      const carried = head.find(
-        (record) => record.id === proposal.id && sameVia(record.via, proposal.via),
-      );
-      if (carried !== undefined) {
-        out.push(carried);
-        ids.add(carried.id);
+      const existing = head.find(({ id }) => id === proposal.id);
+      const replace = stale.has(proposal.id);
+      if (!replace && existing !== undefined && sameVia(existing.via, proposal.via)) {
+        out.push(existing);
+        ids.add(existing.id);
         continue;
       }
       const via = normalizeVia(proposal.via);
@@ -133,6 +134,10 @@ export async function recordSources(input: RecordSourcesInput): Promise<RecordSo
           reason,
         });
       };
+      if (replace && existing !== undefined && !sameVia(existing.via, via)) {
+        unrecorded("source.stale.via", "keep the same source when updating this record");
+        continue;
+      }
       if (!input.observed.some((read) => readMatches(via, read))) {
         unrecorded(
           "source.unrecorded",
@@ -156,10 +161,11 @@ export async function recordSources(input: RecordSourcesInput): Promise<RecordSo
         continue;
       }
       const hash = await hashSourceText(result.text);
+      const section = proposal.section ?? (replace ? existing?.section : undefined);
       const record: SourceRecord = {
         id: proposal.id,
-        via,
-        ...(proposal.section === undefined ? {} : { section: proposal.section }),
+        via: replace ? (existing?.via ?? via) : via,
+        ...(section === undefined ? {} : { section }),
         fetchedAt: at.toISOString(),
         hash,
       };
