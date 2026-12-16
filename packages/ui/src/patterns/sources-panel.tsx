@@ -127,6 +127,7 @@ export interface SourcesPanelProps {
   readonly highlighted?: readonly string[];
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly onCloseAutoFocus?: (event: Event) => void;
   /** Locale for dates; defaults to the browser's. */
   readonly locale?: string;
   readonly labels?: Partial<Omit<SourcesPanelLabels, "kinds">> & {
@@ -140,6 +141,7 @@ export function SourcesPanel({
   highlighted = [],
   open,
   onOpenChange,
+  onCloseAutoFocus,
   locale,
   labels,
 }: SourcesPanelProps) {
@@ -160,7 +162,11 @@ export function SourcesPanel({
   let firstAssigned = false;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="overflow-y-auto" data-pattern="sources-panel">
+      <SheetContent
+        className="overflow-y-auto"
+        data-pattern="sources-panel"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <SheetHeader>
           <SheetTitle>{text.title}</SheetTitle>
           <SheetDescription>{text.description}</SheetDescription>

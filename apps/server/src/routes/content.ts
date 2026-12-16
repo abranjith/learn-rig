@@ -13,7 +13,7 @@ import type { Hono } from "hono";
 import { ApiError, validate } from "../errors.js";
 import type { RigCache } from "../rig-cache.js";
 
-function resolveNode(
+export function resolveNode(
   cache: RigCache,
   { sqlite }: LearnerDatabase,
   ref: string,
@@ -134,8 +134,10 @@ export function mountContentRoutes(app: Hono, db: LearnerDatabase, cache: RigCac
       );
     const bridgeId = activeBridges(db).get(row.uuid);
     const overlay = content?.overlays.find(({ bridge }) => bridge === bridgeId);
-    const bridge: OverlayBody | null = overlay
+    const bridge: (OverlayBody & { id: string; contentHash: string }) | null = overlay
       ? {
+          id: overlay.bridge,
+          contentHash: overlay.contentHash,
           mappings: overlay.mappings,
           falseFriends: overlay.falseFriends,
           breaks: overlay.breaks,
@@ -154,6 +156,7 @@ export function mountContentRoutes(app: Hono, db: LearnerDatabase, cache: RigCac
     const citations = new Set([
       ...layer.beats.flatMap(({ cite }) => cite),
       ...layer.cheatsheets.flatMap(({ rows }) => rows.flatMap(({ cite }) => cite)),
+      ...(overlay?.mappings.flatMap(({ rows }) => rows.flatMap(({ cite }) => cite)) ?? []),
     ]);
     const records = new Map(content?.sources.map((source) => [source.id, source]));
     const sources = [...citations].flatMap((id) => {

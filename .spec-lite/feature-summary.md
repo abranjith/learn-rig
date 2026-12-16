@@ -110,13 +110,20 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 
 ## Learning Shell
 
-**FEAT-008 — Local server, catalog, search and jobs** *(updated: 2026-12-15 by implement)*
-Source spec: [spec.md](features/FEAT-008-store_server_jobs/spec.md)
-`rig serve` starts a loopback-only server, creates or migrates the learner database, and prints a per-launch session URL. The shell shows its connection and rig count, while the token-protected API serves the catalog, node and layer content, learner settings, and accent-insensitive search with prefixes, aliases, and active bridges. Catalog records and learner history survive missing or unregistered folders. Shell jobs run allowlisted CLI operations with a WebSocket stream, cancellation, Keep, and Revert, and the server imports CLI jobs from their logs.
+**FEAT-009 — Learning shell** *(updated: 2026-12-16 by implement)*
+Source spec: [spec.md](features/FEAT-009-shell_reader/spec.md)
+- **Library and rig home** show availability, coverage, an ELK concept map, a Topics alternative, phase progress and file diagnostics. Users can register a folder, unregister it while retaining its files and history, or approve and revise a curriculum and track the job from the rig home. Map mastery displays Unseen pending FEAT-010.
+- **Reader** renders hunches, step or scroll beats, citations, source and cheat-sheet panels, analogies, strict Mermaid diagrams and the selected bridge. Written levels stack in place with a breadcrumb and Back restores the previous scroll position.
+- **Issue reports** are append-only learner events tied to the displayed layer or overlay hash. The shell shows open reports on the reader and rig home and supports dismissal. Repeated reports for the same target, hash and reason share one event.
+- **Search and settings** offer keyboard access to ranked, highlighted results across rigs. Theme, calm mode and per-rig active bridge preferences persist in the learner database. Cached appearance is applied before React renders, and the browser remembers the reading mode locally.
 
-**FEAT-001 — Workspace foundation** *(updated: 2026-12-11 by implement)*
+**FEAT-008 — Local server, catalog, search and jobs** *(updated: 2026-12-16 by implement)*
+Source spec: [spec.md](features/FEAT-008-store_server_jobs/spec.md)
+`rig serve` starts a loopback-only server, creates or migrates the learner database, and prints a per-launch session URL. The token-protected API serves the catalog, node and layer content, learner settings, and accent-insensitive search with prefixes, aliases, and active bridges. Catalog records and learner history survive missing or unregistered folders. Shell jobs run allowlisted CLI operations with a WebSocket stream, cancellation, Keep, and Revert, and the server imports CLI jobs from their logs.
+
+**FEAT-001 — Workspace foundation** *(updated: 2026-12-16 by implement)*
 Source spec: [spec.md](features/FEAT-001-workspace_foundation/spec.md)
-The shell (`apps/web`, React 19 + Vite 8 + Tailwind v4) renders a placeholder page titled "learn-rig" (`Heading` inside `ThemeProvider theme="system"`). It is styled only through `@learn-rig/ui` semantic token classes; `main.tsx` applies the theme attributes before the first render, so it follows the OS light/dark setting without a flash (FEAT-014).
+The workspace builds, typechecks and tests the pnpm packages together. The shell uses React, Vite and Tailwind and applies styling through the `@learn-rig/ui` components and semantic tokens.
 
 ---
 

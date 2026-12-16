@@ -38,8 +38,8 @@ local server for the browser shell.
       `rig revert <job-id>` are deterministic.
 - **The local server** (`apps/server`) owns the SQLite writer, serves the built shell, provides a
   JSON API and streams job output over WebSockets.
-- **The shell** (`apps/web`) is a React single-page app. Its initial screen shows the connection
-  state and how many rigs the server returned.
+- **The shell** (`apps/web`) is a React single-page app for browsing the rig library, viewing
+  curricula, reading lessons, searching content, reporting issues, and changing learner settings.
 
 A **rig** is a folder of YAML and Markdown files with a `rig.yaml` manifest. A command names it by
 path or by its rig id. Rigs are found in the user's library, in extra rig roots and in registered
@@ -75,12 +75,12 @@ flowchart LR
   Author["Rig author / CI"] -->|"rig validate / config / sources / new / revise / approve / bridge add / author / next / quiz / assess / refresh / review / revert"| Rig
   Learner["Learner"] -->|"rig status"| Rig
   Learner -->|"opens the session link"| Shell
-  Shell -->|"Authenticated API and job WebSockets"| Server["Hono server on 127.0.0.1"]
+  Shell -->|"Authenticated HTTP API"| Server["Hono server on 127.0.0.1"]
   Rig -->|"rig serve starts"| Server
   Server -->|"Serves build"| Shell
   Server -->|"Reads catalog sources"| Home
   Server -->|"Loads through confined filesystem reader"| RigDir
-  Server -->|"Migrates and writes"| Db["learn-rig.db"]
+  Server -->|"Maintains index, settings, jobs and progress ledger"| Db["learn-rig.db"]
   Rig -->|"rig status reads flags"| Db
   Server -->|"Launches fixed CLI command in a PTY"| Child["rig child process"]
   Child -->|"Writes JSONL job log"| Home
@@ -108,7 +108,7 @@ All of them are `private`, `"type": "module"` and MIT-licensed.
 | `@learn-rig/store`    | `packages/store`    | Home and library resolution, locked config writes, rig discovery and registration, SQLite migrations, catalog, derived content index, settings, job-log import and flag reads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `@learn-rig/ui`       | `packages/ui`       | Design system: tokens and light/dark themes, theme runtime (`ThemeProvider`, `getThemeTokens`), per-rig accent, icon registry, owned shadcn/ui components, learning patterns, Storybook. See [Design system](features/design_system.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `@learn-rig/server`   | `apps/server`       | Hono HTTP API and static shell serving, loaded-rig cache, job runner with node-pty, and authenticated WebSocket streams.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `@learn-rig/web`      | `apps/web`          | Vite 8, React 19 and Tailwind v4. The shell reads the session token from the URL fragment, uses the shared API schemas, and displays the rig count.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `@learn-rig/web`      | `apps/web`          | Vite 8, React 19 and Tailwind v4. The library, rig home, reader, search, and settings use the shared API schemas and session-token authentication.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, rig resolution (`resolve-rig.ts` and store discovery), the shared op runner (`op-command.ts`, `progress.ts`), git consent (`git-consent.ts`), prompts (`prompts.ts`, on `@inquirer/prompts`), the `rig new` interview (`interview.ts`, `source-entry.ts`), curriculum printing (`curriculum-print.ts`, unified diffs with `diff`) and the commands in `src/commands/` (`validate`, `config`, `sources`, `add`, `remove`, `serve`, `new`, `review`, `revert`, `revise`, `approve`, `bridge`, `author`, `status`, `next`, `quiz`, `assess`, `refresh`). |
 
 `apps/cli/src/main.ts` exports `run(argv, io, registrars)`. `io` (`CliIo`) injects stdout, stderr,
@@ -448,7 +448,22 @@ transaction. The cache serializes index rebuilds. Search uses SQLite FTS5 with U
 tokenization, accent-insensitive matching, a final-token prefix, canonical ids and aliases, and
 the learner's active bridge preference. The API also serves settings and exposes job history,
 start, cancel, Keep and Revert. The server logs HTTP method, route pattern, status and duration at
-debug level. See [app routes](../apps/server/src/app.ts).
+debug level. [App routes](../apps/server/src/app.ts)
+
+The shell uses the React Router data router for the library, rig home, reader, and settings.
+Library links use rig UUIDs. The reader canonicalizes former node IDs, keeps written levels
+stacked on deeper routes, and uses location-keyed scroll restoration for browser Back. TanStack
+Query backs the shared API queries and mutations. Search debounces input and cancels superseded
+requests. A 401 replaces the shell with the session-expired view. Appearance is applied from
+the browser's cache before the first render and refreshed from learner settings. Reader mode is
+local to the browser. [Shell routes](../apps/web/src/router.tsx) · [API queries](../apps/web/src/api/queries.ts)
+
+The rig home groups active topics by track and computes their prerequisite layout with ELK.
+React Flow renders the concept map, and the topic list presents the same curriculum as links.
+The reader converts the server's Markdown tree to React elements through an allowlist. Mermaid
+loads on demand with strict security and SVG labels. An active bridge overlay carries a separate
+content hash, and the content route includes its mapping citations in the shared source list.
+[Concept map](../apps/web/src/features/map/concept-map.tsx) · [Reader](../apps/web/src/features/reader/level-section.tsx)
 
 ### Op pipeline (`packages/runner/src/pipeline`)
 
@@ -1075,7 +1090,7 @@ The shell is styled only through `@learn-rig/ui` (details in
   Flow adapters. `AccentScope` applies a rig accent only when it passes contrast.
 - `src/components/` holds owned shadcn/ui components rewritten to tokens; `src/patterns/` holds
   the learning patterns built from them; `src/icons/` maps icon names to lucide.
-- `apps/web/src/main.tsx` applies the theme attributes before the first render;
+- `apps/web/src/main.tsx` applies the cached appearance before the first render.
   `apps/web/src/styles.css` contains only `@import "@learn-rig/ui/styles.css";`.
 
 Restricted imports (Biome `noRestrictedImports`, `biome.json`):
@@ -1092,7 +1107,8 @@ Restricted imports (Biome `noRestrictedImports`, `biome.json`):
 flowchart LR
   subgraph web["apps/web"]
     Main["main.tsx"]
-    App["App (ThemeProvider)"]
+    App["App (query client and router)"]
+    Settings["SettingsProvider"]
     WebCss["styles.css"]
   end
   subgraph ui["packages/ui"]
@@ -1105,7 +1121,8 @@ flowchart LR
     Themes["themes/*.css (values)"]
   end
   Main --> Runtime
-  App --> Runtime
+  App --> Settings
+  Settings --> Runtime
   App --> Patterns
   Patterns --> Components
   Patterns --> Icons
@@ -1510,7 +1527,8 @@ sequenceDiagram
 
 ### Serving the shell and running jobs
 
-The job flow is available through the local API.
+The shell uses the local API to start approval and revision jobs. It stores the job ID in the
+URL and polls while the job is queued or running.
 
 ```mermaid
 sequenceDiagram
@@ -1531,17 +1549,17 @@ sequenceDiagram
   API->>DB: Record queued job
   API->>PTY: Start allowlisted rig op with argument array
   API-->>Web: 202 and job summary
-  Web->>API: Open job WebSocket and authenticate
-  API-->>Web: Job snapshot and buffered output
   loop Job runs
     PTY->>Log: Append job events
     PTY-->>API: Terminal output
     API->>Log: Tail complete JSONL lines
-    API-->>Web: Output and events
+    Web->>API: GET /api/jobs/:id
+    API-->>Web: Job status and progress
   end
   PTY-->>API: Exit code
   API->>DB: Finish job and refresh affected rig as needed
-  API-->>Web: Final status, then close
+  Web->>API: GET /api/jobs/:id
+  API-->>Web: Final status
 ```
 
 The server resolves the requested UUID through its catalog, validates the op and arguments,
@@ -1553,8 +1571,8 @@ code and cancellation state. Jobs that committed changes, plus `review` and `app
 refresh the affected rig. A startup import reconciles CLI and shell jobs with the job logs and
 lock liveness.
 
-A WebSocket authenticates with its first message. It carries terminal output, JSONL events and
-job status, and accepts input and resize messages for a running PTY. The server retains up to
+A job API client can authenticate a WebSocket with its first message. The socket carries terminal
+output, JSONL events and job status, and accepts input and resize messages for a running PTY. The server retains up to
 2 MiB of terminal output per session and drops the buffer ten minutes after completion. Older
 jobs and CLI jobs can still supply log events. The server limits incoming message size and
 rate and closes slow clients when pending sends exceed the buffer limit.
@@ -1708,6 +1726,14 @@ layers, bridges, practice items, flattened aliases and searchable text. Durable 
 UUIDs and content identities independently of index rebuilds. A preference for a bridge that
 has left the index resolves to neutral. See the [SQLite schema](../packages/store/src/db/schema.ts)
 and [data model](../.spec-lite/data_model.md).
+
+Issue reports append `content_flagged` events with the canonical node, target, and displayed
+content hash. The server validates the target against the loaded rig before writing. The store
+checks for an existing open report with the same target, hash, and reason within the write
+transaction. A dismissal appends a `flag_dismissed` event that references the original report.
+The append helper calculates the learning day from the configured start hour. Listing resolves
+node aliases and filters ledger events to undismissed reports whose hashes match the current
+layer or bridge index. [Flag routes](../apps/server/src/routes/flags.ts) · [Ledger writer](../packages/store/src/ledger/append.ts)
 
 ## Key Design Decisions
 

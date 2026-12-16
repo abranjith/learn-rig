@@ -56,10 +56,11 @@ export interface MappingRow {
   readonly concept: ReactNode;
   /** Citation markers for the row (bridge rows cite sources). */
   readonly citations?: ReactNode;
+  readonly reportable?: boolean;
 }
 
 export interface FalseFriend {
-  readonly term: ReactNode;
+  readonly term?: ReactNode;
   readonly note: ReactNode;
 }
 
@@ -89,6 +90,7 @@ export interface MappingCalloutProps {
   /** Required: an analogy or bridge must say where it stops holding. */
   readonly whereItBreaks: ReactNode;
   readonly onReportIssue?: (rowId: string) => void;
+  readonly showReportLabel?: boolean;
   readonly labels?: Partial<MappingLabels>;
   readonly children?: ReactNode;
 }
@@ -102,6 +104,7 @@ function MappingCallout({
   falseFriends,
   whereItBreaks,
   onReportIssue,
+  showReportLabel = false,
   labels,
   children,
 }: MappingCalloutProps) {
@@ -154,15 +157,18 @@ function MappingCallout({
                     {hasCitations ? <td className="py-2 pr-3 align-top">{row.citations}</td> : null}
                     {onReportIssue === undefined ? null : (
                       <td className="py-2 align-top">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={text.reportIssue}
-                          aria-describedby={rowHeaderId}
-                          onClick={() => onReportIssue(row.id)}
-                        >
-                          <Icon name="flag" size="sm" />
-                        </Button>
+                        {row.reportable !== false && (
+                          <Button
+                            variant="ghost"
+                            size={showReportLabel ? "sm" : "icon-sm"}
+                            aria-label={text.reportIssue}
+                            aria-describedby={rowHeaderId}
+                            onClick={() => onReportIssue(row.id)}
+                          >
+                            <Icon name="flag" size="sm" />
+                            {showReportLabel && text.reportIssue}
+                          </Button>
+                        )}
                       </td>
                     )}
                   </tr>
@@ -179,7 +185,12 @@ function MappingCallout({
             {falseFriends.map((friend, position) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: false friends are static, ordered content
               <li key={position}>
-                <span className="font-medium">{friend.term}</span>: {friend.note}
+                {friend.term != null && (
+                  <>
+                    <span className="font-medium">{friend.term}</span>:{" "}
+                  </>
+                )}
+                {friend.note}
               </li>
             ))}
           </ul>

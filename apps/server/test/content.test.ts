@@ -51,9 +51,20 @@ it("returns the layer, citation summaries and only the active overlay", async ()
     body: JSON.stringify({ rigs: { [uuid]: { activeBridge: "azure" } } }),
   });
   expect(updated.status).toBe(200);
-  expect(
-    layerResponseSchema.parse(await (await context.app.request(path, { headers })).json()).bridge,
-  ).toMatchObject({ mappings: expect.any(Array) });
+  const withBridge = layerResponseSchema.parse(
+    await (await context.app.request(path, { headers })).json(),
+  );
+  expect(withBridge.bridge).toMatchObject({
+    id: "azure",
+    contentHash: expect.stringMatching(/^sha256:/),
+    mappings: expect.any(Array),
+  });
+  const bridgeCitations =
+    withBridge.bridge?.mappings.flatMap(({ rows }) => rows.flatMap(({ cite }) => cite)) ?? [];
+  expect(bridgeCitations.length).toBeGreaterThan(0);
+  expect(withBridge.sources.map(({ id }) => id)).toEqual([
+    ...new Set([...layer.sources.map(({ id }) => id), ...bridgeCitations]),
+  ]);
   expect((await context.app.request(`${base}/vpc-basics/layers/L4`, { headers })).status).toBe(404);
   const missing = await context.app.request(`${base}/networking-overview/layers/L1`, { headers });
   expect(missing.status).toBe(404);

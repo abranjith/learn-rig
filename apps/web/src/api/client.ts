@@ -4,11 +4,13 @@ import { readSessionToken, SESSION_EXPIRED } from "./token.js";
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
-  constructor(status: number, code: string, message: string) {
+  readonly issues: ReadonlyArray<{ path: string; message: string }>;
+  constructor(status: number, code: string, message: string, issues: ApiError["issues"] = []) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.issues = issues;
   }
 }
 
@@ -34,6 +36,7 @@ export async function apiFetch<T>(
       response.status,
       error?.code ?? "internal",
       error?.message ?? "The request failed",
+      error?.issues,
     );
   }
   return schema.parse(await response.json());

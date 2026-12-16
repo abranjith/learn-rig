@@ -37,7 +37,7 @@ export const nodeDetailSchema = curriculumNodeSchema.extend({
 });
 
 const markdownNode = z.object({ type: z.string().min(1) }).catchall(z.json());
-const block = z.discriminatedUnion("kind", [
+const knownBlock = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("prose"), node: markdownNode, line }),
   z.object({ kind: z.literal("diagram"), code: z.string(), line }),
   z.object({
@@ -65,6 +65,12 @@ const block = z.discriminatedUnion("kind", [
     line,
   }),
 ]);
+const knownKinds = new Set(["prose", "diagram", "compare", "callout", "analogy"]);
+const unsupportedBlock = z
+  .object({ kind: z.string().min(1), line })
+  .refine(({ kind }) => !knownKinds.has(kind))
+  .transform(({ line }) => ({ kind: "unsupported" as const, line }));
+const block = z.union([knownBlock, unsupportedBlock]);
 const row = z.object({ id: z.string().optional(), cite: z.array(z.string()), line });
 export const layerBodySchema = z.object({
   hunches: z.array(z.object({ prompt: z.array(block), reveal: z.array(block).optional(), line })),
@@ -110,7 +116,12 @@ export const layerResponseSchema = z.object({
   contentHash: contentHashSchema,
   body: layerBodySchema,
   sources: z.array(source),
-  bridge: overlayBodySchema.nullable(),
+  bridge: overlayBodySchema
+    .extend({
+      id: contentIdSchema.optional(),
+      contentHash: contentHashSchema.optional(),
+    })
+    .nullable(),
   problems: z.array(diagnosticSchema),
 });
 export type LayerResponse = z.infer<typeof layerResponseSchema>;

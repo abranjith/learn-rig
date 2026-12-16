@@ -33,17 +33,17 @@ Early development. These features exist today:
   `rig refresh --check-only` reports changes to cited sources. Run `rig refresh` to regenerate
   the affected lessons and overlays.
 - **Local server** (FEAT-008) discovers rigs in configured locations and accepts external folders
-  through `rig add`. `rig serve` opens the browser shell, which currently shows the connection
-  status and rig count. The authenticated local API provides catalog, lesson, search, settings,
-  and job controls.
+  through `rig add`. `rig serve` opens the browser shell and provides its authenticated local API.
+- **Learning shell** (FEAT-009) lets you manage the rig library, explore a concept map or topic
+  list, read lessons with citations and bridge callouts, and search across rigs. Report issues
+  from the reader, and set the theme and calm mode in Settings.
 - **Design system** (FEAT-014): tokens, themes and components in `@learn-rig/ui`, used by the
   shell.
 
 The `rig` commands today are `validate`, `config`, `sources`, `new`, `revise`, `approve`,
 `bridge add`, `author`, `quiz`, `assess`, `refresh`, `status`, `next`, `review`, `revert`,
 `add`, `remove`, and `serve`.
-Read generated lessons in the rig folder while the learning shell remains a placeholder. The AWS L0
-milestone is pending.
+The AWS L0 milestone is pending.
 
 ## Getting started
 
@@ -90,6 +90,7 @@ its first L0 lessons and add practice. [Usage](docs/usage.md) covers all command
 | [Lesson authoring](docs/features/authoring.md)                                  | `rig author`, `rig status`, `rig next`, lesson coverage and phase progress.                |
 | [Practice generation and source refresh](docs/features/practice_and_refresh.md) | Quiz questions, flashcards, boss scenarios and refreshing lessons from cited sources.      |
 | [Local server, rig catalog, and jobs](docs/features/local_server.md)            | Shell startup, rig discovery and search, session authentication, and streamed jobs.        |
+| [Learning shell](docs/features/learning_shell.md)                               | Library, concept map, lesson reader, issue reports, search, and settings.                  |
 | [Design system](docs/features/design_system.md)                                 | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests.  |
 
 ## Development

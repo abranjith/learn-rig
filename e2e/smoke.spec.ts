@@ -20,8 +20,8 @@ test("the shell loads with its heading and no console errors", async ({ page }) 
   await page.goto(shellUrl());
 
   await expect(page).toHaveTitle("learn-rig");
-  await expect(page.getByRole("heading", { level: 1, name: "learn-rig" })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Connected: 3 rigs");
+  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+  await expect(page.getByTestId("rig-card")).toHaveCount(3);
   expect(new URL(page.url()).hash).toBe("");
   expect(errors).toEqual([]);
 });
@@ -113,7 +113,7 @@ test("self-hosted fonts load and nothing comes from a font CDN", async ({ page }
   });
   expect(loaded).toBe(true);
   const family = await page
-    .getByRole("heading", { level: 1, name: "learn-rig" })
+    .getByRole("heading", { level: 1, name: "Library" })
     .evaluate((element) => getComputedStyle(element).fontFamily);
   expect(family).toContain("Inter Variable");
   expect(external).toEqual([]);

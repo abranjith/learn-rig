@@ -5,6 +5,7 @@ import { ApiError } from "./errors.js";
 import type { JobRunner } from "./jobs/runner.js";
 import { createLogger, type ServerLogger } from "./logger.js";
 import { mountContentRoutes } from "./routes/content.js";
+import { mountFlagRoutes } from "./routes/flags.js";
 import { mountIndexRoute } from "./routes/index-rebuild.js";
 import { mountJobRoutes } from "./routes/jobs.js";
 import { mountRigRoutes, type RigRouteOptions } from "./routes/rigs.js";
@@ -67,6 +68,7 @@ export function createApp({
   if (services) {
     mountRigRoutes(app, services);
     mountContentRoutes(app, services.db, services.cache);
+    mountFlagRoutes(app, services.db, services.cache, services.clock);
     mountSearchRoute(app, services.db);
     mountSettingsRoutes(app, services.db, services.clock);
     mountIndexRoute(app, services.cache, services.clock, services.reconcile);

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ensureHome, openDatabase } from "@learn-rig/store";
 import { createApp } from "../../src/app.js";
+import type { ServerLogger } from "../../src/logger.js";
 import { RigCache } from "../../src/rig-cache.js";
 
 export const token = "test-session-token";
@@ -20,7 +21,7 @@ export function copyRig(name: string, destination: string) {
   return cp(new URL(`${name}/`, fixtures), destination, { recursive: true });
 }
 
-export async function fixture() {
+export async function fixture(logger?: ServerLogger) {
   const folder = await mkdtemp(join(tmpdir(), "learn-rig-server-"));
   const home = await ensureHome({ homedir: folder, env: {} });
   const db = openDatabase(home);
@@ -32,6 +33,7 @@ export async function fixture() {
   const app = createApp({
     token,
     port: 7317,
+    ...(logger ? { logger } : {}),
     services: { db, home, cache, clock, reconcile: async () => ({ imported: 0 }) },
   });
   return {

@@ -2,6 +2,14 @@
 
 // Components
 export { Badge, type BadgeTone, badgeVariants } from "./components/badge.tsx";
+export {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "./components/breadcrumb.tsx";
 export { Button, buttonVariants } from "./components/button.tsx";
 export {
   Card,
@@ -204,6 +212,13 @@ export {
   MasteryBadge,
   type MasteryBadgeProps,
 } from "./patterns/mastery.tsx";
+export {
+  type ReportFeedback,
+  ReportIssueDialog,
+  type ReportIssueDialogProps,
+  type ReportReason,
+} from "./patterns/report-issue-dialog.tsx";
+export { Snippet, type SnippetProps } from "./patterns/snippet.tsx";
 export {
   CitationMarker,
   type CitationMarkerLabels,

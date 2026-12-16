@@ -1,3 +1,4 @@
+import { flagReasonSchema } from "@learn-rig/contract";
 import { z } from "zod";
 
 export const availabilityValues = [
@@ -26,14 +27,8 @@ export const progressEventTypeValues = [
   "flag_dismissed",
 ] as const;
 export const progressEventTypeSchema = z.enum(progressEventTypeValues);
-export const flagReasonValues = [
-  "incorrect",
-  "outdated",
-  "unclear",
-  "source_mismatch",
-  "other",
-] as const;
-export const flagReasonSchema = z.enum(flagReasonValues);
+export { flagReasonSchema };
+export const flagReasonValues = flagReasonSchema.options;
 export const fsrsStateValues = ["new", "learning", "review", "relearning"] as const;
 export const fsrsStateSchema = z.enum(fsrsStateValues);
 export const scenarioRoundStatusValues = ["pending", "grading", "graded", "failed"] as const;

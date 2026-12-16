@@ -1149,7 +1149,7 @@ ops refuse a rig with uncommitted changes. A job undone by hand has no revert co
 | `RIG_DEBUG=1`        | Print the stack trace of an unexpected error.                                                                                                                    |
 | `GIT_*`              | Passed on to the git commands ops run.                                                                                                                           |
 
-## View the shell
+## Read in the shell
 
 Build the workspace and start the local server.
 
@@ -1159,8 +1159,7 @@ pnpm rig serve
 ```
 
 The server listens on `127.0.0.1` and opens the printed session URL in your default browser.
-For the current shell, the page shows the connection state and the number of rigs in the
-catalog. It follows your system's light or dark setting. Press Ctrl+C in the terminal to
+The shell opens on **Library**, with a card for each rig. Press Ctrl+C in the terminal to
 stop the server.
 
 | Option       | Behavior                                                                                 |
@@ -1168,6 +1167,23 @@ stop the server.
 | `--port <n>` | Use port `n`. The default is `7317`. Use `--port 0` to choose a free port automatically. |
 | `--no-open`  | Print the URL so you can open it yourself.                                               |
 | `--json`     | Emit one JSON line with `url` and `port`. Combine with `--no-open` for scripts.          |
+
+### Open and read a rig
+
+1. Open a card from **Library**. To register a folder from elsewhere on your computer, choose **Add rig from folder** and paste the absolute path to the folder containing `rig.yaml`. An explicitly registered rig's **Options** menu has **Remove from library**, which keeps its files and learner history.
+2. On the rig home, use **Map** to follow prerequisites or **Topics** to scan the curriculum. **Phase plan** shows the status and progress of the rig's planned phases. Select a topic to open its first written level.
+3. Read the hunch and choose **Reveal**. Move through the beats with **Next** or the arrow keys while focused in the beat stepper. A numbered citation opens **Sources** and highlights the entries for that beat. Open **Cheat sheet** when the lesson provides one, and use **Show source** on a diagram to see its definition.
+4. Select **Finish layer** in Step mode, or choose **Scroll** to read all the beats and see the hand-off below them. **Go deeper** appears when the next level is written. It opens that level below the current one and collapses the shallower lesson. Use the breadcrumbs to move between levels or browser Back to return to your previous scroll position.
+5. If the rig has a bridge, choose it under **Active bridge** above the lesson. The bridge shows mapping rows, citations, and where the comparison breaks down. Choose **None** to clear it.
+6. Use **Report an issue** on a beat or a bridge mapping row. Choose a reason, add a note if needed, and select **Send report**. Return to the rig home through the breadcrumb to see **Reported issues**. Select **Dismiss** when the report is no longer needed.
+
+### Search and personalize
+
+Press Ctrl+K, Cmd+K, or `/` outside a text field, or select **Search** in the header. Type at least two characters. Results show highlighted matches across rigs. Use the arrow keys and Enter to open a topic, lesson, cheat sheet, or bridge.
+
+Open **Settings** to select **Light**, **Dark**, or **System**, turn on **Calm mode**, and choose active bridges for individual rigs. These preferences persist when you reload. Calm mode turns off animation and smooth scrolling. [Learning shell guide](features/learning_shell.md)
+
+### Session and startup help
 
 Keep the printed URL private. Its fragment contains the session token, which the shell stores
 for the browser session and removes from the address bar. If the page says the session expired,
@@ -1179,7 +1195,7 @@ or use `--port 0`. Both startup errors give exit 3.
 
 For front-end development, `pnpm --filter @learn-rig/web dev` starts Vite with live reload.
 To inspect the built assets, run `pnpm build` and then `pnpm --filter @learn-rig/web preview`.
-Use `rig serve` for a connected shell and the catalog, search, and jobs API.
+Use `rig serve` to serve the shell and its live catalog, content, settings, issue reports, search, and jobs API.
 [Local server, rig catalog, and jobs](features/local_server.md)
 
 ## Browse the design system
@@ -1221,5 +1237,6 @@ repository checks, the browser smoke test and CI.
 - [Rig Designer](features/rig_designer.md)
 - [Lesson authoring](features/authoring.md)
 - [Practice generation and source refresh](features/practice_and_refresh.md)
+- [Learning shell](features/learning_shell.md)
 - [Local server, rig catalog, and jobs](features/local_server.md)
 - [Architecture](architecture.md)

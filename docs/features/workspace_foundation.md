@@ -5,9 +5,8 @@ The workspace foundation gives contributors one repository that lints, type-chec
 checks and builds with a single command, on Windows and Linux. It also enforces the project's
 standing rules automatically, so a rule violation fails the build instead of waiting for review.
 
-There is no learner-facing behavior yet. The shell shows a placeholder page, and the `rig`
-command only prints its version and help. The people who use this feature today are
-**contributors**. For how the packages fit together, see [Architecture](../architecture.md).
+The original foundation established the build, CLI entry point, and browser shell. Its tooling
+is for contributors. The shell now opens the rig library and reader. [Architecture](../architecture.md) · [Learning shell guide](learning_shell.md)
 
 ## What It Does
 
@@ -18,10 +17,10 @@ command only prints its version and help. The people who use this feature today 
 - **Lint rules.** Biome bans `child_process` imports everywhere, and `lucide-react`,
   `radix-ui` and `@radix-ui/*` imports in `apps/web`. It also bans `any`, `console` outside
   scripts and tests, and default exports outside config files.
-- **`rig` CLI skeleton.** `rig --version` and `rig --help` work, and errors map to fixed exit
-  codes. There are no commands yet.
+- **`rig` CLI entry point.** The foundation established `rig --version`, `rig --help`, and the
+  shared error-to-exit-code convention used by the commands.
 - **Paper-rig validation.** `pnpm validate:fixtures` validates every rig in `fixtures/rigs/`.
-  None exist yet, so it reports "0 paper rigs found." and passes.
+  The check passes for an empty fixture directory and validates the included paper rigs.
 - **Browser smoke test.** `pnpm e2e` loads the built shell in Chromium and checks its title,
   heading, styling and console.
 - **CI.** GitHub Actions runs the verify steps on three platforms, then the browser smoke test.
@@ -52,7 +51,7 @@ pnpm verify
 | `pnpm build`                  | Builds `contract`, `runner`, `store`, `server` and `cli` to `dist/`, and the shell with Vite.             |
 | `pnpm check [--json] [name…]` | Runs the repository checks (see below).                                                                   |
 | `pnpm validate:fixtures`      | Validates the paper rigs with the built CLI. Run `pnpm build` first.                                      |
-| `pnpm e2e`                    | Playwright smoke test of the built shell. Not part of `verify`.                                           |
+| `pnpm e2e --project=chromium` | Playwright tests of the built shell against a temporary `rig serve` instance.                             |
 | `pnpm rig …`                  | Runs the built CLI (`node apps/cli/dist/bin.js`). Run `pnpm build` first.                                 |
 
 Tests, type-checks and the Vite dev server read sibling packages from source, so you only need
@@ -60,7 +59,9 @@ Tests, type-checks and the Vite dev server read sibling packages from source, so
 `pnpm e2e`.
 
 To see the shell while developing, run `pnpm --filter @learn-rig/web dev`. The dev server binds
-to `127.0.0.1`.
+to `127.0.0.1` and proxies `/api` and `/ws` to port `7317`. The browser entry point
+(`apps/web/src/main.tsx`) applies cached appearance settings and reads the session token before
+mounting the React app.
 
 ### Running the repository checks
 
@@ -96,7 +97,10 @@ The message says how to fix it. Package-level violations have no line number.
 
 ```text
 $ pnpm validate:fixtures
-0 paper rigs found.
+pass  fixtures/rigs/aws-mini
+pass  fixtures/rigs/spanish-mini
+pass  fixtures/rigs/swimming-mini
+3 paper rigs: 3 passed, 0 failed.
 ```
 
 A paper rig is a subfolder of `fixtures/rigs/` that contains a `rig.yaml` manifest. For each one,
@@ -108,18 +112,18 @@ rig and a summary such as `2 paper rigs: 1 passed, 1 failed.`
 ```sh
 pnpm exec playwright install chromium
 pnpm build
-pnpm e2e
+pnpm e2e --project=chromium
 ```
 
-Playwright serves the **built** shell with `vite preview` on `http://127.0.0.1:4173`, so run
-`pnpm build` first. `pnpm e2e` also runs the design system's `ui` project against the static
-Storybook build; see [Design system](design_system.md#storybook-and-visual-tests). Outside CI it reuses a server already running on that port. Reports go to
-`playwright-report/` and `test-results/`.
+The Chromium project starts `rig serve` on a free loopback port with a temporary home and three
+paper rigs. It serves the built shell, so run `pnpm build` first. Running `pnpm e2e` without a
+project filter also runs the `ui` project against the static Storybook build. Reports go to
+`playwright-report/` and `test-results/`. [Design system](design_system.md#storybook-and-visual-tests)
 
 The smoke test checks that:
 
 - the page title is "learn-rig";
-- the "learn-rig" heading is visible;
+- the **Library** heading and three rig cards are visible;
 - no console errors appear while the page loads;
 - the `bg-surface` token class gives the page a background color;
 - the shell follows the system light and dark color scheme;
@@ -127,12 +131,15 @@ The smoke test checks that:
 - every registered design token resolves in the built CSS;
 - the self-hosted fonts load and nothing is fetched from a font CDN.
 
+The shell walkthrough also exercises registration, curriculum approval, map and topic navigation,
+reading with citations, issue reports, search, and persisted appearance settings.
+
 ### Using `rig`
 
 ```text
 $ pnpm build
 $ pnpm rig --version
-rig 0.0.0 (contract 0.0.0)
+rig 0.0.0 (contract 1.1.0)
 
 $ pnpm rig --help
 Usage: rig [options]
@@ -158,8 +165,8 @@ A newer run on the same branch cancels the older one.
   install, build, build Storybook, `test:stories` (every story with axe), `pnpm e2e`. If it
   fails, the Playwright report and the screenshot diffs are uploaded as an artifact for 7 days.
 
-To reproduce the `verify` job locally, run `pnpm verify`. To reproduce the `e2e` job, run the
-three browser smoke test commands above.
+To reproduce the `verify` job locally, run `pnpm verify`. For the full `e2e` job, install
+Chromium, build the workspace and Storybook, run the story checks, and run `pnpm e2e`.
 
 ## Inputs and Outputs
 
@@ -228,10 +235,6 @@ stack trace, and the cause of an expected error.
 
 ## Limitations
 
-- **No product features yet.** The shell is a placeholder page, and `rig` has no commands beyond
-  `--version` and `--help`. Later features add rig validation, agents, the store and the server.
-- **No paper rigs yet.** `pnpm validate:fixtures` always reports "0 paper rigs found." until
-  rigs and `rig validate` are added. The manifest name `rig.yaml` is a placeholder.
 - **Build before running.** `pnpm rig`, `pnpm validate:fixtures` and `pnpm e2e` use built output,
   so run `pnpm build` first or they use stale or missing files.
 - **`pnpm e2e` is not part of `pnpm verify`** because it needs a browser install. Only Chromium is

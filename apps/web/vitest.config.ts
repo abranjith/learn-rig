@@ -5,5 +5,5 @@ import { sourceResolve } from "../../vitest.shared.ts";
 export default defineProject({
   ...sourceResolve,
   plugins: [react()],
-  test: { name: "web", environment: "jsdom" },
+  test: { name: "web", environment: "jsdom", setupFiles: ["./test/support/setup.ts"] },
 });
