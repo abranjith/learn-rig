@@ -19,26 +19,29 @@ export function registerRevert(program: Command, io: CliIo): void {
     )
     .argument("<job-id>", "the job to undo (printed when the job ran)")
     .option("--rig <rig>", "the rig the job ran on (needed only when its job log is gone)");
-  addOpOptions(cmd, { agent: false }).action(async (jobId: string, flags: RevertFlags) => {
-    await runOpCommand(
-      io,
-      revertOp,
-      async ({ jobsDir, resolve }) =>
-        locateRevertRig({
-          jobsDir,
-          jobId,
-          ...(flags.rig === undefined ? {} : { rigDir: await resolve(flags.rig) }),
-        }),
-      { job: jobId, ...(flags.rig === undefined ? {} : { rig: flags.rig }) },
-      flags,
-      {
-        emptyMessage: `job ${jobId} left nothing to undo`,
-        async afterSuccess(dir) {
-          return existsSync(join(dir, RIG_MANIFEST_FILE))
-            ? undefined
-            : "the rig folder is now empty in git (the job that created the rig was undone)";
+  addOpOptions(cmd, { agent: false, shell: io.env.LEARN_RIG_SHELL_JOB === "1" }).action(
+    async (jobId: string, flags: RevertFlags) => {
+      await runOpCommand(
+        io,
+        revertOp,
+        async ({ jobsDir, resolve }) =>
+          locateRevertRig({
+            jobsDir,
+            jobId,
+            ...(flags.rig === undefined ? {} : { rigDir: await resolve(flags.rig) }),
+            preferRigDir: flags.jobId !== undefined && flags.rig !== undefined,
+          }),
+        { job: jobId, ...(flags.rig === undefined ? {} : { rig: flags.rig }) },
+        flags,
+        {
+          emptyMessage: `job ${jobId} left nothing to undo`,
+          async afterSuccess(dir) {
+            return existsSync(join(dir, RIG_MANIFEST_FILE))
+              ? undefined
+              : "the rig folder is now empty in git (the job that created the rig was undone)";
+          },
         },
-      },
-    );
-  });
+      );
+    },
+  );
 }

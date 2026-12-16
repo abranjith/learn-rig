@@ -214,7 +214,7 @@ const LOCK_STALE_MS = 10_000;
  */
 export async function updateConfig(
   home: string,
-  mutate: (config: Config) => Config | undefined,
+  mutate: (config: Config) => Config | undefined | null | Promise<Config | undefined | null>,
   platform: PathPlatform = toPathPlatform(process.platform),
 ): Promise<Config> {
   const file = homeLayout(home, platform).config;
@@ -237,7 +237,9 @@ export async function updateConfig(
   try {
     const current = await readConfig(home, platform);
     const draft = structuredClone(current);
-    const changed = mutate(draft) ?? draft;
+    const result = await mutate(draft);
+    if (result === null) return current;
+    const changed = result ?? draft;
     const text = serializeConfig(changed);
     const next = parseConfig(text, file, platform);
     await writeAtomic(file, serializeConfig(next), platform);

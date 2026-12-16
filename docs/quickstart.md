@@ -14,9 +14,9 @@ Create a rig, approve its topic list, and use the `rig` CLI to write your first 
 - **git 2.30 or newer**, with `user.name` and `user.email` set. Every command that changes a
   rig commits to git. The repository checks also list files with `git ls-files`, so work from a
   git clone and not from an extracted archive.
-- **[Claude Code](https://claude.com/claude-code)**, installed and logged in, at a version in
-  `>=2.1.327 <2.2.0`. The design, authoring and practice commands use it, as does source
-  refresh when regenerating lessons. See
+- **[Claude Code](https://claude.com/claude-code)** for agent-driven commands. Install a version
+  in `>=2.1.327 <2.2.0` and log in to use the design, authoring and practice commands or
+  regenerate lessons during a source refresh. See
   [Agent Adapter and Claude Code](features/agent_adapter.md).
 
 ## Install
@@ -177,14 +177,29 @@ the committed rig. [Practice generation and source refresh](features/practice_an
 pnpm rig refresh tea-brewing --check-only
 ```
 
-## Optional: see the shell
+## Register an external rig and open the shell
+
+After the build, use a paper rig to try the shell without setting up an agent. Rigs already in
+your library or a configured extra root are discovered automatically. For any other rig, pass
+its folder to `rig add`.
 
 ```sh
-pnpm --filter @learn-rig/web dev
+pnpm rig add fixtures/rigs/aws-mini
+pnpm rig validate aws-mini
+pnpm rig serve
 ```
 
-Open the local URL Vite prints (it binds to `127.0.0.1`). You see a placeholder page titled
-"learn-rig". Press `Ctrl+C` to stop the server.
+The first launch creates `learn-rig.db` in your learn-rig home and opens the shell in your
+browser. The page reports the connection and rig count. If you used `--no-open` or the browser
+didn't open automatically, open the exact URL printed in the terminal. Keep it private
+because it includes the token for this server session.
+
+Press Ctrl+C to stop the server. If you registered the paper rig for this walkthrough, remove
+its registration when you're done. The folder and its files stay in place.
+
+```sh
+pnpm rig remove aws-mini
+```
 
 ## Next steps
 
@@ -194,6 +209,7 @@ Open the local URL Vite prints (it binds to `127.0.0.1`). You see a placeholder 
 - [Lesson authoring](features/authoring.md) covers authoring, coverage and phase progress.
 - [Practice generation and source refresh](features/practice_and_refresh.md) covers quiz questions,
   flashcards, boss scenarios and source checks.
+- [Local server, rig catalog, and jobs](features/local_server.md) covers the index, API and jobs.
 - [Workspace foundation](features/workspace_foundation.md): developer scripts, repository checks
   and CI in detail.
 - [Architecture](architecture.md): how the packages fit together.

@@ -34,6 +34,7 @@ The first `rig` command that runs an action creates your **learn-rig home**. `--
   jobs/<job-id>.jsonl    one job log per op run (0600 on Linux and macOS)
   locks/                 per-rig locks while an op runs
   cache/                 reserved; nothing is written here yet
+  learn-rig.db           catalog, learner state and job history (created by rig serve)
 ```
 
 - **`LEARN_RIG_HOME`** must be an absolute path; `~` is not expanded. A relative value stops
@@ -59,10 +60,12 @@ Every command that takes a `<rig>` accepts a folder or a rig id:
    - One match: that rig.
    - Several: exit 2, listing the folders; pass a path instead.
    - None: exit 2, naming the places searched.
-   - A registered folder that no longer exists, and one rig uuid found in two folders, are
-     printed as warnings, not errors.
+   - Discovery warns about missing registered folders. If two folders have the same rig UUID,
+     discovery warns and keeps the registered folder ahead of an extra root or the library.
+     An extra root takes priority over the library.
 
-`rig validate <id>` now works the same way.
+Use `rig add <path>` to register a folder or `rig remove <rig>` to unregister it and keep its
+files. [Rig registration and discovery](local_server.md#how-to-use-it)
 
 ### The source registry
 
@@ -523,21 +526,21 @@ Every op run that gets past preflight and the rig lock writes `<home>/jobs/<job-
 (a dry run writes none), one JSON object per line, written as it happens. The job id is a 26-character ULID, so logs sort by start time. Every
 line has `v` (1), `jobId`, `at` (UTC time), `seq` and `type`:
 
-| `type`              | What it records                                                                                                         |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `job_start`         | Op and version, `origin` (`cli`), the rig (`uuid`, `id`, `path`), the arguments, the agent, model, concurrency, budget. |
-| `task_start`        | Task id, scope and attempt number.                                                                                      |
-| `agent_event`       | Each agent event (tool results cut to 2,048 characters). Never the prompt.                                              |
-| `ids_assigned`      | Suggested ids and the ids learn-rig assigned.                                                                           |
-| `source_recorded`   | A recorded source: node, record id, how it was read, its hash and the normalization version.                            |
-| `source_checked`    | Refresh planning result for a cited record, with node, record ID, read locator and the new hash or a read problem.      |
-| `source_unrecorded` | A cited source that could not be recorded, and why.                                                                     |
-| `gate_result`       | Whether the gates passed, error and warning counts, and the first 50 diagnostics.                                       |
-| `retry`             | Why a task is retried: `gates` or an agent error code.                                                                  |
-| `usage`             | Tokens and cost of an attempt.                                                                                          |
-| `commit`            | The commit's sha, scope, time and repository-relative paths.                                                            |
-| `task_end`          | `succeeded`, `failed`, `cancelled` or `skipped`, with the error.                                                        |
-| `job_end`           | `succeeded`, `failed` or `cancelled`, the exit code, the number of commits and the cost (and `rigUuid` for a new rig).  |
+| `type`              | What it records                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `job_start`         | Op and version, `origin` (`cli` or `shell`), the rig (`uuid`, `id`, `path`), arguments, agent, model, concurrency, and budget. |
+| `task_start`        | Task id, scope and attempt number.                                                                                             |
+| `agent_event`       | Each agent event (tool results cut to 2,048 characters). Never the prompt.                                                     |
+| `ids_assigned`      | Suggested ids and the ids learn-rig assigned.                                                                                  |
+| `source_recorded`   | A recorded source: node, record id, how it was read, its hash and the normalization version.                                   |
+| `source_checked`    | Refresh planning result for a cited record, with node, record ID, read locator and the new hash or a read problem.             |
+| `source_unrecorded` | A cited source that could not be recorded, and why.                                                                            |
+| `gate_result`       | Whether the gates passed, error and warning counts, and the first 50 diagnostics.                                              |
+| `retry`             | Why a task is retried: `gates` or an agent error code.                                                                         |
+| `usage`             | Tokens and cost of an attempt.                                                                                                 |
+| `commit`            | The commit's sha, scope, time and repository-relative paths.                                                                   |
+| `task_end`          | `succeeded`, `failed`, `cancelled` or `skipped`, with the error.                                                               |
+| `job_end`           | `succeeded`, `failed` or `cancelled`, the exit code, the number of commits and the cost (and `rigUuid` for a new rig).         |
 
 For author attempts that log question reconciliation, `ids_assigned.practice` lists the
 `kept`, `retired` and `added` question ids.
@@ -545,6 +548,17 @@ For author attempts that log question reconciliation, `ids_assigned.practice` li
 A job that crashes leaves no `job_end` line. Prompts, skill text, MCP secrets and raw source
 content are never written to the log. `rig revert` uses the log to find the rig; the job's
 commits are found from git, so a missing log only means you pass `--rig`.
+
+When `rig serve` starts, it imports CLI and shell job logs into the local database by job ID.
+The jobs API refreshes the import when queried, and an index rebuild also refreshes it. A valid
+`job_end` determines whether the job `succeeded`, `failed`, or was `cancelled`. An imported job
+without a final event is `running` while it has a live rig lock and `interrupted` otherwise.
+Shell jobs can also be `queued` before the process starts. When a live shell process exits
+without a final event, the server uses the cancellation request or exit code to decide its status.
+
+An unsuccessful job can still have commits from successful tasks. Once a job finishes, any commits
+give it a pending decision. Keeping the changes or successfully reverting the job records the
+decision in the database. [Local jobs API and terminal stream](local_server.md#jobs)
 
 ### `config.json`
 

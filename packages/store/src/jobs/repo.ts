@@ -1,0 +1,215 @@
+import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
+import type { Clock, LearnerDatabase } from "../db/open.js";
+import { job, jobCommit, rig } from "../db/schema.js";
+
+export type JobRow = typeof job.$inferSelect;
+export type JobCommit = Pick<typeof jobCommit.$inferSelect, "sha" | "scope" | "committedAt">;
+export type JobRecord = JobRow & { rigId: string | null; commits: JobCommit[] };
+export type FinalJobStatus = Exclude<JobRow["status"], "queued" | "running">;
+export const RUNNING_JOB_STATUSES = ["queued", "running"] as const;
+
+export function isFinalJob(status: JobRow["status"]): status is FinalJobStatus {
+  return status !== "queued" && status !== "running";
+}
+
+export function createJobRepository(database: LearnerDatabase, clock: Clock) {
+  const { db, sqlite } = database;
+  const current = () => new Date(clock());
+  const commitsFor = (id: string) =>
+    db
+      .select({
+        sha: jobCommit.sha,
+        scope: jobCommit.scope,
+        committedAt: jobCommit.committedAt,
+      })
+      .from(jobCommit)
+      .where(eq(jobCommit.jobId, id))
+      .orderBy(jobCommit.seq)
+      .all();
+  const select = () =>
+    db.select({ job, rigId: rig.humanId }).from(job).leftJoin(rig, eq(rig.uuid, job.rigUuid));
+
+  function replaceCommits(id: string, commits: readonly JobCommit[]): void {
+    db.delete(jobCommit).where(eq(jobCommit.jobId, id)).run();
+    const unique = new Map(commits.map((commit) => [commit.sha, commit]));
+    for (const [index, commit] of [...unique.values()].entries()) {
+      db.insert(jobCommit)
+        .values({ ...commit, jobId: id, seq: index + 1 })
+        .run();
+    }
+  }
+
+  function linkRevert(target: string, revertId: string): boolean {
+    if (target === revertId) return false;
+    const own = db.select().from(job).where(eq(job.id, revertId)).get();
+    const undone = db.select().from(job).where(eq(job.id, target)).get();
+    if (
+      !own ||
+      !undone ||
+      own.op !== "revert" ||
+      own.status !== "succeeded" ||
+      (own.rigUuid !== null && undone.rigUuid !== null && own.rigUuid !== undone.rigUuid) ||
+      (undone.decision !== "pending" && undone.decision !== "kept")
+    )
+      return false;
+    return (
+      db
+        .update(job)
+        .set({
+          decision: "reverted",
+          revertJobId: revertId,
+          decidedAt: own.endedAt ?? current(),
+          updatedAt: current(),
+        })
+        .where(eq(job.id, target))
+        .run().changes > 0
+    );
+  }
+
+  return {
+    getJob(id: string): JobRecord | undefined {
+      const row = select().where(eq(job.id, id)).get();
+      return row && { ...row.job, rigId: row.rigId, commits: commitsFor(id) };
+    },
+    listJobs({
+      rigUuid,
+      limit,
+      before,
+    }: {
+      rigUuid?: string;
+      limit: number;
+      before?: string;
+    }): JobRecord[] {
+      let cursor: { createdAt: Date } | undefined;
+      if (before) {
+        cursor = db.select({ createdAt: job.createdAt }).from(job).where(eq(job.id, before)).get();
+        if (!cursor) return [];
+      }
+      return select()
+        .where(
+          and(
+            rigUuid === undefined ? undefined : eq(job.rigUuid, rigUuid),
+            cursor && before ? orBefore(cursor.createdAt, before) : undefined,
+          ),
+        )
+        .orderBy(desc(job.createdAt), desc(job.id))
+        .limit(limit)
+        .all()
+        .map(({ job, rigId }) => ({ ...job, rigId, commits: commitsFor(job.id) }));
+    },
+    insertShellJob(input: Pick<JobRow, "id" | "op" | "rigUuid" | "args">): void {
+      const now = current();
+      db.insert(job)
+        .values({ ...input, origin: "shell", createdAt: now, updatedAt: now })
+        .run();
+    },
+    markRunning(id: string): void {
+      const now = current();
+      db.update(job)
+        .set({ status: "running", startedAt: now, updatedAt: now })
+        .where(and(eq(job.id, id), eq(job.status, "queued")))
+        .run();
+    },
+    finishJob(
+      id: string,
+      finish: {
+        status: FinalJobStatus;
+        exitCode: number | null;
+        endedAt: Date;
+        summary?: { commits: readonly JobCommit[]; opVersion: string };
+      },
+    ): void {
+      sqlite.transaction(() => {
+        const { status, exitCode, endedAt, summary } = finish;
+        const result = db
+          .update(job)
+          .set({
+            status,
+            exitCode,
+            endedAt,
+            updatedAt: current(),
+            opVersion: summary?.opVersion,
+            decision: summary?.commits.length ? "pending" : null,
+          })
+          .where(and(eq(job.id, id), inArray(job.status, RUNNING_JOB_STATUSES)))
+          .run();
+        if (result.changes && summary) replaceCommits(id, summary.commits);
+      })();
+    },
+    acknowledge(id: string): boolean {
+      const now = current();
+      return (
+        db
+          .update(job)
+          .set({ decision: "kept", decidedAt: now, updatedAt: now })
+          .where(and(eq(job.id, id), eq(job.decision, "pending")))
+          .run().changes > 0
+      );
+    },
+    linkRevert,
+    upsertImported(
+      input: Omit<JobRow, "decision" | "decidedAt" | "revertJobId" | "updatedAt">,
+      commits: JobCommit[],
+    ): boolean {
+      return sqlite.transaction(() => {
+        const prior = db.select().from(job).where(eq(job.id, input.id)).get();
+        if (prior && isFinalJob(prior.status)) {
+          if (prior.rigUuid === null && input.rigUuid !== null) {
+            db.update(job)
+              .set({ rigUuid: input.rigUuid, updatedAt: current() })
+              .where(eq(job.id, input.id))
+              .run();
+            return true;
+          }
+          return false;
+        }
+        if (
+          prior &&
+          prior.status === input.status &&
+          prior.rigUuid === input.rigUuid &&
+          prior.startedAt?.getTime() === input.startedAt?.getTime() &&
+          prior.opVersion === input.opVersion &&
+          prior.op === input.op &&
+          prior.origin === input.origin &&
+          JSON.stringify(prior.args) === JSON.stringify(input.args) &&
+          JSON.stringify(commitsFor(input.id)) === JSON.stringify(commits)
+        )
+          return false;
+        const decision = isFinalJob(input.status) && commits.length ? "pending" : null;
+        const row = {
+          ...input,
+          createdAt: prior?.createdAt ?? input.createdAt,
+          decision,
+          updatedAt: current(),
+        } as const;
+        db.insert(job).values(row).onConflictDoUpdate({ target: job.id, set: row }).run();
+        replaceCommits(input.id, commits);
+        return true;
+      })();
+    },
+    interruptMissing(live: ReadonlySet<string>): void {
+      for (const row of db
+        .select({ id: job.id })
+        .from(job)
+        .where(inArray(job.status, RUNNING_JOB_STATUSES))
+        .all()) {
+        if (!live.has(row.id)) {
+          const now = current();
+          db.update(job)
+            .set({
+              status: "interrupted",
+              endedAt: now,
+              updatedAt: now,
+              decision: commitsFor(row.id).length ? "pending" : null,
+            })
+            .where(eq(job.id, row.id))
+            .run();
+        }
+      }
+    },
+  };
+}
+
+function orBefore(createdAt: Date, id: string) {
+  return or(lt(job.createdAt, createdAt), and(eq(job.createdAt, createdAt), lt(job.id, id)));
+}

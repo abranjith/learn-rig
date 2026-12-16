@@ -18,10 +18,12 @@
 - [ ] Run the FEAT-005 live Designer cases (`pnpm test:live`, `packages/runner/test/live/designer.live.test.ts`; about $3 per Designer run) and the manual `aws` milestone (`rig new aws --git-init --topic "AWS architecture for experienced engineers" --compare Azure`, then `rig revise` / `rig approve`; expect 6 tracks, about 60–80 nodes and an `azure` bridge). Both need a logged-in agent and were not run during implementation (discovered during: FEAT-005 TASK-010)
 - [ ] `apps/cli/test/revert.test.ts`: two cases time out at 30 s under a full parallel `vitest run` on Windows but pass alone (about 76 s for the file); raise their timeout or reduce the git work they do (discovered during: FEAT-005 full-suite run)
 - [ ] `rig new --url` checks each starting page once, before the job; a page that later becomes unreadable is only noticed when an op cites it. Consider a `rig sources check <rig>` that rereads the starting pages (discovered during: FEAT-005 TASK-008)
-- [ ] Real learner-flag reader for `rig status` (open the database read-only; show flagged layers per node), replacing FEAT-006's `unavailableFlags()` stub once FEAT-008 creates the database and FEAT-010 records flags (discovered during: FEAT-006 spec, D4)
+- [x] Real learner-flag reader for `rig status` (open the database read-only; show flagged layers per node), replacing FEAT-006's `unavailableFlags()` stub once FEAT-008 creates the database and FEAT-010 records flags (discovered during: FEAT-006 spec, D4)
 - [ ] `rig next --all`: run phases one after another until done, or until a spending ceiling is reached (discovered during: FEAT-006 spec)
 - [ ] FEAT-007 milestone on the real `aws` rig, deferred by the user to the end of the project with the FEAT-005/006 milestones: after the L0 run, run the `l1-networking` phase, `rig assess aws --what cards --track networking` and the `networking-bosses` phase (4–6 scenarios), then check the cards and scenarios by hand and record the cost per op (discovered during: FEAT-007 spec, D9)
 - [ ] Section-level source hashes, so a change elsewhere on a long page does not make `rig refresh` regenerate layers that cite another section (needs a Rig Contract 1.x field next to the normalization version) (discovered during: FEAT-007 spec, D6)
+- [ ] Ship the built shell inside the published CLI package (copy `apps/web/dist` into the CLI build so `rig serve` finds it without `LEARN_RIG_WEB_DIST`) (discovered during: FEAT-008 spec, D11)
+- [ ] `rig db export <rig>` / "forget this rig": the per-rig learner-history export and purge described in data_model.md §7 (discovered during: FEAT-008 spec)
 
 ## Business Features
 
@@ -37,6 +39,7 @@
 
 - [ ] More themes once the token set settles: a high-contrast theme (AAA pairs) and a sepia reading theme; each is one CSS file plus the contrast test (discovered during: FEAT-014 spec)
 - [ ] Shell handling of rigs outside a git repository (FEAT-008/009/011): accept `--git-init` in the job runner's common flags, warn in `rig add <path>`, and offer a "Make it a git repository" action that reruns the job with `--git-init` after the user confirms, showing the stray-file refusal when there is one (discovered during: FEAT-005 spec, git opt-in)
+- [ ] `rig serve --reindex-on-change`: optional file watcher that rebuilds a rig's index when its files change; the MVP rebuilds only at startup, after shell jobs and on demand (discovered during: FEAT-008 spec)
 - [ ] In-shell topic-list editor (MVP edits the proposed curriculum in an external editor or via `rig revise`) (discovered during: planning FEAT-005/FEAT-009)
 - [ ] "Another analogy" button: generate an alternative analogy for a block on demand (discovered during: planning bridges and analogies)
 - [ ] `rig show <rig>`: print a rig's topic-list outline and any pending change set at any time, not only after `rig new` / `revise` / `approve` (discovered during: FEAT-005 spec)

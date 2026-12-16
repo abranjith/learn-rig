@@ -17,8 +17,9 @@ const onSignal = () => {
 process.on("SIGINT", onSignal);
 process.on("SIGTERM", onSignal);
 
+const args = process.argv.slice(2);
 process.exitCode = await run(
-  process.argv.slice(2),
+  args,
   {
     stdout: process.stdout,
     stderr: process.stderr,
@@ -32,3 +33,12 @@ process.exitCode = await run(
 );
 process.off("SIGINT", onSignal);
 process.off("SIGTERM", onSignal);
+if (args[0] === "serve" && controller.signal.aborted) {
+  // The server has already closed. ConPTY can leave pipe handles alive after child exit.
+  await Promise.all(
+    [process.stdout, process.stderr].map(
+      (stream) => new Promise<void>((resolve) => stream.write("", () => resolve())),
+    ),
+  );
+  process.exit(process.exitCode);
+}

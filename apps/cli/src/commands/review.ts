@@ -22,15 +22,17 @@ export function registerReview(program: Command, io: CliIo): void {
     .option("--node <id>", "only this node")
     .option("--level <level>", "only this level (L0–L4); leaves overlays alone")
     .option("--no-bridges", "leave bridge overlays alone");
-  addOpOptions(cmd, { agent: false }).action(async (rigArg: string, flags: ReviewFlags) => {
-    const args = {
-      ...(flags.track === undefined ? {} : { track: flags.track }),
-      ...(flags.node === undefined ? {} : { node: flags.node }),
-      ...(flags.level === undefined ? {} : { level: flags.level }),
-      bridges: flags.bridges,
-    };
-    await runOpCommand(io, reviewOp, rigArg, args, flags, {
-      emptyMessage: `nothing to review in ${reviewScope(args)}`,
-    });
-  });
+  addOpOptions(cmd, { agent: false, shell: io.env.LEARN_RIG_SHELL_JOB === "1" }).action(
+    async (rigArg: string, flags: ReviewFlags) => {
+      const args = {
+        ...(flags.track === undefined ? {} : { track: flags.track }),
+        ...(flags.node === undefined ? {} : { node: flags.node }),
+        ...(flags.level === undefined ? {} : { level: flags.level }),
+        bridges: flags.bridges,
+      };
+      await runOpCommand(io, reviewOp, rigArg, args, flags, {
+        emptyMessage: `nothing to review in ${reviewScope(args)}`,
+      });
+    },
+  );
 }

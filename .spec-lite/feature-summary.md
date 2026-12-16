@@ -93,6 +93,10 @@ Source spec: [spec.md](features/FEAT-005-rig_designer/spec.md)
 
 ## Rig Authoring
 
+**FEAT-008 — Rig registration and learner flags** *(updated: 2026-12-15 by implement)*
+Source spec: [spec.md](features/FEAT-008-store_server_jobs/spec.md)
+`rig add <path>` registers a rig outside the configured library and roots and refuses a duplicate UUID. `rig remove <rig>` removes the registration and preserves the files. `rig status` reads the learner database in read-only mode and groups undismissed flags whose hashes still match the working-tree layer or overlay. Former node IDs resolve to their current IDs.
+
 **FEAT-007 — Practice generation and source refresh** *(updated: 2026-12-14 by implement)*
 Source spec: [spec.md](features/FEAT-007-assess_quiz_refresh/spec.md)
 `rig quiz` appends follow-up questions to one written layer, and `rig assess` fills gaps in flashcards and boss scenarios using structured output without agent tools. `rig status` reports practice coverage, and `rig next` runs assess phases once their lessons are ready. `rig refresh --check-only` replays cited sources from the working tree and reports changes without writing files. A refresh job uses the committed rig, regenerates affected layers and overlays in one commit per node, and replaces a stale record after the agent reads and cites the source again.
@@ -100,11 +104,15 @@ Source spec: [spec.md](features/FEAT-007-assess_quiz_refresh/spec.md)
 **FEAT-006 — Lesson authoring, coverage, and phase execution** *(updated: 2026-12-14 by implement)*
 Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 
-`rig author` writes draft lessons with cited beats and question pools for an approved curriculum, one commit per node. Concepts get every declared level and overviews get L0. Bridge overlays are written when missing, with per-level bridge questions, and regeneration keeps unchanged question IDs while retiring replaced questions. `rig status` reads working-tree coverage and phase progress, and reports learner flags as unavailable until the learner database exists. `rig next` runs the first unfinished phase from HEAD, supports limiting the number of tasks, and resumes from commits after an interruption.
+`rig author` writes draft lessons with cited beats and question pools for an approved curriculum, one commit per node. Concepts get every declared level and overviews get L0. Bridge overlays are written when missing, with per-level bridge questions, and regeneration keeps unchanged question IDs while retiring replaced questions. `rig status` reads working-tree coverage and phase progress. `rig next` runs the first unfinished phase from HEAD, supports limiting the number of tasks, and resumes from commits after an interruption.
 
 ---
 
 ## Learning Shell
+
+**FEAT-008 — Local server, catalog, search and jobs** *(updated: 2026-12-15 by implement)*
+Source spec: [spec.md](features/FEAT-008-store_server_jobs/spec.md)
+`rig serve` starts a loopback-only server, creates or migrates the learner database, and prints a per-launch session URL. The shell shows its connection and rig count, while the token-protected API serves the catalog, node and layer content, learner settings, and accent-insensitive search with prefixes, aliases, and active bridges. Catalog records and learner history survive missing or unregistered folders. Shell jobs run allowlisted CLI operations with a WebSocket stream, cancellation, Keep, and Revert, and the server imports CLI jobs from their logs.
 
 **FEAT-001 — Workspace foundation** *(updated: 2026-12-11 by implement)*
 Source spec: [spec.md](features/FEAT-001-workspace_foundation/spec.md)

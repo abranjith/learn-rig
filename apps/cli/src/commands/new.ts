@@ -14,7 +14,13 @@ import {
   prepareRigFolder,
   type RigFolderPlan,
 } from "@learn-rig/runner";
-import { gitInitSetting, readConfig, resolveLibrary, updateConfig } from "@learn-rig/store";
+import {
+  discoverRigs,
+  gitInitSetting,
+  readConfig,
+  resolveLibrary,
+  updateConfig,
+} from "@learn-rig/store";
 import type { Command } from "commander";
 import { formatOutline, formatProposals } from "../curriculum-print.js";
 import { PreconditionError, UsageError } from "../errors.js";
@@ -38,7 +44,6 @@ import {
   runOpCommand,
 } from "../op-command.js";
 import type { Prompter } from "../prompts.js";
-import { discoverRigs } from "../rigs.js";
 import { collect } from "../source-entry.js";
 import { loadRigAt } from "./approve.js";
 

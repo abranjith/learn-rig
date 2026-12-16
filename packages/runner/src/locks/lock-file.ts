@@ -3,22 +3,15 @@ import { link, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promis
 import { hostname as osHostname } from "node:os";
 import { dirname } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { z } from "zod";
+import { type LockInfo, lockInfoSchema } from "@learn-rig/contract";
+
+export type { LockInfo } from "@learn-rig/contract";
 
 /**
  * A lock file that records who holds it (plan §7 asks for the PID, which `proper-lockfile` does
  * not record). Created with an exclusive hard link, so it appears whole or not at all. A lock is
  * stale only when it was written on this host by a process that no longer exists (D8).
  */
-
-export const lockInfoSchema = z.strictObject({
-  pid: z.number().int().positive(),
-  hostname: z.string(),
-  jobId: z.string(),
-  op: z.string(),
-  startedAt: z.string(),
-});
-export type LockInfo = z.infer<typeof lockInfoSchema>;
 
 /** The lock is held by someone else. */
 export class LockHeldError extends Error {

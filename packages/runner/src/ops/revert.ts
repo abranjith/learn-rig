@@ -198,8 +198,9 @@ export async function locateRevertRig(input: {
   readonly jobsDir: string;
   readonly jobId: string;
   readonly rigDir?: string;
+  readonly preferRigDir?: boolean;
 }): Promise<string> {
-  const { jobsDir, jobId, rigDir } = input;
+  const { jobsDir, jobId, rigDir, preferRigDir } = input;
   if (!ulidSchema.safeParse(jobId).success) {
     throw new PipelineError(2, [`"${jobId}" is not a job id (a 26-character ULID)`]);
   }
@@ -212,7 +213,7 @@ export async function locateRevertRig(input: {
       start = event.rig;
     }
   }
-  if (start !== undefined && existsSync(start.path)) {
+  if (!preferRigDir && start !== undefined && existsSync(start.path)) {
     if (start.uuid === undefined || (await uuidAt(start.path)) === start.uuid) {
       return start.path;
     }

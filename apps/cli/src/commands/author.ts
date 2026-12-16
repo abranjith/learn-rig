@@ -1,6 +1,6 @@
 import type { AuthorArgs } from "@learn-rig/contract";
 import { authorOp } from "@learn-rig/runner";
-import type { Command } from "commander";
+import { type Command, Option } from "commander";
 import type { CliIo } from "../main.js";
 import {
   addOpOptions,
@@ -17,6 +17,7 @@ interface AuthorOptions extends OpFlags {
   readonly bridgesOnly?: boolean;
   readonly regenerate?: boolean;
   readonly limit?: string;
+  readonly phase?: string;
 }
 
 export function runAuthor(
@@ -59,6 +60,7 @@ export function registerAuthor(program: Command, io: CliIo): void {
     .option("--bridges-only", "write only bridge overlays and bridge questions")
     .option("--regenerate", "rewrite lessons (or overlays with --bridges-only)")
     .option("--limit <n>", "maximum number of tasks");
+  command.addOption(new Option("--phase <id>", "record the curriculum phase").hideHelp());
   addOpOptions(command, { agent: true }).action((rig: string, options: AuthorOptions) =>
     runAuthor(
       io,
@@ -69,6 +71,7 @@ export function registerAuthor(program: Command, io: CliIo): void {
         regenerate: options.regenerate ?? false,
         ...(options.track === undefined ? {} : { tracks: options.track }),
         ...(options.node === undefined ? {} : { node: options.node }),
+        ...(options.phase === undefined ? {} : { phase: options.phase }),
         limit: parseNumber(options.limit, "--limit", true),
       },
       options,

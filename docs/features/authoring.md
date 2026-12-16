@@ -113,6 +113,13 @@ the phase states, the next phase ID or `null`, flag availability, and error and 
 If the rig can be loaded with content errors, status still reports coverage and points to
 `rig validate <rig>` for details.
 
+After the first `rig serve`, `rig status` can look up open learner flags by the rig's UUID.
+It groups flags by node, level, and bridge and shows each group's count. Former node IDs resolve
+to current IDs. Dismissed flags and flags whose content hash differs from the current lesson or
+bridge entry are omitted. `--track <id>` also narrows the flag report. The database lookup uses
+read-only access. If the database has yet to be initialized or was written by a newer learn-rig,
+the report explains why flags are unavailable. [Local server and learner database](local_server.md)
+
 ### Run a phase
 
 The ordered `phases` list in `rig.yaml` saves commands for successive batches of content. An
@@ -196,9 +203,6 @@ registry. The policy controls allowed web domains, web search, local sources and
 
 ## Limitations
 
-- `rig status` reports learner flags as unavailable in this release. It has a read-only flag
-  lookup interface keyed by rig UUID. A learner database reader can provide open flags with a
-  node, optional level or bridge, and a count. Coverage and phases already come from rig files.
 - `rig next` runs one phase per invocation. Scenario phases target four active scenarios per boss.
   Use `rig assess --what scenarios --count <n>` for a different target.
 - The manual AWS L0 milestone is pending. The local rig library has no approved `aws` rig for

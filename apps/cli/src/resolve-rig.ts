@@ -2,11 +2,10 @@ import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { humanIdSchema } from "@learn-rig/contract";
 import { findRigRoot } from "@learn-rig/contract/node";
-import type { Config, HomeContext } from "@learn-rig/store";
+import { type Config, discoverRigs, type HomeContext } from "@learn-rig/store";
 import { UsageError } from "./errors.js";
 import { homeFor } from "./home.js";
 import type { CliIo } from "./main.js";
-import { discoverRigs } from "./rigs.js";
 
 async function exists(path: string): Promise<boolean> {
   try {

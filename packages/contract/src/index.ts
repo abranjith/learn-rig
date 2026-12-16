@@ -1,6 +1,7 @@
 // Rig Contract v1: schemas, kind registry, parsing, hashing and validation gates.
 // Browser-safe: Node-only helpers live in `@learn-rig/contract/node`.
 
+export * from "./api/index.js";
 export * from "./coverage/applicability.js";
 export * from "./coverage/coverage.js";
 export * from "./coverage/phases.js";
@@ -61,9 +62,11 @@ export * from "./schemas/change-set.js";
 export * from "./schemas/curriculum.js";
 export * from "./schemas/front-matter.js";
 export * from "./schemas/job-log.js";
+export * from "./schemas/lock.js";
 export * from "./schemas/manifest.js";
 export * from "./schemas/practice.js";
 export * from "./schemas/proposal.js";
 export * from "./schemas/sources.js";
 export { GATES, validateRig } from "./validate.js";
 export * from "./version.js";
+export { parseYaml } from "./yaml.js";

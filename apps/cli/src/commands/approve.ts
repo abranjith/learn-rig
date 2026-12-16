@@ -50,46 +50,48 @@ export function registerApprove(program: Command, io: CliIo): void {
       "approve a proposed topic list, or apply its pending change set (from `rig revise`), in one commit",
     )
     .argument("<rig>", "rig folder or id");
-  addOpOptions(cmd, { agent: false }).action(async (rigArg: string, flags: OpFlags) => {
-    let before: Rig | undefined;
-    let beforeText: string | undefined;
-    await runOpCommand(io, approveOp, rigArg, {}, flags, {
-      emptyMessage: "the curriculum is already approved; nothing to approve",
-      async beforeRun(rigDir) {
-        before = await loadRigAt(rigDir);
-        beforeText = await readFile(join(rigDir, CURRICULUM_FILE), "utf8").catch(() => undefined);
-      },
-      async afterDryRun() {
-        const curriculum = before?.curriculum;
-        if (curriculum?.pendingChangeSet === undefined || beforeText === undefined) {
-          return undefined;
-        }
-        const applied = applyChangeSet(beforeText, curriculum);
-        return applied.diagnostics.length > 0
-          ? undefined
-          : unifiedDiff(CURRICULUM_FILE, beforeText, applied.text);
-      },
-      async afterSuccess(rigDir) {
-        const after = await loadRigAt(rigDir);
-        const changeSet = before?.curriculum?.pendingChangeSet;
-        if (changeSet !== undefined && beforeText !== undefined && before?.curriculum) {
-          const { renames } = applyChangeSet(beforeText, before.curriculum);
-          const moved = renames.map(
-            (rename) => `  moved nodes/${rename.from}/ to nodes/${rename.to}/\n`,
-          );
-          return `Applied the change set ("${changeSet.note}"):\n${formatChanges(changeSet.changes)}${moved.join("")}`.trimEnd();
-        }
-        if (after?.curriculum === undefined) {
-          return undefined;
-        }
-        return [
-          formatOutline(after.curriculum, "Approved topic list"),
-          formatProposals(after.proposals),
-          `Next: ${nextStep(after.manifest, rigArg)}`,
-        ]
-          .filter((part) => part !== "")
-          .join("\n");
-      },
-    });
-  });
+  addOpOptions(cmd, { agent: false, shell: io.env.LEARN_RIG_SHELL_JOB === "1" }).action(
+    async (rigArg: string, flags: OpFlags) => {
+      let before: Rig | undefined;
+      let beforeText: string | undefined;
+      await runOpCommand(io, approveOp, rigArg, {}, flags, {
+        emptyMessage: "the curriculum is already approved; nothing to approve",
+        async beforeRun(rigDir) {
+          before = await loadRigAt(rigDir);
+          beforeText = await readFile(join(rigDir, CURRICULUM_FILE), "utf8").catch(() => undefined);
+        },
+        async afterDryRun() {
+          const curriculum = before?.curriculum;
+          if (curriculum?.pendingChangeSet === undefined || beforeText === undefined) {
+            return undefined;
+          }
+          const applied = applyChangeSet(beforeText, curriculum);
+          return applied.diagnostics.length > 0
+            ? undefined
+            : unifiedDiff(CURRICULUM_FILE, beforeText, applied.text);
+        },
+        async afterSuccess(rigDir) {
+          const after = await loadRigAt(rigDir);
+          const changeSet = before?.curriculum?.pendingChangeSet;
+          if (changeSet !== undefined && beforeText !== undefined && before?.curriculum) {
+            const { renames } = applyChangeSet(beforeText, before.curriculum);
+            const moved = renames.map(
+              (rename) => `  moved nodes/${rename.from}/ to nodes/${rename.to}/\n`,
+            );
+            return `Applied the change set ("${changeSet.note}"):\n${formatChanges(changeSet.changes)}${moved.join("")}`.trimEnd();
+          }
+          if (after?.curriculum === undefined) {
+            return undefined;
+          }
+          return [
+            formatOutline(after.curriculum, "Approved topic list"),
+            formatProposals(after.proposals),
+            `Next: ${nextStep(after.manifest, rigArg)}`,
+          ]
+            .filter((part) => part !== "")
+            .join("\n");
+        },
+      });
+    },
+  );
 }

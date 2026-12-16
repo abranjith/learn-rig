@@ -17,6 +17,7 @@ interface AssessOptions extends OpFlags {
   readonly level?: string;
   readonly count?: string;
   readonly limit?: string;
+  readonly phase?: string;
 }
 
 export function runAssess(
@@ -58,6 +59,7 @@ export function registerAssess(program: Command, io: CliIo): void {
     .option("--level <L>", "depth level")
     .option("--count <n>", "target number of active scenarios")
     .option("--limit <n>", "maximum number of tasks");
+  command.addOption(new Option("--phase <id>", "record the curriculum phase").hideHelp());
   addOpOptions(command, { agent: true }).action((rig: string, options: AssessOptions) => {
     const { what, track, node, level } = options;
     const count = parseNumber(options.count, "--count", true);
@@ -72,6 +74,7 @@ export function registerAssess(program: Command, io: CliIo): void {
         ...(level === undefined ? {} : { level }),
         ...(count === undefined ? {} : { count }),
         ...(limit === undefined ? {} : { limit }),
+        ...(options.phase === undefined ? {} : { phase: options.phase }),
       },
       options,
     );

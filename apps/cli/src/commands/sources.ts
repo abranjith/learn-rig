@@ -1,11 +1,10 @@
 import { contentIdSchema } from "@learn-rig/contract";
 import { redactRegistry, redactRegistryEntry } from "@learn-rig/contract/node";
-import { readConfig, updateConfig } from "@learn-rig/store";
+import { discoverRigs, readConfig, updateConfig } from "@learn-rig/store";
 import type { Command } from "commander";
 import { UsageError } from "../errors.js";
 import { homeFor } from "../home.js";
 import type { CliIo } from "../main.js";
-import { discoverRigs } from "../rigs.js";
 import {
   type AddOptions,
   buildEntry,

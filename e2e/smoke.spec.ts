@@ -1,5 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 
+function shellUrl(): string {
+  const url = process.env.LEARN_RIG_E2E_URL;
+  if (!url) throw new Error("rig serve did not return a URL");
+  return url;
+}
+
 test("the shell loads with its heading and no console errors", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (message) => {
@@ -11,15 +17,22 @@ test("the shell loads with its heading and no console errors", async ({ page }) 
     errors.push(error.message);
   });
 
-  await page.goto("/");
+  await page.goto(shellUrl());
 
   await expect(page).toHaveTitle("learn-rig");
   await expect(page.getByRole("heading", { level: 1, name: "learn-rig" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Connected: 3 rigs");
+  expect(new URL(page.url()).hash).toBe("");
   expect(errors).toEqual([]);
 });
 
+test("the API refuses a browser request without the token", async ({ page }) => {
+  await page.goto(shellUrl());
+  expect(await page.evaluate(async () => (await fetch("/api/rigs")).status)).toBe(401);
+});
+
 test("semantic token classes are styled by the built CSS", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(shellUrl());
   const background = await page
     .getByRole("main")
     .evaluate(
@@ -44,7 +57,7 @@ test.describe("theme runtime", () => {
   for (const scheme of ["light", "dark"] as const) {
     test(`follows the ${scheme} system color scheme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
-      await page.goto("/");
+      await page.goto(shellUrl());
       const html = page.locator("html");
       await expect(html).toHaveAttribute("data-theme", scheme);
       const bg = await cssVar(page, "--lr-bg");
@@ -53,7 +66,7 @@ test.describe("theme runtime", () => {
   }
 
   test("calm mode zeroes the motion tokens", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(shellUrl());
     const html = page.locator("html");
     expect(ms(await cssVar(page, "--lr-duration-base"))).toBe(200);
     await html.evaluate((element) => element.setAttribute("data-calm", "true"));
@@ -62,14 +75,14 @@ test.describe("theme runtime", () => {
 
   test("reduced motion zeroes the motion tokens without calm mode", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await page.goto(shellUrl());
     const html = page.locator("html");
     await expect(html).not.toHaveAttribute("data-calm", "true");
     expect(ms(await cssVar(page, "--lr-duration-slow"))).toBe(0);
   });
 
   test("every registered token resolves in the built CSS", async ({ page }) => {
-    await page.goto("/");
+    await page.goto(shellUrl());
     const { COLOR_TOKEN_NAMES, SCALAR_TOKEN_NAMES } = await import(
       "../packages/ui/src/tokens/registry.ts"
     );
@@ -92,7 +105,7 @@ test("self-hosted fonts load and nothing comes from a font CDN", async ({ page }
       external.push(request.url());
     }
   });
-  await page.goto("/");
+  await page.goto(shellUrl());
   const loaded = await page.evaluate(async () => {
     await document.fonts.ready;
     await document.fonts.load('16px "Inter Variable"');

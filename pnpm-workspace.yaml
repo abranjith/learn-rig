@@ -9,4 +9,6 @@ minimumReleaseAgeExclude:
 # Install scripts: declined unless needed. esbuild's only verifies its binary, which comes
 # from its platform package anyway (Storybook's dependency).
 allowBuilds:
+  better-sqlite3: true
   esbuild: false
+  node-pty: true

@@ -1,4 +1,5 @@
 import type { CommandRegistrar } from "../main.js";
+import { registerAdd } from "./add.js";
 import { registerApprove } from "./approve.js";
 import { registerAssess } from "./assess.js";
 import { registerAuthor } from "./author.js";
@@ -8,9 +9,11 @@ import { registerNew } from "./new.js";
 import { registerNext } from "./next.js";
 import { registerQuiz } from "./quiz.js";
 import { registerRefresh } from "./refresh.js";
+import { registerRemove } from "./remove.js";
 import { registerRevert } from "./revert.js";
 import { registerReview } from "./review.js";
 import { registerRevise } from "./revise.js";
+import { registerServe } from "./serve.js";
 import { registerSources } from "./sources.js";
 import { registerStatus } from "./status.js";
 import { registerValidate } from "./validate.js";
@@ -20,6 +23,9 @@ export const defaultRegistrars: readonly CommandRegistrar[] = [
   registerValidate,
   registerConfig,
   registerSources,
+  registerAdd,
+  registerRemove,
+  registerServe,
   registerNew,
   registerReview,
   registerRevert,

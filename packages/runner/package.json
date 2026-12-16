@@ -19,6 +19,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
+    "test": "pnpm -w exec vitest run packages/runner",
     "test:live": "vitest run --config vitest.live.config.ts",
     "record:fixtures": "vitest run --config vitest.record.config.ts"
   },

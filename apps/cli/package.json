@@ -20,7 +20,8 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "pnpm -w exec vitest run apps/cli"
   },
   "dependencies": {
     "@inquirer/prompts": "^9.0.0",
@@ -30,6 +31,7 @@
     "@learn-rig/store": "workspace:*",
     "commander": "^15.1.0",
     "diff": "^9.0.0",
+    "open": "^11.0.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

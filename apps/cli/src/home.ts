@@ -31,7 +31,7 @@ export function homeFor(io: CliIo): Promise<HomeContext> {
 /** Resolves a rig library from optional config without initializing the home. */
 export async function readRigLibrary(
   io: CliIo,
-): Promise<Pick<HomeContext, "config" | "library" | "platform">> {
+): Promise<Pick<HomeContext, "config" | "home" | "library" | "platform">> {
   const platform = toPathPlatform(process.platform);
   const home = resolveHome(io.env, io.homedir, platform);
   const config = await readConfig(home.path, platform);
@@ -41,5 +41,5 @@ export async function readRigLibrary(
     platform,
     ...(config.library === undefined ? {} : { setting: config.library }),
   });
-  return { config, library, platform };
+  return { config, home, library, platform };
 }

@@ -46,7 +46,10 @@ export interface OpFlags {
  * Adds the flags every op command has: `--json` and `--dry-run`; for agent ops also the model,
  * concurrency and budget flags; and a hidden job id flag the server uses (data_model.md `job.id`).
  */
-export function addOpOptions(cmd: Command, options: { readonly agent: boolean }): Command {
+export function addOpOptions(
+  cmd: Command,
+  options: { readonly agent: boolean; readonly shell?: boolean },
+): Command {
   cmd
     .option("--json", "print the result as JSON")
     .option("--dry-run", "show what would run, without running it");
@@ -61,6 +64,11 @@ export function addOpOptions(cmd: Command, options: { readonly agent: boolean })
         "--max-budget-usd <usd>",
         "spending limit per task in US dollars (default: the rig's setting, else 0.25 for quiz, 3 for new and revise, or 1)",
       );
+  } else if (options.shell) {
+    // The shell sends a common flag format even for ops that do not invoke an agent.
+    cmd.addOption(new Option("--model <model>").hideHelp());
+    cmd.addOption(new Option("--concurrency <n>").hideHelp());
+    cmd.addOption(new Option("--max-budget-usd <usd>").hideHelp());
   }
   cmd
     .option(

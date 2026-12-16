@@ -9,8 +9,7 @@ self-contained, agent-generated courses for any subject, technical or not.
 Early development. These features exist today:
 
 - **Workspace foundation** (FEAT-001): a pnpm monorepo of seven strict-ESM TypeScript packages,
-  with lint, typecheck, tests, repository rule checks, build and CI, and a placeholder shell page
-  (React, Vite, Tailwind) titled "learn-rig".
+  with lint, typecheck, tests, repository rule checks, build and CI.
 - **Rig Contract** (FEAT-002): the format of a rig folder (contract 1.1), a registry of 11 content and
   practice kinds, three paper rigs in `fixtures/rigs/` (`aws-mini`, `spanish-mini`,
   `swimming-mini`), and `rig validate`, which checks a rig folder against the contract without
@@ -33,11 +32,16 @@ Early development. These features exist today:
   with `rig assess --what cards`, and boss scenarios with `rig assess --what scenarios`.
   `rig refresh --check-only` reports changes to cited sources. Run `rig refresh` to regenerate
   the affected lessons and overlays.
+- **Local server** (FEAT-008) discovers rigs in configured locations and accepts external folders
+  through `rig add`. `rig serve` opens the browser shell, which currently shows the connection
+  status and rig count. The authenticated local API provides catalog, lesson, search, settings,
+  and job controls.
 - **Design system** (FEAT-014): tokens, themes and components in `@learn-rig/ui`, used by the
-  placeholder shell page.
+  shell.
 
 The `rig` commands today are `validate`, `config`, `sources`, `new`, `revise`, `approve`,
-`bridge add`, `author`, `quiz`, `assess`, `refresh`, `status`, `next`, `review` and `revert`.
+`bridge add`, `author`, `quiz`, `assess`, `refresh`, `status`, `next`, `review`, `revert`,
+`add`, `remove`, and `serve`.
 Read generated lessons in the rig folder while the learning shell remains a placeholder. The AWS L0
 milestone is pending.
 
@@ -49,15 +53,20 @@ You need Node 26 (or Node `^24.15.0`), pnpm 12 and git.
 git clone https://github.com/abranjith/learn-rig.git
 cd learn-rig
 pnpm install
-pnpm verify
+pnpm build
 pnpm rig validate fixtures/rigs/aws-mini
+pnpm rig add fixtures/rigs/aws-mini
+pnpm rig serve
 ```
+
+The first launch creates the learner database and prints a private URL for that server session.
+Press Ctrl+C to stop the server. Run `pnpm rig remove aws-mini` to remove the registration and
+keep the rig files.
 
 `rig new`, `rig revise`, `rig author`, `rig quiz`, `rig assess` and `rig next` can run an agent,
 as can `rig refresh` when it regenerates content. Live agent runs need git 2.30 or newer with a
 name and email set, and [Claude Code](https://claude.com/claude-code) installed and logged in, at a
-version in `>=2.1.327 <2.2.0`. After `pnpm verify` builds the CLI, preview a first rig with a dry
-run.
+version in `>=2.1.327 <2.2.0`. With the CLI built, preview a first rig with a dry run.
 
 ```sh
 pnpm rig new tea-brewing --topic "brewing tea" --git-init --dry-run
@@ -80,6 +89,7 @@ its first L0 lessons and add practice. [Usage](docs/usage.md) covers all command
 | [Rig Designer](docs/features/rig_designer.md)                                   | `rig new` interview, starting pages, `rig revise`, `rig approve`, `rig bridge add`.        |
 | [Lesson authoring](docs/features/authoring.md)                                  | `rig author`, `rig status`, `rig next`, lesson coverage and phase progress.                |
 | [Practice generation and source refresh](docs/features/practice_and_refresh.md) | Quiz questions, flashcards, boss scenarios and refreshing lessons from cited sources.      |
+| [Local server, rig catalog, and jobs](docs/features/local_server.md)            | Shell startup, rig discovery and search, session authentication, and streamed jobs.        |
 | [Design system](docs/features/design_system.md)                                 | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests.  |
 
 ## Development

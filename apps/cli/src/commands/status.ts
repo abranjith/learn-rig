@@ -10,7 +10,7 @@ import { createFsReader } from "@learn-rig/contract/node";
 import { OPS } from "@learn-rig/runner";
 import type { Command } from "commander";
 import { UsageError } from "../errors.js";
-import { type FlagSource, unavailableFlags } from "../flags.js";
+import { createDbFlagSource, currentFlags, type FlagSource } from "../flags.js";
 import { readRigLibrary } from "../home.js";
 import type { CliIo } from "../main.js";
 import { resolveRig } from "../resolve-rig.js";
@@ -25,7 +25,7 @@ async function status(
   rigArg: string,
   options: StatusOptions,
   io: CliIo,
-  flagSource: FlagSource,
+  flagSource?: FlagSource,
 ): Promise<void> {
   const library = await readRigLibrary(io);
   const path = await resolveRig(rigArg, io, library.config, library);
@@ -46,7 +46,11 @@ async function status(
     coverage: track === undefined ? coverage : rigCoverage(rig, track),
     phases,
     next: nextPhase(phases)?.id ?? null,
-    flags: await flagSource.open(uuid),
+    flags: currentFlags(
+      await (flagSource ?? createDbFlagSource(library.home.path)).open(uuid),
+      rig,
+      track,
+    ),
     diagnostics: countDiagnostics([...loaded.diagnostics, ...validateRig(rig)]),
   };
   const plain = io.stdout.isTTY !== true || io.env.NO_COLOR !== undefined || io.env.TERM === "dumb";
@@ -57,7 +61,7 @@ async function status(
   );
 }
 
-export function registerStatus(program: Command, io: CliIo, flags = unavailableFlags()): void {
+export function registerStatus(program: Command, io: CliIo, flags?: FlagSource): void {
   program
     .command("status")
     .description("show lesson coverage and phase progress")

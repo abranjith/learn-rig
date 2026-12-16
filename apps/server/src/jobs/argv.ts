@@ -1,0 +1,78 @@
+import type { JobRequest } from "@learn-rig/contract";
+
+export const ENCODED_REVISE_ARGV = "encoded-revise";
+
+/** Builds tokens for the real Commander commands using an absolute path from the catalog. */
+export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string): string[] {
+  const argv: string[] = [request.op, rigPath];
+  const positionals: string[] = [];
+  const option = (name: string, value: string | number | undefined) => {
+    if (value !== undefined) argv.push(`--${name}=${value}`);
+  };
+  const boolean = (name: string, enabled: boolean | undefined) => {
+    if (enabled) argv.push(`--${name}`);
+  };
+  switch (request.op) {
+    case "author":
+      option("level", request.args.level);
+      option("phase", request.args.phase);
+      option("node", request.args.node);
+      option("limit", request.args.limit);
+      for (const track of request.args.tracks ?? []) option("track", track);
+      boolean("bridges-only", request.args.bridgesOnly);
+      boolean("regenerate", request.args.regenerate);
+      break;
+    case "assess":
+      option("what", request.args.what);
+      option("level", request.args.level);
+      option("phase", request.args.phase);
+      option("node", request.args.node);
+      option("count", request.args.count);
+      option("limit", request.args.limit);
+      for (const track of request.args.tracks ?? []) option("track", track);
+      break;
+    case "quiz":
+      option("node", request.args.node);
+      option("level", request.args.level);
+      option("count", request.args.count);
+      break;
+    case "refresh":
+      option("node", request.args.node);
+      option("track", request.args.track);
+      option("limit", request.args.limit);
+      boolean("check-only", request.args.checkOnly);
+      boolean("include-unreadable", request.args.includeUnreadable);
+      break;
+    case "next":
+      option("limit", request.args.limit);
+      break;
+    case "review":
+      option("node", request.args.node);
+      option("track", request.args.track);
+      option("level", request.args.level);
+      boolean("no-bridges", !request.args.bridges);
+      break;
+    case "revise":
+      positionals.push("--", request.args.note);
+      break;
+    case "bridge-add":
+      argv.splice(0, 2, "bridge", "add", rigPath, request.args.bridge);
+      option("label", request.args.label);
+      option("familiar", request.args.familiar);
+      break;
+    case "revert":
+      argv.splice(1, 1, request.args.job);
+      option("rig", rigPath);
+      break;
+    case "approve":
+      break;
+  }
+  option("model", request.flags?.model);
+  option("max-budget-usd", request.flags?.maxBudgetUsd);
+  option("concurrency", request.flags?.concurrency);
+  if (request.flags?.gitInit !== undefined)
+    argv.push(request.flags.gitInit ? "--git-init" : "--no-git-init");
+  boolean("dry-run", request.flags?.dryRun);
+  argv.push(...positionals, `--job-id=${jobId}`);
+  return argv;
+}

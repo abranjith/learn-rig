@@ -21,7 +21,7 @@ export function registerBridge(program: Command, io: CliIo): void {
     .argument("<bridge>", "the bridge id, such as `sewing` (lowercase words joined by hyphens)")
     .requiredOption("--label <text>", "the short name learners see, up to 64 characters")
     .option("--familiar <text>", "what the bridge maps from, in a few words (default: the label)");
-  addOpOptions(add, { agent: false }).action(
+  addOpOptions(add, { agent: false, shell: io.env.LEARN_RIG_SHELL_JOB === "1" }).action(
     async (rigArg: string, bridgeId: string, flags: BridgeAddFlags) => {
       const args = {
         bridge: bridgeId,

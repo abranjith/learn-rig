@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readConfig, updateConfig } from "@learn-rig/store";
@@ -55,6 +55,14 @@ describe("resolveRig", () => {
     const { root, home, env, library } = setup();
     const registered = join(root, "other");
     cpSync(awsMini, registered, { recursive: true });
+    const manifest = join(registered, "rig.yaml");
+    writeFileSync(
+      manifest,
+      readFileSync(manifest, "utf8").replace(
+        "72b1b4b8-a232-4270-87ad-a64eb202e625",
+        "4b229f0d-e44d-4f74-b24f-c6632f3c0419",
+      ),
+    );
     await rig(["config", "path"], { env });
     cpSync(awsMini, join(library, "aws"), { recursive: true });
     await updateConfig(home, (config) => ({ ...config, rigs: [registered] }));
@@ -63,8 +71,18 @@ describe("resolveRig", () => {
     expect(err).toContain('2 rigs share the id "aws-mini"');
     expect(err).toContain(join(library, "aws"));
     expect(err).toContain(registered);
-    // The same uuid in two folders is reported too (refusing it is `rig add`'s job).
-    expect(err).toContain("is used by two folders");
+  });
+
+  it("warns when two copies share a uuid and resolves the registered copy", async () => {
+    const { root, home, env, library } = setup();
+    const registered = join(root, "other");
+    cpSync(awsMini, registered, { recursive: true });
+    await rig(["config", "path"], { env });
+    cpSync(awsMini, join(library, "aws"), { recursive: true });
+    await updateConfig(home, (config) => ({ ...config, rigs: [registered] }));
+    const result = await resolveWith("aws-mini", env, root);
+    expect(result.path).toBe(registered);
+    expect(result.err).toContain("is used by two folders");
   });
 
   it("a missing registered path is a warning, and the rig is still found elsewhere", async () => {
