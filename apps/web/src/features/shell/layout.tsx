@@ -2,6 +2,7 @@ import { Button, Icon, Kbd } from "@learn-rig/ui";
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
 import { useSearchShortcut } from "../search/use-search-shortcut.js";
+import { ProgressHeader } from "./progress-header.js";
 
 const SearchDialog = lazy(async () => ({
   default: (await import("../search/search-dialog.js")).SearchDialog,
@@ -26,10 +27,11 @@ export function Layout() {
           <Link className="font-display text-xl font-bold" to="/">
             learn-rig
           </Link>
-          <nav aria-label="Main navigation" className="flex items-center gap-4">
+          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-4">
             <NavLink to="/" end>
               Library
             </NavLink>
+            <ProgressHeader />
             <NavLink to="/settings">Settings</NavLink>
             <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog">
               <Icon name="search" size="sm" />

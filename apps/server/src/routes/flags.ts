@@ -1,4 +1,5 @@
 import {
+  choicePayloadSchema,
   type FlagGroup,
   type FlagTarget,
   flagParamsSchema,
@@ -67,6 +68,13 @@ function targetFromEvent({ bridgeId, level, blockId, itemId }: OpenFlag) {
   return blockId !== null ? { type: "beat", level, blockId } : { type: "question", level, itemId };
 }
 
+const SUBJECT_MAX = 200;
+/** A reported question's prompt, cut to the length a flag list shows. */
+export function subjectOf(prompt: string): string {
+  const text = prompt.replace(/\s+/g, " ").trim();
+  return text.length <= SUBJECT_MAX ? text : `${text.slice(0, SUBJECT_MAX - 1).trimEnd()}…`;
+}
+
 type Version = {
   nodeId: string;
   level: number | null;
@@ -110,6 +118,12 @@ function groupedFlags(db: LearnerDatabase, cache: RigCache, uuid: string): FlagG
             ?.mappings.flatMap(({ rows }) => rows);
     const index =
       event.blockId === null ? -1 : (rows?.findIndex(({ id }) => id === event.blockId) ?? -1);
+    const prompt =
+      event.itemId === null
+        ? undefined
+        : choicePayloadSchema.safeParse(
+            content?.practice.find(({ id }) => id === event.itemId)?.payload,
+          ).data?.prompt;
     const flag = flagSchema.safeParse({
       id: event.id,
       nodeId,
@@ -118,6 +132,7 @@ function groupedFlags(db: LearnerDatabase, cache: RigCache, uuid: string): FlagG
       note: event.note,
       createdAt: event.occurredAt,
       ...(index >= 0 ? { position: index + 1 } : {}),
+      ...(prompt === undefined ? {} : { subject: subjectOf(prompt) }),
     });
     if (!flag.success) continue;
     let group = groups.get(key);

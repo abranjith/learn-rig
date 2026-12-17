@@ -59,6 +59,8 @@ export const flagSchema = z.object({
   note: z.string().max(2000).nullable(),
   createdAt: z.number().int(),
   position: z.number().int().positive().optional(),
+  /** For question targets: the question's prompt, cut to 200 characters. */
+  subject: z.string().max(200).optional(),
 });
 export const flagGroupSchema = z.object({
   nodeId: contentIdSchema,

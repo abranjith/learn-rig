@@ -29,6 +29,20 @@ export const routes: RouteObject[] = [
         ErrorBoundary: RouteError,
       },
       {
+        path: "today",
+        lazy: async () => ({
+          Component: (await import("./features/today/today-view.js")).TodayView,
+        }),
+        ErrorBoundary: RouteError,
+      },
+      {
+        path: "profile",
+        lazy: async () => ({
+          Component: (await import("./features/profile/profile-view.js")).ProfileView,
+        }),
+        ErrorBoundary: RouteError,
+      },
+      {
         path: "settings",
         lazy: async () => ({
           Component: (await import("./features/settings/settings-view.js")).SettingsView,

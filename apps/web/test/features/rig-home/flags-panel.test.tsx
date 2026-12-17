@@ -62,3 +62,21 @@ it("marks the reported beat only in the reader", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   expect(screen.queryByText("Reported")).toBeNull();
 });
+
+it("shows a question flag's subject", async () => {
+  const question = {
+    ...report,
+    id: 13,
+    target: { type: "question", level: 0, itemId: "q-one" },
+    note: null,
+    position: undefined,
+    subject: "Which statement is true?",
+  };
+  fakeApi((url) => {
+    if (url.pathname === "/api/settings") return Response.json(settings);
+    if (url.pathname.endsWith("/flags")) return Response.json([{ ...group, flags: [question] }]);
+    return Response.json({ ...detail, curriculum: { ...detail.curriculum, status: "proposed" } });
+  });
+  renderShell(`/rigs/${rig.uuid}`);
+  expect(await screen.findByText("Which statement is true?")).toBeTruthy();
+});

@@ -17,12 +17,15 @@ export function ReportIssue({
   report,
   onClose,
   onReload,
+  onRecorded,
 }: {
   rig: string;
   node: string;
   report: ReportTarget;
   onClose: () => void;
   onReload: () => Promise<unknown>;
+  /** Called after the flag is stored, before the dialog closes. */
+  onRecorded?: (() => void) | undefined;
 }) {
   const record = useRecordFlag(rig);
   const stale = record.error instanceof ApiError && record.error.code === "stale_content";
@@ -45,6 +48,7 @@ export function ReportIssue({
           target: report.target,
           contentHash: report.contentHash,
         });
+        onRecorded?.();
         onClose();
       }}
       error={

@@ -72,6 +72,7 @@ export function FlagsPanel({ rig }: { rig: AvailableRig }) {
                           {formatRelative(new Date(flag.createdAt), new Date())}
                         </Text>
                       </div>
+                      {flag.subject && <Text className="break-words">{flag.subject}</Text>}
                       {flag.note && (
                         <Text className="break-words whitespace-pre-wrap">{flag.note}</Text>
                       )}

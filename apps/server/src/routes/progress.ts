@@ -1,0 +1,127 @@
+import {
+  indexNodes,
+  levelId,
+  type Profile,
+  type RigMastery,
+  rigParamsSchema,
+  type Today,
+} from "@learn-rig/contract";
+import {
+  type CatalogRow,
+  type Clock,
+  type LearnerDatabase,
+  learningDay,
+  profileRigs,
+  progressSummary,
+  rigMastery,
+  type SuggestRig,
+  suggestNextNodes,
+  todayQueue,
+} from "@learn-rig/store";
+import type { Hono } from "hono";
+import { validate } from "../errors.js";
+import type { RigCache } from "../rig-cache.js";
+
+/** Active node ids of a loaded rig, in curriculum order. */
+export function activeNodeIds(cache: RigCache, uuid: string): string[] | undefined {
+  const loaded = cache.get(uuid);
+  if (!loaded) return undefined;
+  return [...indexNodes(loaded.rig.curriculum)]
+    .filter(([, info]) => !info.retired)
+    .map(([id]) => id);
+}
+
+function suggestionInput(
+  db: LearnerDatabase,
+  cache: RigCache,
+  row: CatalogRow,
+): SuggestRig | undefined {
+  const loaded = cache.get(row.uuid);
+  if (loaded?.rig.curriculum?.status !== "approved") return undefined;
+  const nodes = [...indexNodes(loaded.rig.curriculum)]
+    .filter(([, info]) => !info.retired)
+    .map(([id, { node }]) => {
+      const levels = (loaded.rig.content.get(id)?.layers ?? []).map(({ level }) => level);
+      return {
+        id,
+        title: node.title,
+        role: node.role,
+        requires: node.requires,
+        firstLevel: levels.length ? levelId(Math.min(...levels)) : undefined,
+      };
+    });
+  const lastReadEventId =
+    (db.sqlite
+      .prepare("SELECT max(id) FROM progress_event WHERE rig_uuid = ? AND type = 'layer_read'")
+      .pluck()
+      .get(row.uuid) as number | null) ?? 0;
+  const { nodes: mastery } = rigMastery(
+    db,
+    row.uuid,
+    nodes.map(({ id }) => id),
+  );
+  return {
+    uuid: row.uuid,
+    title: row.title,
+    lastReadEventId,
+    nodes,
+    mastery: new Map(Object.entries(mastery)),
+  };
+}
+
+export function mountProgressRoutes(
+  app: Hono,
+  { db, cache, clock }: { db: LearnerDatabase; cache: RigCache; clock: Clock },
+): void {
+  app.get("/api/rigs/:rig/mastery", (c) => {
+    const { rig } = validate(rigParamsSchema, c.req.param());
+    const row = cache.resolve(rig);
+    return c.json<RigMastery>(rigMastery(db, row.uuid, activeNodeIds(cache, row.uuid)));
+  });
+
+  app.get("/api/profile", (c) =>
+    c.json<Profile>({
+      summary: progressSummary(db, clock()),
+      rigs: profileRigs(
+        db,
+        cache.rows.map((row) => ({
+          uuid: row.uuid,
+          humanId: row.humanId,
+          title: row.title,
+          availability: row.availability,
+          activeNodes: activeNodeIds(cache, row.uuid),
+        })),
+      ),
+    }),
+  );
+
+  app.get("/api/today", (c) => {
+    const now = clock();
+    const available = cache.rows.filter(({ availability }) => availability === "available");
+    const queue = todayQueue(db, now, { available: new Set(available.map(({ uuid }) => uuid)) });
+    const byRig = available
+      .map((row) => ({
+        rigUuid: row.uuid,
+        rigId: row.humanId,
+        title: row.title,
+        due: queue.due.filter(({ rigUuid }) => rigUuid === row.uuid).length,
+        newFlashcards: queue.newFlashcards.filter(({ rigUuid }) => rigUuid === row.uuid).length,
+      }))
+      .filter(({ due, newFlashcards }) => due + newFlashcards > 0)
+      .sort((a, b) => a.title.localeCompare(b.title));
+    const suggestions = suggestNextNodes(
+      available.flatMap((row) => suggestionInput(db, cache, row) ?? []),
+    );
+    return c.json<Today>({
+      localDay: learningDay(db, now),
+      summary: progressSummary(db, now),
+      due: {
+        total: queue.due.length + queue.newFlashcards.length,
+        newFlashcards: queue.newFlashcards.length,
+        byRig,
+      },
+      unavailable: queue.unavailable,
+      suggestions,
+    });
+  });
+}

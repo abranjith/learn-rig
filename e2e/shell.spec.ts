@@ -237,3 +237,113 @@ test("registers a folder, approves its proposed topics, and keeps its files on r
     await rm(folder, { recursive: true, force: true });
   }
 });
+
+test("answers follow-up questions, reports one, reviews, resets and tracks progress", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const right: Record<string, string> = {
+    "Which statement about a VPC's reach is true?":
+      "It spans every Availability Zone in its region",
+    "What do you choose when you create a VPC?": "Its IPv4 range in CIDR notation",
+  };
+  const wrong: Record<string, string> = {
+    "Which statement about a VPC's reach is true?": "It spans every region in the account",
+    "What do you choose when you create a VPC?": "Its Availability Zone",
+  };
+  await withIsolatedServer(async (url) => {
+    const errors = browserErrors(page);
+    const header = page.getByRole("navigation", { name: "Main navigation" });
+    await page.goto(url);
+    await page.getByRole("link", { name: rigTitle }).click();
+    const map = page.getByRole("region", { name: "Concept map" });
+    await map.getByRole("button", { name: /Virtual private clouds, concept/ }).click();
+
+    // Read and answer.
+    const finish = page.getByRole("button", { name: "Continue to questions" });
+    while (!(await finish.isVisible())) await page.getByRole("button", { name: "Next" }).click();
+    await finish.click();
+    const questions = page.getByRole("region", { name: "Check yourself" });
+    const cards = questions.locator("[data-pattern='follow-up-question']");
+    await expect(cards).toHaveCount(2);
+    const prompts = Object.keys(right);
+    const [first, second] = [cards.nth(0), cards.nth(1)];
+    const promptOf = async (card: typeof first) => {
+      const text = await card.textContent();
+      const prompt = prompts.find((candidate) => text?.includes(candidate));
+      if (!prompt) throw new Error(`Unknown question: ${text}`);
+      return prompt;
+    };
+    const rightPrompt = await promptOf(first);
+    const wrongPrompt = await promptOf(second);
+    await first.getByRole("radio", { name: new RegExp(right[rightPrompt] ?? "") }).click();
+    await first.getByRole("button", { name: "Check answer" }).click();
+    await expect(first.getByText("+10 XP")).toBeVisible();
+    await second.getByRole("radio", { name: new RegExp(wrong[wrongPrompt] ?? "") }).click();
+    await second.getByRole("button", { name: "Check answer" }).click();
+    await expect(second.getByText("Not quite")).toBeVisible();
+    await expect(header.getByText("10 XP", { exact: true })).toBeVisible();
+
+    // Report the wrong-answered question.
+    await second.getByRole("button", { name: "Report an issue" }).click();
+    const report = page.getByRole("dialog", { name: "Report an issue" });
+    await report.getByRole("radio", { name: "Unclear" }).click();
+    await report.getByRole("button", { name: "Send report" }).click();
+    await expect(report).toBeHidden();
+    await expect(second.getByText(/^Reported/)).toBeVisible();
+
+    // Mastery and the flag list on the rig home.
+    await page
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: rigTitle })
+      .click();
+    await expect(page.getByText(wrongPrompt)).toBeVisible();
+    await expect(
+      map.getByRole("button", { name: /Virtual private clouds, concept/ }).getByText("Studied"),
+    ).toBeVisible();
+
+    // Today and a review run.
+    await header.getByRole("link", { name: /Today/ }).click();
+    await expect(page.getByText("2 cards due, including 1 new")).toBeVisible();
+    await page.getByRole("button", { name: "Start review" }).click();
+    await expect(page.getByText("Card 1 of 2")).toBeVisible();
+    await page.getByRole("radio", { name: new RegExp(right[rightPrompt] ?? "") }).click();
+    await page.getByRole("button", { name: "Check answer" }).click();
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByText("Card 2 of 2")).toBeVisible();
+    await page.getByRole("button", { name: "Show answer" }).click();
+    await page.keyboard.press("3");
+    await page.getByRole("button", { name: "Finish" }).click();
+    await expect(page.getByRole("heading", { name: "Review finished" })).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Review finished" }).getByText("+12 XP"),
+    ).toBeVisible();
+    await expect(header.getByText("22 XP", { exact: true })).toBeVisible();
+
+    // Reset and practise: no XP the second time.
+    await page.goto(url);
+    await page.getByRole("link", { name: rigTitle }).click();
+    await map.getByRole("button", { name: /Virtual private clouds, concept/ }).click();
+    while (!(await finish.isVisible())) await page.getByRole("button", { name: "Next" }).click();
+    await finish.click();
+    await questions.getByRole("button", { name: "Reset questions" }).click();
+    await expect(cards).toHaveCount(1);
+    await cards
+      .first()
+      .getByRole("radio", { name: new RegExp(right[rightPrompt] ?? "") })
+      .click();
+    await cards.first().getByRole("button", { name: "Check answer" }).click();
+    await expect(cards.first().getByText("Practice: no XP")).toBeVisible();
+    await expect(header.getByText("22 XP", { exact: true })).toBeVisible();
+
+    // Profile, then calm mode.
+    await header.getByRole("link", { name: "Profile" }).click();
+    await expect(page.getByText("Level 1", { exact: true })).toBeVisible();
+    await expect(page.getByText("1-day streak").first()).toBeVisible();
+    await header.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("switch", { name: "Calm mode" }).click();
+    await expect(header.getByText("22 XP", { exact: true })).toBeHidden();
+    await expect(header.getByText("1-day streak")).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+});

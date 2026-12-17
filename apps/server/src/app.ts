@@ -1,6 +1,7 @@
 import type { Clock } from "@learn-rig/store";
 import { Hono } from "hono";
 import { routePath } from "hono/route";
+import { monotonicFactory } from "ulid";
 import { ApiError } from "./errors.js";
 import type { JobRunner } from "./jobs/runner.js";
 import { createLogger, type ServerLogger } from "./logger.js";
@@ -8,6 +9,9 @@ import { mountContentRoutes } from "./routes/content.js";
 import { mountFlagRoutes } from "./routes/flags.js";
 import { mountIndexRoute } from "./routes/index-rebuild.js";
 import { mountJobRoutes } from "./routes/jobs.js";
+import { mountPracticeRoutes } from "./routes/practice.js";
+import { mountProgressRoutes } from "./routes/progress.js";
+import { mountReviewRunRoutes } from "./routes/review-runs.js";
 import { mountRigRoutes, type RigRouteOptions } from "./routes/rigs.js";
 import { mountSearchRoute } from "./routes/search.js";
 import { mountSettingsRoutes } from "./routes/settings.js";
@@ -26,7 +30,12 @@ export interface AppOptions {
   staticDir?: string;
   logger?: ServerLogger;
   mount?: (app: Hono) => void;
-  services?: RigRouteOptions & { clock: Clock; reconcile: () => Promise<{ imported: number }> };
+  services?: RigRouteOptions & {
+    clock: Clock;
+    reconcile: () => Promise<{ imported: number }>;
+    /** Review-run ids (ULIDs); defaults to a monotonic factory on the clock. */
+    newRunId?: () => string;
+  };
   jobs?: JobRunner;
 }
 
@@ -72,6 +81,17 @@ export function createApp({
     mountSearchRoute(app, services.db);
     mountSettingsRoutes(app, services.db, services.clock);
     mountIndexRoute(app, services.cache, services.clock, services.reconcile);
+    const { db, cache, clock } = services;
+    mountPracticeRoutes(app, { db, cache, clock, logger, jobs });
+    mountProgressRoutes(app, { db, cache, clock });
+    const ids = monotonicFactory();
+    mountReviewRunRoutes(app, {
+      db,
+      cache,
+      clock,
+      logger,
+      newRunId: services.newRunId ?? (() => ids(clock())),
+    });
   }
   if (jobs) mountJobRoutes(app, jobs);
   if (staticDir !== undefined) mountStatic(app, staticDir);

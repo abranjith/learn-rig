@@ -1,4 +1,7 @@
 import {
+  type AnswerRequest,
+  type AnswerResult,
+  answerResultSchema,
   type FlagGroup,
   type FlagRequest,
   flagDismissalSchema,
@@ -6,16 +9,28 @@ import {
   flagSchema,
   type JobRequest,
   jobSchema,
+  layerReadResultSchema,
   layerResponseSchema,
   nodeDetailSchema,
+  profileSchema,
+  type QuestionDraw,
+  questionDrawSchema,
+  type RatingRequest,
+  type ReviewRunRequest,
+  ratingResultSchema,
+  resetResultSchema,
+  reviewRunSchema,
   rigDetailSchema,
   rigListSchema,
+  rigMasterySchema,
   rigRegistrationSchema,
   rigSummarySchema,
+  runSummarySchema,
   type Settings,
   type SettingsPatch,
   searchResultSchema,
   settingsSchema,
+  todaySchema,
 } from "@learn-rig/contract";
 import {
   MutationCache,
@@ -220,6 +235,8 @@ export function useDismissFlag(rig: string) {
           }))
           .filter(({ flags }) => flags.length),
       );
+      void client.invalidateQueries({ queryKey: ["questions"] });
+      void client.invalidateQueries({ queryKey: todayKey });
       return client.invalidateQueries({ queryKey: ["flags", rig] });
     },
   });
@@ -231,5 +248,173 @@ export function useSearch(query: string) {
     enabled: query.length >= 2,
     queryFn: ({ signal }) =>
       apiFetch(`/api/search?${new URLSearchParams({ q: query })}`, searchResultSchema, { signal }),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Practice and progress (FEAT-010)
+
+function layerApiPath(rig: string, node: string, level: string) {
+  return `${nodeApiPath(rig, node)}/layers/${encodeURIComponent(level)}`;
+}
+
+export const questionsKey = (rig: string, node: string, level: string) =>
+  ["questions", rig, node, level] as const;
+export const masteryKey = (rig: string) => ["mastery", rig] as const;
+export const todayKey = ["today"] as const;
+export const profileKey = ["profile"] as const;
+
+/** Refreshes everything derived from the ledger after the learner makes progress. */
+export function invalidateProgress(client: QueryClient) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: ["mastery"] }),
+    client.invalidateQueries({ queryKey: todayKey }),
+    client.invalidateQueries({ queryKey: profileKey }),
+  ]);
+}
+
+export function useQuestions(rig: string, node: string, level: string, enabled = true) {
+  return useQuery({
+    queryKey: questionsKey(rig, node, level),
+    enabled,
+    queryFn: ({ signal }) =>
+      apiFetch(`${layerApiPath(rig, node, level)}/questions`, questionDrawSchema, { signal }),
+  });
+}
+
+export function useRecordLayerRead(rig: string, node: string, level: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (contentHash: string) =>
+      apiFetch(
+        `${layerApiPath(rig, node, level)}/read`,
+        layerReadResultSchema,
+        jsonRequest("POST", { contentHash }),
+      ),
+    retry: 1,
+    onSuccess: ({ recorded }) => (recorded ? invalidateProgress(client) : undefined),
+  });
+}
+
+/** Marks one drawn question answered in place, so the drawn pair does not reshuffle. */
+function markAnswered(draw: QuestionDraw | undefined, choice: string[], result: AnswerResult) {
+  if (!draw) return draw;
+  const was = draw.items.find(({ itemId }) => itemId === result.itemId);
+  return {
+    ...draw,
+    unansweredCount: draw.unansweredCount - (was?.status === "unanswered" ? 1 : 0),
+    answeredCount: draw.answeredCount + (was?.status === "unanswered" ? 1 : 0),
+    items: draw.items.map((item) =>
+      item.itemId === result.itemId
+        ? {
+            ...item,
+            status: "answered" as const,
+            last: {
+              choice,
+              correct: result.correct,
+              correctIds: result.correctIds,
+              explanation: result.explanation,
+            },
+          }
+        : item,
+    ),
+  };
+}
+
+export function useAnswer(rig: string, node: string, level: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: AnswerRequest) =>
+      apiFetch(
+        `${layerApiPath(rig, node, level)}/questions/answers`,
+        answerResultSchema,
+        jsonRequest("POST", request),
+      ),
+    onSuccess(result, { choice }) {
+      client.setQueryData<QuestionDraw>(questionsKey(rig, node, level), (draw) =>
+        markAnswered(draw, choice, result),
+      );
+      return invalidateProgress(client);
+    },
+    onError: () => client.invalidateQueries({ queryKey: questionsKey(rig, node, level) }),
+  });
+}
+
+export function useResetQuestions(rig: string, node: string, level: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch(
+        `${layerApiPath(rig, node, level)}/questions/reset`,
+        resetResultSchema,
+        jsonRequest("POST", {}),
+      ),
+    onSuccess: () => client.invalidateQueries({ queryKey: questionsKey(rig, node, level) }),
+  });
+}
+
+export function useGenerateQuestions(rig: string, node: string, level: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (count?: number) =>
+      apiFetch(
+        `${layerApiPath(rig, node, level)}/questions/generate`,
+        jobSchema,
+        jsonRequest("POST", count === undefined ? {} : { count }),
+      ),
+    onSuccess: (job) => client.setQueryData(["job", job.id], job),
+  });
+}
+
+export function useMastery(rig: string) {
+  return useQuery({
+    queryKey: masteryKey(rig),
+    queryFn: ({ signal }) =>
+      apiFetch(`/api/rigs/${encodeURIComponent(rig)}/mastery`, rigMasterySchema, { signal }),
+  });
+}
+
+export function useToday() {
+  return useQuery({
+    queryKey: todayKey,
+    queryFn: ({ signal }) => apiFetch("/api/today", todaySchema, { signal }),
+  });
+}
+
+export function useProfile() {
+  return useQuery({
+    queryKey: profileKey,
+    queryFn: ({ signal }) => apiFetch("/api/profile", profileSchema, { signal }),
+  });
+}
+
+export function useStartReviewRun() {
+  return useMutation({
+    mutationFn: (request: ReviewRunRequest = {}) =>
+      apiFetch("/api/review-runs", reviewRunSchema, jsonRequest("POST", request)),
+  });
+}
+
+export function useRate(runId: string | undefined) {
+  return useMutation({
+    mutationFn: (request: RatingRequest) =>
+      apiFetch(
+        `/api/review-runs/${encodeURIComponent(runId ?? "")}/ratings`,
+        ratingResultSchema,
+        jsonRequest("POST", request),
+      ),
+  });
+}
+
+export function useFinishRun() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) =>
+      apiFetch(
+        `/api/review-runs/${encodeURIComponent(runId)}/finish`,
+        runSummarySchema,
+        jsonRequest("POST", {}),
+      ),
+    onSettled: () => invalidateProgress(client),
   });
 }

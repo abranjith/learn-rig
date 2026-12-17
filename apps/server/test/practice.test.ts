@@ -1,0 +1,323 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  answerResultSchema,
+  flagListSchema,
+  layerReadResultSchema,
+  layerResponseSchema,
+  questionDrawSchema,
+  resetResultSchema,
+} from "@learn-rig/contract";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../src/errors.js";
+import type { JobRunner } from "../src/jobs/runner.js";
+import { fixture, headers } from "./helpers/fixture.js";
+
+const NOON = new Date(2026, 11, 16, 12).getTime();
+const base = "/api/rigs/aws-mini";
+const layerUrl = (node = "vpc-basics", level = "L0") => `${base}/nodes/${node}/layers/${level}`;
+const logger = { debug: vi.fn(), warn: vi.fn(), error: vi.fn() };
+let context: Awaited<ReturnType<typeof fixture>>;
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  context = await fixture(logger, { start: NOON });
+});
+afterEach(async () => {
+  await context.close();
+});
+
+const get = (path: string) => context.app.request(path, { headers });
+const post = (path: string, body?: unknown, auth = true) =>
+  context.app.request(path, {
+    method: "POST",
+    headers: auth ? headers : { ...headers, authorization: "" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+async function layerHash(node = "vpc-basics", level = "L0") {
+  const response = await get(layerUrl(node, level));
+  return layerResponseSchema.parse(await response.json()).contentHash;
+}
+async function draw(node = "vpc-basics", level = "L0") {
+  const response = await get(`${layerUrl(node, level)}/questions`);
+  expect(response.status).toBe(200);
+  return questionDrawSchema.parse(await response.json());
+}
+const answer = (itemId: string, choice: string[], node = "vpc-basics", level = "L0") =>
+  post(`${layerUrl(node, level)}/questions/answers`, { itemId, choice });
+function events(type: string) {
+  return context.db.sqlite
+    .prepare(
+      "SELECT node_id AS nodeId, level, item_id AS itemId FROM progress_event WHERE type = ?",
+    )
+    .all(type);
+}
+async function activateBridge(bridge: string | null) {
+  const uuid = context.cache.resolve("aws-mini").uuid;
+  const response = await context.app.request("/api/settings", {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({ rigs: { [uuid]: { activeBridge: bridge } } }),
+  });
+  expect(response.status).toBe(200);
+}
+async function makeUnavailable() {
+  const row = context.cache.resolve("aws-mini");
+  await writeFile(join(row.path ?? "", "rig.yaml"), "not: [valid");
+  await context.cache.refresh();
+}
+
+describe("layer read", () => {
+  it("records once per learning day under the canonical node", async () => {
+    const contentHash = await layerHash();
+    const first = await post(`${layerUrl("vpc-intro")}/read`, { contentHash });
+    expect(first.status).toBe(200);
+    expect(layerReadResultSchema.parse(await first.json())).toEqual({ recorded: true });
+    const second = await post(`${layerUrl()}/read`, { contentHash });
+    expect(await second.json()).toEqual({ recorded: false });
+    expect(events("layer_read")).toEqual([{ nodeId: "vpc-basics", level: 0, itemId: null }]);
+    context.advance(24 * 3_600_000);
+    expect(await (await post(`${layerUrl()}/read`, { contentHash })).json()).toEqual({
+      recorded: true,
+    });
+  });
+
+  it("rejects stale hashes, unwritten levels, bad bodies and missing tokens", async () => {
+    const contentHash = await layerHash();
+    expect(
+      (await post(`${layerUrl()}/read`, { contentHash: `sha256:${"f".repeat(64)}` })).status,
+    ).toBe(409);
+    expect((await post(`${layerUrl("vpc-basics", "L3")}/read`, { contentHash })).status).toBe(404);
+    expect((await post(`${layerUrl("vpc-basics", "L9")}/read`, { contentHash })).status).toBe(422);
+    expect((await post(`${layerUrl("vpc-basics", "level")}/read`, { contentHash })).status).toBe(
+      422,
+    );
+    expect((await post(`${layerUrl()}/read`, { contentHash, extra: 1 })).status).toBe(422);
+    expect((await post(`${layerUrl()}/read`, { contentHash }, false)).status).toBe(401);
+    expect((await post(`${layerUrl("absent")}/read`, { contentHash })).status).toBe(404);
+    expect(events("layer_read")).toEqual([]);
+  });
+
+  it("answers 409 for an unavailable rig", async () => {
+    const contentHash = await layerHash();
+    const uuid = context.cache.resolve("aws-mini").uuid;
+    await makeUnavailable();
+    const response = await post(`/api/rigs/${uuid}/nodes/vpc-basics/layers/L0/read`, {
+      contentHash,
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "rig_unavailable" } });
+  });
+});
+
+describe("question draw", () => {
+  it("draws the two unanswered questions without answers", async () => {
+    const result = await draw();
+    expect(result).toMatchObject({
+      poolSize: 2,
+      unansweredCount: 2,
+      answeredCount: 0,
+      flaggedCount: 0,
+    });
+    expect(result.items.map(({ itemId }) => itemId).sort()).toEqual([
+      "q-vpc-range",
+      "q-vpc-region",
+    ]);
+    for (const item of result.items) {
+      expect(item).toMatchObject({ status: "unanswered", last: null, bridgeId: null });
+      expect(JSON.stringify(item)).not.toContain("explanation");
+    }
+    expect(await draw()).toEqual(result);
+  });
+
+  it("includes a bridge question only while its bridge is active", async () => {
+    await activateBridge("azure");
+    const active = await draw();
+    expect(active.poolSize).toBe(3);
+    await activateBridge(null);
+    expect((await draw()).poolSize).toBe(2);
+  });
+
+  it("marks multiple-answer questions and draws per level", async () => {
+    const result = await draw("vpc-basics", "L1");
+    const peering = result.items.find(({ itemId }) => itemId === "q-vpc-peering");
+    expect(peering?.multiple).toBe(true);
+    expect(result.items.find(({ itemId }) => itemId === "q-vpc-local-route")?.multiple).toBe(false);
+  });
+
+  it("skips a malformed payload and logs only its id", async () => {
+    const row = context.cache.resolve("aws-mini");
+    const file = join(row.path ?? "", "nodes/vpc-basics/practice.yaml");
+    const { readFile } = await import("node:fs/promises");
+    const yaml = await readFile(file, "utf8");
+    await writeFile(
+      file,
+      yaml.replace(
+        "      answer: [a]\n      explanation: The range",
+        "      explanation: The range",
+      ),
+    );
+    await context.cache.refresh();
+    const result = await draw();
+    expect(result.items.map(({ itemId }) => itemId)).toEqual(["q-vpc-region"]);
+  });
+
+  it("reports an empty pool for a layer without questions", async () => {
+    const row = context.cache.resolve("aws-mini");
+    await writeFile(join(row.path ?? "", "nodes/networking-overview/practice.yaml"), "items: []\n");
+    await context.cache.refresh();
+    const result = await draw("networking-overview", "L0");
+    expect(result).toMatchObject({ items: [], poolSize: 0 });
+  });
+});
+
+describe("answers", () => {
+  it("grades, awards XP once and creates a review item", async () => {
+    const response = await answer("q-vpc-region", ["a"]);
+    expect(response.status).toBe(200);
+    const result = answerResultSchema.parse(await response.json());
+    expect(result).toEqual({
+      itemId: "q-vpc-region",
+      correct: true,
+      correctIds: ["a"],
+      explanation: expect.stringContaining("VPC"),
+      xpAwarded: 10,
+      practice: false,
+      reviewItem: "created",
+    });
+    const repeat = await answer("q-vpc-region", ["a"]);
+    expect(repeat.status).toBe(409);
+    expect(await repeat.json()).toMatchObject({ error: { code: "already_answered" } });
+    const drawn = await draw();
+    const answered = drawn.items.find(({ itemId }) => itemId === "q-vpc-region");
+    expect(answered).toMatchObject({
+      status: "answered",
+      last: { choice: ["a"], correct: true, correctIds: ["a"] },
+    });
+    expect(JSON.stringify(logger.debug.mock.calls)).not.toContain('"a"');
+  });
+
+  it("puts a wrong answer into review without XP", async () => {
+    const result = answerResultSchema.parse(await (await answer("q-vpc-range", ["b"])).json());
+    expect(result).toMatchObject({ correct: false, xpAwarded: 0, reviewItem: "created" });
+    const rows = context.db.sqlite.prepare("SELECT item_id AS itemId FROM review_item_state").all();
+    expect(rows).toEqual([{ itemId: "q-vpc-range" }]);
+  });
+
+  it("accepts a former item id and stores the canonical id", async () => {
+    const result = answerResultSchema.parse(
+      await (await answer("q-vpc-intro-region", ["a"], "vpc-intro")).json(),
+    );
+    expect(result.itemId).toBe("q-vpc-region");
+    expect(events("question_answered")).toEqual([
+      { nodeId: "vpc-basics", level: 0, itemId: "q-vpc-region" },
+    ]);
+  });
+
+  it("validates items and options", async () => {
+    expect((await answer("q-vpc-local-route", ["a"])).status).toBe(422);
+    expect((await answer("q-vpc-default-old", ["a"])).status).toBe(422);
+    expect((await answer("fc-vpc", ["a"])).status).toBe(422);
+    expect((await answer("q-vpc-region", ["z"])).status).toBe(422);
+    expect((await answer("q-vpc-region", [])).status).toBe(422);
+    expect((await answer("q-vpc-region", ["a", "a"])).status).toBe(422);
+    expect(events("question_answered")).toEqual([]);
+  });
+
+  it("grades a bridge question even when its bridge is not active", async () => {
+    const result = answerResultSchema.parse(await (await answer("q-vpc-azure-vnet", ["a"])).json());
+    expect(result).toMatchObject({ correct: true, xpAwarded: 10 });
+  });
+
+  it("grades multiple-answer questions exactly", async () => {
+    const partial = answerResultSchema.parse(
+      await (await answer("q-vpc-peering", ["a"], "vpc-basics", "L1")).json(),
+    );
+    expect(partial).toMatchObject({ correct: false, correctIds: ["a", "b"] });
+  });
+});
+
+describe("reset", () => {
+  it("clears the layer's answers; XP stays once per question", async () => {
+    await answer("q-vpc-region", ["b"]);
+    const reset = await post(`${layerUrl()}/questions/reset`);
+    expect(resetResultSchema.parse(await reset.json())).toEqual({ reset: true });
+    expect((await draw()).answeredCount).toBe(0);
+    const right = answerResultSchema.parse(await (await answer("q-vpc-region", ["a"])).json());
+    expect(right).toMatchObject({ xpAwarded: 10, practice: false, reviewItem: "exists" });
+    await post(`${layerUrl()}/questions/reset`);
+    const again = answerResultSchema.parse(await (await answer("q-vpc-region", ["a"])).json());
+    expect(again).toMatchObject({ xpAwarded: 0, practice: true });
+  });
+
+  it("does nothing when no question was answered", async () => {
+    expect(await (await post(`${layerUrl()}/questions/reset`)).json()).toEqual({ reset: false });
+  });
+});
+
+describe("flagged questions", () => {
+  async function report(itemId = "q-vpc-region") {
+    const response = await post(`${base}/flags`, {
+      nodeId: "vpc-basics",
+      reason: "incorrect",
+      target: { type: "question", level: 0, itemId },
+      contentHash: await layerHash(),
+    });
+    expect(response.status).toBe(201);
+  }
+
+  it("leaves the draw, refuses answers and carries a subject", async () => {
+    await report();
+    const result = await draw();
+    expect(result).toMatchObject({ poolSize: 2, unansweredCount: 1, flaggedCount: 1 });
+    expect(result.items.map(({ itemId }) => itemId)).toEqual(["q-vpc-range"]);
+    const refused = await answer("q-vpc-region", ["a"]);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ error: { code: "question_flagged" } });
+    const groups = flagListSchema.parse(await (await get(`${base}/flags`)).json());
+    expect(groups[0]?.flags[0]?.subject).toBe("Which statement about a VPC's reach is true?");
+  });
+
+  it("shows an answered question as flagged and returns it after dismissal", async () => {
+    await answer("q-vpc-region", ["a"]);
+    await report();
+    expect((await draw()).items.find(({ itemId }) => itemId === "q-vpc-region")?.status).toBe(
+      "flagged",
+    );
+    const groups = flagListSchema.parse(await (await get(`${base}/flags`)).json());
+    await context.app.request(`${base}/flags/${groups[0]?.flags[0]?.id}`, {
+      method: "DELETE",
+      headers,
+    });
+    expect((await draw()).flaggedCount).toBe(0);
+  });
+});
+
+describe("generate", () => {
+  it("is not mounted without a job runner", async () => {
+    expect((await post(`${layerUrl()}/questions/generate`, { count: 2 })).status).toBe(404);
+  });
+
+  it("starts a quiz job with the canonical node and level", async () => {
+    await context.close();
+    const start = vi.fn((input: unknown) => ({ id: "job", ...(input as object) }));
+    context = await fixture(logger, { start: NOON, jobs: { start } as unknown as JobRunner });
+    const uuid = context.cache.resolve("aws-mini").uuid;
+    const response = await post(`${layerUrl("vpc-intro", "L1")}/questions/generate`, {});
+    expect(response.status).toBe(202);
+    expect(start).toHaveBeenCalledWith({
+      op: "quiz",
+      rig: uuid,
+      args: { node: "vpc-basics", level: "L1", count: 2 },
+    });
+    expect((await post(`${layerUrl("vpc-basics", "L3")}/questions/generate`, {})).status).toBe(404);
+    expect((await post(`${layerUrl()}/questions/generate`, { count: 7 })).status).toBe(422);
+    start.mockImplementation(() => {
+      throw new ApiError(409, "rig_busy", "busy");
+    });
+    const busy = await post(`${layerUrl()}/questions/generate`, {});
+    expect(busy.status).toBe(409);
+    expect(await busy.json()).toMatchObject({ error: { code: "rig_busy" } });
+  });
+});

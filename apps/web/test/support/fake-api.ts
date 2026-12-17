@@ -1,9 +1,14 @@
 import type {
   LayerResponse,
   NodeDetail,
+  Profile,
+  ProgressSummary,
+  QuestionDraw,
   RigDetail,
+  RigMastery,
   RigSummary,
   Settings,
+  Today,
 } from "@learn-rig/contract";
 import { vi } from "vitest";
 
@@ -173,9 +178,53 @@ export const layer: LayerResponse = {
   ],
 };
 
-export function fakeApi(handler: (url: URL, init: RequestInit) => Response | Promise<Response>) {
+export const summary: ProgressSummary = {
+  xp: 0,
+  level: 1,
+  levelStartXp: 0,
+  nextLevelXp: 100,
+  streak: { days: 0, best: 0, todayDone: false, atRisk: false },
+};
+export const today: Today = {
+  localDay: "2026-12-16",
+  summary,
+  due: { total: 0, newFlashcards: 0, byRig: [] },
+  unavailable: 0,
+  suggestions: [],
+};
+export const profile: Profile = { summary, rigs: [] };
+export const mastery: RigMastery = {
+  nodes: {},
+  counts: { unseen: 0, studied: 0, checked: 0, retained: 0, applied: 0 },
+};
+export const emptyDraw: QuestionDraw = {
+  items: [],
+  poolSize: 0,
+  unansweredCount: 0,
+  answeredCount: 0,
+  flaggedCount: 0,
+};
+
+/** Answers for the progress routes every page touches (header, map, questions). */
+export function progressDefaults(url: URL, init?: RequestInit): Response | undefined {
+  const path = url.pathname;
+  if (path === "/api/today") return Response.json(today);
+  if (path === "/api/profile") return Response.json(profile);
+  if (path.endsWith("/mastery")) return Response.json(mastery);
+  if (path.endsWith("/questions") && (init?.method ?? "GET") === "GET")
+    return Response.json(emptyDraw);
+  if (path.endsWith("/read") && init?.method === "POST") return Response.json({ recorded: true });
+  return undefined;
+}
+
+export function fakeApi(
+  handler: (url: URL, init: RequestInit) => Response | Promise<Response>,
+  { progress = true }: { progress?: boolean } = {},
+) {
   sessionStorage.setItem("learn-rig.session-token", "test");
-  const fetcher = vi.fn((url: URL, init: RequestInit) => Promise.resolve(handler(url, init)));
+  const fetcher = vi.fn((url: URL, init: RequestInit) =>
+    Promise.resolve((progress && progressDefaults(url, init)) || handler(url, init)),
+  );
   vi.stubGlobal("fetch", fetcher);
   return fetcher;
 }

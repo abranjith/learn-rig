@@ -12,6 +12,11 @@ const messages = new Map([
   ["not_registered", "This rig was discovered automatically and cannot be removed here."],
   ["stale_content", "This content has changed. Reload it before reporting an issue."],
   ["already_dismissed", "This issue has already been dismissed."],
+  ["question_flagged", "You reported this question, so it is set aside until the rig changes."],
+  ["already_answered", "You already answered this question. Reset the questions to try again."],
+  ["nothing_due", "Nothing is due for review right now."],
+  ["run_finished", "This review session has ended. Start a new one from Today."],
+  ["already_rated", "You already rated this card in this session."],
   ["internal", "The server could not complete the request. Try again."],
 ]);
 

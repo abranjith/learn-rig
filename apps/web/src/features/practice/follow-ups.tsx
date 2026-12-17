@@ -1,0 +1,148 @@
+import type { DrawnQuestion } from "@learn-rig/contract";
+import { Button, FollowUpQuestion, Heading, Skeleton, Text, useTheme } from "@learn-rig/ui";
+import { useState } from "react";
+import { describeApiError } from "../../api/errors.js";
+import { useAnswer, useQuestions, useResetQuestions } from "../../api/queries.js";
+import type { ReportTarget } from "../reader/report-issue.js";
+import type { AvailableRig } from "../rig-home/topic-list.js";
+import { ErrorView } from "../shell/error-view.js";
+import { GenerateQuestions } from "./generate-questions.js";
+import { QuestionReport, questionReportTarget } from "./question-report.js";
+
+interface Earned {
+  xpAwarded: number;
+  practice: boolean;
+}
+
+function statusOf(item: DrawnQuestion) {
+  if (item.status === "flagged") return "flagged" as const;
+  if (item.status === "unanswered" || !item.last) return "unanswered" as const;
+  return item.last.correct ? ("correct" as const) : ("incorrect" as const);
+}
+
+/** The follow-up questions after a layer: the hand-off's question slot (FEAT-010). */
+export function FollowUps({
+  rig,
+  node,
+  level,
+  levelNumber,
+}: {
+  rig: AvailableRig;
+  node: string;
+  level: string;
+  levelNumber: number;
+}) {
+  const query = useQuestions(rig.uuid, node, level);
+  const answer = useAnswer(rig.uuid, node, level);
+  const reset = useResetQuestions(rig.uuid, node, level);
+  const { calm } = useTheme();
+  const [earned, setEarned] = useState<Readonly<Record<string, Earned>>>({});
+  const [failed, setFailed] = useState<{ itemId: string; error: unknown }>();
+  const [report, setReport] = useState<{ itemId: string; target: ReportTarget }>();
+
+  if (query.isPending) return <Skeleton className="h-40" aria-label="Loading questions" />;
+  if (query.isError) return <ErrorView error={query.error} retry={() => void query.refetch()} />;
+  const draw = query.data;
+  return (
+    <section className="space-y-4" aria-labelledby={`questions-${level}`}>
+      <Heading id={`questions-${level}`} level={3}>
+        Check yourself
+      </Heading>
+      {draw.poolSize === 0 ? (
+        <Text>No questions for this layer yet.</Text>
+      ) : (
+        <Text tone="muted">
+          {draw.answeredCount} of {draw.poolSize} answered
+        </Text>
+      )}
+      {draw.items.map((item) => {
+        const status = statusOf(item);
+        const result = earned[item.itemId];
+        return (
+          <div key={item.itemId} className="space-y-2">
+            <FollowUpQuestion
+              id={`question-${item.itemId}`}
+              prompt={item.prompt}
+              options={item.options.map(({ id, text }) => ({ id, content: text }))}
+              multiple={item.multiple}
+              status={status}
+              {...(item.last
+                ? {
+                    selected: item.last.choice,
+                    correctIds: item.last.correctIds,
+                    explanation: item.last.explanation,
+                  }
+                : {})}
+              {...(result && !calm
+                ? { xpAwarded: result.xpAwarded, practice: result.practice }
+                : {})}
+              onSubmit={(choice) => {
+                setFailed(undefined);
+                answer.mutate(
+                  { itemId: item.itemId, choice: [...choice] },
+                  {
+                    onSuccess: ({ xpAwarded, practice }) =>
+                      setEarned((current) => ({
+                        ...current,
+                        [item.itemId]: { xpAwarded, practice },
+                      })),
+                    onError: (error) => setFailed({ itemId: item.itemId, error }),
+                  },
+                );
+              }}
+              {...(status === "flagged"
+                ? {}
+                : {
+                    onReportIssue: () =>
+                      setReport({
+                        itemId: item.itemId,
+                        target: questionReportTarget(
+                          item,
+                          levelNumber,
+                          document.activeElement as HTMLElement | null,
+                        ),
+                      }),
+                  })}
+            />
+            {failed?.itemId === item.itemId && (
+              <Text role="alert">{describeApiError(failed.error)}</Text>
+            )}
+          </div>
+        );
+      })}
+      {draw.answeredCount > 0 && (
+        <div className="space-y-1">
+          <Button
+            variant="outline"
+            disabled={reset.isPending}
+            onClick={() =>
+              reset.mutate(undefined, {
+                onSuccess: () => {
+                  setEarned({});
+                  setFailed(undefined);
+                },
+              })
+            }
+          >
+            Reset questions
+          </Button>
+          <Text tone="muted">
+            Answer them again for practice. Questions you already got right earn no XP.
+          </Text>
+        </div>
+      )}
+      {reset.error && <ErrorView error={reset.error} />}
+      {draw.unansweredCount === 0 && <GenerateQuestions rig={rig} node={node} level={level} />}
+      {report && (
+        <QuestionReport
+          rig={rig.uuid}
+          node={node}
+          level={level}
+          itemId={report.itemId}
+          report={report.target}
+          onClose={() => setReport(undefined)}
+        />
+      )}
+    </section>
+  );
+}

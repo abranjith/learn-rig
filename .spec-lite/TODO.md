@@ -23,6 +23,7 @@
 - [ ] FEAT-007 milestone on the real `aws` rig, deferred by the user to the end of the project with the FEAT-005/006 milestones: after the L0 run, run the `l1-networking` phase, `rig assess aws --what cards --track networking` and the `networking-bosses` phase (4–6 scenarios), then check the cards and scenarios by hand and record the cost per op (discovered during: FEAT-007 spec, D9)
 - [ ] Section-level source hashes, so a change elsewhere on a long page does not make `rig refresh` regenerate layers that cite another section (needs a Rig Contract 1.x field next to the normalization version) (discovered during: FEAT-007 spec, D6)
 - [ ] Ship the built shell inside the published CLI package (copy `apps/web/dist` into the CLI build so `rig serve` finds it without `LEARN_RIG_WEB_DIST`) (discovered during: FEAT-008 spec, D11)
+- [ ] A `rig db repair` command (or server action) that runs `rebuildReviewItemStates` to rebuild the FSRS projection from the ledger after a crash or an FSRS parameter change (discovered during: FEAT-010 spec)
 - [ ] `rig db export <rig>` / "forget this rig": the per-rig learner-history export and purge described in data_model.md §7 (discovered during: FEAT-008 spec)
 
 ## Business Features
@@ -51,6 +52,10 @@
 - [ ] `rig read <rig> <node> [--level L]`: print a layer's hunch, beats and questions as plain text, for reading before the shell exists (discovered during: FEAT-006 spec)
 - [ ] `rig quiz --bridge <b>`: new bridge questions for one overlay (FEAT-007 quiz writes non-bridge follow-ups only) (discovered during: FEAT-007 spec)
 - [ ] `rig assess --regenerate` for cards and scenarios: retire and replace them while keeping learner history (FEAT-007 assess only adds) (discovered during: FEAT-007 spec, D2)
+- [ ] Inline Markdown (code spans, emphasis) in question prompts, options and flashcards, rendered through the reader's mdast renderer; they are plain text in the MVP (discovered during: FEAT-010 spec, D13)
+- [ ] Pause the questions that test a beat while that beat has an open "incorrect" report, not only questions reported directly (discovered during: FEAT-010 spec)
+- [ ] Show each rating button's next interval ("Good · 3 d") in the review session (discovered during: FEAT-010 spec, TASK-010)
+- [ ] A "Day starts at" control in Settings for `dayStartsAtHour` (the API accepts it and streaks honour it, but the shell has no control) (discovered during: FEAT-010 implementation, docs)
 - [ ] Stale flashcards: detect a card whose cheat-sheet row text changed after `rig author --regenerate` or `rig refresh` (for example by recording the row's hash when the card is made) and offer to regenerate it (discovered during: FEAT-007 spec)
 
 ## Security

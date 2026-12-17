@@ -1177,6 +1177,16 @@ stop the server.
 5. If the rig has a bridge, choose it under **Active bridge** above the lesson. The bridge shows mapping rows, citations, and where the comparison breaks down. Choose **None** to clear it.
 6. Use **Report an issue** on a beat or a bridge mapping row. Choose a reason, add a note if needed, and select **Send report**. Return to the rig home through the breadcrumb to see **Reported issues**. Select **Dismiss** when the report is no longer needed.
 
+### Answer questions and review
+
+1. Finish a lesson: select **Continue to questions** in Step mode, or scroll to the end in Scroll mode. Answer the questions under **Check yourself** and select **Check answer**. A first correct answer earns **+10 XP**, and the header XP goes up.
+2. If a question looks wrong, select **Report an issue** on it. It turns to **Reported** and is set aside until you dismiss the report on the rig home or the lesson changes.
+3. Select **Today** in the header. It shows how many cards are due, including new flashcards for topics you have read. Select **Start review**, answer each question card, rate each flashcard **Again**, **Hard**, **Good**, or **Easy** (or press 1 to 4), and select **Finish** for a summary of the run.
+4. Back in the lesson, **Reset questions** lets you answer the questions again. A question you already got right shows **Practice: no XP**.
+5. Open **Profile** for your level, XP, streaks, and mastery per rig. Calm mode hides the XP and streak in the header.
+
+The rules for XP, levels, streaks, mastery, and review scheduling are in [Progress and review](features/progress_and_review.md).
+
 ### Search and personalize
 
 Press Ctrl+K, Cmd+K, or `/` outside a text field, or select **Search** in the header. Type at least two characters. Results show highlighted matches across rigs. Use the arrow keys and Enter to open a topic, lesson, cheat sheet, or bridge.
@@ -1195,7 +1205,7 @@ or use `--port 0`. Both startup errors give exit 3.
 
 For front-end development, `pnpm --filter @learn-rig/web dev` starts Vite with live reload.
 To inspect the built assets, run `pnpm build` and then `pnpm --filter @learn-rig/web preview`.
-Use `rig serve` to serve the shell and its live catalog, content, settings, issue reports, search, and jobs API.
+Use `rig serve` to serve the shell and its live catalog, content, settings, issue reports, progress, review, search, and jobs API.
 [Local server, rig catalog, and jobs](features/local_server.md)
 
 ## Browse the design system
@@ -1238,5 +1248,6 @@ repository checks, the browser smoke test and CI.
 - [Lesson authoring](features/authoring.md)
 - [Practice generation and source refresh](features/practice_and_refresh.md)
 - [Learning shell](features/learning_shell.md)
+- [Progress and review](features/progress_and_review.md)
 - [Local server, rig catalog, and jobs](features/local_server.md)
 - [Architecture](architecture.md)

@@ -1,7 +1,8 @@
 import type { RigDetail } from "@learn-rig/contract";
-import { Badge, type BadgeTone, Heading, Label, Switch, Text } from "@learn-rig/ui";
+import { Badge, type BadgeTone, Heading, Label, MasteryBadge, Switch, Text } from "@learn-rig/ui";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { useMastery } from "../../api/queries.js";
 
 export type AvailableRig = Extract<RigDetail, { availability: "available" }>;
 export type Curriculum = AvailableRig["curriculum"];
@@ -24,6 +25,7 @@ const tones: Record<string, BadgeTone> = { reviewed: "success", draft: "warning"
 export function TopicList({ rig }: { rig: AvailableRig }) {
   const [showRetired, setShowRetired] = useState(false);
   const { hash } = useLocation();
+  const { data: mastery } = useMastery(rig.uuid);
   useEffect(() => {
     if (hash.startsWith("#track-")) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [hash]);
@@ -56,6 +58,7 @@ export function TopicList({ rig }: { rig: AvailableRig }) {
                           >
                             {node.title}
                           </Link>
+                          <MasteryBadge state={mastery?.nodes[node.id] ?? "unseen"} />
                           {node.role !== "concept" && <Badge>{node.role}</Badge>}
                           {(node.retired || track.retired) && <Badge>Retired</Badge>}
                         </div>

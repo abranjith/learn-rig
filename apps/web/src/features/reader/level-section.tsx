@@ -16,7 +16,9 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { ApiError } from "../../api/client.js";
-import { useLayer } from "../../api/queries.js";
+import { useLayer, useQuestions } from "../../api/queries.js";
+import { FollowUps } from "../practice/follow-ups.js";
+import { useLayerRead } from "../practice/use-layer-read.js";
 import { type AvailableRig, readerPath } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
 import type { Block } from "./blocks/render-blocks.js";
@@ -85,6 +87,17 @@ export function LevelSection({
   const expanded = current || expandedFor === location;
   const focused = useRef<string | undefined>(undefined);
   const ready = Boolean(query.data);
+  const readRef = useLayerRead({
+    rig: rig.uuid,
+    node: node.canonicalId,
+    level,
+    contentHash: query.data?.contentHash,
+    mode: query.data?.body.beats.length ? mode : "none",
+    complete,
+    enabled: expanded,
+  });
+  const questions = useQuestions(rig.uuid, node.canonicalId, level, current && ready);
+  const finishLabel = questions.data?.poolSize ? "Continue to questions" : "Finish layer";
   useEffect(() => {
     if (!ready || !focusKey || focused.current === focusKey) return;
     focused.current = focusKey;
@@ -208,7 +221,7 @@ export function LevelSection({
             mode={mode}
             onModeChange={onModeChange}
             onComplete={() => setComplete(true)}
-            labels={{ finish: "Finish layer", continue: "Finish layer" }}
+            labels={{ finish: finishLabel, continue: finishLabel }}
             beats={body.beats.map((beat, index) => ({
               id: beat.id ?? `beat-${index}`,
               content: renderBlocks(beat.blocks, ctx),
@@ -251,8 +264,13 @@ export function LevelSection({
           onReport={setReport}
           reported={reportedRows}
         />
+        <div ref={readRef} aria-hidden="true" />
         {current && (complete || mode === "scroll" || !body.beats.length) && (
-          <HandOff rig={rig} node={node.canonicalId} deeper={deeper} />
+          <HandOff rig={rig} node={node.canonicalId} deeper={deeper}>
+            {number !== undefined && (
+              <FollowUps rig={rig} node={node.canonicalId} level={level} levelNumber={number} />
+            )}
+          </HandOff>
         )}
         <SourcesPanel
           sources={sources.map(sourceEntry)}

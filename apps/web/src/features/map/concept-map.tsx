@@ -1,13 +1,14 @@
-import { flowTheme, Skeleton, Text, useThemeTokens } from "@learn-rig/ui";
+import { flowTheme, type MasteryState, Skeleton, Text, useThemeTokens } from "@learn-rig/ui";
 import { Background, Controls, type NodeProps, ReactFlow } from "@xyflow/react";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { useMastery } from "../../api/queries.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
 import { cachedMapLayout, type layoutMap } from "./layout.js";
 import { mapModel } from "./map-model.js";
 import { MapNode, MapRig } from "./map-node.js";
 import "@xyflow/react/dist/style.css";
 
-const unseen = new Map();
+const unseen = new Map<string, MasteryState>();
 const nodeTypes = {
   topic: MapNode,
   track: ({ data }: NodeProps) => (
@@ -18,9 +19,14 @@ const nodeTypes = {
 };
 
 export function ConceptMap({ rig, onFallback }: { rig: AvailableRig; onFallback: () => void }) {
+  const { data: progress, isPending: masteryPending } = useMastery(rig.uuid);
+  const mastery = useMemo(
+    () => (progress ? new Map(Object.entries(progress.nodes)) : unseen),
+    [progress],
+  );
   const model = useMemo(
-    () => mapModel(rig.curriculum, rig.coverage, unseen),
-    [rig.curriculum, rig.coverage],
+    () => mapModel(rig.curriculum, rig.coverage, mastery),
+    [rig.curriculum, rig.coverage, mastery],
   );
   const [result, setResult] = useState<{
     model: typeof model;
@@ -28,6 +34,7 @@ export function ConceptMap({ rig, onFallback }: { rig: AvailableRig; onFallback:
   }>();
   const theme = flowTheme(useThemeTokens());
   useEffect(() => {
+    if (masteryPending) return;
     let active = true;
     void cachedMapLayout(model).then(
       (layout) => {
@@ -40,7 +47,7 @@ export function ConceptMap({ rig, onFallback }: { rig: AvailableRig; onFallback:
     return () => {
       active = false;
     };
-  }, [model, onFallback]);
+  }, [model, onFallback, masteryPending]);
   if (!model.nodes.length) return <Text>No active topics.</Text>;
   if (result?.model !== model)
     return <Skeleton className="h-128" aria-label="Laying out the map" />;

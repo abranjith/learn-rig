@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { flagListSchema, flagSchema, layerResponseSchema } from "@learn-rig/contract";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { subjectOf } from "../src/routes/flags.js";
 import { fixture, headers } from "./helpers/fixture.js";
 
 let context: Awaited<ReturnType<typeof fixture>>;
@@ -130,4 +131,32 @@ it("lists only the current version and scopes dismissals to this rig", async () 
   );
   await context.cache.refresh();
   expect(await list()).toEqual([]);
+});
+
+it("gives question flags the prompt as subject and beat flags none", async () => {
+  const layer = await loadLayer();
+  await post(await beatReport());
+  const response = await post({
+    nodeId: "vpc-basics",
+    reason: "unclear",
+    target: { type: "question", level: 0, itemId: "q-vpc-range" },
+    contentHash: layer.contentHash,
+  });
+  expect(response.status).toBe(201);
+  const groups = flagListSchema.parse(await (await context.app.request(flags, { headers })).json());
+  const subjects = groups[0]?.flags.map(({ target, subject }) => [target.type, subject]);
+  expect(subjects).toEqual(
+    expect.arrayContaining([
+      ["question", "What do you choose when you create a VPC?"],
+      ["beat", undefined],
+    ]),
+  );
+});
+
+it("cuts a long subject to 200 characters", () => {
+  expect(subjectOf("  a\n  b ")).toBe("a b");
+  const long = subjectOf("word ".repeat(80));
+  expect(long).toHaveLength(200);
+  expect(long.endsWith("…")).toBe(true);
+  expect(subjectOf("x".repeat(200))).toBe("x".repeat(200));
 });
