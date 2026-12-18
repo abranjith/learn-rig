@@ -68,3 +68,4 @@ export const Themes = themesStory(() => (
     </div>
   </div>
 ));
+export const Upgraded: Story = { args: { upgraded: true } };

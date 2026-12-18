@@ -36,7 +36,19 @@ const flashcard: ReviewCard = {
 };
 const due: Today = {
   ...today,
-  summary: { ...summary, xp: 30, streak: { days: 2, best: 3, todayDone: true, atRisk: false } },
+  summary: {
+    ...summary,
+    xp: 30,
+    streak: {
+      freezes: { held: 0, max: 2 },
+      covered: ["2026-12-23"],
+      days: 2,
+      best: 3,
+      todayDone: true,
+      atRisk: false,
+    },
+  },
+  run: { cards: 2, minutes: 1 },
   due: {
     total: 2,
     newFlashcards: 1,
@@ -94,6 +106,7 @@ it("shows the due counts, the header badge, progress and suggestions", async () 
   expect(await screen.findByText("2 cards due, including 1 new")).toBeTruthy();
   const nav = screen.getByRole("navigation", { name: "Main navigation" });
   expect(within(nav).getByRole("link", { name: "Today 2" })).toBeTruthy();
+  expect(screen.getByText(/A streak freeze saved your streak on Wednesday/)).toBeTruthy();
   expect(within(nav).getByText("30 XP")).toBeTruthy();
   expect(within(nav).getByText("2-day streak")).toBeTruthy();
   expect(screen.getByText(/waiting for a rig that is unavailable/)).toBeTruthy();
@@ -117,7 +130,18 @@ function reviewHandler(run: ReviewRun, rating: (body: { itemId: string }) => Res
     if (url.pathname.endsWith("/ratings"))
       return rating(JSON.parse(String(init.body)) as { itemId: string });
     if (url.pathname.endsWith("/finish"))
-      return Response.json({ runId, rated: 2, recalled: 1, xpAwarded: 12 });
+      return Response.json({
+        runId,
+        rated: 2,
+        recalled: 1,
+        xpAwarded: 12,
+        questsCompleted: [],
+        durationMs: 480000,
+        byRig: [{ rigUuid: rig.uuid, rigTitle: rig.title, rated: 2, recalled: 1 }],
+        bestCombo: 2,
+        longestHits: 4,
+        comboBonusXp: 1,
+      });
     return undefined;
   };
 }
@@ -134,15 +158,19 @@ it("runs a review: a choice card, a flashcard rated with a key, then the summary
               correctIds: ["a"],
               explanation: "A holds.",
               dueAt: 2,
+              combo: 1,
+              hits: 0,
               xpAwarded: 1,
             }
-          : { rating: 3, dueAt: 2, xpAwarded: 1 },
+          : { rating: 3, dueAt: 2, combo: 1, hits: 0, xpAwarded: 1 },
       ),
     ),
   );
   renderShell("/today");
+  expect(await screen.findByText("About 1 min · 2 cards")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Start review" }));
   expect(await screen.findByText("Card 1 of 2")).toBeTruthy();
+  expect(document.querySelector('[data-multiplier="1"]')).toBeTruthy();
   await waitFor(() => expect(document.activeElement?.id).toBe("review-heading"));
   fireEvent.click(screen.getByRole("radio", { name: /Option A/ }));
   fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
@@ -158,6 +186,9 @@ it("runs a review: a choice card, a flashcard rated with a key, then the summary
   fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
   expect(body(fetcher, "/ratings", 1)).toEqual({ rigUuid: rig.uuid, itemId: "fc-one", rating: 3 });
   expect(await screen.findByRole("heading", { name: "Review finished" })).toBeTruthy();
+  expect(screen.getByText("8 min")).toBeTruthy();
+  expect(screen.getByText(/Best combo ×2/)).toBeTruthy();
+  expect(screen.getByText(/2 rated · 1 recalled/)).toBeTruthy();
   expect(screen.getByText("+12 XP")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Back to Today" }));
   expect(await screen.findByRole("button", { name: "Start review" })).toBeTruthy();
@@ -175,16 +206,20 @@ it("skips a card that answers 409 and hides XP in the summary in calm mode", asy
             correctIds: ["a"],
             explanation: "",
             dueAt: 2,
+            combo: 1,
+            hits: 0,
             xpAwarded: 0,
           }),
     ),
     { calm: true },
   );
   renderShell("/today");
+  expect(await screen.findByText("About 1 min · 2 cards")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Start review" }));
   fireEvent.click(await screen.findByRole("button", { name: "Show answer" }));
   fireEvent.click(screen.getByRole("button", { name: /Good/ }));
   expect(await screen.findByText("Card 2 of 2")).toBeTruthy();
+  expect(document.querySelector('[data-pattern="combo-meter"]')).toBeNull();
   expect(screen.getByText("You already rated this card in this session.")).toBeTruthy();
   fireEvent.click(screen.getByRole("radio", { name: /Option B/ }));
   fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
@@ -192,6 +227,8 @@ it("skips a card that answers 409 and hides XP in the summary in calm mode", asy
   fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
   expect(await screen.findByRole("heading", { name: "Review finished" })).toBeTruthy();
   expect(screen.queryByText("+12 XP")).toBeNull();
+  expect(screen.queryByText(/Best combo/)).toBeNull();
+  expect(screen.getByText("8 min")).toBeTruthy();
 });
 
 it("shows nothing_due as an error message", async () => {
@@ -201,6 +238,32 @@ it("shows nothing_due as an error message", async () => {
       : undefined,
   );
   renderShell("/today");
+  expect(await screen.findByText("About 1 min · 2 cards")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Start review" }));
   expect(await screen.findByText("Nothing is due for review right now.")).toBeTruthy();
+});
+it("keeps the latest combo across card changes", async () => {
+  let hits = 0;
+  serve(
+    due,
+    reviewHandler(
+      { runId, cards: Array.from({ length: 4 }, (_, i) => ({ ...flashcard, itemId: `fc-${i}` })) },
+      () =>
+        Response.json({
+          rating: 3,
+          dueAt: 2,
+          xpAwarded: 1,
+          hits: ++hits,
+          combo: hits === 4 ? 2 : 1,
+        }),
+    ),
+  );
+  renderShell("/today");
+  fireEvent.click(await screen.findByRole("button", { name: "Start review" }));
+  for (let i = 0; i < 4; i++) {
+    fireEvent.click(await screen.findByRole("button", { name: "Show answer" }));
+    fireEvent.keyDown(window, { key: "3" });
+  }
+  await screen.findByRole("button", { name: "Finish" });
+  expect(document.querySelector('[data-multiplier="2"]')).toBeTruthy();
 });

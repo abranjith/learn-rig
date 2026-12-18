@@ -73,12 +73,14 @@ describe("today", () => {
     await api.read();
     await api.answer("q-vpc-region", ["a"]);
     const result = await today();
+    expect(result.quests).toHaveLength(3);
+    expect(result.quests[0]).toMatchObject({ kind: "read", done: true, xp: 15 });
     expect(result.due.total).toBe(2);
     expect(result.due.newFlashcards).toBe(1);
     expect(result.due.byRig).toEqual([
       expect.objectContaining({ rigId: "aws-mini", due: 1, newFlashcards: 1 }),
     ]);
-    expect(result.summary).toMatchObject({ xp: 10, streak: { days: 1, todayDone: true } });
+    expect(result.summary).toMatchObject({ xp: 25, streak: { days: 1, todayDone: true } });
     expect(result.suggestions.map(({ nodeId }) => nodeId)).not.toContain("vpc-basics");
   });
 
@@ -97,6 +99,7 @@ describe("today", () => {
     const result = await today();
     expect(result.due.total).toBe(0);
     expect(result.unavailable).toBe(1);
+    expect(result.quests).toEqual([]);
   });
 });
 
@@ -105,7 +108,7 @@ describe("profile", () => {
     await api.read();
     await api.answer("q-vpc-region", ["b"]);
     const result = await profile();
-    expect(result.summary.xp).toBe(0);
+    expect(result.summary.xp).toBe(15);
     expect(result.rigs).toEqual([
       expect.objectContaining({
         humanId: "aws-mini",
@@ -115,4 +118,37 @@ describe("profile", () => {
       }),
     ]);
   });
+});
+it("previews coverage on GET and records it once on the next write", async () => {
+  for (let i = 0; i < 7; i++) {
+    await api.read();
+    await api.post(`${rigPath}/nodes/vpc-basics/layers/L0/questions/reset`);
+    expect((await api.answer("q-vpc-region", ["a"])).status).toBe(200);
+    context.advance(DAY);
+  }
+  context.advance(DAY);
+  const count = () =>
+    context.db.sqlite
+      .prepare("SELECT count(*) FROM progress_event WHERE type='streak_freeze_used'")
+      .pluck()
+      .get();
+  expect((await today()).summary.streak).toMatchObject({
+    days: 7,
+    covered: ["2026-12-23"],
+    freezes: { held: 0 },
+  });
+  expect(count()).toBe(0);
+  await api.read();
+  await api.read();
+  expect(count()).toBe(1);
+});
+it("reveals a track and awards bronze for its overview", async () => {
+  expect((await mastery()).revealed["vpc-basics"]).toBe(false);
+  await api.read("networking-overview");
+  const result = await mastery();
+  expect(result.revealed["vpc-basics"]).toBe(true);
+  expect((await profile()).rigs.find((r) => r.humanId === "aws-mini")?.collection).toEqual(
+    result.tierCounts,
+  );
+  expect(result.tierCounts).toMatchObject({ none: 6, bronze: 1 });
 });

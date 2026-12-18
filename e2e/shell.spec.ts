@@ -42,12 +42,14 @@ test("reads from the map, checks sources and diagrams, and restores reading posi
   await expect(page.getByTestId("rig-card")).toHaveCount(3);
   await page.getByRole("link", { name: rigTitle }).click();
   const map = page.getByRole("region", { name: "Concept map" });
-  await expect(map.getByRole("button", { name: /written levels/ })).toHaveCount(7);
+  await expect(
+    map.getByRole("button", { name: /written levels|Not yet discovered topic/ }),
+  ).toHaveCount(7);
   await expect(page.getByRole("heading", { name: "Phase plan" })).toBeVisible();
   await page.getByRole("tab", { name: "Topics" }).click();
   await expect(page.getByRole("tabpanel").getByRole("link")).toHaveCount(7);
   await page.getByRole("tab", { name: "Map" }).click();
-  await map.getByRole("button", { name: /Subnets and route tables, concept/ }).click();
+  await map.locator('[data-id="subnets-and-routing"]').getByRole("button").click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Subnets and route tables" }),
   ).toBeVisible();
@@ -69,7 +71,7 @@ test("reads from the map, checks sources and diagrams, and restores reading posi
     .getByRole("navigation", { name: "Breadcrumb" })
     .getByRole("link", { name: rigTitle })
     .click();
-  await map.getByRole("button", { name: /Virtual private clouds, concept/ }).click();
+  await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
   await page.getByRole("button", { name: "Cheat sheet" }).click();
   await expect(
     page.getByRole("dialog", { name: "Cheat sheet" }).getByText("CIDR block"),
@@ -105,7 +107,7 @@ test("shows active bridges and versioned issue reports, then finds another rig v
     await page.goto(url);
     await page.getByRole("link", { name: rigTitle }).click();
     const map = page.getByRole("region", { name: "Concept map" });
-    await map.getByRole("button", { name: /Virtual private clouds, concept/ }).click();
+    await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
     const bridge = page.getByRole("combobox", { name: "Active bridge" });
     await bridge.click();
     await page.getByRole("option", { name: "Azure" }).click();
@@ -259,7 +261,7 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     await page.goto(url);
     await page.getByRole("link", { name: rigTitle }).click();
     const map = page.getByRole("region", { name: "Concept map" });
-    await map.getByRole("button", { name: /Virtual private clouds, concept/ }).click();
+    await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
 
     // Read and answer.
     const finish = page.getByRole("button", { name: "Continue to questions" });
@@ -284,7 +286,12 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     await second.getByRole("radio", { name: new RegExp(wrong[wrongPrompt] ?? "") }).click();
     await second.getByRole("button", { name: "Check answer" }).click();
     await expect(second.getByText("Not quite")).toBeVisible();
-    await expect(header.getByText("10 XP", { exact: true })).toBeVisible();
+    // The read quest may require a second layer today.
+    await expect(header.getByText(/^(10|25) XP$/)).toBeVisible();
+    const beforeReview = Number.parseInt(
+      (await header.getByText(/^(10|25) XP$/).textContent()) ?? "",
+      10,
+    );
 
     // Report the wrong-answered question.
     await second.getByRole("button", { name: "Report an issue" }).click();
@@ -320,12 +327,12 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     await expect(
       page.getByRole("region", { name: "Review finished" }).getByText("+12 XP"),
     ).toBeVisible();
-    await expect(header.getByText("22 XP", { exact: true })).toBeVisible();
+    await expect(header.getByText(`${beforeReview + 12} XP`, { exact: true })).toBeVisible();
 
     // Reset and practise: no XP the second time.
     await page.goto(url);
     await page.getByRole("link", { name: rigTitle }).click();
-    await map.getByRole("button", { name: /Virtual private clouds, concept/ }).click();
+    await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
     while (!(await finish.isVisible())) await page.getByRole("button", { name: "Next" }).click();
     await finish.click();
     await questions.getByRole("button", { name: "Reset questions" }).click();
@@ -336,7 +343,7 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
       .click();
     await cards.first().getByRole("button", { name: "Check answer" }).click();
     await expect(cards.first().getByText("Practice: no XP")).toBeVisible();
-    await expect(header.getByText("22 XP", { exact: true })).toBeVisible();
+    await expect(header.getByText(`${beforeReview + 12} XP`, { exact: true })).toBeVisible();
 
     // Profile, then calm mode.
     await header.getByRole("link", { name: "Profile" }).click();
@@ -344,7 +351,7 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     await expect(page.getByText("1-day streak").first()).toBeVisible();
     await header.getByRole("link", { name: "Settings" }).click();
     await page.getByRole("switch", { name: "Calm mode" }).click();
-    await expect(header.getByText("22 XP", { exact: true })).toBeHidden();
+    await expect(header.getByText(`${beforeReview + 12} XP`, { exact: true })).toBeHidden();
     await expect(header.getByText("1-day streak")).toBeHidden();
     expect(errors).toEqual([]);
   });

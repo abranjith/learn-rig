@@ -1,4 +1,4 @@
-import { Button, cn, MasteryBadge } from "@learn-rig/ui";
+import { Button, cn, Icon, MasteryBadge } from "@learn-rig/ui";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { createContext, useContext } from "react";
 import { useNavigate } from "react-router";
@@ -16,7 +16,10 @@ export const MapRig = createContext("");
 export function MapNode({ data: { topic } }: NodeProps<TopicNode>) {
   const rig = useContext(MapRig);
   const navigate = useNavigate();
-  const label = `${topic.title}, ${topic.role}, ${topic.written.length ? `written levels ${topic.written.join(", ")}` : "no written levels"}`;
+  const label =
+    topic.revealed === false
+      ? `Not yet discovered topic in ${topic.trackTitle}`
+      : `${topic.title}, ${topic.role}, ${topic.written.length ? `written levels ${topic.written.join(", ")}` : "no written levels"}`;
   return (
     <>
       <Handle type="target" position={Position.Top} className="invisible" isConnectable={false} />
@@ -24,7 +27,8 @@ export function MapNode({ data: { topic } }: NodeProps<TopicNode>) {
         variant="outline"
         className={cn(
           "nodrag nopan pointer-events-auto flex size-full flex-col items-start justify-center gap-1 overflow-hidden whitespace-normal text-left",
-          variants[topic.role],
+          topic.revealed ? `animate-fade-in ${variants[topic.role]}` : "opacity-60",
+          "transition-opacity motion-base",
         )}
         aria-label={label}
         onClick={() =>
@@ -35,21 +39,30 @@ export function MapNode({ data: { topic } }: NodeProps<TopicNode>) {
           )
         }
       >
-        <span className="line-clamp-2">{topic.title}</span>
-        <span className="text-xs capitalize">{topic.role}</span>
-        <MasteryBadge state={topic.mastery} />
-        <span className="flex flex-wrap gap-1" aria-hidden="true">
-          {topic.levels.map((level) => (
-            <span
-              title={level}
-              key={level}
-              className={cn(
-                "size-2 rounded-full border border-border-strong",
-                topic.written.includes(level) && "bg-accent",
-              )}
-            />
-          ))}
-        </span>
+        {topic.revealed === false ? (
+          <>
+            <Icon name="locked" />
+            Not yet discovered
+          </>
+        ) : (
+          <>
+            <span className="line-clamp-2">{topic.title}</span>
+            <span className="text-xs capitalize">{topic.role}</span>
+            <MasteryBadge state={topic.mastery} />
+            <span className="flex flex-wrap gap-1" aria-hidden="true">
+              {topic.levels.map((level) => (
+                <span
+                  title={level}
+                  key={level}
+                  className={cn(
+                    "size-2 rounded-full border border-border-strong",
+                    topic.written.includes(level) && "bg-accent",
+                  )}
+                />
+              ))}
+            </span>
+          </>
+        )}
       </Button>
       <Handle
         type="source"

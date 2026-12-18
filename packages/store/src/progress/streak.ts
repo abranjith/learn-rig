@@ -1,5 +1,6 @@
 import type { LedgerEvent } from "../ledger/events.js";
 import type { Aliases } from "./aliases.js";
+import { PROGRESS_RULES } from "./rules.js";
 
 export interface Streak {
   days: number;
@@ -7,12 +8,9 @@ export interface Streak {
   todayDone: boolean;
   /** The streak reaches yesterday, and today does not count yet. */
   atRisk: boolean;
-}
-
-function previousDay(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - 1);
-  return date.toISOString().slice(0, 10);
+  freezes: { held: number; max: number };
+  covered: string[];
+  pending: string[];
 }
 
 /**
@@ -45,26 +43,65 @@ export function deriveStreak(
   today: string,
   aliases: Aliases,
 ): Streak {
-  const days = streakDays(events, aliases);
-  const todayDone = days.has(today);
-  let cursor = todayDone ? today : previousDay(today);
-  let current = 0;
-  while (days.has(cursor)) {
-    current++;
-    cursor = previousDay(cursor);
+  const active = streakDays(events, aliases);
+  const used = new Set(
+    events.flatMap((e) => (e.type === "streak_freeze_used" ? [e.data.covered_day] : [])),
+  );
+  return walkStreak(active, used, today);
+}
+
+/** Only visit days with activity or recorded coverage. UTC ordinals avoid local DST jumps. */
+export function walkStreak(
+  active: ReadonlySet<string>,
+  used: ReadonlySet<string>,
+  today: string,
+): Streak {
+  const { freezeEveryDays, maxFreezes: max } = PROGRESS_RULES;
+  let days = 0,
+    best = 0,
+    held = 0;
+  const covered: string[] = [],
+    pending: string[] = [];
+  const ms = 86400000;
+  let last: number | undefined;
+  function earn() {
+    days++;
+    best = Math.max(days, best);
+    if (days % freezeEveryDays === 0) held = Math.min(max, held + 1);
   }
-  let best = 0;
-  for (const day of days) {
-    if (days.has(previousDay(day))) continue;
-    let length = 0;
-    let next = day;
-    while (days.has(next)) {
-      length++;
-      const date = new Date(`${next}T00:00:00Z`);
-      date.setUTCDate(date.getUTCDate() + 1);
-      next = date.toISOString().slice(0, 10);
+  function reset() {
+    days = 0;
+    covered.length = 0;
+  }
+  for (const day of [...new Set([...active, ...used])].sort()) {
+    if (day >= today) break;
+    const at = Date.parse(day);
+    if (last !== undefined && at - last > ms) reset();
+    if (active.has(day)) earn();
+    else {
+      held = Math.max(0, held - 1);
+      if (days) covered.push(day);
     }
-    best = Math.max(best, length);
+    last = at;
   }
-  return { days: current, best, todayDone, atRisk: !todayDone && current > 0 };
+  if (last !== undefined && days) {
+    const gap = (Date.parse(today) - last) / ms - 1;
+    if (gap > held) reset();
+    else
+      for (let i = 1; i <= gap; i++) {
+        pending.push(new Date(last + i * ms).toISOString().slice(0, 10));
+        held--;
+      }
+  }
+  const todayDone = active.has(today);
+  if (todayDone) earn();
+  return {
+    days,
+    best,
+    todayDone,
+    atRisk: !todayDone && days > 0,
+    freezes: { held, max },
+    covered: [...covered, ...pending].slice(-7).reverse(),
+    pending,
+  };
 }

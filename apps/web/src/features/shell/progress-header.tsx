@@ -1,7 +1,9 @@
-import { Badge, StreakBadge, useTheme, XpCounter } from "@learn-rig/ui";
+import { Badge, StreakBadge, XpCounter } from "@learn-rig/ui";
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router";
 import { useToday } from "../../api/queries.js";
+import { QuestAnnouncer } from "../game/quest-announcer.js";
+import { useGameChrome } from "../game/use-game-chrome.js";
 
 /** XP gained since the last value seen, kept until the next change. */
 function useDelta(value: number | undefined) {
@@ -19,7 +21,7 @@ function useDelta(value: number | undefined) {
 /** Header links to Today (with the due count) and Profile, plus XP and streak outside calm mode. */
 export function ProgressHeader() {
   const { data } = useToday();
-  const { calm } = useTheme();
+  const game = useGameChrome();
   const delta = useDelta(data?.summary.xp);
   const due = data?.due.total ?? 0;
   return (
@@ -29,12 +31,14 @@ export function ProgressHeader() {
         {due > 0 && <Badge>{due}</Badge>}
       </NavLink>
       <NavLink to="/profile">Profile</NavLink>
-      {data && !calm && (
+      {data && game && (
         <span className="flex flex-wrap items-center gap-3" data-testid="progress-chrome">
+          <QuestAnnouncer today={data} />
           <XpCounter value={data.summary.xp} delta={delta} />
           <StreakBadge
             days={data.summary.streak.days}
-            freezes={0}
+            freezes={data.summary.streak.freezes.held}
+            maxFreezes={data.summary.streak.freezes.max}
             atRisk={data.summary.streak.atRisk}
           />
         </span>

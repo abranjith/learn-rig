@@ -33,6 +33,8 @@ const draw: QuestionDraw = {
   unansweredCount: 2,
   answeredCount: 0,
   flaggedCount: 0,
+  personalBest: null,
+  replayable: false,
 };
 const result = (itemId: string, correct: boolean, extra: Partial<AnswerResult> = {}) => ({
   itemId,
@@ -268,4 +270,78 @@ it("generates new questions once everything is answered and refetches when the j
   await waitFor(() => expect(drawn.mock.calls.length).toBeGreaterThan(1));
   expect(posts(fetcher, "/generate")).toHaveLength(1);
   expect(await within(region).findByText(/Generate questions/)).toBeTruthy();
+});
+
+it.each([true, false])("offers an explicit full-pool session, calm=%s", async (calm) => {
+  const best = { correct: 1, total: 2, at: 1 };
+  const fetcher = serve(
+    (url) => {
+      if (url.pathname.endsWith("/questions"))
+        return Response.json({ ...draw, personalBest: best, replayable: true });
+      if (url.pathname.endsWith("/replays"))
+        return Response.json({
+          replayId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+          items: draw.items.map((q) => ({ ...q, lastTime: "incorrect" })),
+          previous: best,
+          best,
+        });
+      if (url.pathname.endsWith("/answers")) {
+        const complete = posts(fetcher, "/answers").length === 2;
+        return Response.json({
+          ...result("q-one", true),
+          complete,
+          total: 2,
+          position: complete ? 2 : 1,
+          score: complete ? { ...best, correct: 2 } : null,
+          result: complete ? "new_best" : null,
+        });
+      }
+      return undefined;
+    },
+    { calm },
+  );
+  const region = await finishLayer();
+  fireEvent.click(
+    within(region).getByRole("link", {
+      name: calm ? "Practise all questions" : "Replay all questions",
+    }),
+  );
+  const start = await screen.findByRole("button", { name: "Start" });
+  expect(posts(fetcher, "/replays")).toHaveLength(0);
+  fireEvent.click(start);
+  for (const n of [1, 2]) {
+    expect(await screen.findByText(`Question ${n} of 2`)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /right/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+    const next = await screen.findByRole("button", { name: "Next" });
+    expect(Boolean(screen.queryByText("Last time: missed"))).toBe(!calm);
+    fireEvent.click(next);
+  }
+  expect(await screen.findByText("You answered 2 of 2 correctly")).toBeTruthy();
+  expect(Boolean(screen.queryByText(/New personal best/))).toBe(!calm);
+});
+it("restarts after an expired replay", async () => {
+  serve((url) => {
+    if (url.pathname.endsWith("/questions")) return Response.json({ ...draw, replayable: true });
+    if (url.pathname.endsWith("/replays"))
+      return Response.json({
+        replayId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        items: draw.items.map((q) => ({ ...q, lastTime: null })),
+        previous: null,
+        best: null,
+      });
+    if (url.pathname.endsWith("/answers"))
+      return Response.json(
+        { error: { code: "replay_not_found", message: "expired" } },
+        { status: 404 },
+      );
+    return undefined;
+  });
+  renderShell(`${readerPath(rig.uuid, node.id, "L0")}/replay`);
+  fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+  fireEvent.click(await screen.findByRole("radio", { name: /right/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+  expect(await screen.findByText(/This replay expired/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Start" }));
+  expect(await screen.findByText("Question 1 of 2")).toBeTruthy();
 });

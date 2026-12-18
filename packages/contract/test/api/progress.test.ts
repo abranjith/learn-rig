@@ -5,12 +5,14 @@ import {
   reviewCardSchema,
   reviewRunParamsSchema,
   reviewRunRequestSchema,
+  tierForMastery,
 } from "@learn-rig/contract";
 import { expect, it } from "vitest";
 
 const rigUuid = "72b1b4b8-a232-4270-87ad-a64eb202e625";
 
 it("orders mastery states from unseen to applied", () => {
+  expect(MASTERY_STATES.map(tierForMastery)).toEqual(["none", "bronze", "silver", "gold", "foil"]);
   expect(MASTERY_STATES).toEqual(["unseen", "studied", "checked", "retained", "applied"]);
 });
 

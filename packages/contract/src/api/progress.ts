@@ -15,7 +15,31 @@ export const masteryCountsSchema = z.object({
   applied: count,
 });
 
+export const collectionTierSchema = z.enum(["none", "bronze", "silver", "gold", "foil"]);
+export type CollectionTier = z.infer<typeof collectionTierSchema>;
+export const tierCountsSchema = z.object({
+  none: count,
+  bronze: count,
+  silver: count,
+  gold: count,
+  foil: count,
+});
+export type TierCounts = z.infer<typeof tierCountsSchema>;
+export function tierForMastery(state: MasteryStateValue): CollectionTier {
+  return (
+    {
+      unseen: "none",
+      studied: "bronze",
+      checked: "silver",
+      retained: "gold",
+      applied: "foil",
+    } as const
+  )[state];
+}
 export const rigMasterySchema = z.object({
+  revealed: z.record(contentIdSchema, z.boolean()),
+  tiers: z.record(contentIdSchema, collectionTierSchema),
+  tierCounts: tierCountsSchema,
   nodes: z.record(contentIdSchema, masteryStateSchema),
   counts: masteryCountsSchema,
 });
@@ -30,12 +54,35 @@ export const progressSummarySchema = z.object({
     best: count,
     todayDone: z.boolean(),
     atRisk: z.boolean(),
+    freezes: z.object({ held: count, max: count }).refine((f) => f.held <= f.max),
+    covered: z.array(z.iso.date()).max(7),
   }),
 });
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const questKindSchema = z.enum([
+  "read",
+  "correct",
+  "layers",
+  "review_run",
+  "recall",
+  "combo",
+]);
+const rewardSchema = z.object({
+  key: z
+    .string()
+    .max(64)
+    .regex(/^[a-z_]+:\d+$/),
+  kind: questKindSchema,
+  target: count.positive(),
+  xp: count,
+});
+export const questSchema = rewardSchema.extend({ progress: count, done: z.boolean() });
+export type Quest = z.infer<typeof questSchema>;
 export const todaySchema = z.object({
+  quests: z.union([z.array(questSchema).length(3), z.array(questSchema).length(0)]),
   localDay: day,
+  run: z.object({ cards: count, minutes: count }),
   summary: progressSummarySchema,
   due: z.object({
     total: count,
@@ -110,9 +157,19 @@ export const ratingResultSchema = z.object({
   correctIds: z.array(contentIdSchema).optional(),
   explanation: z.string().optional(),
   dueAt: z.number().int(),
+  combo: count.min(1).max(3),
+  hits: count,
   xpAwarded: count,
 });
 export const runSummarySchema = z.object({
+  questsCompleted: z.array(rewardSchema),
+  bestCombo: count.min(1).max(3),
+  longestHits: count,
+  comboBonusXp: count,
+  durationMs: count,
+  byRig: z.array(
+    z.object({ rigUuid: rigUuidSchema, rigTitle: z.string(), rated: count, recalled: count }),
+  ),
   runId: ulidSchema,
   rated: count,
   recalled: count,
@@ -129,6 +186,7 @@ export const profileSchema = z.object({
       availability: rigAvailabilitySchema,
       nodes: count,
       mastery: masteryCountsSchema,
+      collection: tierCountsSchema,
       reviewItems: count,
     }),
   ),

@@ -48,6 +48,9 @@ Early development. These features exist today:
   follow-up questions for a second round. Passing earns XP and marks topics **Applied**. `rig grade`
   runs the same grading from the CLI, and `rig grade --calibrate` checks it against hand-graded
   answers.
+- **Game layer** (FEAT-013) adds daily quests and review combos to Today. Reveal topic names
+  on the map as you study, track mastery in Collection and replay a lesson's questions to beat
+  your best score. Calm mode hides the game elements while keeping your progress.
 - **Design system** (FEAT-014): tokens, themes and components in `@learn-rig/ui`, used by the
   shell.
 
@@ -105,6 +108,7 @@ its first L0 lessons and add practice. [Usage](docs/usage.md) covers all command
 | [Progress and review](docs/features/progress_and_review.md)                     | Follow-up questions, Today, review sessions, XP, levels, streaks and mastery rules.           |
 | [Jobs in the learning shell](docs/features/jobs_ui.md)                          | Operation forms, the job terminal, history, per-commit diffs, Keep and Revert.                |
 | [Scenario arena](docs/features/scenario_arena.md)                               | The Arena, answering boss scenarios, mentor grading, follow-ups, `rig grade` and calibration. |
+| [Game layer](docs/features/game_layer.md)                                       | Daily quests, review combos, streak freezes, map discovery, Collection and personal bests.   |
 | [Design system](docs/features/design_system.md)                                 | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests.     |
 
 ## Development

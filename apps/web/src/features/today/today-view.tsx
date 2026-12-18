@@ -1,8 +1,10 @@
 import type { ProgressSummary, ReviewRun } from "@learn-rig/contract";
-import { Button, Heading, Skeleton, StreakBadge, Text, useTheme, XpCounter } from "@learn-rig/ui";
+import { Button, Heading, QuestList, Skeleton, StreakBadge, Text, XpCounter } from "@learn-rig/ui";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useStartReviewRun, useToday } from "../../api/queries.js";
+import { questTitle } from "../game/quest-titles.js";
+import { useGameChrome } from "../game/use-game-chrome.js";
 import { readerPath } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
 import { ReviewSession } from "./review-session.js";
@@ -10,9 +12,24 @@ import { ReviewSession } from "./review-session.js";
 export function ProgressLine({ summary }: { summary: ProgressSummary }) {
   return (
     <div className="flex flex-wrap items-center gap-4">
+      {summary.streak.covered[0] && (
+        <Text>
+          A streak freeze saved your streak on{" "}
+          {new Date(summary.streak.covered[0]).toLocaleDateString("en", {
+            weekday: "long",
+            timeZone: "UTC",
+          })}
+          .
+        </Text>
+      )}
       <Text as="span">Level {summary.level}</Text>
       <XpCounter value={summary.xp} />
-      <StreakBadge days={summary.streak.days} freezes={0} atRisk={summary.streak.atRisk} />
+      <StreakBadge
+        days={summary.streak.days}
+        freezes={summary.streak.freezes.held}
+        maxFreezes={summary.streak.freezes.max}
+        atRisk={summary.streak.atRisk}
+      />
     </div>
   );
 }
@@ -21,7 +38,7 @@ export function ProgressLine({ summary }: { summary: ProgressSummary }) {
 export function TodayView() {
   const query = useToday();
   const start = useStartReviewRun();
-  const { calm } = useTheme();
+  const game = useGameChrome();
   const [run, setRun] = useState<ReviewRun>();
   if (run)
     return (
@@ -36,14 +53,23 @@ export function TodayView() {
     );
   if (query.isPending) return <Skeleton className="h-60" aria-label="Loading Today" />;
   if (query.isError) return <ErrorView error={query.error} retry={() => void query.refetch()} />;
-  const { due, summary, suggestions, unavailable } = query.data;
+  const { run: estimate, due, summary, suggestions, unavailable } = query.data;
   return (
     <div className="space-y-8">
       <section className="space-y-3" aria-labelledby="today-heading">
         <Heading id="today-heading" level={1}>
           Today
         </Heading>
-        {!calm && <ProgressLine summary={summary} />}
+        {game && (
+          <>
+            <ProgressLine summary={summary} />
+            {query.data.quests.length > 0 && (
+              <QuestList
+                quests={query.data.quests.map((q) => ({ ...q, id: q.key, title: questTitle(q) }))}
+              />
+            )}
+          </>
+        )}
       </section>
       <section className="space-y-3" aria-labelledby="review-due-heading">
         <Heading id="review-due-heading" level={2}>
@@ -70,6 +96,10 @@ export function TodayView() {
                 </li>
               ))}
             </ul>
+            <Text>
+              About {estimate.minutes} min · {estimate.cards}{" "}
+              {estimate.cards === 1 ? "card" : "cards"}
+            </Text>
             <Button
               disabled={start.isPending}
               onClick={() => start.mutate({}, { onSuccess: setRun })}

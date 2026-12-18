@@ -22,6 +22,13 @@ export const routes: RouteObject[] = [
         ErrorBoundary: RouteError,
       },
       {
+        path: "rigs/:rig/collection",
+        lazy: async () => ({
+          Component: (await import("./features/collection/collection-view.js")).CollectionView,
+        }),
+        ErrorBoundary: RouteError,
+      },
+      {
         path: "rigs/:rig/arena",
         lazy: async () => ({
           Component: (await import("./features/arena/arena-view.js")).ArenaView,
@@ -32,6 +39,13 @@ export const routes: RouteObject[] = [
         path: "rigs/:rig/arena/:scenario",
         lazy: async () => ({
           Component: (await import("./features/arena/scenario-view.js")).ScenarioView,
+        }),
+        ErrorBoundary: RouteError,
+      },
+      {
+        path: "rigs/:rig/nodes/:node/:level/replay",
+        lazy: async () => ({
+          Component: (await import("./features/replay/replay-view.js")).ReplayView,
         }),
         ErrorBoundary: RouteError,
       },

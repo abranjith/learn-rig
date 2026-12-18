@@ -36,6 +36,8 @@ function serve(read: () => Response) {
           unansweredCount: 0,
           answeredCount: 0,
           flaggedCount: 0,
+          personalBest: null,
+          replayable: false,
         });
       if (url.pathname.includes("/layers/")) return Response.json(layer);
       return Response.json(url.pathname.includes("/nodes/") ? node : detail);

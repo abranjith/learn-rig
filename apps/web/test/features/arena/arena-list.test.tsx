@@ -246,8 +246,10 @@ describe("links to the arena", () => {
     );
   });
 
-  it("sends a boss node on the map to the arena", async () => {
+  it.each([true, false])("opens a boss with revealed=%s", async (revealed) => {
     const topic = {
+      revealed,
+      trackTitle: "Track",
       id: "first-boss",
       title: "First review",
       role: "boss" as const,
@@ -276,7 +278,11 @@ describe("links to the arena", () => {
       { initialEntries: ["/"] },
     );
     render(<RouterProvider router={router} />);
-    fireEvent.click(screen.getByRole("button", { name: /First review, boss/ }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: revealed ? /First review, boss/ : /Not yet discovered topic in Track/,
+      }),
+    );
     await waitFor(() =>
       expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(
         `/rigs/${rig.uuid}/arena?boss=first-boss`,

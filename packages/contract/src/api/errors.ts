@@ -8,3 +8,4 @@ export const apiErrorSchema = z.object({
   }),
 });
 export type ApiErrorBody = z.infer<typeof apiErrorSchema>;
+export const replayErrorCodeSchema = z.enum(["nothing_to_replay", "replay_not_found"]);

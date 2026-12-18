@@ -73,7 +73,10 @@ export function SettingsView() {
               />
               <Label htmlFor="calm-mode">Calm mode</Label>
             </div>
-            <Text id="calm-description">Turn off animations and smooth scrolling.</Text>
+            <Text id="calm-description">
+              Hides XP, streaks, quests, combos, the collection and fog of war, and turns off
+              motion.
+            </Text>
           </section>
         </>
       )}

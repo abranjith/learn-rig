@@ -86,10 +86,11 @@ export function createApp({
     mountSettingsRoutes(app, services.db, services.clock);
     mountIndexRoute(app, services.cache, services.clock, services.reconcile);
     const { db, cache, clock } = services;
-    mountPracticeRoutes(app, { db, cache, clock, logger, jobs });
+    const ids = monotonicFactory();
+    mountPracticeRoutes(app, { db, cache, clock, logger, jobs, newId: () => ids(clock()) });
     mountProgressRoutes(app, { db, cache, clock });
     mountArenaRoutes(app, { db, cache, clock, grading: services.arena });
-    const ids = monotonicFactory();
+
     mountReviewRunRoutes(app, {
       db,
       cache,

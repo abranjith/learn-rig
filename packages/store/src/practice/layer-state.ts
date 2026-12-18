@@ -27,7 +27,7 @@ export function layerPracticeState(
       { id: number; type: string; nodeId: string; itemId: string | null; data: string }
     >(`
     SELECT id, type, node_id AS nodeId, item_id AS itemId, data FROM progress_event
-    WHERE rig_uuid = ? AND level = ? AND type IN ('question_answered', 'layer_questions_reset')
+    WHERE rig_uuid = ? AND level = ? AND run_id IS NULL AND type IN ('question_answered', 'layer_questions_reset')
     ORDER BY id
   `)
     .all(rigUuid, level)

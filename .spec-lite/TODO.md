@@ -26,6 +26,7 @@
 - [ ] Ship the built shell inside the published CLI package (copy `apps/web/dist` into the CLI build so `rig serve` finds it without `LEARN_RIG_WEB_DIST`) (discovered during: FEAT-008 spec, D11)
 - [ ] A `rig db repair` command (or server action) that runs `rebuildReviewItemStates` to rebuild the FSRS projection from the ledger after a crash or an FSRS parameter change (discovered during: FEAT-010 spec)
 - [ ] `rig db export <rig>` / "forget this rig": the per-rig learner-history export and purge described in data_model.md §7 (discovered during: FEAT-008 spec)
+- [ ] An e2e clock override in the serve setup (for example `LEARN_RIG_TEST_NOW`), so streak freezes and quest rollover can be tested end to end across days (discovered during: FEAT-013 spec, TASK-011)
 
 ## Business Features
 
@@ -62,6 +63,9 @@
 - [ ] `rig changes <job-id> [--json]`: print a job's per-commit diff in the CLI, matching the shell's Changes view (discovered during: FEAT-011 spec, D1)
 - [ ] "Save as a calibration case" from a graded boss attempt in the shell: copy the answer into the rig's `calibration/<scenario>.yaml` with the learner's own hand grade (needs a deterministic op that commits) (discovered during: FEAT-012 spec)
 - [ ] "Disagree with this grade": a report on a mentor grade, tied to the grade's job, so disputed grades can become calibration cases (discovered during: FEAT-012 spec)
+- [ ] Quest eligibility that ignores retired, flagged and unavailable-rig review items, so a review quest is never impossible (discovered during: FEAT-013 spec, D7)
+- [ ] "Review ahead": let a review run take cards due soon when nothing is due, which would also keep review quests achievable (discovered during: FEAT-013 spec)
+- [ ] Persist open personal-best replays (or sign their ids) so a server restart doesn't expire them (discovered during: FEAT-013 spec, D11)
 
 ## Security
 
@@ -71,3 +75,5 @@
 ## Performance
 
 - [ ] The API body limit is 64 KiB, so a 20 000-character Arena answer in a script that needs 3–4 bytes per character can hit 413 before the answer limits apply; raise the limit for the submissions route or count bytes in the answer schema (discovered during: FEAT-012 TASK-008)
+
+- [ ] Support whole-layer replays beyond 50 questions if the replay event format is extended (discovered during: FEAT-013 implementation, TASK-008).

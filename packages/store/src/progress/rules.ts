@@ -13,6 +13,11 @@ export const PROGRESS_RULES = {
   bossPassXp: 50,
   /** The combo cap (FEAT-013 sets combos above 1). */
   maxCombo: 3,
+  comboStep: 3,
+  freezeEveryDays: 7,
+  maxFreezes: 2,
+  questXp: 15,
+  questsPerDay: 3,
   /** Distinct follow-up questions of one level answered correctly for `checked`. */
   checkedMinCorrect: 2,
   /** Mature review items for `retained`. */
@@ -23,8 +28,10 @@ export const PROGRESS_RULES = {
   newFlashcardsPerDay: 20,
   /** Follow-up questions shown after a layer. */
   drawCount: 2,
-  /** Cards in one review run, by default. */
-  runSizeDefault: 20,
+  replayMinItems: 2,
+  /** Estimated review budget and per-card costs. */
+  runTargetMinutes: 10,
+  cardSeconds: { choice: 30, flashcard: 20 },
   /** XP step of the level curve: level L starts at step · L · (L − 1). */
   levelStepXp: 50,
 } as const;

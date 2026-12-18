@@ -22,6 +22,8 @@ import {
   type RatingRequest,
   type ReviewRunRequest,
   ratingResultSchema,
+  replayAnswerResultSchema,
+  replayStartSchema,
   resetResultSchema,
   reviewRunSchema,
   rigDetailSchema,
@@ -588,7 +590,11 @@ export function useStartReviewRun() {
 }
 
 export function useRate(runId: string | undefined) {
+  const client = useQueryClient();
   return useMutation({
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: todayKey });
+    },
     mutationFn: (request: RatingRequest) =>
       apiFetch(
         `/api/review-runs/${encodeURIComponent(runId ?? "")}/ratings`,
@@ -609,4 +615,31 @@ export function useFinishRun() {
       ),
     onSettled: () => invalidateProgress(client),
   });
+}
+
+export function useStartReplay(rig: string, node: string, level: string) {
+  return useMutation({
+    mutationFn: () =>
+      apiFetch(
+        `${layerApiPath(rig, node, level)}/replays`,
+        replayStartSchema,
+        jsonRequest("POST", {}),
+      ),
+  });
+}
+export function useReplayAnswer(replayId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AnswerRequest) =>
+      apiFetch(
+        `/api/replays/${encodeURIComponent(replayId)}/answers`,
+        replayAnswerResultSchema,
+        jsonRequest("POST", body),
+      ),
+    onSuccess: () => invalidateProgress(client),
+  });
+}
+export function useRefreshQuestions(rig: string, node: string, level: string) {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: questionsKey(rig, node, level) });
 }

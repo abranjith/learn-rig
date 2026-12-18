@@ -2,6 +2,7 @@ import { flowTheme, type MasteryState, Skeleton, Text, useThemeTokens } from "@l
 import { Background, Controls, type NodeProps, ReactFlow } from "@xyflow/react";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { useMastery } from "../../api/queries.js";
+import { useGameChrome } from "../game/use-game-chrome.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
 import { cachedMapLayout, type layoutMap } from "./layout.js";
 import { mapModel } from "./map-model.js";
@@ -24,9 +25,10 @@ export function ConceptMap({ rig, onFallback }: { rig: AvailableRig; onFallback:
     () => (progress ? new Map(Object.entries(progress.nodes)) : unseen),
     [progress],
   );
+  const game = useGameChrome();
   const model = useMemo(
-    () => mapModel(rig.curriculum, rig.coverage, mastery),
-    [rig.curriculum, rig.coverage, mastery],
+    () => mapModel(rig.curriculum, rig.coverage, mastery, game ? progress?.revealed : undefined),
+    [rig.curriculum, rig.coverage, mastery, game, progress],
   );
   const [result, setResult] = useState<{
     model: typeof model;
@@ -60,30 +62,37 @@ export function ConceptMap({ rig, onFallback }: { rig: AvailableRig; onFallback:
     "--xy-controls-button-border-color": theme.node.border,
   } as CSSProperties;
   return (
-    <section
-      aria-label="Concept map"
-      className="h-128 overflow-hidden rounded-lg border border-border"
-    >
-      <MapRig.Provider value={rig.uuid}>
-        <ReactFlow
-          nodes={result.layout.nodes}
-          edges={result.layout.edges}
-          nodeTypes={nodeTypes}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          elementsSelectable={false}
-          className={theme.colorMode}
-          style={style}
-          fitView
-          minZoom={0.1}
-          maxZoom={2}
-          fitViewOptions={{ padding: 0.16, maxZoom: 1 }}
-          proOptions={{ hideAttribution: true }}
-        >
-          <Background color={theme.dots} />
-          <Controls showInteractive={false} />
-        </ReactFlow>
-      </MapRig.Provider>
-    </section>
+    <>
+      <section
+        aria-label="Concept map"
+        className="h-128 overflow-hidden rounded-lg border border-border"
+      >
+        <MapRig.Provider value={rig.uuid}>
+          <ReactFlow
+            nodes={result.layout.nodes}
+            edges={result.layout.edges}
+            nodeTypes={nodeTypes}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            elementsSelectable={false}
+            className={theme.colorMode}
+            style={style}
+            fitView
+            minZoom={0.1}
+            maxZoom={2}
+            fitViewOptions={{ padding: 0.16, maxZoom: 1 }}
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background color={theme.dots} />
+            <Controls showInteractive={false} />
+          </ReactFlow>
+        </MapRig.Provider>
+      </section>
+      {game && (
+        <Text tone="muted">
+          Dimmed topics are not discovered yet. Read a track's overview to reveal it.
+        </Text>
+      )}
+    </>
   );
 }

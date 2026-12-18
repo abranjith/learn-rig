@@ -5,6 +5,7 @@ export function mapModel(
   curriculum: Curriculum,
   coverage: Coverage,
   mastery: ReadonlyMap<string, MasteryState>,
+  revealed?: Readonly<Record<string, boolean>>,
 ) {
   const groups = curriculum.tracks
     .filter((track) => !track.retired)
@@ -21,6 +22,8 @@ export function mapModel(
         .map((node) => ({
           id: node.id,
           track: track.id,
+          trackTitle: track.title,
+          revealed: revealed?.[node.id] ?? true,
           title: node.title,
           role: node.role,
           requires: node.requires,

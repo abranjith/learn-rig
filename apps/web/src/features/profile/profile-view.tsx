@@ -7,17 +7,18 @@ import {
   Skeleton,
   StreakBadge,
   Text,
-  useTheme,
   XpCounter,
 } from "@learn-rig/ui";
 import { Link } from "react-router";
 import { useProfile } from "../../api/queries.js";
+import { TierSummary } from "../collection/collection-card.js";
+import { useGameChrome } from "../game/use-game-chrome.js";
 import { ErrorView } from "../shell/error-view.js";
 
 /** The learner's level, XP and streaks, and mastery per rig. */
 export function ProfileView() {
   const query = useProfile();
-  const { calm } = useTheme();
+  const game = useGameChrome();
   if (query.isPending) return <Skeleton className="h-60" aria-label="Loading profile" />;
   if (query.isError) return <ErrorView error={query.error} retry={() => void query.refetch()} />;
   const { summary, rigs } = query.data;
@@ -29,18 +30,26 @@ export function ProfileView() {
           Profile
         </Heading>
         <Text size="lg">Level {summary.level}</Text>
-        <Progress
-          value={summary.xp - summary.levelStartXp}
-          max={span}
-          aria-label={`Level ${summary.level} progress`}
-        />
-        <Text tone="muted">
-          {summary.nextLevelXp - summary.xp} XP to level {summary.level + 1}
-        </Text>
-        {calm ? (
+        {game && (
+          <>
+            <Progress
+              value={summary.xp - summary.levelStartXp}
+              max={span}
+              aria-label={`Level ${summary.level} progress`}
+            />
+            <Text tone="muted">
+              {summary.nextLevelXp - summary.xp} XP to level {summary.level + 1}
+            </Text>
+          </>
+        )}
+        {!game ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
             <dt>XP</dt>
             <dd>{summary.xp}</dd>
+            <dt>Freezes held:</dt>
+            <dd>
+              {summary.streak.freezes.held} of {summary.streak.freezes.max}
+            </dd>
             <dt>Streak</dt>
             <dd>{summary.streak.days} days</dd>
             <dt>Best streak</dt>
@@ -49,7 +58,12 @@ export function ProfileView() {
         ) : (
           <div className="flex flex-wrap items-center gap-4">
             <XpCounter value={summary.xp} />
-            <StreakBadge days={summary.streak.days} freezes={0} atRisk={summary.streak.atRisk} />
+            <StreakBadge
+              days={summary.streak.days}
+              freezes={summary.streak.freezes.held}
+              maxFreezes={summary.streak.freezes.max}
+              atRisk={summary.streak.atRisk}
+            />
             <Text as="span" tone="muted">
               Best streak: {summary.streak.best} days
             </Text>
@@ -75,6 +89,7 @@ export function ProfileView() {
                   </Link>
                   {rig.availability !== "available" && <Badge>{rig.availability}</Badge>}
                 </div>
+                {game && <TierSummary counts={rig.collection} />}
                 <ul className="flex flex-wrap gap-4" aria-label={`${rig.title} mastery`}>
                   {MASTERY_STATES.map((state) => (
                     <li key={state} className="inline-flex items-center gap-1.5">

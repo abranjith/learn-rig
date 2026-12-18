@@ -114,6 +114,11 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 
 ## Learning Shell
 
+**FEAT-013 — Game layer** *(updated: 2026-12-18 by implement)*
+Source spec: [spec.md](features/FEAT-013-game_layer/spec.md)
+
+Today offers three daily quests worth 15 XP each and estimates a roughly ten-minute review across rigs. Recall XP doubles on the fourth consecutive recall and triples on the seventh, with no effect on scheduling. Seven active streak days earn one freeze, up to two held, spent only when they cover a whole gap. Studying an overview reveals its track on the map, undiscovered tiles still open, and Collection cards upgrade from bronze through foil with mastery. Complete layer replays compare accuracy with the learner’s best, and calm mode keeps study, review, plain scores and Profile numbers while hiding game cues and motion.
+
 **FEAT-012 — Scenario arena: mentor and bosses** *(updated: 2026-12-18 by implement)*
 Source spec: [spec.md](features/FEAT-012-scenario_arena/spec.md)
 - **Grading:** `rig grade <rig> --scenario <id> --submission <file>` (plus `--followup` for round 2, `--out`, `--json`, `--dry-run`, `--expect-hash`) runs the `grade` op: an agent with no tools whose structured output is checked by the grade gates (known properties, quotes found in the answer, 2–3 follow-ups that probe missed properties). The score is computed from the rubric, never taken from the agent, so `passed` is always `score >= passPoints`. Up to 3 attempts with feedback. Answer text never reaches a log, an argument list or a diagnostic. Round 2 judges only the properties round 1 missed, carries the met ones, and can lift a fail to a pass.
@@ -128,7 +133,7 @@ Jobs shows paged history for shell and CLI jobs, with rig and decision filters. 
 **FEAT-010 — Practice and progress** *(updated: 2026-12-16 by implement)*
 Source spec: [spec.md](features/FEAT-010-practice_progress/spec.md)
 - **Follow-up questions:** reading a layer (stepper finished, or the end scrolled into view) appends one `layer_read` per layer, hash and learning day. The hand-off then shows two drawn questions under "Check yourself", unanswered first, in a seeded order that reshuffles on each reset. Grading happens on the server, and answers and explanations are sent only after answering. The first correct answer earns 10 XP once per question, aliases included. Every answered question, right or wrong, creates an FSRS "new" review card that is due at once. "Reset questions" appends `layer_questions_reset`. Reported questions leave the draw and review, and answers to them return `409 question_flagged`. "Generate new questions" starts a `quiz` job when every question is answered.
-- **Today and review:** `/today` shows the due cards across available rigs, plus up to 20 new flashcards a day for read nodes, counts due cards of unavailable rigs, and suggests up to 3 unseen nodes whose prerequisites are met. A review run (ULID) serves cards one at a time. Choice cards are auto-rated: Good when right, Again when wrong. Flashcards are rated 1–4, with keys. `review_item_state` is updated with ts-fsrs (no fuzz) in the rating's transaction, and `rebuildReviewItemStates` replays the ledger. Ratings earn 1 XP, except Again, and a finished run with a rating earns 10.
+- **Today and review:** `/today` shows the due cards across available rigs, plus up to 20 new flashcards a day for read nodes, counts due cards of unavailable rigs, and suggests up to 3 unseen nodes whose prerequisites are met. A review run (ULID) serves cards one at a time. Choice cards are auto-rated: Good when right, Again when wrong. Flashcards are rated 1–4, with keys. `review_item_state` is updated with ts-fsrs (no fuzz) in the rating's transaction, and `rebuildReviewItemStates` replays the ledger. Recalled ratings earn 1–3 XP according to the combo, Again earns zero, and a finished run with a rating earns 10.
 - **Progress:** XP, level (level L starts at 50·L·(L−1) XP), streaks (read and answer on one layer, or a finished run, per learning day) and mastery (studied; checked = 2 distinct correct answers at a level that was read; retained = 2 mature cards) are pure derivations of the `progress_event` ledger. They appear in the header (XP and streak, plus a Today due badge), on the map and topic list, and on `/profile`. Calm mode hides XP and streak chrome.
 
 **FEAT-009 — Learning shell** *(updated: 2026-12-16 by implement)*
@@ -149,6 +154,11 @@ The workspace builds, typechecks and tests the pnpm packages together. The shell
 ---
 
 ## Design System
+
+**FEAT-013 — Quest and card feedback** *(updated: 2026-12-18 by implement)*
+Source spec: [spec.md](features/FEAT-013-game_layer/spec.md)
+
+QuestList pulses a row when it becomes complete. CodexCard marks an upgrade with a “New tier” label and a single pulse, and hides undiscovered titles.
 
 **FEAT-011 — Job progress and diff patterns** *(updated: 2026-12-17 by implement)*
 Source spec: [spec.md](features/FEAT-011-jobs_ui/spec.md)

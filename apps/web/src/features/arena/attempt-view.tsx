@@ -21,13 +21,13 @@ import {
   RubricScore,
   Text,
   Textarea,
-  useTheme,
 } from "@learn-rig/ui";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { useAnswerFollowUps, useFinishAttempt, useRetryRound } from "../../api/queries.js";
 import { writeDraft } from "../../lib/storage.js";
+import { useGameChrome } from "../game/use-game-chrome.js";
 
 export interface ArenaContext {
   readonly rig: string;
@@ -123,7 +123,7 @@ function GradeView({
   round: ArenaRound;
   sections: Record<string, string>;
 }) {
-  const { calm } = useTheme();
+  const game = useGameChrome();
   const grade = round.grade;
   if (!grade) return null;
   const labels = Object.fromEntries(context.scenario.template.map(({ id, label }) => [id, label]));
@@ -133,7 +133,7 @@ function GradeView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Heading level={3}>Round {round.roundNo}</Heading>
-        {round.firstPass && !calm && <Badge tone="accent">+50 XP</Badge>}
+        {round.firstPass && game && <Badge tone="accent">+50 XP</Badge>}
       </div>
       <MentorMessage name={context.mentor} caption={`Round ${round.roundNo} feedback`}>
         {grade.summary}

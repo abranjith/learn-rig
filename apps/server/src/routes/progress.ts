@@ -9,11 +9,16 @@ import {
 import {
   type CatalogRow,
   type Clock,
+  estimateMinutes,
   type LearnerDatabase,
   learningDay,
+  loadAliases,
   type NodeTrack,
+  planRun,
   profileRigs,
   progressSummary,
+  questsForDay,
+  readProgressEvents,
   rigMastery,
   type SuggestRig,
   suggestNextNodes,
@@ -115,6 +120,7 @@ export function mountProgressRoutes(
     const now = clock();
     const available = cache.rows.filter(({ availability }) => availability === "available");
     const queue = todayQueue(db, now, { available: new Set(available.map(({ uuid }) => uuid)) });
+    const cards = planRun([...queue.due, ...queue.newFlashcards]);
     const byRig = available
       .map((row) => ({
         rigUuid: row.uuid,
@@ -128,9 +134,17 @@ export function mountProgressRoutes(
     const suggestions = suggestNextNodes(
       available.flatMap((row) => suggestionInput(db, cache, row) ?? []),
     );
+    const { events } = readProgressEvents(db);
+    const aliases = loadAliases(db);
+    const day = learningDay(db, now);
+    const hasLayers = available.some((row) =>
+      [...(cache.get(row.uuid)?.rig.content.values() ?? [])].some((node) => node.layers.length > 0),
+    );
     return c.json<Today>({
-      localDay: learningDay(db, now),
-      summary: progressSummary(db, now),
+      quests: hasLayers ? questsForDay(db, day, events, aliases) : [],
+      run: { cards: cards.length, minutes: estimateMinutes(cards) },
+      localDay: day,
+      summary: progressSummary(db, now, events, aliases),
       due: {
         total: queue.due.length + queue.newFlashcards.length,
         newFlashcards: queue.newFlashcards.length,

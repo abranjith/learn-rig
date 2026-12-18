@@ -18,7 +18,14 @@ const profile: Profile = {
     level: 2,
     levelStartXp: 100,
     nextLevelXp: 300,
-    streak: { days: 1, best: 4, todayDone: true, atRisk: false },
+    streak: {
+      freezes: { held: 0, max: 2 },
+      covered: [],
+      days: 1,
+      best: 4,
+      todayDone: true,
+      atRisk: false,
+    },
   },
   rigs: [
     {
@@ -29,6 +36,7 @@ const profile: Profile = {
       nodes: 2,
       mastery: { unseen: 1, studied: 0, checked: 1, retained: 0, applied: 0 },
       reviewItems: 3,
+      collection: { none: 1, bronze: 0, silver: 1, gold: 0, foil: 0 },
     },
   ],
 };

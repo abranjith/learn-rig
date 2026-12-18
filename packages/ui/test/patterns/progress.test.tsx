@@ -263,3 +263,15 @@ describe("ComboMeter", () => {
     expect(part()).not.toBe(pulsed);
   });
 });
+it("pulses only newly completed quests", () => {
+  const { container, rerender } = render(<QuestList quests={QUESTS} />);
+  expect(container.querySelector(".animate-pulse-once")).toBeNull();
+  rerender(<QuestList quests={QUESTS.map((q) => ({ ...q, done: true }))} />);
+  expect(container.querySelectorAll(".animate-pulse-once")).toHaveLength(
+    QUESTS.filter((q) => !q.done).length,
+  );
+});
+it("labels a tier increase", () => {
+  render(<CodexCard title="Topic" tier="silver" revealed mastery="checked" upgraded />);
+  expect(screen.getByText("New tier")).toBeTruthy();
+});

@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import {
   ratingResultSchema,
   reviewRunSchema,
@@ -5,7 +6,7 @@ import {
   todaySchema,
 } from "@learn-rig/contract";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fixture } from "./helpers/fixture.js";
+import { copyRig, fixture } from "./helpers/fixture.js";
 import { NOON, practiceClient } from "./helpers/practice.js";
 
 let context: Awaited<ReturnType<typeof fixture>>;
@@ -43,6 +44,10 @@ describe("start", () => {
   it("serves due choice cards without answers, then new flashcards", async () => {
     await prepare();
     const run = await start();
+    expect(todaySchema.parse(await api.json(api.get("/api/today"))).run).toEqual({
+      cards: run.cards.length,
+      minutes: 1,
+    });
     expect(run.cards.map(({ itemId, kind }) => [itemId, kind])).toEqual([
       ["q-vpc-region", "choice"],
       ["fc-vpc", "flashcard"],
@@ -120,16 +125,22 @@ describe("finish", () => {
     expect(response.status).toBe(200);
     expect(runSummarySchema.parse(await response.json())).toEqual({
       runId,
+      questsCompleted: [],
       rated: 2,
       recalled: 1,
       xpAwarded: 11,
+      durationMs: expect.any(Number),
+      bestCombo: 1,
+      longestHits: 1,
+      comboBonusXp: 0,
+      byRig: [{ rated: 2, recalled: 1, rigUuid: uuid, rigTitle: expect.any(String) }],
     });
     expect((await finish(runId)).status).toBe(409);
     const late = await rate(runId, { itemId: "fc-vpc", rating: 3 });
     expect(late.status).toBe(409);
     expect(await late.json()).toMatchObject({ error: { code: "run_finished" } });
     const today = todaySchema.parse(await api.json(api.get("/api/today")));
-    expect(today.summary.xp).toBe(10 + 11);
+    expect(today.summary.xp).toBe(10 + 11 + 15);
   });
 
   it("gives no bonus for an empty run and 404 for an unknown run", async () => {
@@ -138,4 +149,55 @@ describe("finish", () => {
     expect(await api.json(finish(runId))).toMatchObject({ rated: 0, xpAwarded: 0 });
     expect((await finish("01JZZZZZZZZZZZZZZZZZZZZZZZ")).status).toBe(404);
   });
+});
+it("steps up on the fourth correct card and resets on a miss", async () => {
+  await prepare();
+  const { runId } = await start();
+  for (const [i, itemId] of [
+    "q-vpc-region",
+    "q-vpc-range",
+    "q-subnet-launch",
+    "q-subnet-route-pick",
+    "q-net-overview-public",
+  ].entries()) {
+    const result = ratingResultSchema.parse(
+      await (await rate(runId, { itemId, choice: ["a"] })).json(),
+    );
+    expect(result).toMatchObject({ combo: i === 3 ? 2 : 1, hits: i === 4 ? 0 : i + 1 });
+  }
+});
+
+it("alternates two rigs and credits a finished review quest once", async () => {
+  await copyRig("spanish-mini", join(context.home.library.path, "second"));
+  await context.cache.refresh();
+  const other = context.cache.resolve("spanish-mini").uuid;
+  for (const itemId of ["q-vpc-region", "q-vpc-range"]) await api.answer(itemId, ["a"]);
+  for (const itemId of ["q-overview-tired", "q-overview-bored"]) {
+    const response = await api.post(
+      "/api/rigs/spanish-mini/nodes/ser-estar-overview/layers/L0/questions/answers",
+      { itemId, choice: ["b"] },
+    );
+    expect(response.status).toBe(200);
+  }
+  context.advance(86400000);
+  const today = async () => todaySchema.parse(await api.json(api.get("/api/today")));
+  const before = await today();
+  const { cards, runId } = await start();
+  expect(cards.map((c) => c.rigUuid)).toEqual([uuid, other, uuid, other]);
+  expect(before.run).toEqual({ cards: 4, minutes: 2 });
+  for (const card of cards) {
+    await rate(runId, {
+      rigUuid: card.rigUuid,
+      itemId: card.itemId,
+      choice: [card.rigUuid === uuid ? "a" : "b"],
+    });
+  }
+  expect((await today()).quests.map((q) => q.key)).toEqual(before.quests.map((q) => q.key));
+  const summary = runSummarySchema.parse(await api.json(finish(runId)));
+  expect(summary.byRig).toMatchObject([
+    { rigUuid: uuid, rated: 2, recalled: 2 },
+    { rigUuid: other, rated: 2, recalled: 2 },
+  ]);
+  expect(summary.questsCompleted).toMatchObject([{ key: "review_run:1", xp: 15 }]);
+  expect((await today()).summary.xp - before.summary.xp).toBe(summary.xpAwarded + 15);
 });

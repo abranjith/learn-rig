@@ -1237,19 +1237,36 @@ stop the server.
 1. Open a card from **Library**. To register a folder from elsewhere on your computer, choose **Add rig from folder** and paste the absolute path to the folder containing `rig.yaml`. An explicitly registered rig's **Options** menu has **Remove from library**, which keeps its files and learner history.
 2. On the rig home, use **Map** to follow prerequisites or **Topics** to scan the curriculum. **Phase plan** shows the status and progress of the rig's planned phases. Select a topic to open its first written level.
 3. Read the hunch and choose **Reveal**. Move through the beats with **Next** or the arrow keys while focused in the beat stepper. A numbered citation opens **Sources** and highlights the entries for that beat. Open **Cheat sheet** when the lesson provides one, and use **Show source** on a diagram to see its definition.
-4. Select **Finish layer** in Step mode, or choose **Scroll** to read all the beats and see the hand-off below them. **Go deeper** appears when the next level is written. It opens that level below the current one and collapses the shallower lesson. Use the breadcrumbs to move between levels or browser Back to return to your previous scroll position.
+4. In Step mode, select **Continue to questions** or **Finish layer** if there are no questions. In Scroll mode, read to the end. **Go deeper** appears when the next level is written. It opens that level below the current one and collapses the shallower lesson. Use the breadcrumbs to move between levels or browser Back to return to your previous scroll position.
 5. If the rig has a bridge, choose it under **Active bridge** above the lesson. The bridge shows mapping rows, citations, and where the comparison breaks down. Choose **None** to clear it.
 6. Use **Report an issue** on a beat or a bridge mapping row. Choose a reason, add a note if needed, and select **Send report**. Return to the rig home through the breadcrumb to see **Reported issues**. Select **Dismiss** when the report is no longer needed.
+
+On **Map**, you can open any tile marked **Not yet discovered**. Study a topic to reveal its
+title or study the track overview to reveal the whole track. **Topics** and **Search** always
+show titles. On the AWS paper rig, try **Networking at a glance**, then return to the map to
+find **Virtual private clouds**.
 
 ### Answer questions and review
 
 1. Finish a lesson: select **Continue to questions** in Step mode, or scroll to the end in Scroll mode. Answer the questions under **Check yourself** and select **Check answer**. A first correct answer earns **+10 XP**, and the header XP goes up.
 2. If a question looks wrong, select **Report an issue** on it. It turns to **Reported** and is set aside until you dismiss the report on the rig home or the lesson changes.
-3. Select **Today** in the header. It shows how many cards are due, including new flashcards for topics you have read. Select **Start review**, answer each question card, rate each flashcard **Again**, **Hard**, **Good**, or **Easy** (or press 1 to 4), and select **Finish** for a summary of the run.
-4. Back in the lesson, **Reset questions** lets you answer the questions again. A question you already got right shows **Practice: no XP**.
-5. Open **Profile** for your level, XP, streaks, and mastery per rig. Calm mode hides the XP and streak in the header.
+3. Open **Today** to see three daily quests, your due cards and an estimate for the next run. Each completed quest earns 15 XP.
+4. Select **Start review**. A run mixes cards across rigs and aims for about ten minutes. Answer each question or select **Show answer** on a flashcard and rate it **Again**, **Hard**, **Good**, or **Easy** (keys 1 to 4). Select **Next** to continue.
+5. Select **Finish** to see your time, recalls by rig and best combo. Four recalls in a row double recall XP, and seven triple it. **Again** resets the combo. The multiplier leaves review dates unchanged.
+
+Open **Profile** for your level, XP, streaks and mastery per rig. Every seven active days in a
+streak earns a freeze. You can hold two. Freezes apply automatically when they cover every
+missed day in a gap.
 
 The rules for XP, levels, streaks, mastery, and review scheduling are in [Progress and review](features/progress_and_review.md).
+
+### Check your collection and replay a lesson
+
+1. Open **Collection** on the rig home. As a topic moves from Studied to Checked, Retained and Applied, its card advances from Bronze to Silver, Gold and Foil.
+2. Select a lesson card and go to **Check yourself**. Use **Reset questions** to retry the follow-ups. To try the whole set, choose **Replay all questions**, then **Start**. Replays require 2 to 50 available questions.
+3. Select **Check answer** and **Next** for each question. Only completed replays count toward your personal best. Select **Replay again** to compare each answer with your previous replay. Your first correct answer to a question earns 10 XP even during a replay. Repeating a correct answer earns no extra XP.
+
+See [Game layer](features/game_layer.md) for details on quests, freezes and replay limits.
 
 ### Answer boss scenarios in the Arena
 
@@ -1264,7 +1281,12 @@ The first passing grade of each scenario earns 50 XP. Grading needs `rig serve` 
 
 Press Ctrl+K, Cmd+K, or `/` outside a text field, or select **Search** in the header. Type at least two characters. Results show highlighted matches across rigs. Use the arrow keys and Enter to open a topic, lesson, cheat sheet, or bridge.
 
-Open **Settings** to select **Light**, **Dark**, or **System**, turn on **Calm mode**, and choose active bridges for individual rigs. These preferences persist when you reload. Calm mode turns off animation and smooth scrolling. [Learning shell guide](features/learning_shell.md)
+Open **Settings** to select **Light**, **Dark**, or **System** and choose active bridges for individual rigs. These preferences persist when you reload.
+
+Turn on **Calm mode** in **Settings** to reveal all map titles and hide XP, streaks, quests,
+combos, Collection and personal bests. It also turns off animations and smooth scrolling.
+Progress still counts. Use **Today** for review and **Practise all questions** for replays.
+[Learning shell guide](features/learning_shell.md)
 
 ### Run operations from the shell
 

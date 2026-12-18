@@ -58,6 +58,8 @@ it("accepts a draw with an unanswered and an answered question", () => {
     unansweredCount: 1,
     answeredCount: 1,
     flaggedCount: 0,
+    personalBest: null,
+    replayable: false,
   };
   expect(questionDrawSchema.parse(draw)).toEqual(draw);
   expect(questionDrawSchema.safeParse({ ...draw, poolSize: -1 }).success).toBe(false);

@@ -106,7 +106,7 @@ describe("deriveStreak", () => {
       ev.read("node-one", 0, day(0)),
       ev.answer("node-one", "item", false, { localDay: day(0) }),
     ];
-    expect(deriveStreak(events, day(0), NO_ALIASES)).toEqual({
+    expect(deriveStreak(events, day(0), NO_ALIASES)).toMatchObject({
       days: 1,
       best: 1,
       todayDone: true,
@@ -150,7 +150,7 @@ describe("deriveStreak", () => {
       ev.read("n", 0, day(-1)),
       ev.answer("n", "i", true, { localDay: day(-1) }),
     ];
-    expect(deriveStreak(events, day(0), NO_ALIASES)).toEqual({
+    expect(deriveStreak(events, day(0), NO_ALIASES)).toMatchObject({
       days: 2,
       best: 2,
       todayDone: false,

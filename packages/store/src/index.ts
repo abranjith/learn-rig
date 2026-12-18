@@ -12,6 +12,13 @@ export * from "./discovery/discover.js";
 export * from "./discovery/register.js";
 export * from "./flags/open-flags.js";
 export * from "./flags/record.js";
+export * from "./game/replays.js";
+export {
+  questsCompletedSince,
+  questsForDay,
+  settleGame,
+  withGameSettlement,
+} from "./game/settle.js";
 export {
   CONFIG_VERSION,
   type Config,
@@ -74,6 +81,7 @@ export * from "./progress/suggest.js";
 export * from "./progress/summary.js";
 export * from "./progress/xp.js";
 export * from "./review/fsrs.js";
+export { estimateMinutes, interleave, planRun } from "./review/plan.js";
 export * from "./review/queue.js";
 export * from "./review/rebuild.js";
 export * from "./review/runs.js";

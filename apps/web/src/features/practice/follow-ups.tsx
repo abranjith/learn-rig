@@ -1,10 +1,13 @@
 import type { DrawnQuestion } from "@learn-rig/contract";
-import { Button, FollowUpQuestion, Heading, Skeleton, Text, useTheme } from "@learn-rig/ui";
+import { Button, FollowUpQuestion, Heading, Skeleton, Text } from "@learn-rig/ui";
 import { useState } from "react";
+import { Link } from "react-router";
 import { describeApiError } from "../../api/errors.js";
 import { useAnswer, useQuestions, useResetQuestions } from "../../api/queries.js";
+import { useGameChrome } from "../game/use-game-chrome.js";
 import type { ReportTarget } from "../reader/report-issue.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
+import { readerPath } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
 import { GenerateQuestions } from "./generate-questions.js";
 import { QuestionReport, questionReportTarget } from "./question-report.js";
@@ -35,7 +38,7 @@ export function FollowUps({
   const query = useQuestions(rig.uuid, node, level);
   const answer = useAnswer(rig.uuid, node, level);
   const reset = useResetQuestions(rig.uuid, node, level);
-  const { calm } = useTheme();
+  const game = useGameChrome();
   const [earned, setEarned] = useState<Readonly<Record<string, Earned>>>({});
   const [failed, setFailed] = useState<{ itemId: string; error: unknown }>();
   const [report, setReport] = useState<{ itemId: string; target: ReportTarget }>();
@@ -73,7 +76,7 @@ export function FollowUps({
                     explanation: item.last.explanation,
                   }
                 : {})}
-              {...(result && !calm
+              {...(result && game
                 ? { xpAwarded: result.xpAwarded, practice: result.practice }
                 : {})}
               onSubmit={(choice) => {
@@ -110,6 +113,18 @@ export function FollowUps({
           </div>
         );
       })}
+      {draw.replayable && (
+        <div className="flex flex-wrap gap-3">
+          <Link className="underline" to={`${readerPath(rig.uuid, node, level)}/replay`}>
+            {game ? "Replay all questions" : "Practise all questions"}
+          </Link>
+          {game && draw.personalBest && (
+            <Text>
+              Best {draw.personalBest.correct} of {draw.personalBest.total}
+            </Text>
+          )}
+        </div>
+      )}
       {draw.answeredCount > 0 && (
         <div className="space-y-1">
           <Button
@@ -127,7 +142,7 @@ export function FollowUps({
             Reset questions
           </Button>
           <Text tone="muted">
-            Answer them again for practice. Questions you already got right earn no XP.
+            Answer them again for practice.{game && " Questions you already got right earn no XP."}
           </Text>
         </div>
       )}

@@ -3,8 +3,11 @@ import {
   type MasteryCounts,
   type MasteryStateValue,
   type ProgressSummary,
+  type RigMastery,
+  tierForMastery,
 } from "@learn-rig/contract";
 import type { LearnerDatabase } from "../db/open.js";
+import { deriveFog } from "../game/fog.js";
 import { learningDay } from "../ledger/append.js";
 import { readProgressEvents } from "../ledger/events.js";
 import { reviewStates } from "../review/state.js";
@@ -15,14 +18,22 @@ import { deriveStreak } from "./streak.js";
 import { deriveXp } from "./xp.js";
 
 /** XP, level and streak, derived from the whole ledger. */
-export function progressSummary(database: LearnerDatabase, now: number): ProgressSummary {
-  const aliases = loadAliases(database);
-  const { events } = readProgressEvents(database);
+export function progressSummary(
+  database: LearnerDatabase,
+  now: number,
+  events = readProgressEvents(database).events,
+  aliases = loadAliases(database),
+): ProgressSummary {
   const xp = deriveXp(events, aliases);
+  const { pending: _pending, ...streak } = deriveStreak(
+    events,
+    learningDay(database, now),
+    aliases,
+  );
   return {
     xp,
     ...levelFor(xp),
-    streak: deriveStreak(events, learningDay(database, now), aliases),
+    streak,
   };
 }
 
@@ -40,7 +51,7 @@ export function rigMastery(
   rigUuid: string,
   activeNodes?: readonly string[],
   tracks?: ReadonlyMap<string, NodeTrack>,
-): { nodes: Record<string, MasteryStateValue>; counts: MasteryCounts } {
+): RigMastery {
   const aliases = loadAliases(database, rigUuid);
   const states = deriveMastery({
     rigUuid,
@@ -52,12 +63,25 @@ export function rigMastery(
   const ids = activeNodes ?? [...states.keys()];
   const nodes: Record<string, MasteryStateValue> = {};
   const counts = emptyMasteryCounts();
+  const tierCounts = { none: 0, bronze: 0, silver: 0, gold: 0, foil: 0 };
+  const tiers: RigMastery["tiers"] = {};
   for (const id of ids) {
     const state = states.get(id) ?? "unseen";
     nodes[id] = state;
     counts[state]++;
+    const tier = tierForMastery(state);
+    tiers[id] = tier;
+    tierCounts[tier]++;
   }
-  return { nodes, counts };
+  const visible = deriveFog({
+    nodes: ids.flatMap((id) => {
+      const track = tracks?.get(id);
+      return track ? [{ ...track, id }] : [];
+    }),
+    mastery: nodes,
+  });
+  const revealed = Object.fromEntries(ids.map((id) => [id, !tracks?.has(id) || visible.has(id)]));
+  return { nodes, counts, tiers, tierCounts, revealed };
 }
 
 export interface ProfileRigInput {
@@ -87,7 +111,7 @@ export function profileRigs(database: LearnerDatabase, rigs: readonly ProfileRig
   return rigs
     .filter(({ uuid, availability }) => availability === "available" || withHistory.has(uuid))
     .map((rig) => {
-      const { counts } = rigMastery(database, rig.uuid, rig.activeNodes, rig.tracks);
+      const { counts, tierCounts } = rigMastery(database, rig.uuid, rig.activeNodes, rig.tracks);
       return {
         uuid: rig.uuid,
         humanId: rig.humanId,
@@ -95,6 +119,7 @@ export function profileRigs(database: LearnerDatabase, rigs: readonly ProfileRig
         availability: rig.availability,
         nodes: MASTERY_STATES.reduce((sum, state) => sum + counts[state], 0),
         mastery: counts,
+        collection: tierCounts,
         reviewItems: reviewStates(database, rig.uuid).length,
       };
     })

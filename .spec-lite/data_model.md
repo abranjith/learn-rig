@@ -115,7 +115,7 @@ Rules:
 - **Open flag** = a `content_flagged` event with no `flag_dismissed` event pointing at it, whose `content_hash` still equals the current hash in `idx_layer` (beat or question flags) or `idx_bridge_entry` (bridge-row or bridge-question flags). A flag's API id is its event `id`.
 - **First correct answer** (XP) = the earliest `question_answered` event with `data.correct = true` for the item's resolved canonical id. Everything later is practice.
 - **First answer** (review-item creation) = the earliest `question_answered` event for the item's resolved canonical id, right or wrong (user decision 2026-12-16, FEAT-010).
-- **Unanswered first** (follow-up draw) = items of the layer with no `question_answered` event after the latest `layer_questions_reset` for that layer.
+- **Unanswered first** (follow-up draw) = items of the layer with no follow-up `question_answered` event after the latest `layer_questions_reset` for that layer.
 
 #### `review_item_state`
 
@@ -427,7 +427,7 @@ All enums are `TEXT` columns with `CHECK` constraints, mirrored by Zod enums in 
 | Value | Required columns | `data` (Zod) | Description |
 |-------|------------------|--------------|-------------|
 | `layer_read` | `rig_uuid, node_id, level, content_hash` | `{}` | Layer read to the end → `studied`; counts toward the streak day. |
-| `question_answered` | `rig_uuid, node_id, level, item_id, content_hash`; `bridge_id` for bridge questions; `run_id` for replays | `{correct, choice: string[], context: 'follow_up' \| 'replay'}` | Follow-up answer. The first correct answer earns XP; the first answer, right or wrong, creates a review item. |
+| `question_answered` | `rig_uuid, node_id, level, item_id, content_hash`; `bridge_id` for bridge questions; `run_id` for replays | `{correct, choice: string[], context: 'follow_up' \| 'replay'}` | Replay answers also require `position` and `of` (1 ≤ position ≤ of ≤ 50) in data. Only follow-ups affect the draw. The first correct answer earns XP; the first answer, right or wrong, creates a review item. |
 | `layer_questions_reset` | `rig_uuid, node_id, level` | `{}` | Makes the layer's questions answerable again (practice, no XP). |
 | `review_run_started` | `run_id` | `{item_count}` | A Today review run began. |
 | `review_rated` | `rig_uuid, node_id, item_id, run_id` | `{rating: 1..4, combo: 1..3}` | FSRS rating (Again/Hard/Good/Easy); combo at the time. Updates `review_item_state`. |

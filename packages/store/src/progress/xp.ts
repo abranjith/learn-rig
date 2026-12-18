@@ -61,8 +61,11 @@ export function deriveXp(
     firstCorrectAnswers(events, aliases).size * rules.followUpXp +
     firstPassingGrades(events, aliases).size * rules.bossPassXp;
   const ratedRuns = new Set<string>();
+  const quests = new Set<string>();
   const finished = new Set<string>();
   for (const event of events) {
+    if (event.type === "quest_completed")
+      quests.add(`${event.data.quest_day}:${event.data.quest_key}`);
     if (event.type === "review_rated") {
       xp += ratingXp(event.data.rating, event.data.combo, rules);
       if (event.runId) ratedRuns.add(event.runId);
@@ -71,5 +74,5 @@ export function deriveXp(
       finished.add(event.runId);
     }
   }
-  return xp;
+  return xp + quests.size * rules.questXp;
 }

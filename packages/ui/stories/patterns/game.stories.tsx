@@ -54,3 +54,13 @@ export const Themes = themesStory(() => (
     <QuestList quests={QUESTS} />
   </div>
 ));
+function Completion() {
+  const [done, setDone] = useState(false);
+  return (
+    <>
+      <QuestList quests={QUESTS.map((q) => ({ ...q, done: q.done || done }))} />
+      <Button onClick={() => setDone(!done)}>{done ? "Reset" : "Complete"}</Button>
+    </>
+  );
+}
+export const QuestCompletion: Story = { render: () => <Completion /> };

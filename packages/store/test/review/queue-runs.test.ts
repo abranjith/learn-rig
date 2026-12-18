@@ -143,6 +143,11 @@ describe("review runs", () => {
       rated: 2,
       recalled: 1,
       xpAwarded: 11,
+      durationMs: expect.any(Number),
+      bestCombo: 1,
+      longestHits: 1,
+      comboBonusXp: 0,
+      byRig: [{ rated: 2, recalled: 1, rigUuid: paper.rigUuid }],
     });
     expect(finishRun(paper.db, aliases, RUN, paper.clock)).toBe("run_finished");
     expect(rate("q-vpc-local-route", 3)).toBe("run_finished");
@@ -170,6 +175,11 @@ describe("review runs", () => {
       rated: 0,
       recalled: 0,
       xpAwarded: 0,
+      bestCombo: 1,
+      longestHits: 0,
+      comboBonusXp: 0,
+      durationMs: 0,
+      byRig: [],
     });
   });
 });
@@ -237,7 +247,14 @@ describe("summaries", () => {
       level: 1,
       levelStartXp: 0,
       nextLevelXp: 100,
-      streak: { days: 1, best: 1, todayDone: true, atRisk: false },
+      streak: {
+        freezes: { held: 0, max: 2 },
+        covered: [],
+        days: 1,
+        best: 1,
+        todayDone: true,
+        atRisk: false,
+      },
     });
     paper.time.now += DAY;
     expect(progressSummary(paper.db, paper.time.now).streak).toMatchObject({
@@ -245,4 +262,118 @@ describe("summaries", () => {
       atRisk: true,
     });
   });
+});
+it("multiplies XP without changing scheduling", () => {
+  startRun(paper.db, { runId: RUN, itemCount: 5 }, paper.clock);
+  for (let i = 0; i < 5; i++)
+    expect(rate(`item-${i}`, 3)).toMatchObject({ hits: i + 1, combo: i < 3 ? 1 : 2 });
+  expect(progressSummary(paper.db, paper.time.now).xp).toBe(7);
+  const rows = reviewStates(paper.db);
+  expect(new Set(rows.map((r) => r.dueAt)).size).toBe(1);
+  rebuildReviewItemStates(paper.db);
+  expect(reviewStates(paper.db)).toEqual(rows);
+  paper.time.now += 12345;
+  expect(finishRun(paper.db, loadAliases(paper.db), RUN, paper.clock)).toMatchObject({
+    durationMs: 12345,
+    bestCombo: 2,
+    longestHits: 5,
+    comboBonusXp: 2,
+    xpAwarded: 17,
+  });
+});
+it("preserves nested writes after a settlement rollback and records coverage once", async () => {
+  const { withGameSettlement, settleGame } = await import("../../src/index.js");
+  for (let i = 0; i < 7; i++) {
+    const id = RUN.slice(0, -1) + (i + 3);
+    startRun(paper.db, { runId: id, itemCount: 1 }, paper.clock);
+    rate("fc-one", 3, "flashcard", id);
+    finishRun(paper.db, loadAliases(paper.db), id, paper.clock);
+    paper.time.now += DAY;
+  }
+  paper.time.now += DAY;
+  paper.db.sqlite.exec(
+    "CREATE TRIGGER fail_game BEFORE INSERT ON progress_event WHEN new.type='streak_freeze_used' BEGIN SELECT RAISE(ABORT,'fail'); END",
+  );
+  const errors: unknown[] = [];
+  const { result, settled } = withGameSettlement(
+    paper.db,
+    paper.clock,
+    (clock) => {
+      startRun(paper.db, { runId: RUN_2, itemCount: 1 }, clock);
+      return rate("fc-two", 3, "flashcard", RUN_2);
+    },
+    (e) => errors.push(e),
+  );
+  expect(result).toMatchObject({ hits: 1 });
+  expect(settled).toBeNull();
+  expect(errors).toHaveLength(1);
+  expect(reviewStates(paper.db)).toHaveLength(2);
+  paper.db.sqlite.exec("DROP TRIGGER fail_game");
+  const settle = () => settleGame(paper.db, loadAliases(paper.db), paper.time.now);
+  expect(settle().freezesUsed).toHaveLength(1);
+  expect(settle().freezesUsed).toHaveLength(0);
+});
+it("requires run ids exactly for replays and keeps follow-up state separate", async () => {
+  const { appendProgressEvent, layerPracticeState } = await import("../../src/index.js");
+  const input = {
+    rigUuid: paper.rigUuid,
+    nodeId: NODE,
+    itemId: "q-vpc-region",
+    level: 0,
+    bridgeId: null,
+    contentHash: paper.layerHash(NODE, 0),
+  };
+  const data = { choice: ["a"], correct: true };
+  for (const bad of [
+    { runId: RUN, data: { ...data, context: "follow_up" } },
+    { data: { ...data, context: "replay", position: 1, of: 2 } },
+    { runId: RUN, data: { ...data, context: "replay", position: 3, of: 2 } },
+  ]) {
+    expect(() =>
+      appendProgressEvent(paper.db, { type: "question_answered", ...input, ...bad }, paper.clock),
+    ).toThrow();
+  }
+  const aliases = loadAliases(paper.db);
+  const replay = (runId: string) =>
+    recordAnswer(
+      paper.db,
+      aliases,
+      { ...input, ...data, kind: "choice", replay: { runId, of: 2 } },
+      paper.clock,
+    );
+  read();
+  expect(replay(RUN)).toMatchObject({ xpAwarded: 10, reviewItem: "created", position: 1 });
+  expect(replay(RUN)).toBe("already_answered");
+  expect(replay(RUN_2)).toMatchObject({ xpAwarded: 0, practice: true });
+  expect(layerPracticeState(paper.db, aliases, input).answers.size).toBe(0);
+  expect(progressSummary(paper.db, paper.time.now).streak.days).toBe(1);
+  expect(answer(input.itemId, true)).toMatchObject({ xpAwarded: 0, reviewItem: "exists" });
+});
+
+it("settles exactly once using the write clock across the 4am boundary", async () => {
+  const { withGameSettlement, recordLayerRead, readProgressEvents } = await import(
+    "../../src/index.js"
+  );
+  paper.db.sqlite.prepare("UPDATE learner_setting SET day_starts_at_hour=4").run();
+  let now = new Date(2026, 11, 17, 3, 59, 59, 999).getTime();
+  const at = now;
+  const { settled } = withGameSettlement(
+    paper.db,
+    () => now++,
+    (clock) =>
+      recordLayerRead(
+        paper.db,
+        { rigUuid: paper.rigUuid, nodeId: NODE, level: 0, contentHash: paper.layerHash(NODE, 0) },
+        clock,
+      ),
+    (err) => {
+      throw err;
+    },
+  );
+  expect(now).toBe(at + 1);
+  expect(settled?.questsCompleted).toEqual(["read:1"]);
+  expect(readProgressEvents(paper.db).events.map((e) => e.localDay)).toEqual([
+    "2026-12-16",
+    "2026-12-16",
+  ]);
 });

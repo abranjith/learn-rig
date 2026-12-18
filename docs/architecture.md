@@ -1846,6 +1846,21 @@ the learner finishes after round 1) and `scenario_round.failure` (`{code, messag
 only on a failed round) in place with `ALTER TABLE`, because rebuilding `scenario_submission`
 with foreign keys on would cascade into `scenario_round`.
 
+For layer reads, practice answers, review ratings and review run completion, the server calls
+[`withGameSettlement`](../packages/store/src/game/settle.ts) through
+[`settled`](../apps/server/src/settle.ts). One immediate SQLite transaction and one timestamp
+cover the learner's action and its game events. After the action, the store opens a savepoint,
+checks the updated ledger and review state, and appends any `streak_freeze_used` and
+`quest_completed` events. If settlement fails, SQLite rolls back to the savepoint and the
+server logs the error. The learner's action still commits.
+
+The server's [replay registry](../apps/server/src/replays.ts) keeps each open replay's layer
+and allowed question IDs in memory for up to six hours. Opening a 101st replay evicts the
+oldest. A restart clears the registry, but [practice routes](../apps/server/src/routes/practice.ts)
+record each graded answer in the ledger as `question_answered` with `run_id`, context
+`replay`, position and total (`of`). Only complete runs count toward the previous score and
+personal best. See [Game layer](features/game_layer.md).
+
 A submission records the rig, the scenario item, its node and the scenario's content hash. Each
 of its rounds (1, or 1 and 2) holds the answer JSON, a status (`pending`, `grading`, `graded`
 or `failed`), the grade job id, and, once graded, the stored `GradeResult` with its score,

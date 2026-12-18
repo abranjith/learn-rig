@@ -4,6 +4,7 @@ import {
   type FlagTarget,
   flagDataSchema,
   flagTargetSchema,
+  REPLAY_SIZE_MAX,
   rigUuidSchema,
   ulidSchema,
 } from "@learn-rig/contract";
@@ -18,11 +19,18 @@ const empty = z.strictObject({}).default({});
 /** One option id list: what the learner chose. */
 const choice = z.array(contentIdSchema).min(1).max(6);
 
-export const answerDataSchema = z.strictObject({
+const followUpDataSchema = z.strictObject({
   correct: z.boolean(),
   choice,
   context: z.literal("follow_up"),
 });
+const position = z.number().int().min(1).max(REPLAY_SIZE_MAX);
+export const answerDataSchema = z.union([
+  followUpDataSchema,
+  followUpDataSchema
+    .extend({ context: z.literal("replay"), position, of: position })
+    .refine((d) => d.position <= d.of),
+]);
 export const ratingDataSchema = z.strictObject({
   rating: z.number().int().min(1).max(4),
   combo: z.number().int().min(1).max(3),
@@ -39,7 +47,17 @@ export const scenarioGradedDataSchema = z
   })
   .refine((data) => data.score <= data.max_score, { message: "score exceeds max_score" });
 
+export const freezeDataSchema = z.strictObject({ covered_day: z.iso.date() });
+export const questDataSchema = z.strictObject({
+  quest_day: z.iso.date(),
+  quest_key: z
+    .string()
+    .max(64)
+    .regex(/^[a-z_]+:\d+$/),
+});
 const progressEventInputSchema = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("quest_completed"), data: questDataSchema }),
+  z.strictObject({ type: z.literal("streak_freeze_used"), data: freezeDataSchema }),
   z.strictObject({
     type: z.literal("content_flagged"),
     rigUuid: rigUuidSchema,
@@ -62,16 +80,19 @@ const progressEventInputSchema = z.discriminatedUnion("type", [
     contentHash: contentHashSchema,
     data: empty,
   }),
-  z.strictObject({
-    type: z.literal("question_answered"),
-    rigUuid: rigUuidSchema,
-    nodeId: contentIdSchema,
-    level,
-    itemId: contentIdSchema,
-    bridgeId: contentIdSchema.nullable().default(null),
-    contentHash: contentHashSchema,
-    data: answerDataSchema,
-  }),
+  z
+    .strictObject({
+      type: z.literal("question_answered"),
+      rigUuid: rigUuidSchema,
+      nodeId: contentIdSchema,
+      level,
+      itemId: contentIdSchema,
+      bridgeId: contentIdSchema.nullable().default(null),
+      contentHash: contentHashSchema,
+      data: answerDataSchema,
+      runId: ulidSchema.optional(),
+    })
+    .refine((e) => (e.data.context === "replay") === (e.runId !== undefined)),
   z.strictObject({
     type: z.literal("layer_questions_reset"),
     rigUuid: rigUuidSchema,
@@ -120,6 +141,10 @@ export function flagTargetColumns(target: FlagTarget) {
 
 function columns(event: z.output<typeof progressEventInputSchema>) {
   switch (event.type) {
+    case "quest_completed":
+      return {};
+    case "streak_freeze_used":
+      return {};
     case "content_flagged":
       return {
         rigUuid: event.rigUuid,
@@ -138,6 +163,7 @@ function columns(event: z.output<typeof progressEventInputSchema>) {
       };
     case "question_answered":
       return {
+        runId: event.runId ?? null,
         rigUuid: event.rigUuid,
         nodeId: event.nodeId,
         level: event.level,

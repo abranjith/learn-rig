@@ -16,6 +16,8 @@ const messages = new Map([
   ["already_dismissed", "This issue has already been dismissed."],
   ["question_flagged", "You reported this question, so it is set aside until the rig changes."],
   ["already_answered", "You already answered this question. Reset the questions to try again."],
+  ["nothing_to_replay", "This layer needs at least two available questions."],
+  ["replay_not_found", "This session expired. Start again."],
   ["nothing_due", "Nothing is due for review right now."],
   ["run_finished", "This review session has ended. Start a new one from Today."],
   ["already_rated", "You already rated this card in this session."],

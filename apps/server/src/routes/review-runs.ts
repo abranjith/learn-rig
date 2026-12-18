@@ -6,6 +6,7 @@ import {
   type PracticeItem,
   type RatingResult,
   type ReviewCard,
+  RUN_SIZE_MAX,
   type RunSummary,
   ratingRequestSchema,
   reviewRunParamsSchema,
@@ -17,8 +18,9 @@ import {
   flaggedItemIds,
   type LearnerDatabase,
   loadAliases,
-  PROGRESS_RULES,
+  planRun,
   type QueueItem,
+  questsCompletedSince,
   type ReviewRating,
   rateItem,
   runStatus,
@@ -29,6 +31,7 @@ import type { Hono } from "hono";
 import { ApiError, jsonBody, validate } from "../errors.js";
 import type { ServerLogger } from "../logger.js";
 import type { RigCache } from "../rig-cache.js";
+import { settled } from "../settle.js";
 
 interface Found {
   item: PracticeItem;
@@ -118,21 +121,19 @@ export function mountReviewRunRoutes(
   },
 ): void {
   app.post("/api/review-runs", async (c) => {
-    const { limit = PROGRESS_RULES.runSizeDefault, rig } = await jsonBody(
-      c,
-      reviewRunRequestSchema,
-    );
+    const { limit, rig } = await jsonBody(c, reviewRunRequestSchema);
     const available = new Set(
       cache.rows.filter(({ availability }) => availability === "available").map(({ uuid }) => uuid),
     );
     const queue = todayQueue(db, clock(), { available, ...(rig === undefined ? {} : { rig }) });
-    const cards: ReviewCard[] = [];
+    const candidates: ReviewCard[] = [];
     for (const entry of [...queue.due, ...queue.newFlashcards] as QueueItem[]) {
-      if (cards.length >= limit) break;
+      if (candidates.length >= RUN_SIZE_MAX) break;
       const found = findItem(cache, entry.rigUuid, entry.itemId);
       const built = found && card(found, entry.rigUuid, logger);
-      if (built) cards.push(built);
+      if (built) candidates.push(built);
     }
+    const cards = planRun(candidates, { limit });
     if (!cards.length) throw new ApiError(409, "nothing_due", "Nothing is due for review");
     const runId = newRunId();
     startRun(db, { runId, itemCount: cards.length }, clock);
@@ -193,19 +194,21 @@ export function mountReviewRunRoutes(
       rating = request.rating as ReviewRating;
     }
     const level = item.level === undefined ? null : (levelIndex(item.level) ?? null);
-    const outcome = rateItem(
-      db,
-      aliases,
-      {
-        runId: id,
-        rigUuid: request.rigUuid,
-        nodeId: found.nodeId,
-        itemId,
-        level,
-        kind: item.kind,
-        rating,
-      },
-      clock,
+    const outcome = settled(db, clock, logger, (fixed) =>
+      rateItem(
+        db,
+        aliases,
+        {
+          runId: id,
+          rigUuid: request.rigUuid,
+          nodeId: found.nodeId,
+          itemId,
+          level,
+          kind: item.kind,
+          rating,
+        },
+        fixed,
+      ),
     );
     if (outcome === "not_found") throw new ApiError(404, "not_found", "Review run not found");
     if (outcome === "run_finished")
@@ -217,10 +220,21 @@ export function mountReviewRunRoutes(
 
   app.post("/api/review-runs/:id/finish", (c) => {
     const { id } = validate(reviewRunParamsSchema, c.req.param());
-    const outcome = finishRun(db, loadAliases(db), id, clock);
+    const outcome = settled(db, clock, logger, (fixed) =>
+      finishRun(db, loadAliases(db), id, fixed),
+    );
     if (outcome === "not_found") throw new ApiError(404, "not_found", "Review run not found");
     if (outcome === "run_finished")
       throw new ApiError(409, "run_finished", "This review run is finished");
-    return c.json<RunSummary>({ runId: id, ...outcome });
+    const status = runStatus(db, loadAliases(db), id);
+    return c.json<RunSummary>({
+      questsCompleted: status === "not_found" ? [] : questsCompletedSince(db, status.startId),
+      runId: id,
+      ...outcome,
+      byRig: outcome.byRig.map((row) => ({
+        ...row,
+        rigTitle: cache.rows.find((r) => r.uuid === row.rigUuid)?.title ?? row.rigUuid,
+      })),
+    });
   });
 }

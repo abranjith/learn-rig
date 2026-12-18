@@ -18,12 +18,14 @@ export interface AnswerInput {
   kind: string;
   choice: readonly string[];
   correct: boolean;
+  replay?: { runId: string; of: number };
 }
 
 export type AnswerOutcome =
   | "already_answered"
   | {
       eventId: number;
+      position?: number;
       xpAwarded: number;
       /** The question already had a correct answer, so this one earns no XP. */
       practice: boolean;
@@ -31,7 +33,7 @@ export type AnswerOutcome =
     };
 
 /**
- * Records a follow-up answer in one transaction. The earliest correct answer to a question earns
+ * Records a follow-up or replay answer in one transaction. The earliest correct answer to a question earns
  * XP. The first answer, right or wrong, makes the question a review item: a new FSRS card due now
  * (FEAT-010 D1, D3).
  */
@@ -44,8 +46,22 @@ export function recordAnswer(
   const { sqlite } = database;
   return sqlite
     .transaction((): AnswerOutcome => {
-      const state = layerPracticeState(database, aliases, input);
-      if (state.answers.has(input.itemId)) return "already_answered";
+      const replay = input.replay;
+      let position: number | undefined;
+      if (replay) {
+        const rows = sqlite
+          .prepare<[string], { itemId: string }>(
+            "SELECT item_id AS itemId FROM progress_event WHERE run_id=? AND type='question_answered'",
+          )
+          .all(replay.runId);
+        if (
+          rows.length >= replay.of ||
+          rows.some((row) => aliases.item(input.rigUuid, row.itemId) === input.itemId)
+        )
+          return "already_answered";
+        position = rows.length + 1;
+      } else if (layerPracticeState(database, aliases, input).answers.has(input.itemId))
+        return "already_answered";
       const hadCorrect = sqlite
         .prepare<[string], { itemId: string }>(`
         SELECT item_id AS itemId FROM progress_event
@@ -65,7 +81,12 @@ export function recordAnswer(
           itemId: input.itemId,
           bridgeId: input.bridgeId,
           contentHash: input.contentHash,
-          data: { correct: input.correct, choice: [...input.choice], context: "follow_up" },
+          ...(replay ? { runId: replay.runId } : {}),
+          data: {
+            correct: input.correct,
+            choice: [...input.choice],
+            ...(replay ? { context: "replay", position, of: replay.of } : { context: "follow_up" }),
+          },
         },
         () => at,
       );
@@ -88,6 +109,7 @@ export function recordAnswer(
       }
       return {
         eventId,
+        ...(position ? { position } : {}),
         xpAwarded: input.correct && !hadCorrect ? PROGRESS_RULES.followUpXp : 0,
         practice: hadCorrect,
         reviewItem: existing ? "exists" : "created",

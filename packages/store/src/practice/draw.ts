@@ -1,13 +1,4 @@
-/** FNV-1a, 32 bits: a small stable hash for ordering, not for security. */
-function fnv1a(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index++) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash;
-}
-
+import { fnv1a } from "../lib/prng.js";
 export type DrawStatus = "unanswered" | "answered" | "flagged";
 
 export interface DrawResult<T> {

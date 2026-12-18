@@ -1,9 +1,10 @@
 import type { RatingResult, ReviewRun, RunSummary as Summary } from "@learn-rig/contract";
-import { Button, Heading, Progress, Text } from "@learn-rig/ui";
+import { Button, ComboMeter, Heading, Progress, Text } from "@learn-rig/ui";
 import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client.js";
 import { describeApiError } from "../../api/errors.js";
 import { useFinishRun, useRate } from "../../api/queries.js";
+import { useGameChrome } from "../game/use-game-chrome.js";
 import { ErrorView } from "../shell/error-view.js";
 import { ReviewCard } from "./review-card.js";
 import { RunSummary } from "./run-summary.js";
@@ -13,6 +14,8 @@ import { RunSummary } from "./run-summary.js";
  * ratings already given; the run stays unfinished and earns no run XP.
  */
 export function ReviewSession({ run, onDone }: { run: ReviewRun; onDone: () => void }) {
+  const game = useGameChrome();
+  const [meter, setMeter] = useState({ combo: 1, hits: 0 });
   const [index, setIndex] = useState(0);
   const [result, setResult] = useState<RatingResult>();
   const [notice, setNotice] = useState<string>();
@@ -38,6 +41,7 @@ export function ReviewSession({ run, onDone }: { run: ReviewRun; onDone: () => v
       { rigUuid: card.rigUuid, itemId: card.itemId, ...body },
       {
         onSuccess(rated) {
+          setMeter(rated);
           if (card.kind === "flashcard") next();
           else setResult(rated);
         },
@@ -63,6 +67,7 @@ export function ReviewSession({ run, onDone }: { run: ReviewRun; onDone: () => v
         </Text>
         <Progress value={index} max={total} aria-label="Review progress" />
       </div>
+      {game && <ComboMeter multiplier={meter.combo} hits={meter.hits} />}
       {notice && <Text role="status">{notice}</Text>}
       {card ? (
         <>

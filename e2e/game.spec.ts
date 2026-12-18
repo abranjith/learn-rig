@@ -1,0 +1,112 @@
+import { expect, type Locator, test } from "@playwright/test";
+import startSmokeServer from "./serve-setup.js";
+
+const right =
+  /Exactly one|A route to an internet gateway in its route table|It spans every Availability Zone in its region|Its IPv4 range in CIDR notation/;
+async function check(card: Locator, miss = false) {
+  await card
+    .getByRole("radio", {
+      name: miss ? /It spans every region in the account|Its Availability Zone/ : right,
+    })
+    .click();
+  await card.getByRole("button", { name: "Check answer" }).click();
+  await expect(card).toHaveAttribute("data-status", miss ? "incorrect" : "correct");
+}
+
+test("reveals a region, builds a combo, collects cards and beats a previous score", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const stop = await startSmokeServer();
+  try {
+    const url = process.env.LEARN_RIG_E2E_URL;
+    if (!url) throw new Error("Missing serve URL");
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    page.on("pageerror", (error) => errors.push(error.message));
+    const header = page.getByRole("navigation", { name: "Main navigation" });
+    const map = page.getByRole("region", { name: "Concept map" });
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const cards = page.locator('[data-pattern="follow-up-question"]');
+    const overview = map.getByRole("button", { name: /Networking at a glance, overview/ });
+    const concept = map.getByRole("button", { name: /Virtual private clouds, concept/ });
+    async function handoff() {
+      const finish = button("Continue to questions");
+      while (!(await finish.isVisible())) await button("Next").click();
+      await finish.click();
+      await expect(cards).toHaveCount(2);
+    }
+    async function read() {
+      await handoff();
+      await check(cards.first());
+      await check(cards.last());
+    }
+    await page.goto(url);
+    await page.getByRole("link", { name: "AWS architecture (paper rig)" }).click();
+    await expect(overview).toBeVisible();
+    const home = page.url();
+    await expect(map.getByText("Not yet discovered")).toHaveCount(5);
+    await expect(concept).toHaveCount(0);
+    await overview.click();
+    await read();
+    await header.getByRole("link", { name: /Today/ }).click();
+    await expect(page.locator("[data-quest]")).toHaveCount(3);
+    await expect(page.locator("[data-quest]").first()).toContainText(/Done|1\/2/);
+    await page.goto(home);
+    await expect(map.getByText("Not yet discovered")).toHaveCount(2);
+    await concept.click();
+    await read();
+    await header.getByRole("link", { name: /Today/ }).click();
+    await expect(page.getByText(/About .* min · 5 cards/)).toBeVisible();
+    await button("Start review").click();
+    for (let n = 1; n <= 4; n++) {
+      await check(cards);
+      if (n === 4)
+        await expect(page.locator('[data-pattern="combo-meter"]')).toHaveAttribute(
+          "data-multiplier",
+          "2",
+        );
+      await button("Next").click();
+    }
+    await button("Show answer").click();
+    await page.keyboard.press("3");
+    await button("Finish").click();
+    await expect(page.getByText(/Best combo ×2/)).toBeVisible();
+    await expect(page.getByText("Time taken")).toBeVisible();
+    await expect(page.getByText(/5 rated · 5 recalled/)).toBeVisible();
+    await page.goto(home);
+    await page.getByRole("link", { name: "Collection" }).click();
+    await expect(page.getByRole("button", { name: /Networking at a glance/ })).toContainText(
+      "Silver",
+    );
+    await expect(page.getByText("Not yet discovered")).toHaveCount(2);
+    const collection = page.url();
+    await page.getByRole("button", { name: /Virtual private clouds/ }).click();
+    await handoff();
+    await page.getByRole("link", { name: "Replay all questions" }).click();
+    await button("Start").click();
+    for (const first of [true, false]) {
+      await check(cards, first);
+      await button("Next").click();
+      await check(cards);
+      await button("Next").click();
+      if (first) await button("Replay again").click();
+    }
+    await expect(page.getByText(/New personal best/)).toBeVisible();
+    await header.getByRole("link", { name: "Settings" }).click();
+    await page.getByRole("switch", { name: "Calm mode" }).click();
+    await expect(header.getByTestId("progress-chrome")).toHaveCount(0);
+    await page.goto(home);
+    await expect(map.getByRole("button", { name: /written levels/ })).toHaveCount(7);
+    await header.getByRole("link", { name: /Today/ }).click();
+    await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
+    await expect(page.locator("[data-quest]")).toHaveCount(0);
+    await page.goto(collection);
+    await expect(page.getByText(/Turn calm mode off/)).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    await stop();
+  }
+});

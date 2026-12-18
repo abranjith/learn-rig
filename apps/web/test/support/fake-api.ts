@@ -183,17 +183,29 @@ export const summary: ProgressSummary = {
   level: 1,
   levelStartXp: 0,
   nextLevelXp: 100,
-  streak: { days: 0, best: 0, todayDone: false, atRisk: false },
+  streak: {
+    freezes: { held: 0, max: 2 },
+    covered: [],
+    days: 0,
+    best: 0,
+    todayDone: false,
+    atRisk: false,
+  },
 };
 export const today: Today = {
   localDay: "2026-12-16",
   summary,
+  quests: [],
+  run: { cards: 0, minutes: 0 },
   due: { total: 0, newFlashcards: 0, byRig: [] },
   unavailable: 0,
   suggestions: [],
 };
 export const profile: Profile = { summary, rigs: [] };
 export const mastery: RigMastery = {
+  revealed: {},
+  tiers: {},
+  tierCounts: { none: 0, bronze: 0, silver: 0, gold: 0, foil: 0 },
   nodes: {},
   counts: { unseen: 0, studied: 0, checked: 0, retained: 0, applied: 0 },
 };
@@ -203,6 +215,8 @@ export const emptyDraw: QuestionDraw = {
   unansweredCount: 0,
   answeredCount: 0,
   flaggedCount: 0,
+  personalBest: null,
+  replayable: false,
 };
 
 /** Answers for the progress routes every page touches (header, map, questions). */

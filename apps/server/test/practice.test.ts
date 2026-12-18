@@ -6,11 +6,14 @@ import {
   layerReadResultSchema,
   layerResponseSchema,
   questionDrawSchema,
+  replayAnswerResultSchema,
+  replayStartSchema,
   resetResultSchema,
 } from "@learn-rig/contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/errors.js";
 import type { JobRunner } from "../src/jobs/runner.js";
+import * as poolModule from "../src/practice-pool.js";
 import { fixture, headers } from "./helpers/fixture.js";
 
 const NOON = new Date(2026, 11, 16, 12).getTime();
@@ -257,6 +260,12 @@ describe("reset", () => {
 });
 
 describe("flagged questions", () => {
+  it("rejects a newly flagged replay item and cannot start with just one remaining", async () => {
+    const { replayId } = await openReplay();
+    await report();
+    expect((await submit(replayId, "q-vpc-region")).status).toBe(409);
+    expect((await post(`${layerUrl()}/replays`)).status).toBe(409);
+  });
   async function report(itemId = "q-vpc-region") {
     const response = await post(`${base}/flags`, {
       nodeId: "vpc-basics",
@@ -320,4 +329,72 @@ describe("generate", () => {
     expect(busy.status).toBe(409);
     expect(await busy.json()).toMatchObject({ error: { code: "rig_busy" } });
   });
+});
+
+async function openReplay() {
+  const response = await post(`${layerUrl()}/replays`);
+  expect(response.status).toBe(201);
+  const body = await response.json();
+  expect(JSON.stringify(body)).not.toMatch(/correctIds|explanation|"answer"/);
+  return replayStartSchema.parse(body);
+}
+const submit = (id: string, itemId: string, value = "a") =>
+  post(`/api/replays/${id}/answers`, { itemId, choice: [value] });
+it("grades a full pool, preserves previous results and improves the best", async () => {
+  const first = await openReplay();
+  expect(first.items).toHaveLength(2);
+  expect(first.best).toBeNull();
+  const id = first.replayId;
+  expect((await submit(id, "other")).status).toBe(422);
+  expect((await submit(id, "q-vpc-region", "unknown")).status).toBe(422);
+  const answerReplay = async (run: string, item: string, value = "a") =>
+    replayAnswerResultSchema.parse(await (await submit(run, item, value)).json());
+  expect(await answerReplay(id, "q-vpc-region", "b")).toMatchObject({
+    complete: false,
+    score: null,
+    position: 1,
+  });
+  expect((await submit(id, "q-vpc-region")).status).toBe(409);
+  expect(await answerReplay(id, "q-vpc-range")).toMatchObject({
+    complete: true,
+    result: "first",
+    score: { correct: 1, total: 2 },
+  });
+  expect((await submit(id, "q-vpc-range")).status).toBe(404);
+  const second = await openReplay();
+  expect(second.items.find((i) => i.itemId === "q-vpc-region")?.lastTime).toBe("incorrect");
+  expect(await answerReplay(second.replayId, "q-vpc-region")).toMatchObject({ xpAwarded: 10 });
+  expect(await answerReplay(second.replayId, "q-vpc-range")).toMatchObject({
+    xpAwarded: 0,
+    result: "new_best",
+  });
+  expect(await draw()).toMatchObject({
+    unansweredCount: 2,
+    personalBest: { correct: 2, total: 2 },
+  });
+  expect((await answer("q-vpc-region", ["a"])).status).toBe(200);
+  expect(JSON.stringify(logger.debug.mock.calls)).not.toContain('"choice"');
+});
+it("expires and rejects unavailable rigs", async () => {
+  const { replayId } = await openReplay();
+  context.advance(6 * 3600000);
+  expect((await submit(replayId, "q-vpc-range")).status).toBe(404);
+  const next = await openReplay();
+  await makeUnavailable();
+  expect((await submit(next.replayId, "q-vpc-range")).status).toBe(409);
+});
+
+it("refuses an oversized attempt before accepting any answers", async () => {
+  const pool = poolModule.layerPool;
+  const spy = vi.spyOn(poolModule, "layerPool").mockImplementation((...args) => {
+    const first = pool(...args)[0];
+    if (!first) throw new Error("missing question");
+    return Array.from({ length: 51 }, (_, n) => ({ ...first, itemId: `q-${n}` }));
+  });
+  try {
+    expect((await post(`${layerUrl()}/replays`)).status).toBe(422);
+    expect(events("question_answered")).toHaveLength(0);
+  } finally {
+    spy.mockRestore();
+  }
 });

@@ -3,6 +3,8 @@ import type { progressEventTypeValues } from "../db/enums.js";
 import type { LearnerDatabase } from "../db/open.js";
 import {
   answerDataSchema,
+  freezeDataSchema,
+  questDataSchema,
   ratingDataSchema,
   runStartedDataSchema,
   scenarioGradedDataSchema,
@@ -25,6 +27,8 @@ interface EventBase {
 
 type Empty = Record<string, never>;
 type Typed =
+  | { type: "quest_completed"; data: z.infer<typeof questDataSchema> }
+  | { type: "streak_freeze_used"; data: z.infer<typeof freezeDataSchema> }
   | { type: "layer_read"; data: Empty }
   | { type: "question_answered"; data: z.infer<typeof answerDataSchema> }
   | { type: "layer_questions_reset"; data: Empty }
@@ -35,6 +39,8 @@ type Typed =
   | {
       type: Exclude<
         (typeof progressEventTypeValues)[number],
+        | "streak_freeze_used"
+        | "quest_completed"
         | "layer_read"
         | "question_answered"
         | "layer_questions_reset"
@@ -51,6 +57,8 @@ export type LedgerEvent = EventBase & Typed;
 
 const emptyData = z.object({}).transform(() => ({}) as Empty);
 const dataSchemas: Partial<Record<string, z.ZodType>> = {
+  streak_freeze_used: freezeDataSchema,
+  quest_completed: questDataSchema,
   layer_read: emptyData,
   question_answered: answerDataSchema,
   layer_questions_reset: emptyData,
@@ -69,7 +77,7 @@ type Row = EventBase & { type: string; dataVersion: number; data: string };
  */
 export function readProgressEvents(
   { sqlite }: LearnerDatabase,
-  { rigUuid }: { rigUuid?: string } = {},
+  { rigUuid, after = 0 }: { rigUuid?: string; after?: number } = {},
 ): { events: LedgerEvent[]; skipped: number } {
   const rows = sqlite
     .prepare<unknown[], Row>(`
@@ -77,10 +85,10 @@ export function readProgressEvents(
       node_id AS nodeId, level, item_id AS itemId, bridge_id AS bridgeId, block_id AS blockId,
       content_hash AS contentHash, run_id AS runId, ref_event_id AS refEventId,
       data_version AS dataVersion, data
-    FROM progress_event ${rigUuid === undefined ? "" : "WHERE rig_uuid = ?"}
+    FROM progress_event WHERE id > ? ${rigUuid === undefined ? "" : "AND rig_uuid = ?"}
     ORDER BY id
   `)
-    .all(...(rigUuid === undefined ? [] : [rigUuid]));
+    .all(after, ...(rigUuid === undefined ? [] : [rigUuid]));
   const events: LedgerEvent[] = [];
   let skipped = 0;
   for (const { dataVersion, data, ...row } of rows) {
@@ -93,7 +101,12 @@ export function readProgressEvents(
     }
     const schema = dataSchemas[row.type] ?? genericData;
     const result = dataVersion === 1 ? schema.safeParse(parsed) : undefined;
-    if (!result?.success) {
+    if (
+      !result?.success ||
+      (row.type === "question_answered" &&
+        ((result.data as z.infer<typeof answerDataSchema>).context === "replay") !==
+          (row.runId !== null))
+    ) {
       skipped++;
       continue;
     }

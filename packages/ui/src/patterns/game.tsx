@@ -71,7 +71,7 @@ export const DEFAULT_STREAK_LABELS: StreakBadgeLabels = {
 
 export interface StreakBadgeProps {
   readonly days: number;
-  readonly freezes: 0 | 1 | 2;
+  readonly freezes: number;
   readonly maxFreezes?: number;
   readonly atRisk?: boolean;
   readonly labels?: Partial<StreakBadgeLabels>;
@@ -156,6 +156,15 @@ export interface QuestListProps {
 
 /** Today's quests, each with a progress bar, its done state and its XP reward. */
 export function QuestList({ quests, labels }: QuestListProps) {
+  const previous = useRef(quests);
+  const [pulses, setPulses] = useState<string[]>([]);
+  useEffect(() => {
+    const completed = quests.filter(
+      (q) => q.done && previous.current.some((old) => old.id === q.id && !old.done),
+    );
+    previous.current = quests;
+    if (completed.length) setPulses(completed.map((q) => q.id));
+  }, [quests]);
   const text = { ...DEFAULT_QUEST_LABELS, ...labels };
   return (
     <section className="flex flex-col gap-3 text-fg" data-pattern="quest-list">
@@ -171,7 +180,11 @@ export function QuestList({ quests, labels }: QuestListProps) {
           return (
             <li
               key={quest.id}
-              className="flex flex-col gap-1.5"
+              className={cn(
+                "flex flex-col gap-1.5",
+                quest.done && pulses.includes(quest.id) && "animate-pulse-once",
+              )}
+              onAnimationEnd={() => setPulses((ids) => ids.filter((id) => id !== quest.id))}
               data-quest={quest.id}
               data-done={quest.done ? "true" : undefined}
             >
