@@ -11,8 +11,8 @@ For how the package fits in the repository, see [Architecture](../architecture.m
 
 ## What It Does
 
-- **Tokens.** 59 color tokens (surfaces, text, lines, intents, five mastery states, collection
-  tiers, game marks, terminal colors) and scalar tokens for fonts, reading width, radius,
+- **Tokens.** 63 color tokens for surfaces, text, lines, intents, five mastery states, collection
+  tiers, game marks, terminal output and diffs, plus scalar tokens for fonts, reading width, radius,
   spacing, motion durations, easings and shadows. Names live in TypeScript
   (`src/tokens/registry.ts`); values live in CSS theme files.
 - **Themes.** `light` and `dark`, plus a `system` preference that follows the OS. Calm mode and
@@ -32,7 +32,8 @@ For how the package fits in the repository, see [Architecture](../architecture.m
   ToggleGroup, Tooltip. Plus typography: `Text`, `Heading`, `Prose`.
 - **Learning patterns.** Reading (HunchPrompt, BeatStepper, FollowUpQuestion), explanations
   (Callout, Analogy, Bridge, CitationMarker, SourcesPanel), progress and game (MasteryBadge,
-  CodexCard, XpCounter, StreakBadge, QuestList, ComboMeter) and jobs (JobStatus).
+  CodexCard, XpCounter, StreakBadge, QuestList, ComboMeter) and jobs (JobStatus, TaskProgressList,
+  DiffView).
 - **Storybook.** Every component and pattern has stories, including a `Themes` story that
   renders light and dark side by side. `test:stories` runs each story in a real browser with
   axe and fails on any WCAG 2.2 AA violation.
@@ -108,8 +109,8 @@ receives `{ applied: false, reason: "invalid-color" }` or
 
 ### Use the patterns
 
-All patterns take plain, already-derived values and callbacks. They never fetch, compute XP or
-read the ledger. Every visible string has an English default that a `labels` prop overrides.
+Patterns take already-derived values and callbacks. They never fetch, compute XP or read the
+ledger. Patterns with a `labels` prop let callers override their English defaults.
 
 | Pattern              | Key behavior                                                                                                                                                                |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -127,9 +128,24 @@ read the ledger. Every visible string has an English default that a `labels` pro
 | `QuestList`          | Progress bar per quest (`aria-valuemax` = target), done state, XP reward.                                                                                                   |
 | `ComboMeter`         | "×2", segmented bar, pulses when the multiplier rises; clamped to `1..max`.                                                                                                 |
 | `JobStatus`          | Status badge, spinning loader while running, progress, elapsed time from an injected `now`, Keep/Revert hint, `actions` slot. A live `role="status"` region.                |
+| `TaskProgressList`   | One row per task with a written state and icon, attempt and retry counts, an optional short commit ID, and expandable details supplied by the caller.                       |
+| `DiffView`           | Collapsible file diffs with change badges, addition and deletion counts, and tables with old and new line numbers. Binary and truncated files show a notice.                |
 
 Mastery, tier and game colors are only ever marks (dots, rings, bars, icons). Every state also
 has a text label, so color is never the only signal.
+
+Pass `TaskProgressRow` values to `<TaskProgressList tasks={tasks} />` in display order. Each row
+uses its `id` as a stable key and displays the `label` alongside one of **Running**, **Succeeded**,
+**Failed**, **Cancelled**, or **Skipped**. A row shows its attempt and retry counts when they are
+positive. Supply `detail` for diagnostics or other task information that opens from **Details**.
+
+Pass structured file diffs to `<DiffView files={files} />`. Each file header is a button, and files
+with more than 400 displayed lines start collapsed. **Expand all** and **Collapse all** control the
+whole list. Each table is labelled `Changes to <path>` and renders patch lines as plain text.
+
+Added lines use `bg-diff-add-bg text-diff-add-fg` and a `+` marker. Deleted lines use
+`bg-diff-del-bg text-diff-del-fg` and a `−` marker. The token tests require both foreground and
+background pairs to reach 4.5:1 in light and dark themes.
 
 ### Icons
 
@@ -192,7 +208,7 @@ the Playwright report.
 ## Limitations
 
 - Two themes only. High-contrast and sepia themes are in the backlog (`.spec-lite/TODO.md`).
-- Strings default to English; localization means passing `labels`.
+- Strings default to English. Pass `labels` where the pattern supports it.
 - axe treats text that is exactly the same color as its background as invisible, not as a
   contrast failure. The token contrast test covers that case instead.
 - Patterns are presentational. Behavior such as awarding XP, deciding calm-mode visibility or

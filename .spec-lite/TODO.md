@@ -39,7 +39,7 @@
 ## User Experience
 
 - [ ] More themes once the token set settles: a high-contrast theme (AAA pairs) and a sepia reading theme; each is one CSS file plus the contrast test (discovered during: FEAT-014 spec)
-- [ ] Shell handling of rigs outside a git repository (FEAT-008/009/011): accept `--git-init` in the job runner's common flags, warn in `rig add <path>`, and offer a "Make it a git repository" action that reruns the job with `--git-init` after the user confirms, showing the stray-file refusal when there is one (discovered during: FEAT-005 spec, git opt-in)
+- [ ] Warn in `rig add <path>` when the folder is outside a Git repository (discovered during: FEAT-005 spec, git opt-in)
 - [ ] `rig serve --reindex-on-change`: optional file watcher that rebuilds a rig's index when its files change; the MVP rebuilds only at startup, after shell jobs and on demand (discovered during: FEAT-008 spec)
 - [ ] In-shell topic-list editor (MVP edits the proposed curriculum in an external editor or via `rig revise`) (discovered during: planning FEAT-005/FEAT-009)
 - [ ] "Another analogy" button: generate an alternative analogy for a block on demand (discovered during: planning bridges and analogies)
@@ -57,6 +57,8 @@
 - [ ] Show each rating button's next interval ("Good · 3 d") in the review session (discovered during: FEAT-010 spec, TASK-010)
 - [ ] A "Day starts at" control in Settings for `dayStartsAtHour` (the API accepts it and streaks honour it, but the shell has no control) (discovered during: FEAT-010 implementation, docs)
 - [ ] Stale flashcards: detect a card whose cheat-sheet row text changed after `rig author --regenerate` or `rig refresh` (for example by recording the row's hash when the card is made) and offer to regenerate it (discovered during: FEAT-007 spec)
+- [ ] A header badge for jobs awaiting Keep or Revert, and a bulk "Keep all" in job history (discovered during: FEAT-011 spec)
+- [ ] `rig changes <job-id> [--json]`: print a job's per-commit diff in the CLI, matching the shell's Changes view (discovered during: FEAT-011 spec, D1)
 
 ## Security
 

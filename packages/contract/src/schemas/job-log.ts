@@ -28,7 +28,7 @@ export const JOB_LOG_MAX_DIAGNOSTICS = 50;
 const count = z.number().int().nonnegative();
 const attempt = z.number().int().min(1);
 const taskId = contentIdSchema;
-const commitIdSchema = z.string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/, {
+export const commitIdSchema = z.string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/, {
   message: "commit must be a 40- or 64-character hex id",
 });
 

@@ -143,6 +143,7 @@ export {
   type BeatStepperProps,
   DEFAULT_BEAT_STEPPER_LABELS,
 } from "./patterns/beat-stepper.tsx";
+export { type DiffFile, DiffView } from "./patterns/diff-view.tsx";
 export {
   DEFAULT_FOLLOW_UP_LABELS,
   type FollowUpOption,
@@ -232,6 +233,7 @@ export {
   type SourcesPanelProps,
   safeHttpsUrl,
 } from "./patterns/sources-panel.tsx";
+export { TaskProgressList, type TaskProgressRow } from "./patterns/task-list.tsx";
 export { ACCENT_SUBTLE_MIX, type ResolvedAccent, resolveAccent } from "./theme/accent.ts";
 export { AccentScope, type AccentScopeProps } from "./theme/accent-scope.tsx";
 export {

@@ -32,6 +32,9 @@ export function Layout() {
               Library
             </NavLink>
             <ProgressHeader />
+            <NavLink to="/jobs" className="inline-flex items-center gap-1.5">
+              <Icon name="jobs" size="sm" /> Jobs
+            </NavLink>
             <NavLink to="/settings">Settings</NavLink>
             <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog">
               <Icon name="search" size="sm" />

@@ -136,6 +136,18 @@ describe("git consent on an existing rig outside a repository", { timeout: 60_00
     expect(existsSync(join(loose.rigDir, ".git"))).toBe(false);
   });
 
+  it.each([false, true])("asks in the shell job terminal with answer %s", async (answer) => {
+    const loose = proposed();
+    const prompter = answering(answer);
+    const result = await rig(["approve", loose.rigDir, "--job-id=01ARZ3NDEKTSV4RRFFQ69G5FAV"], {
+      env: { ...loose.env, LEARN_RIG_SHELL_JOB: "1" },
+      prompter,
+    });
+    expect(prompter.asked).toHaveLength(1);
+    expect(result.code).toBe(answer ? 0 : 3);
+    expect(existsSync(join(loose.rigDir, ".git"))).toBe(answer);
+  });
+
   it("asks at a terminal; yes makes the repository, no leaves the folder alone", async () => {
     const yes = proposed();
     const prompter = answering(true);

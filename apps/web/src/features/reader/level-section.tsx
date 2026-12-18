@@ -154,8 +154,12 @@ export function LevelSection({
   const { body, sources, problems } = query.data;
   const ctx = { rig: rig.uuid };
   const declarationIndex = rig.manifest.levels.findIndex(({ id }) => id === level);
-  const next = rig.manifest.levels[declarationIndex + 1]?.id;
-  const deeper = node.layers.some(({ levelId }) => levelId === next) ? next : undefined;
+  const next = declarationIndex < 0 ? undefined : rig.manifest.levels[declarationIndex + 1];
+  const deeper = node.layers.some(({ levelId }) => levelId === next?.id) ? next?.id : undefined;
+  const writeNext =
+    !deeper && node.role === "concept" && !node.retired && rig.curriculum.status === "approved"
+      ? next
+      : undefined;
   const number = levelIndex(level);
   const reportedBeats =
     flags
@@ -266,7 +270,7 @@ export function LevelSection({
         />
         <div ref={readRef} aria-hidden="true" />
         {current && (complete || mode === "scroll" || !body.beats.length) && (
-          <HandOff rig={rig} node={node.canonicalId} deeper={deeper}>
+          <HandOff rig={rig} node={node.canonicalId} deeper={deeper} writeNext={writeNext}>
             {number !== undefined && (
               <FollowUps rig={rig} node={node.canonicalId} level={level} levelNumber={number} />
             )}

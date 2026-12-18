@@ -447,8 +447,8 @@ folders, parses and validates their content, then replaces affected derived rows
 transaction. The cache serializes index rebuilds. Search uses SQLite FTS5 with Unicode
 tokenization, accent-insensitive matching, a final-token prefix, canonical ids and aliases, and
 the learner's active bridge preference. The API also serves settings and exposes job history,
-start, cancel, Keep and Revert. The server logs HTTP method, route pattern, status and duration at
-debug level. [App routes](../apps/server/src/app.ts)
+start, cancel, Changes, Keep and Revert. The server logs HTTP method, route pattern, status and
+duration at debug level. [App routes](../apps/server/src/app.ts)
 
 The shell uses the React Router data router for the library, rig home, reader, and settings.
 Library links use rig UUIDs. The reader canonicalizes former node IDs, keeps written levels
@@ -1571,11 +1571,25 @@ code and cancellation state. Jobs that committed changes, plus `review` and `app
 refresh the affected rig. A startup import reconciles CLI and shell jobs with the job logs and
 lock liveness.
 
-A job API client can authenticate a WebSocket with its first message. The socket carries terminal
-output, JSONL events and job status, and accepts input and resize messages for a running PTY. The server retains up to
-2 MiB of terminal output per session and drops the buffer ten minutes after completion. Older
-jobs and CLI jobs can still supply log events. The server limits incoming message size and
-rate and closes slow clients when pending sends exceed the buffer limit.
+A job API client authenticates its WebSocket with the first message. The socket carries terminal
+output, JSONL events and job status, and accepts input and resize messages for a running PTY. The
+server retains up to 2 MiB of terminal output per session and drops the buffer ten minutes after
+completion. Older jobs and CLI jobs can still supply log events. The server limits incoming
+message size and rate and closes slow clients when pending sends exceed the buffer limit.
+
+The browser's stream hook validates messages and replaces buffered output and events when a
+connection or reconnection supplies a snapshot. The terminal adapter is loaded on demand from
+`apps/web/src/features/jobs/terminal/`, the only folder allowed to import xterm.js. The adapter
+uses the shell's theme tokens and forwards input and size changes through callbacks. The output
+view can render the same stream as plain text. [Stream hook](../apps/web/src/features/jobs/stream.ts) ·
+[Terminal adapter](../apps/web/src/features/jobs/terminal/xterm-terminal.tsx)
+
+`GET /api/jobs/:id/changes` reconciles the job records and resolves the rig path through the
+catalog. The server reads one diff per recorded commit, using validated commit IDs and a literal
+pathspec scoped to the rig. It disables external diff and text conversion and bounds each Git
+call by time and output size. The response carries rig-relative paths, line counts, bounded hunks,
+and each commit's availability and reachability from HEAD. The browser renders those hunks as
+text. [Job routes](../apps/server/src/routes/jobs.ts) · [Git changes reader](../apps/server/src/git/changes.ts)
 
 ## Data Model
 
@@ -1783,8 +1797,9 @@ layer or bridge index. [Flag routes](../apps/server/src/routes/flags.ts) · [Led
   no `node:` modules, so `apps/web` can share the parser and gates. Hashing uses Web Crypto
   (`globalThis.crypto.subtle.digest`), available in Node 24+ and browsers, so no hashing
   dependency is needed. File-system code (`createFsReader`, `findRigRoot`) lives in the
-  `@learn-rig/contract/node` export. Git access lives in the runner, which already depends on
-  execa.
+  `@learn-rig/contract/node` export. The runner owns Git operations on rig content. The server
+  uses its own read-only Git adapter for recorded job changes. Both use execa with argument
+  arrays.
 - **Rigs are read through a `RigReader`.** The loader only sees rig-relative paths, so the same
   `loadRig` and gates work on a folder, a git commit or an in-memory map, and a rig works
   wherever it lives. **Tradeoff:** every reader must apply the same skip rules and file-count

@@ -129,6 +129,8 @@ export function phaseStates(
   });
 }
 
-export function nextPhase(states: readonly PhaseState[]): PhaseState | undefined {
+export function nextPhase<T extends Pick<PhaseState, "state">>(
+  states: readonly T[],
+): T | undefined {
   return states.find((phase) => phase.state !== "done");
 }

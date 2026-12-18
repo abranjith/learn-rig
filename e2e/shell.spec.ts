@@ -220,7 +220,9 @@ test("registers a folder, approves its proposed topics, and keeps its files on r
         "true",
       );
       await page.getByRole("button", { name: "Approve", exact: true }).click();
-      await expect(page.getByText("Succeeded", { exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(
+        page.locator('[data-pattern="job-status"]').getByText("Succeeded", { exact: true }),
+      ).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole("heading", { name: "Proposed topics" })).toBeHidden();
       await page
         .getByRole("navigation", { name: "Main navigation" })

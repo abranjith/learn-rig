@@ -11,7 +11,7 @@ import {
   reviewArgsSchema,
   reviseArgsSchema,
 } from "../ops/args.js";
-import { jobOriginSchema } from "../schemas/job-log.js";
+import { commitIdSchema, jobOriginSchema } from "../schemas/job-log.js";
 
 export const JOB_OPS = [
   "author",
@@ -107,6 +107,54 @@ export const jobSchema = z.object({
   progress: jobProgressSchema.optional(),
 });
 export const jobListSchema = z.array(jobSchema);
+
+const relativePath = z
+  .string()
+  .min(1)
+  .refine(
+    (path) =>
+      !/^(?:[\\/]|[a-z]:)/i.test(path) &&
+      !path.includes("\0") &&
+      !path.split(/[\\/]/).includes(".."),
+    "Expected a rig-relative path",
+  );
+const count = z.number().int().nonnegative();
+const diffHunkSchema = z.object({
+  header: z.string(),
+  oldStart: count,
+  newStart: count,
+  lines: z.array(z.object({ kind: z.enum(["context", "add", "del", "note"]), text: z.string() })),
+});
+const changedFileSchema = z.object({
+  path: relativePath,
+  oldPath: relativePath.nullable(),
+  change: z.enum(["added", "modified", "deleted", "renamed"]),
+  binary: z.boolean(),
+  additions: count,
+  deletions: count,
+  hunks: z.array(diffHunkSchema),
+  truncated: z.boolean(),
+});
+export const jobChangesSchema = z.object({
+  jobId: ulidSchema,
+  rig: z.object({ uuid: rigUuidSchema, id: z.string() }),
+  commits: z.array(
+    z.object({
+      seq: count,
+      sha: commitIdSchema,
+      scope: z.string().nullable(),
+      committedAt: time,
+      subject: z.string().max(200),
+      state: z.enum(["present", "missing"]),
+      onBranch: z.boolean(),
+      files: z.array(changedFileSchema),
+      truncated: z.boolean(),
+    }),
+  ),
+  totals: z.object({ commits: count, files: count, additions: count, deletions: count }),
+});
+export const jobChangesErrorCodes = ["rig_unavailable", "not_a_repository", "git_failed"] as const;
+export type JobChanges = z.infer<typeof jobChangesSchema>;
 export type Job = z.infer<typeof jobSchema>;
 export type JobRequest = z.infer<typeof jobRequestSchema>;
 export type JobFlags = z.infer<typeof jobFlagsSchema>;

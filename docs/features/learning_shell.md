@@ -9,6 +9,7 @@ Run `rig serve` to open your rig library in a browser. From the library you can 
 - **Rig home** shows the curriculum as a concept map or a topic list. The map groups topics by track and draws prerequisites between them. Overview and boss topics have distinct markers, and each topic shows which levels are written. The topic list adds summaries and coverage labels. The rig home also shows phase progress and file diagnostics.
 - **Reader** opens on the first written level by default. Topics with no lessons and boss topics open a summary with links to prerequisites and unlocked topics where available. Boss summaries also show the scenario count.
 - **Search** returns topics, lessons, cheat sheets, and entries for active bridges. Results are grouped by rig and show the matching text with highlights.
+- **Jobs** shows shell and CLI job history. Open a job to follow progress, see its changes, or make a Keep or Revert decision. [Jobs guide](jobs_ui.md)
 - **Follow-up questions** appear under **Check yourself** at the end of a lesson. Answers are graded by the server, and every answered question joins your review queue.
 - **Today** lists the review cards due across all rigs and suggests topics to read next. **Review** shows the due cards one at a time.
 - **Profile** shows your level, XP, streaks, and mastery per rig. The header shows your XP, streak, and the number of cards due. Topics on the map and in the topic list show their mastery state. [Progress and review rules](progress_and_review.md)
@@ -19,7 +20,7 @@ Run `rig serve` to open your rig library in a browser. From the library you can 
 
 1. Select **Add rig from folder** and paste the absolute path to the folder containing `rig.yaml`. Select **Add rig**. To unregister a rig, open **Options** on its card and confirm **Remove from library**. Its files and learner history are kept.
 2. Open a rig card. Approved curricula open on **Map**. Proposed curricula open on **Topics**. Use **Show retired** in Topics to include retired tracks and topics. Open an unavailable card to see its status and any recorded file problems.
-3. If the curriculum is proposed or has pending changes, review the outline or change set. Choose **Approve** to accept it, or **Revise…** to send the configured agent a note about what should change. Revision may cost money. The rig home tracks the job after a reload, offers **Cancel** while it runs, and shows the exit code and a CLI command for details if it fails.
+3. If the curriculum is proposed or has pending changes, review the outline or change set. Choose **Approve** to accept it, or **Revise…** to send the configured agent a note about what should change. Revision may cost money. The rig home tracks the job after a reload, offers **Cancel** while it runs, and shows the exit code and a CLI command for details if it fails. Select **Open job** for the full job page.
 
 ### Read a lesson
 
@@ -28,6 +29,7 @@ Run `rig serve` to open your rig library in a browser. From the library you can 
 3. Select a numbered citation to open **Sources** with the cited entries highlighted. The lesson's **Sources** button opens the full list. **Cheat sheet** appears when the lesson provides one. Analogy blocks show where the comparison breaks down, and diagrams offer **Show source**.
 4. Select **Finish layer** in Step mode to reach the hand-off. When the lesson has questions, the button reads **Continue to questions**. In Scroll mode the hand-off is already visible below the beats. Use **Next topic** to continue or **Go deeper** to open the next written level when available. Previous levels collapse to headers you can expand. Use the breadcrumbs to jump to an open level or browser Back to restore the shallower lesson and its scroll position.
 5. If the rig declares a bridge, select it under **Active bridge** to see how it maps familiar ideas to the topic. The bridge callout includes its own citation markers and shows any false friends and limits. Choose **None** for the neutral lesson.
+6. If the next declared level of the concept has no lesson and its curriculum is approved, select the **Write** button named for that level at the hand-off. Start the job to ask the configured agent to write that level. The reader tracks the job and opens the lesson when it succeeds. [Jobs guide](jobs_ui.md#start-an-operation)
 
 ### Answer follow-up questions
 

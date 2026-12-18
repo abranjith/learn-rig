@@ -29,6 +29,20 @@ export const routes: RouteObject[] = [
         ErrorBoundary: RouteError,
       },
       {
+        path: "jobs",
+        lazy: async () => ({
+          Component: (await import("./features/jobs/jobs-view.js")).JobsView,
+        }),
+        ErrorBoundary: RouteError,
+      },
+      {
+        path: "jobs/:id",
+        lazy: async () => ({
+          Component: (await import("./features/jobs/job-view.js")).JobView,
+        }),
+        ErrorBoundary: RouteError,
+      },
+      {
         path: "today",
         lazy: async () => ({
           Component: (await import("./features/today/today-view.js")).TodayView,

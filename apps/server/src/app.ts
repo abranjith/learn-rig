@@ -93,7 +93,7 @@ export function createApp({
       newRunId: services.newRunId ?? (() => ids(clock())),
     });
   }
-  if (jobs) mountJobRoutes(app, jobs);
+  if (jobs) mountJobRoutes(app, jobs, logger, services?.cache);
   if (staticDir !== undefined) mountStatic(app, staticDir);
   return app;
 }

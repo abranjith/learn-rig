@@ -62,11 +62,14 @@ it("resumes a failed job from the URL and shows the exit code", async () => {
 });
 
 it("validates and trims a revision note, and keeps it editable after a busy response", async () => {
-  const fetcher = fakeApi((url) => {
+  const fetcher = fakeApi((url, init) => {
     if (url.pathname === "/api/settings") return Response.json(settings);
-    return url.pathname === "/api/jobs"
-      ? Response.json({ error: { code: "rig_busy", message: "busy" } }, { status: 409 })
-      : Response.json(proposed);
+    if (url.pathname === "/api/jobs") {
+      return init.method === "POST"
+        ? Response.json({ error: { code: "rig_busy", message: "busy" } }, { status: 409 })
+        : Response.json([]);
+    }
+    return Response.json(proposed);
   });
   renderShell(`/rigs/${rig.uuid}`);
   fireEvent.click(await screen.findByRole("button", { name: "Revise…" }));
@@ -78,7 +81,9 @@ it("validates and trims a revision note, and keeps it editable after a busy resp
   fireEvent.click(submit);
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(submit.disabled).toBe(false);
-  expect(fetcher.mock.calls.find(([url]) => url.pathname === "/api/jobs")?.[1].body).toBe(
-    JSON.stringify({ op: "revise", rig: rig.uuid, args: { note: "Add a topic" } }),
-  );
+  expect(
+    fetcher.mock.calls.find(
+      ([url, init]) => url.pathname === "/api/jobs" && init.method === "POST",
+    )?.[1].body,
+  ).toBe(JSON.stringify({ op: "revise", rig: rig.uuid, args: { note: "Add a topic" } }));
 });

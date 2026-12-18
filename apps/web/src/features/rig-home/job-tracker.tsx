@@ -1,28 +1,10 @@
 import { Button, JobStatus, Skeleton, Text } from "@learn-rig/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { jobPending, rigListKey, useCancelJob, type useJob } from "../../api/queries.js";
+import { Link } from "react-router";
+import { invalidateJobContent, jobPending, useCancelJob, type useJob } from "../../api/queries.js";
+import { cliCommand, exitMeaning, opLabel } from "../jobs/describe.js";
 import { ErrorView } from "../shell/error-view.js";
-import type { AvailableRig } from "./topic-list.js";
-
-const meaning: Record<number, string> = {
-  1: "The operation failed. The rig is unchanged.",
-  2: "The operation received invalid input.",
-  3: "A prerequisite is missing, such as a Git repository, source, or agent, or the rig is locked.",
-};
-
-const opLabels: Record<string, string> = {
-  approve: "Approve",
-  revise: "Revise",
-  quiz: "Generate questions",
-};
-
-function cliCommand(rig: AvailableRig, op: string, args: Record<string, unknown>) {
-  if (op === "revise") return `rig revise ${rig.id} "${String(args.note ?? "")}"`;
-  if (op === "quiz")
-    return `rig quiz ${rig.id} --node ${String(args.node)} --level ${String(args.level)}`;
-  return `rig ${op} ${rig.id}`;
-}
 
 export function JobTracker({
   query,
@@ -30,7 +12,7 @@ export function JobTracker({
   onFinished,
 }: {
   query: ReturnType<typeof useJob>;
-  rig: AvailableRig;
+  rig: { id: string };
   /** Called once when the job ends, with its final status. */
   onFinished?: ((status: string) => void) | undefined;
 }) {
@@ -45,18 +27,17 @@ export function JobTracker({
   useEffect(() => {
     if (!finished || !finalStatus || refreshed.current === finished) return;
     refreshed.current = finished;
-    void client.invalidateQueries({ queryKey: ["rig"] });
-    void client.invalidateQueries({ queryKey: rigListKey });
-    void client.invalidateQueries({ queryKey: ["search"] });
+    invalidateJobContent(client);
+    void client.invalidateQueries({ queryKey: ["jobs"] });
     notify.current?.(finalStatus);
   }, [finished, finalStatus, client]);
   if (query.isError) return <ErrorView error={query.error} retry={() => void query.refetch()} />;
   if (!job) return <Skeleton className="h-16" aria-label="Loading job" />;
-  const command = cliCommand(rig, job.op, job.args);
+  const command = cliCommand(rig.id, job.op, job.args);
   return (
     <div className="space-y-2">
       <JobStatus
-        op={opLabels[job.op] ?? job.op}
+        op={opLabel(job.op)}
         status={job.status}
         startedAt={job.startedAt ?? undefined}
         endedAt={job.endedAt ?? undefined}
@@ -67,8 +48,8 @@ export function JobTracker({
           job.status === "failed" && (
             <>
               <Text>
-                Exit code {job.exitCode ?? "unknown"}.{" "}
-                {meaning[job.exitCode ?? 0] ?? "The job did not complete."}
+                Exit code {job.exitCode ?? "unknown"}. {exitMeaning(job.exitCode)}
+                {job.exitCode === 1 && job.commits.length === 0 && " The rig is unchanged."}
               </Text>
               <Text>
                 Run <code>{command}</code> in the CLI for details.
@@ -77,15 +58,20 @@ export function JobTracker({
           )
         }
         actions={
-          job.status === "running" && (
-            <Button
-              variant="outline"
-              disabled={cancel.isPending}
-              onClick={() => cancel.mutate(job.id)}
-            >
-              Cancel
+          <>
+            <Button variant="outline" asChild>
+              <Link to={`/jobs/${job.id}`}>Open job</Link>
             </Button>
-          )
+            {job.status === "running" && (
+              <Button
+                variant="outline"
+                disabled={cancel.isPending}
+                onClick={() => cancel.mutate(job.id)}
+              >
+                Cancel
+              </Button>
+            )}
+          </>
         }
       />
       {cancel.error && <ErrorView error={cancel.error} />}

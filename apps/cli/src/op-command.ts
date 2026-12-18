@@ -173,7 +173,11 @@ export async function applyGitConsent(input: {
     }
     return true;
   }
-  let consent = resolveGitInit(flags.gitInit, setting, canPrompt(io, flags));
+  // Shell jobs have an interactive PTY for this consent question.
+  const interactive =
+    canPrompt(io, flags) ||
+    (io.prompter !== undefined && flags.json !== true && !!io.env.LEARN_RIG_SHELL_JOB);
+  let consent = resolveGitInit(flags.gitInit, setting, interactive);
   if (consent === "ask" && io.prompter !== undefined) {
     consent = (await askGitConsent(io.prompter, rigDir)) ? "yes" : "no";
   }

@@ -44,6 +44,10 @@
   --color-danger: var(--lr-danger);
   --color-danger-fg: var(--lr-danger-fg);
   --color-danger-subtle: var(--lr-danger-subtle);
+  --color-diff-add-bg: var(--lr-diff-add-bg);
+  --color-diff-add-fg: var(--lr-diff-add-fg);
+  --color-diff-del-bg: var(--lr-diff-del-bg);
+  --color-diff-del-fg: var(--lr-diff-del-fg);
   --color-info: var(--lr-info);
   --color-info-fg: var(--lr-info-fg);
   --color-info-subtle: var(--lr-info-subtle);

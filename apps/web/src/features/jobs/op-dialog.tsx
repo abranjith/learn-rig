@@ -1,0 +1,517 @@
+import { type Job, type JobRequest, nextPhase } from "@learn-rig/contract";
+import {
+  Button,
+  Checkbox,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  Icon,
+  Input,
+  Label,
+  RadioGroup,
+  RadioGroupItem,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Text,
+} from "@learn-rig/ui";
+import { type FormEvent, type ReactElement, useId, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { ApiError } from "../../api/client.js";
+import { jobPending, useRecentJobs, useStartJob } from "../../api/queries.js";
+import type { AvailableRig } from "../rig-home/topic-list.js";
+import { ErrorView } from "../shell/error-view.js";
+import { opLabel } from "./describe.js";
+import {
+  buildJobRequest,
+  type FieldIssues,
+  mapJobIssues,
+  opDefaults,
+  type RigOperation,
+} from "./ops.js";
+
+type Scope = "rig" | "track" | "node";
+type FixedAuthor = { level: string; node: string };
+type OnStarted = (job: Job, request: JobRequest) => void;
+
+const defaultSize = { cols: 100, rows: 30 };
+const scopes: { id: Scope; label: string }[] = [
+  { id: "rig", label: "Whole rig" },
+  { id: "track", label: "Tracks" },
+  { id: "node", label: "One node" },
+];
+const scopeOps: readonly RigOperation[] = ["author", "refresh", "review"];
+
+interface Option {
+  id: string;
+  title: string;
+}
+
+function IssueText({ id, issues }: { id: string; issues: readonly string[] | undefined }) {
+  if (!issues?.length) return null;
+  return (
+    <Text id={id} size="sm" className="text-danger">
+      {issues.join(" ")}
+    </Text>
+  );
+}
+
+function OpForm({
+  rig,
+  op,
+  fixed,
+  close,
+  onStarted,
+}: {
+  rig: AvailableRig;
+  op: RigOperation;
+  fixed: FixedAuthor | undefined;
+  close: () => void;
+  onStarted: OnStarted | undefined;
+}) {
+  const [form, setForm] = useState<Record<string, unknown>>(() => ({
+    ...opDefaults(rig, op),
+    ...fixed,
+  }));
+  const [flags, setFlags] = useState<Record<string, unknown>>({});
+  const [scope, setScope] = useState<Scope>("rig");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const id = useId();
+  const navigate = useNavigate();
+  const start = useStartJob();
+  const recent = useRecentJobs(rig.uuid);
+  const tracks = rig.curriculum.tracks.filter(({ retired }) => !retired);
+  const nodes = tracks.flatMap(({ nodes }) => nodes.filter(({ retired }) => !retired));
+  const levels = rig.manifest.levels.map(({ id, label }) => ({ id, title: `${id} · ${label}` }));
+  const phase = nextPhase(rig.phases);
+  const scoped = !fixed && scopeOps.includes(op);
+  const args = { ...form, rig: rig.uuid };
+  if (scoped) {
+    if (scope !== "track") Object.assign(args, { tracks: undefined, track: undefined });
+    if (scope !== "node") Object.assign(args, { node: undefined });
+  }
+  if (op === "assess") {
+    // Preserve input when toggling the kind, but submit only fields used by that kind.
+    if (form.what === "cards") Object.assign(args, { count: undefined });
+    else Object.assign(args, { level: undefined });
+  }
+  const result = buildJobRequest(op, args, flags, defaultSize);
+  const scopeField = scope === "node" ? "node" : op === "author" ? "tracks" : "track";
+  const selection = form[scopeField];
+  const scopeRequired =
+    scoped && scope !== "rig" && (!selection || (Array.isArray(selection) && !selection.length));
+  const serverIssues =
+    start.error instanceof ApiError && start.error.status === 422
+      ? mapJobIssues(start.error.issues)
+      : undefined;
+  const localIssues: FieldIssues = {
+    ...(result.ok ? {} : result.issues),
+    ...(scopeRequired
+      ? { [scopeField]: [scope === "node" ? "Choose a node." : "Choose a track."] }
+      : {}),
+  };
+  const agent =
+    op === "next" ||
+    op === "author" ||
+    op === "assess" ||
+    (op === "refresh" && form.checkOnly !== true);
+  const busyJob = recent.data?.find(
+    ({ origin, status }) => origin === "shell" && jobPending(status),
+  );
+  const fieldNames = new Set<string>();
+
+  function put(name: string, value: string | boolean | readonly string[], advanced = false) {
+    start.reset();
+    const update = advanced ? setFlags : setForm;
+    update((prev) => ({ ...prev, [name]: value }));
+  }
+  function field(name: string) {
+    fieldNames.add(name);
+    const inputId = `${id}-${name}`;
+    const issueId = `${inputId}-issue`;
+    const issues = localIssues[name] ?? serverIssues?.[name];
+    return {
+      inputId,
+      issue: <IssueText id={issueId} issues={issues} />,
+      a11y: {
+        "aria-invalid": !!issues?.length,
+        "aria-describedby": issues?.length ? issueId : undefined,
+      },
+    };
+  }
+  function value(name: string, advanced = false) {
+    const current = (advanced ? flags : form)[name];
+    return typeof current === "string" ? current : "";
+  }
+  function input(
+    name: string,
+    label: string,
+    {
+      min,
+      max,
+      number,
+      advanced,
+      hint,
+    }: { min?: number; max?: number; number?: boolean; advanced?: boolean; hint?: string } = {},
+  ) {
+    const { inputId, issue, a11y } = field(name);
+    const hintId = hint ? `${inputId}-hint` : undefined;
+    return (
+      <div className="space-y-1.5">
+        <Label htmlFor={inputId}>{label}</Label>
+        <Input
+          {...a11y}
+          aria-describedby={
+            [a11y["aria-describedby"], hintId].filter(Boolean).join(" ") || undefined
+          }
+          id={inputId}
+          type={number ? "number" : "text"}
+          min={min}
+          max={max}
+          step={name === "maxBudgetUsd" ? "any" : undefined}
+          value={value(name, advanced)}
+          onChange={(event) => put(name, event.target.value, advanced)}
+        />
+        {hint && (
+          <Text id={hintId} size="sm" tone="muted">
+            {hint}
+          </Text>
+        )}
+        {issue}
+      </div>
+    );
+  }
+  function select(name: string, label: string, options: Option[], optional = false) {
+    const { inputId, issue, a11y } = field(name);
+    return (
+      <div className="space-y-1.5">
+        <Label htmlFor={inputId}>{label}</Label>
+        <Select
+          value={value(name) || (optional ? "none:" : "")}
+          onValueChange={(selected) => put(name, selected === "none:" ? "" : selected)}
+        >
+          <SelectTrigger id={inputId} {...a11y} className="w-full">
+            <SelectValue placeholder={`Choose ${label.toLowerCase()}`} />
+          </SelectTrigger>
+          <SelectContent position="popper">
+            {optional && (
+              <SelectItem value="none:">
+                {name === "level" ? "Any level" : "No node selected"}
+              </SelectItem>
+            )}
+            {options.map(({ id, title }) => (
+              <SelectItem key={id} value={id}>
+                {title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {issue}
+      </div>
+    );
+  }
+  function check(name: string, label: string, advanced = false, hint?: string) {
+    const { inputId, issue, a11y } = field(name);
+    return (
+      <div className="space-y-1">
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id={inputId}
+            checked={(advanced ? flags : form)[name] === true}
+            onCheckedChange={(checked) =>
+              put(name, checked === true ? true : advanced ? "" : false, advanced)
+            }
+            {...a11y}
+          />
+          <Label htmlFor={inputId} className="leading-snug">
+            {label}
+          </Label>
+        </div>
+        {hint && (
+          <Text size="sm" tone="muted">
+            {hint}
+          </Text>
+        )}
+        {issue}
+      </div>
+    );
+  }
+  function trackPicker() {
+    const { issue, a11y } = field("tracks");
+    const selected: string[] = Array.isArray(form.tracks) ? form.tracks : [];
+    return (
+      <fieldset className="space-y-2 rounded-md border border-border p-2" {...a11y}>
+        <legend className="px-1 text-sm font-medium">Tracks</legend>
+        {tracks.map((track) => {
+          const itemId = `${id}-track-${track.id}`;
+          return (
+            <div key={track.id} className="flex items-center gap-2">
+              <Checkbox
+                id={itemId}
+                checked={selected.includes(track.id)}
+                onCheckedChange={(checked) =>
+                  put(
+                    "tracks",
+                    checked === true
+                      ? [...selected, track.id]
+                      : selected.filter((id) => id !== track.id),
+                  )
+                }
+              />
+              <Label htmlFor={itemId}>{track.title}</Label>
+            </div>
+          );
+        })}
+        {!tracks.length && (
+          <Text size="sm" tone="muted">
+            No active tracks
+          </Text>
+        )}
+        {issue}
+      </fieldset>
+    );
+  }
+  const scopeControls = scoped ? (
+    <fieldset className="space-y-2">
+      <legend className="pb-2 text-sm font-medium">Scope</legend>
+      <RadioGroup
+        className="flex flex-wrap gap-4"
+        value={scope}
+        onValueChange={(selected) => {
+          start.reset();
+          setScope(selected as Scope);
+        }}
+      >
+        {scopes.map((option) => (
+          <div key={option.id} className="flex items-center gap-2">
+            <RadioGroupItem id={`${id}-scope-${option.id}`} value={option.id} />
+            <Label htmlFor={`${id}-scope-${option.id}`}>
+              {option.id === "track" && op !== "author" ? "One track" : option.label}
+            </Label>
+          </div>
+        ))}
+      </RadioGroup>
+      {scope === "track" && (op === "author" ? trackPicker() : select("track", "Track", tracks))}
+      {scope === "node" && select("node", "Node", nodes)}
+    </fieldset>
+  ) : null;
+
+  let fields: ReactElement | null = null;
+  const limit = () => input("limit", "Limit tasks", { number: true, min: 1, max: 500 });
+  switch (op) {
+    case "next":
+      fields = (
+        <>
+          {phase && (
+            <Text>
+              {phase.title} · {phase.op} · {phase.state}
+            </Text>
+          )}
+          {limit()}
+        </>
+      );
+      break;
+    case "author":
+      fields = fixed ? null : (
+        <>
+          {select("level", "Level", levels)}
+          {scopeControls}
+          {check("bridgesOnly", "Bridge overlays only")}
+          {check(
+            "regenerate",
+            "Rewrite lessons that already exist",
+            false,
+            "Unchanged questions keep their ids. Replaced ones are retired.",
+          )}
+          {limit()}
+        </>
+      );
+      break;
+    case "assess":
+      fields = (
+        <>
+          {select("what", "What", [
+            { id: "cards", title: "Flashcards" },
+            { id: "scenarios", title: "Boss scenarios" },
+          ])}
+          <Text size="sm" tone="muted">
+            Choose tracks or one node to limit the scope.
+          </Text>
+          {trackPicker()}
+          {select("node", "Node", nodes, true)}
+          {form.what === "cards"
+            ? select("level", "Level", levels, true)
+            : input("count", "Count", { number: true, min: 1, max: 6 })}
+          {limit()}
+        </>
+      );
+      break;
+    case "refresh":
+      fields = (
+        <>
+          {scopeControls}
+          {check("checkOnly", "Check only (no changes, no agent)")}
+          {check("includeUnreadable", "Also retry unreadable sources")}
+          {limit()}
+        </>
+      );
+      break;
+    case "review":
+      fields = (
+        <>
+          {scopeControls}
+          {select("level", "Level", levels, true)}
+          {check("bridges", "Include bridge overlays")}
+        </>
+      );
+      break;
+    case "bridge-add":
+      fields = (
+        <>
+          {input("bridge", "Bridge id", {
+            hint: "Use lowercase letters and digits joined by hyphens.",
+          })}
+          {input("label", "Label")}
+          {input("familiar", "What it maps from", { hint: "Defaults to the label." })}
+        </>
+      );
+      break;
+  }
+  const advancedFields = (
+    <>
+      {input("model", "Model", { advanced: true })}
+      {input("maxBudgetUsd", "Budget per task in USD", { advanced: true, number: true })}
+      {input("concurrency", "Concurrency", { advanced: true, number: true, min: 1, max: 8 })}
+      {check("gitInit", "If the rig is not in a git repository, make it its own repository", true)}
+      {check("dryRun", "Dry run: show what would run, change nothing", true)}
+    </>
+  );
+  const error = start.error;
+  const unknownIssues = Object.entries(serverIssues ?? {}).some(([name]) => !fieldNames.has(name));
+  const serverMessage =
+    error instanceof ApiError && error.status === 422 && (unknownIssues || !error.issues.length)
+      ? error.message
+      : undefined;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!result.ok || scopeRequired || start.isPending) return;
+    const request = result.request;
+    start.mutate(request, {
+      onSuccess: (job) => {
+        close();
+        if (onStarted) onStarted(job, request);
+        else void navigate(`/jobs/${job.id}`);
+      },
+      onError: (error) => {
+        if (error instanceof ApiError && error.code === "rig_busy") void recent.refetch();
+        if (
+          error instanceof ApiError &&
+          error.issues.some(({ path }) => path.startsWith("flags."))
+        ) {
+          setAdvancedOpen(true);
+        }
+      },
+    });
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      {fields}
+      {agent && (
+        <Text tone="muted" size="sm">
+          This runs your coding agent and uses your plan's quota. Each task is limited to the budget
+          (default $1).
+        </Text>
+      )}
+      <Collapsible
+        open={advancedOpen}
+        onOpenChange={setAdvancedOpen}
+        className="space-y-2 rounded-md border border-border p-2"
+      >
+        <CollapsibleTrigger asChild>
+          <Button variant="ghost" size="sm" type="button">
+            <Icon name="chevron-down" size="sm" /> Advanced
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-3 px-1 pb-1">{advancedFields}</CollapsibleContent>
+      </Collapsible>
+      {localIssues._form && <Text role="alert">{localIssues._form.join(" ")}</Text>}
+      {error instanceof ApiError && error.code === "rig_busy" ? (
+        <Text role="alert">
+          A job is already running on this rig
+          {busyJob && (
+            <>
+              .{" "}
+              <Link className="text-accent underline" to={`/jobs/${busyJob.id}`}>
+                Open job
+              </Link>
+            </>
+          )}
+        </Text>
+      ) : error instanceof ApiError && error.code === "too_many_jobs" ? (
+        <Text role="alert">Four jobs are already running. Wait for one to finish.</Text>
+      ) : serverMessage ? (
+        <Text role="alert">{serverMessage}</Text>
+      ) : (
+        error && !(error instanceof ApiError && error.status === 422) && <ErrorView error={error} />
+      )}
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button variant="outline" type="button">
+            Cancel
+          </Button>
+        </DialogClose>
+        <Button type="submit" disabled={!result.ok || scopeRequired || start.isPending}>
+          Start job
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+export function OpDialog({
+  rig,
+  op,
+  trigger,
+  fixed,
+  onStarted,
+}: {
+  rig: AvailableRig;
+  op: RigOperation;
+  trigger: ReactElement;
+  fixed?: FixedAuthor;
+  onStarted?: OnStarted;
+}) {
+  const [open, setOpen] = useState(false);
+  const level = fixed && rig.manifest.levels.find(({ id }) => id === fixed.level);
+  const node =
+    fixed &&
+    rig.curriculum.tracks.flatMap(({ nodes }) => nodes).find(({ id }) => id === fixed.node);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
+            {fixed ? `Write ${level ? level.label : fixed.level} for this concept` : opLabel(op)}
+          </DialogTitle>
+          <DialogDescription>
+            {fixed ? (node ? node.title : fixed.node) : rig.title}
+          </DialogDescription>
+        </DialogHeader>
+        <OpForm {...{ rig, op, fixed, onStarted }} close={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}

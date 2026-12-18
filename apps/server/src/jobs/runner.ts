@@ -150,7 +150,12 @@ export class JobRunner {
 
     const id = ulidSchema.parse(this.#options.newJobId());
     const { file, args } = this.#options.rigCommand;
-    this.#repo.insertShellJob({ id, rigUuid: request.rig, op: request.op, args: request.args });
+    this.#repo.insertShellJob({
+      id,
+      rigUuid: request.rig,
+      op: request.op,
+      args: { ...request.args, ...(request.flags ? { flags: request.flags } : {}) },
+    });
     let child: PtyProcess;
     try {
       child = this.#options.pty.spawn(file, [...args, ...buildJobArgv(request, actualPath, id)], {
@@ -250,17 +255,17 @@ export class JobRunner {
       const status =
         summary?.final?.status ??
         (session.cancelled ? "cancelled" : exitCode === 0 ? "succeeded" : "failed");
+      if (summary?.commits.length || request.op === "review" || request.op === "approve") {
+        await this.#options.refresh(request.rig).catch(() => {
+          this.#options.logger.error({ jobId: id }, "could not refresh the catalog after the job");
+        });
+      }
       this.#repo.finishJob(id, {
         status,
         exitCode: summary?.final?.exitCode ?? exitCode,
         endedAt: summary?.final ? summary.endedAt : new Date(this.#options.clock()),
         ...(summary ? { summary } : {}),
       });
-      if (summary?.commits.length || request.op === "review" || request.op === "approve") {
-        await this.#options.refresh(request.rig).catch(() => {
-          this.#options.logger.error({ jobId: id }, "could not refresh the catalog after the job");
-        });
-      }
       if (request.op === "revert" && status === "succeeded" && !request.flags?.dryRun) {
         this.#repo.linkRevert(request.args.job, id);
       }
@@ -282,11 +287,15 @@ export class JobRunner {
 
   get(id: string): Job | undefined {
     const row = this.#repo.getJob(id);
+    if (!row) return undefined;
     const session = this.#sessions.get(id);
-    const progress = session
-      ? (summarizeJobLog(session.events)?.progress ?? emptyProgress())
-      : undefined;
-    return row && serialize(row, progress);
+    if (!session) return serialize(row);
+    const summary = summarizeJobLog(session.events);
+    const commits =
+      summary && !isFinalJob(row.status)
+        ? [...new Map(summary.commits.map((commit) => [commit.sha, commit])).values()]
+        : row.commits;
+    return serialize({ ...row, commits }, summary?.progress ?? emptyProgress());
   }
 
   require(id: string): Job {

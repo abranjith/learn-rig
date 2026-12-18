@@ -69,6 +69,10 @@ export const COLOR_TOKEN_NAMES = [
   "danger",
   "danger-fg",
   "danger-subtle",
+  "diff-add-bg",
+  "diff-add-fg",
+  "diff-del-bg",
+  "diff-del-fg",
   "info",
   "info-fg",
   "info-subtle",
@@ -132,6 +136,10 @@ const DESCRIPTIONS: Readonly<Record<ColorTokenName, readonly [ColorTokenGroup, s
   danger: ["intent", "Danger icons and fills."],
   "danger-fg": ["intent", "Text on a solid danger fill."],
   "danger-subtle": ["intent", "Tinted danger background."],
+  "diff-add-bg": ["intent", "Background for an added diff line."],
+  "diff-add-fg": ["intent", "Text for an added diff line."],
+  "diff-del-bg": ["intent", "Background for a removed diff line."],
+  "diff-del-fg": ["intent", "Text for a removed diff line."],
   info: ["intent", "Info icons and fills."],
   "info-fg": ["intent", "Text on a solid info fill."],
   "info-subtle": ["intent", "Tinted info background."],
@@ -265,6 +273,8 @@ function buildPairs(): ContrastPair[] {
     add(["fg", "fg-muted"], [`${intent}-subtle` as ColorTokenName], TEXT_CONTRAST, "tinted fill");
   }
   add(["success", "warning", "danger", "info"], SURFACES, NON_TEXT_CONTRAST, "intent icons");
+  add(["diff-add-fg"], ["diff-add-bg"], TEXT_CONTRAST, "added diff lines");
+  add(["diff-del-fg"], ["diff-del-bg"], TEXT_CONTRAST, "removed diff lines");
   add(["border-strong", "ring"], SURFACES, NON_TEXT_CONTRAST, "control outlines and focus");
   const marks = COLOR_TOKENS.filter(
     (token) => token.group === "mastery" || token.group === "tier" || token.group === "game",

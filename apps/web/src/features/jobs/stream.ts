@@ -1,0 +1,178 @@
+import {
+  type Job,
+  type JobLogEvent,
+  type WsClientMessage,
+  wsServerMessageSchema,
+} from "@learn-rig/contract";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, openJobSocket } from "../../api/client.js";
+import { invalidateJobContent, jobPending } from "../../api/queries.js";
+import { SESSION_EXPIRED } from "../../api/token.js";
+
+type Connection = "connecting" | "open" | "closed" | "failed";
+const backoff = [500, 1000, 2000, 4000, 8000];
+
+interface StreamState {
+  events: JobLogEvent[];
+  connection: Connection;
+  lastError: Error | undefined;
+  truncated: boolean;
+}
+
+const initial: StreamState = {
+  events: [],
+  connection: "connecting",
+  lastError: undefined,
+  truncated: false,
+};
+
+export function useJobStream(
+  id: string,
+  callbacks: {
+    onOutput: (data: string) => void;
+    onReset: () => void;
+  },
+) {
+  const client = useQueryClient();
+  const latest = useRef(callbacks);
+  latest.current = callbacks;
+  const socket = useRef<WebSocket | undefined>(undefined);
+  const running = useRef(false);
+  const size = useRef<{ cols: number; rows: number } | undefined>(undefined);
+  const [state, setState] = useState(initial);
+
+  const sendMessage = useCallback((message: WsClientMessage) => {
+    if (running.current && socket.current?.readyState === WebSocket.OPEN) {
+      socket.current.send(JSON.stringify(message));
+    }
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    let lastSeq = -1;
+    let job = client.getQueryData<Job>(["job", id]);
+    setState(initial);
+
+    function updateJob(next: Job) {
+      if (next.id !== id) return;
+      job = next;
+      running.current = next.origin === "shell" && next.status === "running";
+      client.setQueryData(["job", id], next);
+    }
+
+    function fail(error: Error) {
+      setState((current) => ({ ...current, connection: "failed", lastError: error }));
+    }
+
+    function connect() {
+      let ws: WebSocket;
+      try {
+        ws = openJobSocket(id);
+      } catch (error) {
+        fail(error instanceof Error ? error : new Error("Could not connect to the job."));
+        return;
+      }
+      socket.current = ws;
+      const active = () => !disposed && socket.current === ws;
+      ws.addEventListener("open", () => {
+        if (active())
+          setState((current) => ({ ...current, connection: "open", lastError: undefined }));
+      });
+      ws.addEventListener("message", ({ data }) => {
+        if (!active()) return;
+        let wire: unknown;
+        try {
+          wire = JSON.parse(String(data));
+        } catch {
+          wire = undefined;
+        }
+        const parsed = wsServerMessageSchema.safeParse(wire);
+        if (!parsed.success) {
+          // biome-ignore lint/suspicious/noConsole: Development-only diagnostics for malformed messages.
+          if (import.meta.env.DEV) console.warn("Ignored an invalid job stream message.");
+          return;
+        }
+        const message = parsed.data;
+        switch (message.type) {
+          case "snapshot":
+            if (message.job.id !== id) return;
+            updateJob(message.job);
+            lastSeq = message.events.at(-1)?.seq ?? -1;
+            latest.current.onReset();
+            latest.current.onOutput(message.output);
+            setState((current) => ({
+              ...current,
+              events: message.events,
+              truncated: message.truncated,
+            }));
+            if (size.current) sendMessage({ type: "resize", ...size.current });
+            break;
+          case "output":
+            latest.current.onOutput(message.data);
+            break;
+          case "status":
+            updateJob(message.job);
+            break;
+          case "event":
+            if (message.event.jobId !== id || message.event.seq <= lastSeq) break;
+            lastSeq = message.event.seq;
+            if (message.event.type === "job_end") running.current = false;
+            setState((current) => ({ ...current, events: [...current.events, message.event] }));
+            break;
+          case "error":
+            setState((current) => ({ ...current, lastError: new Error(message.message) }));
+            break;
+        }
+      });
+      ws.addEventListener("close", ({ code }) => {
+        if (!active()) return;
+        socket.current = undefined;
+        running.current = false;
+        if (code === 1000) {
+          setState((current) => ({ ...current, connection: "closed" }));
+          void client.invalidateQueries({ queryKey: ["job", id] });
+          void client.invalidateQueries({ queryKey: ["jobs"] });
+          void client.invalidateQueries({ queryKey: ["job-changes", id] });
+          if (job?.commits.length || job?.op === "review" || job?.op === "approve")
+            invalidateJobContent(client);
+        } else if (code === 4401) {
+          fail(new ApiError(401, "unauthorized", SESSION_EXPIRED));
+        } else if (code === 4404) {
+          fail(new ApiError(404, "not_found", "Job not found"));
+        } else {
+          const delay = backoff[attempts++];
+          if (
+            delay !== undefined &&
+            ([1006, 1011, 1013].includes(code) || jobPending(job?.status))
+          ) {
+            setState((current) => ({ ...current, connection: "connecting" }));
+            retry = setTimeout(connect, delay);
+          } else {
+            fail(new Error("The job stream disconnected."));
+          }
+        }
+      });
+    }
+
+    connect();
+    return () => {
+      disposed = true;
+      clearTimeout(retry);
+      running.current = false;
+      socket.current?.close();
+      socket.current = undefined;
+    };
+  }, [client, id, sendMessage]);
+
+  return {
+    ...state,
+    send: (data: string) => sendMessage({ type: "input", data }),
+    resize: (cols: number, rows: number) => {
+      size.current = { cols, rows };
+      sendMessage({ type: "resize", cols, rows });
+    },
+  };
+}

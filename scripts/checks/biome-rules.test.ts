@@ -41,6 +41,26 @@ async function lintAs(path: string, source: string) {
 
 describe("Biome restricted imports (plan §8)", { timeout: 30_000 }, () => {
   it.each([
+    "apps/web/src/probe.tsx",
+    "apps/server/src/probe.ts",
+    "packages/ui/src/components/probe.tsx",
+  ])("restricts xterm imports in %s", async (path) => {
+    const result = await lintAs(
+      path,
+      'import { Terminal } from "@xterm/xterm";\nexport { Terminal };\n',
+    );
+    expect(result.failed).toBe(true);
+    expect(result.output).toContain("features/jobs/terminal");
+  });
+
+  it("allows xterm only inside the terminal implementation folder", async () => {
+    const result = await lintAs(
+      "apps/web/src/features/jobs/terminal/probe.tsx",
+      'import { Terminal } from "@xterm/xterm";\nexport { Terminal };\n',
+    );
+    expect(result.failed).toBe(false);
+  });
+  it.each([
     ['import { Home } from "lucide-react";', "lucide-react"],
     ['import { Dialog } from "radix-ui";', "radix-ui"],
     ['import * as Dialog from "@radix-ui/react-dialog";', "@radix-ui"],

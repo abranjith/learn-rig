@@ -8,6 +8,8 @@ import {
   flagListSchema,
   flagSchema,
   type JobRequest,
+  jobChangesSchema,
+  jobListSchema,
   jobSchema,
   layerReadResultSchema,
   layerResponseSchema,
@@ -37,11 +39,13 @@ import {
   QueryCache,
   QueryClient,
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useMutationState,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { ApiError, apiFetch } from "./client.js";
 
 export const rigListKey = ["rigs"] as const;
@@ -174,6 +178,39 @@ export function jobPending(status: string | undefined) {
   return status === "queued" || status === "running";
 }
 
+export function invalidateJobContent(client: QueryClient) {
+  void client.invalidateQueries({ queryKey: ["rig"] });
+  void client.invalidateQueries({ queryKey: rigListKey });
+  void client.invalidateQueries({ queryKey: ["search"] });
+}
+
+export function useJobs({
+  rig,
+  limit = 20,
+  before,
+}: {
+  rig?: string | undefined;
+  limit?: number;
+  before?: string;
+} = {}) {
+  return useInfiniteQuery({
+    queryKey: ["jobs", rig ?? "all"],
+    initialPageParam: before,
+    queryFn: ({ pageParam, signal }) => {
+      const query = new URLSearchParams({ limit: String(limit) });
+      if (rig) query.set("rig", rig);
+      if (pageParam) query.set("before", pageParam);
+      return apiFetch(`/api/jobs?${query}`, jobListSchema, { signal });
+    },
+    getNextPageParam: (page) => (page.length === limit ? page.at(-1)?.id : undefined),
+    refetchInterval: ({ state }) =>
+      state.data?.pages.some((page) => page.some(({ status }) => jobPending(status)))
+        ? 2000
+        : false,
+    refetchOnWindowFocus: "always",
+  });
+}
+
 export function useJob(id: string | undefined) {
   return useQuery({
     queryKey: ["job", id],
@@ -187,9 +224,23 @@ export function useJob(id: string | undefined) {
 export function useStartJob() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (request: Extract<JobRequest, { op: "approve" | "revise" }>) =>
+    mutationFn: (request: Exclude<JobRequest, { op: "revert" }>) =>
       apiFetch("/api/jobs", jobSchema, jsonRequest("POST", request)),
-    onSuccess: (job) => client.setQueryData(["job", job.id], job),
+    onSuccess: (job) => {
+      client.setQueryData(["job", job.id], job);
+      void client.invalidateQueries({ queryKey: ["jobs"] });
+    },
+  });
+}
+
+export function useRecentJobs(rig: string) {
+  return useQuery({
+    queryKey: ["jobs", rig, "recent"],
+    queryFn: ({ signal }) =>
+      apiFetch(`/api/jobs?${new URLSearchParams({ rig, limit: "5" })}`, jobListSchema, { signal }),
+    refetchInterval: ({ state }) =>
+      state.data?.some(({ status }) => jobPending(status)) ? 2000 : false,
+    refetchOnWindowFocus: "always",
   });
 }
 
@@ -201,6 +252,46 @@ export function useCancelJob() {
     onSuccess: (job) => client.setQueryData(["job", job.id], job),
   });
 }
+
+export function useJobChanges(
+  id: string,
+  { enabled, commitCount }: { enabled: boolean; commitCount: number },
+) {
+  const client = useQueryClient();
+  const previous = useRef(commitCount);
+  useEffect(() => {
+    if (enabled && previous.current !== commitCount)
+      void client.invalidateQueries({ queryKey: ["job-changes", id] });
+    previous.current = commitCount;
+  }, [client, id, enabled, commitCount]);
+  return useQuery({
+    queryKey: ["job-changes", id],
+    enabled,
+    queryFn: ({ signal }) =>
+      apiFetch(`/api/jobs/${encodeURIComponent(id)}/changes`, jobChangesSchema, { signal }),
+  });
+}
+
+function useJobDecision(action: "ack" | "revert") {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/api/jobs/${encodeURIComponent(id)}/${action}`, jobSchema, jsonRequest("POST", {})),
+    onSuccess: (job) => {
+      client.setQueryData(["job", job.id], job);
+      void client.invalidateQueries({ queryKey: ["jobs"] });
+    },
+    onError: (error, id) => {
+      if (error instanceof ApiError && error.code === "not_pending") {
+        void client.invalidateQueries({ queryKey: ["job", id] });
+        void client.invalidateQueries({ queryKey: ["jobs"] });
+      }
+    },
+  });
+}
+
+export const useAckJob = () => useJobDecision("ack");
+export const useRevertJob = () => useJobDecision("revert");
 
 export function useRecordFlag(rig: string) {
   const client = useQueryClient();

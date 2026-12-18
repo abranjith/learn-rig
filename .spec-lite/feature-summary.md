@@ -93,6 +93,10 @@ Source spec: [spec.md](features/FEAT-005-rig_designer/spec.md)
 
 ## Rig Authoring
 
+**FEAT-011 — Shell operations and change review** *(updated: 2026-12-17 by implement)*
+Source spec: [spec.md](features/FEAT-011-jobs_ui/spec.md)
+The rig home opens validated forms for Generate next phase, Go deeper, Add practice, Refresh, Add bridge, and Mark reviewed. The authenticated Changes endpoint reads each recorded commit from Git and returns rig-relative file diffs, counts, and availability. Keep records the decision and Revert starts a separate job to restore the affected files.
+
 **FEAT-008 — Rig registration and learner flags** *(updated: 2026-12-15 by implement)*
 Source spec: [spec.md](features/FEAT-008-store_server_jobs/spec.md)
 `rig add <path>` registers a rig outside the configured library and roots and refuses a duplicate UUID. `rig remove <rig>` removes the registration and preserves the files. `rig status` reads the learner database in read-only mode and groups undismissed flags whose hashes still match the working-tree layer or overlay. Former node IDs resolve to their current IDs.
@@ -109,6 +113,10 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 ---
 
 ## Learning Shell
+
+**FEAT-011 — Jobs UI** *(updated: 2026-12-17 by implement)*
+Source spec: [spec.md](features/FEAT-011-jobs_ui/spec.md)
+Jobs shows paged history for shell and CLI jobs, with rig and decision filters. Rig home lists the five most recent jobs. A job page shows status, cost, task progress, cancellation, and a live terminal with a plain-text view and Git consent input. From a concept's reader hand-off, learners can start writing the next declared level and open it when the job succeeds.
 
 **FEAT-010 — Practice and progress** *(updated: 2026-12-16 by implement)*
 Source spec: [spec.md](features/FEAT-010-practice_progress/spec.md)
@@ -135,10 +143,14 @@ The workspace builds, typechecks and tests the pnpm packages together. The shell
 
 ## Design System
 
+**FEAT-011 — Job progress and diff patterns** *(updated: 2026-12-17 by implement)*
+Source spec: [spec.md](features/FEAT-011-jobs_ui/spec.md)
+DiffView shows collapsible per-file changes with line numbers, explicit addition and deletion markers, and contrast-tested tokens in both themes. TaskProgressList shows task states, attempts, retries, short commit IDs, and expandable diagnostics.
+
 **FEAT-014 — Design system (`packages/ui`)** *(updated: 2026-12-13 by implement)*
 Source spec: [spec.md](features/FEAT-014-design_system/spec.md)
 `@learn-rig/ui` defines the whole look of the shell. It is source-only and imported as `@learn-rig/ui`, `@learn-rig/ui/styles.css` and `@learn-rig/ui/themes`. Docs: `docs/features/design_system.md`.
-- **Tokens and themes:** 59 color tokens and the scalar tokens (fonts, reading measure, radius, spacing, durations 120/200/320 ms, easings, shadows), named in `src/tokens/registry.ts` with values in `src/themes/{light,dark,foundation,motion}.css`. The themes are `light` (also the default when no `data-theme` is set) and `dark`. `styles.css` maps every token to a Tailwind utility, removes the default palette, and adds a `calm:` variant, the `motion-*` utilities, the token animations (`fade-in`, `pop`, `pulse-once`, `sheen`, `spin-token`) and token-mapped `.prose`. A unit test enforces 4.5:1 for text pairs and 3:1 for marks in both themes.
+- **Tokens and themes:** 63 color tokens and the scalar tokens (fonts, reading measure, radius, spacing, durations 120/200/320 ms, easings, shadows), named in `src/tokens/registry.ts` with values in `src/themes/{light,dark,foundation,motion}.css`. The themes are `light` (also the default when no `data-theme` is set) and `dark`. `styles.css` maps every token to a Tailwind utility, removes the default palette, and adds a `calm:` variant, the `motion-*` utilities, the token animations (`fade-in`, `pop`, `pulse-once`, `sheen`, `spin-token`) and token-mapped `.prose`. A unit test enforces 4.5:1 for text pairs and 3:1 for marks in both themes.
 - **Calm and reduced motion:** `data-calm="true"` on the root or `prefers-reduced-motion` sets every duration to 0 ms. `pnpm check` (`raw-style`) rejects raw durations and easings, as well as raw colors, outside the themes.
 - **Runtime:**
   - `applyThemeAttributes(root, {theme, calm}, prefersDark)`.

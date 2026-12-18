@@ -69,6 +69,8 @@ describe("token registry", () => {
     expect(has("accent", "bg", 4.5)).toBe(true);
     expect(has("warning-fg", "warning", 4.5)).toBe(true);
     expect(has("fg", "danger-subtle", 4.5)).toBe(true);
+    expect(has("diff-add-fg", "diff-add-bg", 4.5)).toBe(true);
+    expect(has("diff-del-fg", "diff-del-bg", 4.5)).toBe(true);
     expect(has("ring", "surface", 3)).toBe(true);
     expect(has("tier-foil-2", "surface-raised", 3)).toBe(true);
     expect(has("term-bright-cyan", "term-bg", 4.5)).toBe(true);

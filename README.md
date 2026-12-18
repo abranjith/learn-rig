@@ -40,6 +40,9 @@ Early development. These features exist today:
 - **Practice and progress** (FEAT-010) adds follow-up questions after each lesson, a Today queue
   with spaced review of questions and flashcards, XP, levels, streaks, and per-topic mastery on
   the map and in Profile.
+- **Jobs in the shell** (FEAT-011) lets you start rig operations, follow their progress in an
+  interactive terminal, and review each commit before choosing Keep or Revert. Job history
+  includes operations started from the shell and the CLI.
 - **Design system** (FEAT-014): tokens, themes and components in `@learn-rig/ui`, used by the
   shell.
 
@@ -95,6 +98,7 @@ its first L0 lessons and add practice. [Usage](docs/usage.md) covers all command
 | [Local server, rig catalog, and jobs](docs/features/local_server.md)            | Shell startup, rig discovery and search, session authentication, and streamed jobs.        |
 | [Learning shell](docs/features/learning_shell.md)                               | Library, concept map, lesson reader, issue reports, search, and settings.                  |
 | [Progress and review](docs/features/progress_and_review.md)                     | Follow-up questions, Today, review sessions, XP, levels, streaks and mastery rules.        |
+| [Jobs in the learning shell](docs/features/jobs_ui.md)                          | Operation forms, the job terminal, history, per-commit diffs, Keep and Revert.             |
 | [Design system](docs/features/design_system.md)                                 | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests.  |
 
 ## Development

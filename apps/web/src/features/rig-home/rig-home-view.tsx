@@ -15,6 +15,8 @@ import { lazy, Suspense, useCallback, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { jobPending, rigQuery, useJob } from "../../api/queries.js";
+import { OpsPanel } from "../jobs/ops-panel.js";
+import { RecentJobs } from "../jobs/recent-jobs.js";
 import { ErrorView } from "../shell/error-view.js";
 import { ApprovalPanel } from "./approval-panel.js";
 import { BridgeSelect } from "./bridge-select.js";
@@ -84,6 +86,7 @@ export function RigHomeView() {
           <>
             <Text>{unavailable[detail.availability]}</Text>
             <ProblemsPanel problems={detail.problems} alwaysOpen />
+            <OpsPanel rig={detail} />
           </>
         ) : (
           <>
@@ -129,9 +132,11 @@ export function RigHomeView() {
               </TabsContent>
             </Tabs>
             <PhasePlan phases={detail.phases} />
+            <OpsPanel rig={detail} tracked={job.data} />
             <FlagsPanel rig={detail} />
           </>
         )}
+        <RecentJobs rig={detail.uuid} />
       </section>
     </AccentScope>
   );

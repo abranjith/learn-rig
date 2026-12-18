@@ -462,7 +462,10 @@ default rig library `<home>/rigs`, becomes its own repository only when you ask:
    git-init = always
    ```
 
-3. or "yes" at the prompt a command asks at a terminal (the default answer is No).
+3. "Yes" at the Git consent prompt in your CLI terminal or on the shell job page. The default answer is No.
+
+Before starting a job in the shell, you can also grant consent through the Git initialization checkbox
+under **Advanced**. [Run operations from the shell](#run-operations-from-the-shell)
 
 `--no-git-init` wins over the setting. Without consent the op stops with exit 3 before anything
 happens:
@@ -1193,6 +1196,17 @@ Press Ctrl+K, Cmd+K, or `/` outside a text field, or select **Search** in the he
 
 Open **Settings** to select **Light**, **Dark**, or **System**, turn on **Calm mode**, and choose active bridges for individual rigs. These preferences persist when you reload. Calm mode turns off animation and smooth scrolling. [Learning shell guide](features/learning_shell.md)
 
+### Run operations from the shell
+
+1. Open the rig home and choose an action under **Operations**. Use **Generate next phase** to continue the phase plan, **Go deeper** to write lessons, **Add practice** to make flashcards or boss scenarios, **Refresh** to check or update sources, **Add bridge** to declare a comparison, or **Mark reviewed** to update draft status. **Check only** is selected by default for **Refresh**.
+2. Set the scope and other fields the operation offers. Open **Advanced** to set the model, task budget, concurrency, Git initialization, or a dry run. Select **Start job**. [Operation forms and CLI equivalents](features/jobs_ui.md#start-an-operation)
+3. Read **Progress** for task status, attempts, and commits. If the running job asks a question, click its terminal and type your answer. Switch to **Show as text** to read or copy available output. Select **Cancel** to stop the job and preserve work it already committed.
+4. After a job with pending changes finishes, open **Changes** and expand a file to review its diff. **Keep** records your decision. **Revert**, followed by **Confirm revert**, starts a new job that restores the affected files in a new commit. The shell disables Revert if a job commit is missing or off the current branch. The runner refuses if later commits touched the same files. [Revert refusals](#when-rig-revert-refuses)
+
+Open **Jobs** in the header for shell jobs and jobs imported from CLI logs. Filter by **Rig** to see
+that rig's history. **Needs a decision** filters the loaded pages. Select **Load more** for older jobs. On the rig home,
+**Recent jobs** shows the last five and links to the filtered history. [Jobs in the learning shell](features/jobs_ui.md)
+
 ### Session and startup help
 
 Keep the printed URL private. Its fragment contains the session token, which the shell stores
@@ -1248,6 +1262,7 @@ repository checks, the browser smoke test and CI.
 - [Lesson authoring](features/authoring.md)
 - [Practice generation and source refresh](features/practice_and_refresh.md)
 - [Learning shell](features/learning_shell.md)
+- [Jobs in the learning shell](features/jobs_ui.md)
 - [Progress and review](features/progress_and_review.md)
 - [Local server, rig catalog, and jobs](features/local_server.md)
 - [Architecture](architecture.md)

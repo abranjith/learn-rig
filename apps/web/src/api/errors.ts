@@ -7,6 +7,8 @@ const messages = new Map([
   ["layer_missing", "This level isn't written yet."],
   ["rig_busy", "This rig already has a job running. Try again when it finishes."],
   ["too_many_jobs", "Too many jobs are running. Try again when one finishes."],
+  ["not_a_repository", "The rig folder is outside a Git repository."],
+  ["git_failed", "Git could not read this job's changes."],
   ["invalid_request", "Check your input and try again."],
   ["duplicate_uuid", "A rig with this identity already exists."],
   ["not_registered", "This rig was discovered automatically and cannot be removed here."],

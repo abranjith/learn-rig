@@ -31,6 +31,10 @@
   --lr-danger: #f07171;
   --lr-danger-fg: #0f1115;
   --lr-danger-subtle: #351a1c;
+  --lr-diff-add-bg: #142f20;
+  --lr-diff-add-fg: #b0e9bc;
+  --lr-diff-del-bg: #351a1c;
+  --lr-diff-del-fg: #ffc0be;
   --lr-info: #5bb4ea;
   --lr-info-fg: #0f1115;
   --lr-info-subtle: #132636;
