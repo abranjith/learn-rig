@@ -1,12 +1,49 @@
 import { once } from "node:events";
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { execa } from "execa";
 
 export const cli = fileURLToPath(new URL("../apps/cli/dist/bin.js", import.meta.url));
+
+const fakeClaude = fileURLToPath(
+  new URL("../packages/runner/test/fixtures/fake-claude.mjs", import.meta.url),
+);
+/** The grade agent's answers, one per run: round 1, then round 2 (FEAT-012). */
+export const GRADE_FIXTURES = ["grade-round-1.jsonl", "grade-round-2.jsonl"].map((name) =>
+  fileURLToPath(new URL(`fixtures/${name}`, import.meta.url)),
+);
+
+/**
+ * Puts a fake `claude` on a new PATH folder: a POSIX script and a `claude.cmd` for Windows, both
+ * running `fake-claude.mjs` with its config. The real agent is never used.
+ */
+export async function installFakeClaude(root: string, sequence: readonly string[]) {
+  const folder = join(root, "fake-claude");
+  const bin = join(folder, "bin");
+  const config = join(folder, "config.json");
+  await mkdir(bin, { recursive: true });
+  await writeFile(config, JSON.stringify({ sequence }));
+  const script = join(bin, "claude");
+  await writeFile(
+    script,
+    `#!/bin/sh\nexec "${process.execPath}" "${fakeClaude}" "${config}" "$@"\n`,
+  );
+  await chmod(script, 0o755);
+  await writeFile(
+    join(bin, "claude.cmd"),
+    `@"${process.execPath}" "${fakeClaude}" "${config}" %*\r\n`,
+  );
+  return bin;
+}
+
+/** The environment with `folder` first on PATH (whatever the variable's case on Windows). */
+function withPathFirst(folder: string): Record<string, string> {
+  const key = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+  return { [key]: `${folder}${delimiter}${process.env[key] ?? ""}` };
+}
 
 export function smokeEnv(root: string) {
   return {
@@ -39,8 +76,9 @@ export default async function startSmokeServer() {
     await execa("git", ["add", "--", "aws-mini", "spanish-mini"], { cwd: repo, env });
     await execa("git", ["commit", "-m", "Add paper rigs"], { cwd: repo, env });
     await execa(process.execPath, [cli, "config", "set", "git-init", "ask"], { env });
+    const bin = await installFakeClaude(root, GRADE_FIXTURES);
     const child = execa(process.execPath, [cli, "serve", "--no-open", "--port", "0", "--json"], {
-      env,
+      env: { ...env, ...withPathFirst(bin) },
       stderr: "inherit",
       buffer: false,
     });

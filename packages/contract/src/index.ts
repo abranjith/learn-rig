@@ -14,6 +14,7 @@ export {
 export { curriculumOutline, describeChange } from "./curriculum/outline.js";
 export * from "./diagnostics.js";
 export { budgetsGate } from "./gates/budgets.js";
+export { calibrationGate, scenarioItems } from "./gates/calibration.js";
 export { citationsGate } from "./gates/citations.js";
 export {
   flattenAliases,
@@ -33,6 +34,15 @@ export { proposalsGate } from "./gates/proposals.js";
 export { hostAllowed, sourcePolicyGate } from "./gates/source-policy.js";
 export { isSafeRelativePath, sourcesGate } from "./gates/sources.js";
 export { structureGate } from "./gates/structure.js";
+export { type CheckGradeInput, checkGrade, GRADE_FILE, openProperties } from "./grade/check.js";
+export { MIN_QUOTE_CHARS, normalizeQuote, quoteFound } from "./grade/quote.js";
+export { type BuildGradeResultInput, buildGradeResult } from "./grade/result.js";
+export {
+  type PropertyVerdict,
+  rubricPropertyIds,
+  type ScoredGrade,
+  scoreGrade,
+} from "./grade/score.js";
 export * from "./hash.js";
 export * from "./ids.js";
 export * from "./kinds/block-kinds.js";
@@ -58,9 +68,11 @@ export type * from "./model.js";
 export * from "./ops/args.js";
 export * from "./reader.js";
 export * from "./report.js";
+export * from "./schemas/calibration.js";
 export * from "./schemas/change-set.js";
 export * from "./schemas/curriculum.js";
 export * from "./schemas/front-matter.js";
+export * from "./schemas/grade.js";
 export * from "./schemas/job-log.js";
 export * from "./schemas/lock.js";
 export * from "./schemas/manifest.js";

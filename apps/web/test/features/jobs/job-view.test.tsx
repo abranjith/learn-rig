@@ -148,3 +148,19 @@ it.each([
 ] as const)("describes the CLI form of %s", (op, args, command) => {
   expect(cliCommand("paper", op, args)).toBe(command);
 });
+
+it("links a grade job to the attempt it graded", async () => {
+  serveJob({
+    [apiRoute]: jobFixture({
+      op: "grade",
+      rigUuid: "00000000-0000-4000-8000-000000000001",
+      args: { scenario: "sc-one", submission: 7, round: 1 },
+    }),
+  });
+  renderShell(route);
+  expect(await screen.findByRole("heading", { name: "Grade answer" })).toBeTruthy();
+  expect(screen.getByText(/Graded for sc-one/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "open attempt" }).getAttribute("href")).toBe(
+    "/rigs/00000000-0000-4000-8000-000000000001/arena/sc-one?attempt=7",
+  );
+});

@@ -25,7 +25,7 @@ import {
 } from "@learn-rig/store";
 import { ApiError, validate } from "../errors.js";
 import type { ServerLogger } from "../logger.js";
-import { buildJobArgv } from "./argv.js";
+import { buildGradeArgv, buildJobArgv, type GradeJobFiles } from "./argv.js";
 import { JobOutput } from "./output.js";
 import type { PtyFactory, PtyProcess } from "./pty.js";
 import { JobTail } from "./tail.js";
@@ -34,6 +34,24 @@ export interface RigCommand {
   file: string;
   args: readonly string[];
 }
+
+/**
+ * An Arena grade job (FEAT-012). Started only by the server itself, never through
+ * `POST /api/jobs`: the request is built from stored rows and server-made files.
+ */
+export interface GradeJobRequest {
+  readonly op: "grade";
+  readonly rig: string;
+  readonly scenario: string;
+  readonly submissionId: number;
+  readonly roundId: number;
+  readonly round: 1 | 2;
+  readonly expectHash: string;
+  readonly files: GradeJobFiles;
+}
+
+/** What a running job was started with. */
+export type SessionRequest = JobRequest | GradeJobRequest;
 
 export interface JobRunnerOptions {
   db: LearnerDatabase;
@@ -48,6 +66,8 @@ export interface JobRunnerOptions {
   env?: NodeJS.ProcessEnv;
   hostname?: string;
   isAlive?: (pid: number) => boolean;
+  /** Called when a job ends, after its row is final and before subscribers hear of it. */
+  onFinish?: (job: Job, request: SessionRequest) => Promise<void> | void;
 }
 
 export type JobUpdate =
@@ -66,7 +86,7 @@ export interface JobSnapshot {
 type Subscriber = (update: JobUpdate) => void;
 interface RunningJob {
   id: string;
-  request: JobRequest;
+  request: SessionRequest;
   process: PtyProcess;
   tail: JobTail;
   output: JobOutput;
@@ -116,6 +136,57 @@ export class JobRunner {
   start(input: unknown): Job {
     if (this.#closed) throw new ApiError(409, "not_running", "The server is shutting down");
     const request = validate(jobRequestSchema, input);
+    return this.#launch({
+      request,
+      args: { ...request.args, ...(request.flags ? { flags: request.flags } : {}) },
+      argv: (rigPath, id) => buildJobArgv(request, rigPath, id),
+      terminal: request.terminal,
+      check: () => {
+        if (request.op !== "revert") return;
+        const target = this.#repo.getJob(request.args.job);
+        if (!target || target.rigUuid !== request.rig || target.decision !== "pending") {
+          throw new ApiError(
+            409,
+            "not_pending",
+            "The target job has no pending changes for this rig",
+          );
+        }
+      },
+    });
+  }
+
+  /**
+   * Starts an Arena grade job with a job id chosen beforehand (its files are already written
+   * under that id). The same availability and job-count checks as `start`; grade jobs never
+   * wait for an author job, nor block one (D1).
+   */
+  startGrade(request: Omit<GradeJobRequest, "op">, jobId: string): Job {
+    if (this.#closed) throw new ApiError(409, "not_running", "The server is shutting down");
+    const grade: GradeJobRequest = { op: "grade", ...request };
+    return this.#launch({
+      request: grade,
+      id: jobId,
+      args: { scenario: grade.scenario, submission: grade.submissionId, round: grade.round },
+      argv: (rigPath, id) =>
+        buildGradeArgv({
+          rigPath,
+          scenario: grade.scenario,
+          files: grade.files,
+          expectHash: grade.expectHash,
+          jobId: id,
+        }),
+    });
+  }
+
+  #launch(spec: {
+    request: SessionRequest;
+    id?: string;
+    args: Record<string, unknown>;
+    argv: (rigPath: string, id: string) => string[];
+    terminal?: { cols: number; rows: number } | undefined;
+    check?: () => void;
+  }): Job {
+    const { request } = spec;
     const rig = this.#options.findRig(request.rig);
     if (rig?.availability !== "available" || !rig.path) {
       throw new ApiError(409, "rig_unavailable", "Rig is unavailable");
@@ -130,35 +201,23 @@ export class JobRunner {
     if (pathKey(home.platform, actualPath) !== pathKey(home.platform, rig.path)) {
       throw new ApiError(409, "rig_unavailable", "Rig folder changed; rebuild the index");
     }
+    // A grade reads the working tree and commits nothing: it neither waits nor blocks (D1).
     for (const id of this.#active) {
-      if (this.#sessions.get(id)?.request.rig === request.rig) {
+      const other = this.#sessions.get(id)?.request;
+      if (other?.rig === request.rig && other.op !== "grade" && request.op !== "grade") {
         throw new ApiError(409, "rig_busy", "A shell job is already running for this rig");
       }
     }
     if (this.#active.size >= 4)
       throw new ApiError(409, "too_many_jobs", "Four shell jobs are already running");
-    if (request.op === "revert") {
-      const target = this.#repo.getJob(request.args.job);
-      if (!target || target.rigUuid !== request.rig || target.decision !== "pending") {
-        throw new ApiError(
-          409,
-          "not_pending",
-          "The target job has no pending changes for this rig",
-        );
-      }
-    }
+    spec.check?.();
 
-    const id = ulidSchema.parse(this.#options.newJobId());
+    const id = ulidSchema.parse(spec.id ?? this.#options.newJobId());
     const { file, args } = this.#options.rigCommand;
-    this.#repo.insertShellJob({
-      id,
-      rigUuid: request.rig,
-      op: request.op,
-      args: { ...request.args, ...(request.flags ? { flags: request.flags } : {}) },
-    });
+    this.#repo.insertShellJob({ id, rigUuid: request.rig, op: request.op, args: spec.args });
     let child: PtyProcess;
     try {
-      child = this.#options.pty.spawn(file, [...args, ...buildJobArgv(request, actualPath, id)], {
+      child = this.#options.pty.spawn(file, [...args, ...spec.argv(actualPath, id)], {
         cwd: actualPath,
         env: {
           ...(env ?? process.env),
@@ -167,7 +226,7 @@ export class JobRunner {
           TERM: "xterm-256color",
           FORCE_COLOR: "1",
         },
-        ...(request.terminal ?? { cols: 100, rows: 30 }),
+        ...(spec.terminal ?? { cols: 100, rows: 30 }),
       });
     } catch (error) {
       this.#repo.finishJob(id, {
@@ -255,7 +314,10 @@ export class JobRunner {
       const status =
         summary?.final?.status ??
         (session.cancelled ? "cancelled" : exitCode === 0 ? "succeeded" : "failed");
-      if (summary?.commits.length || request.op === "review" || request.op === "approve") {
+      if (
+        request.op !== "grade" &&
+        (summary?.commits.length || request.op === "review" || request.op === "approve")
+      ) {
         await this.#options.refresh(request.rig).catch(() => {
           this.#options.logger.error({ jobId: id }, "could not refresh the catalog after the job");
         });
@@ -268,6 +330,13 @@ export class JobRunner {
       });
       if (request.op === "revert" && status === "succeeded" && !request.flags?.dryRun) {
         this.#repo.linkRevert(request.args.job, id);
+      }
+      if (this.#options.onFinish !== undefined) {
+        try {
+          await this.#options.onFinish(this.require(id), request);
+        } catch {
+          this.#options.logger.error({ jobId: id }, "could not handle the job's end");
+        }
       }
       this.#broadcast(session, { type: "status", job: this.require(id) });
     } catch {

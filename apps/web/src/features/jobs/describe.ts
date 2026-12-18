@@ -12,6 +12,7 @@ const labels: Readonly<Record<string, string>> = {
   quiz: "Generate questions",
   revert: "Revert",
   new: "Create rig",
+  grade: "Grade answer",
 };
 const outcomes: Readonly<Record<number, string>> = {
   0: "The operation completed.",
@@ -61,7 +62,18 @@ export function cliCommand(rigId: string, op: string, args: Record<string, unkno
   if (op === "bridge-add")
     command.push("bridge", "add", quote(rigId), quote(String(args.bridge ?? "")));
   else if (op === "revert") command.push("revert", quote(String(args.job ?? "")));
-  else command.push(quote(op), quote(rigId));
+  else if (op === "grade") {
+    // The answer files are private to the server; the command shows their shape only.
+    return [
+      "rig",
+      "grade",
+      quote(rigId),
+      "--scenario",
+      quote(String(args.scenario ?? "<scenario>")),
+      "--submission",
+      "<file>",
+    ].join(" ");
+  } else command.push(quote(op), quote(rigId));
   function addOption(key: string, value: unknown) {
     if (typeof value === "string" || typeof value === "number")
       command.push(flag(key), quote(String(value)));

@@ -1,6 +1,8 @@
 /** Package name, exported so dependants can prove the workspace link resolves. */
 export const packageName = "@learn-rig/store";
 
+export * from "./arena/repo.js";
+export * from "./arena/state.js";
 export * from "./catalog/refresh.js";
 export * from "./catalog/sync.js";
 export { flagReasonSchema } from "./db/enums.js";

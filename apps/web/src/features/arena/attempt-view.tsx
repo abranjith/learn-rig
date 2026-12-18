@@ -1,0 +1,390 @@
+import {
+  type ArenaRound,
+  type GradeFailure,
+  MAX_FOLLOW_UP_ANSWER_CHARS,
+  type ScenarioDetail,
+  type Submission,
+} from "@learn-rig/contract";
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Heading,
+  Label,
+  MentorMessage,
+  RubricScore,
+  Text,
+  Textarea,
+  useTheme,
+} from "@learn-rig/ui";
+import { useId, useState } from "react";
+import { Link } from "react-router";
+import { ApiError } from "../../api/client.js";
+import { useAnswerFollowUps, useFinishAttempt, useRetryRound } from "../../api/queries.js";
+import { writeDraft } from "../../lib/storage.js";
+
+export interface ArenaContext {
+  readonly rig: string;
+  readonly mentor: string;
+  readonly noun: string;
+  readonly scenario: ScenarioDetail;
+}
+
+const NOT_RETRYABLE = new Set<GradeFailure["code"]>(["scenario_changed", "invalid_input"]);
+
+function failureText(failure: GradeFailure): string {
+  switch (failure.code) {
+    case "scenario_changed":
+      return "This scenario was updated after you answered. Start a new attempt.";
+    case "usage_limited":
+      return failure.resetsAt
+        ? `The agent's usage limit was reached. It resets at ${failure.resetsAt}.`
+        : "The agent's usage limit was reached. Try again later.";
+    case "agent_unavailable":
+      return "The grading agent is not available. Run `rig grade --dry-run` in the CLI to check the setup.";
+    case "auth_required":
+      return "The grading agent needs you to sign in. Run `rig grade --dry-run` in the CLI to check the setup.";
+    case "rig_unavailable":
+      return "The rig folder could not be read. Check that it is still there, then try again.";
+    case "interrupted":
+      return "Grading stopped before it finished.";
+    case "invalid_output":
+      return "The grader's answer could not be used.";
+    case "invalid_input":
+      return "The answer does not fit this scenario. Start a new attempt.";
+    default:
+      return "Grading failed.";
+  }
+}
+
+function sectionsOf(submission: Submission): Record<string, string> {
+  const round1 = submission.rounds.find(({ roundNo }) => roundNo === 1);
+  return round1 && "sections" in round1.answer ? round1.answer.sections : {};
+}
+
+function FailureNotice({
+  context,
+  submission,
+  round,
+  onNewAttempt,
+}: {
+  context: ArenaContext;
+  submission: Submission;
+  round: ArenaRound;
+  onNewAttempt: () => void;
+}) {
+  const retry = useRetryRound(context.rig, context.scenario.id);
+  const failure = round.failure ?? { code: "interrupted" as const, message: "unknown" };
+  return (
+    <div className="space-y-3 rounded-md border border-border p-4" role="status">
+      <Text>{failureText(failure)}</Text>
+      <div className="flex flex-wrap gap-2">
+        {failure.code === "scenario_changed" ? (
+          <Button
+            onClick={() => {
+              writeDraft(context.rig, context.scenario.id, sectionsOf(submission));
+              onNewAttempt();
+            }}
+          >
+            Start again
+          </Button>
+        ) : (
+          !NOT_RETRYABLE.has(failure.code) && (
+            <Button
+              disabled={retry.isPending}
+              onClick={() => retry.mutate({ id: submission.id, round: round.roundNo })}
+            >
+              Retry
+            </Button>
+          )
+        )}
+      </div>
+      {retry.error && (
+        <Text size="sm" className="text-danger">
+          {retry.error instanceof ApiError ? retry.error.message : "Grading did not start."}
+        </Text>
+      )}
+    </div>
+  );
+}
+
+function GradeView({
+  context,
+  round,
+  sections,
+}: {
+  context: ArenaContext;
+  round: ArenaRound;
+  sections: Record<string, string>;
+}) {
+  const { calm } = useTheme();
+  const grade = round.grade;
+  if (!grade) return null;
+  const labels = Object.fromEntries(context.scenario.template.map(({ id, label }) => [id, label]));
+  const gaps = new Map<string, (typeof grade.gaps)[number][]>();
+  for (const gap of grade.gaps) gaps.set(gap.section, [...(gaps.get(gap.section) ?? []), gap]);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Heading level={3}>Round {round.roundNo}</Heading>
+        {round.firstPass && !calm && <Badge tone="accent">+50 XP</Badge>}
+      </div>
+      <MentorMessage name={context.mentor} caption={`Round ${round.roundNo} feedback`}>
+        {grade.summary}
+      </MentorMessage>
+      <RubricScore
+        dimensions={grade.dimensions}
+        score={grade.score}
+        maxScore={grade.maxScore}
+        passPoints={grade.passPoints}
+        passed={grade.passed}
+        sectionLabels={labels}
+      />
+      {gaps.size > 0 && (
+        <section className="space-y-3">
+          <Heading level={4}>Gaps</Heading>
+          {[...gaps].map(([section, items]) => (
+            <div key={section} className="space-y-1">
+              <Text className="font-medium">{labels[section] ?? section}</Text>
+              <ul className="list-disc space-y-1 pl-5">
+                {items.map((gap) => (
+                  <li key={gap.text}>
+                    <Text as="span" size="sm">
+                      {gap.text}
+                    </Text>
+                  </li>
+                ))}
+              </ul>
+              {sections[section] !== undefined && (
+                <details className="text-sm">
+                  <summary className="cursor-pointer text-fg-muted">Your answer</summary>
+                  <p className="whitespace-pre-wrap pt-1">{sections[section]}</p>
+                </details>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function FollowUpForm({ context, submission }: { context: ArenaContext; submission: Submission }) {
+  const id = useId();
+  const round1 = submission.rounds.find(({ roundNo }) => roundNo === 1);
+  const questions = round1?.grade?.followUps ?? [];
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [finishing, setFinishing] = useState(false);
+  const send = useAnswerFollowUps(context.rig, context.scenario.id);
+  const finish = useFinishAttempt(context.rig, context.scenario.id);
+  const filled = questions
+    .map(({ n }) => ({ question: n, text: answers[n] ?? "" }))
+    .filter(({ text }) => text.trim() !== "");
+  const tooLong = filled.some(({ text }) => text.length > MAX_FOLLOW_UP_ANSWER_CHARS);
+  const error = send.error ?? finish.error;
+  return (
+    <section className="space-y-4" aria-labelledby={`${id}-title`}>
+      <Heading level={3} id={`${id}-title`}>
+        Follow-up questions
+      </Heading>
+      <Text tone="muted">
+        Answer what you can. Round 2 looks again only at what round 1 missed.
+      </Text>
+      <form
+        className="space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (filled.length > 0 && !tooLong) send.mutate({ id: submission.id, answers: filled });
+        }}
+      >
+        {questions.map(({ n, question }) => {
+          const field = `${id}-${n}`;
+          const value = answers[n] ?? "";
+          return (
+            <div key={n} className="space-y-1.5">
+              <Label htmlFor={field}>
+                {n}. {question}
+              </Label>
+              <Textarea
+                id={field}
+                rows={3}
+                value={value}
+                aria-describedby={`${field}-count`}
+                onChange={(event) =>
+                  setAnswers((current) => ({ ...current, [n]: event.target.value }))
+                }
+              />
+              <Text
+                id={`${field}-count`}
+                size="sm"
+                tone="muted"
+                className={value.length > MAX_FOLLOW_UP_ANSWER_CHARS ? "text-danger" : undefined}
+              >
+                {value.length} / {MAX_FOLLOW_UP_ANSWER_CHARS} characters
+              </Text>
+            </div>
+          );
+        })}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={filled.length === 0 || tooLong || send.isPending}>
+            Answer follow-ups
+          </Button>
+          <Button type="button" variant="outline" onClick={() => setFinishing(true)}>
+            Finish without answering
+          </Button>
+        </div>
+      </form>
+      {error && (
+        <Text size="sm" className="text-danger" role="status">
+          {error instanceof ApiError ? error.message : "The request failed."}
+        </Text>
+      )}
+      <Dialog open={finishing} onOpenChange={setFinishing}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Finish this attempt?</DialogTitle>
+            <DialogDescription>
+              Your round 1 score stands, and the reference will be shown.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Keep answering</Button>
+            </DialogClose>
+            <Button
+              disabled={finish.isPending}
+              onClick={() => finish.mutate(submission.id, { onSettled: () => setFinishing(false) })}
+            >
+              Finish
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
+function FinalResult({
+  context,
+  submission,
+  onNewAttempt,
+}: {
+  context: ArenaContext;
+  submission: Submission;
+  onNewAttempt: () => void;
+}) {
+  const last = [...submission.rounds].reverse().find(({ status }) => status === "graded");
+  const rubric = context.scenario.rubric;
+  const met = new Set(
+    (last?.grade?.dimensions ?? []).flatMap(({ properties }) =>
+      properties.filter(({ met: ok }) => ok).map(({ id }) => id),
+    ),
+  );
+  return (
+    <section className="space-y-4">
+      <Heading level={3}>Final result</Heading>
+      {last?.grade && (
+        <Text>
+          {last.grade.score} / {last.grade.maxScore} points ·{" "}
+          {last.grade.passed ? "Passed" : "Not passed"}
+        </Text>
+      )}
+      {submission.reference !== undefined && (
+        <section className="space-y-2">
+          <Heading level={4}>One valid {context.noun}</Heading>
+          <p className="whitespace-pre-wrap text-sm">{submission.reference}</p>
+          <Text size="sm" tone="muted">
+            Other answers that meet the same properties score just as well.
+          </Text>
+        </section>
+      )}
+      {rubric && last?.grade && (
+        <section className="space-y-2">
+          <Heading level={4}>The full checklist</Heading>
+          <RubricScore
+            dimensions={rubric.dimensions.map((dimension) => {
+              const properties = dimension.properties.map((property) => ({
+                ...property,
+                met: met.has(property.id),
+              }));
+              return {
+                id: dimension.id,
+                label: dimension.label,
+                score: properties.filter((p) => p.met).reduce((sum, p) => sum + p.points, 0),
+                maxScore: properties.reduce((sum, p) => sum + p.points, 0),
+                properties,
+              };
+            })}
+            score={last.grade.score}
+            maxScore={last.grade.maxScore}
+            passPoints={rubric.passPoints}
+            passed={last.grade.passed}
+          />
+        </section>
+      )}
+      <Button onClick={onNewAttempt}>Try again</Button>
+    </section>
+  );
+}
+
+/** One attempt: its rounds, the follow-up round, and the result once final. */
+export function AttemptView({
+  context,
+  submission,
+  onNewAttempt,
+}: {
+  context: ArenaContext;
+  submission: Submission;
+  onNewAttempt: () => void;
+}) {
+  const sections = sectionsOf(submission);
+  return (
+    <section className="space-y-6" aria-label="Attempt">
+      {!submission.current && (
+        <Text role="note" className="rounded-md border border-border p-3">
+          This scenario has changed since this attempt.
+        </Text>
+      )}
+      {submission.rounds.map((round) => {
+        if (round.status === "pending" || round.status === "grading") {
+          return (
+            <div key={round.roundNo} role="status" className="space-y-1">
+              <Text>{context.mentor} is reviewing your answer…</Text>
+              {round.jobId && (
+                <Link className="text-accent underline" to={`/jobs/${round.jobId}`}>
+                  Watch the grading job
+                </Link>
+              )}
+            </div>
+          );
+        }
+        if (round.status === "failed") {
+          return (
+            <FailureNotice
+              key={round.roundNo}
+              context={context}
+              submission={submission}
+              round={round}
+              onNewAttempt={onNewAttempt}
+            />
+          );
+        }
+        return (
+          <GradeView key={round.roundNo} context={context} round={round} sections={sections} />
+        );
+      })}
+      {submission.state === "awaiting_followup" && (
+        <FollowUpForm context={context} submission={submission} />
+      )}
+      {submission.state === "final" && (
+        <FinalResult context={context} submission={submission} onNewAttempt={onNewAttempt} />
+      )}
+    </section>
+  );
+}

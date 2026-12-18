@@ -4,14 +4,42 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigationType, useParams } from "react-router";
 import { ApiError } from "../../api/client.js";
-import { rigQuery, useFlags, useNode } from "../../api/queries.js";
+import { rigQuery, useArena, useFlags, useNode } from "../../api/queries.js";
 import { readReaderMode, writeReaderMode } from "../../lib/storage.js";
+import { arenaPath, scenarioPath } from "../arena/paths.js";
 import { BridgeSelect } from "../rig-home/bridge-select.js";
 import { type AvailableRig, readerPath } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
 import { focusLevel } from "./focus-level.js";
 import { LevelSection } from "./level-section.js";
 import { ReaderBreadcrumb } from "./reader-breadcrumb.js";
+
+/** A boss node's scenarios, each linking to its page in the Arena. */
+function BossScenarios({ rig, node }: { rig: string; node: NodeDetail }) {
+  const arena = useArena(rig, node.practice.scenario > 0);
+  const scenarios = arena.data?.tracks.find(({ boss }) => boss.nodeId === node.id)?.scenarios ?? [];
+  return (
+    <section className="space-y-2">
+      <Text>
+        {node.practice.scenario === 1 ? "1 scenario" : `${node.practice.scenario} scenarios`} ·{" "}
+        <Link className="underline" to={arenaPath(rig, node.id)}>
+          Open the arena
+        </Link>
+      </Text>
+      {scenarios.length > 0 && (
+        <ul className="space-y-1">
+          {scenarios.map((scenario) => (
+            <li key={scenario.id}>
+              <Link className="underline" to={scenarioPath(rig, scenario.id)}>
+                {scenario.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 function NodeSummary({ rig, node }: { rig: AvailableRig; node: NodeDetail }) {
   const titles = new Map(
@@ -26,7 +54,7 @@ function NodeSummary({ rig, node }: { rig: AvailableRig; node: NodeDetail }) {
   return (
     <div className="space-y-3">
       {node.summary && <Text>{node.summary}</Text>}
-      {node.role === "boss" && <Text>{node.practice.scenario} scenarios</Text>}
+      {node.role === "boss" && <BossScenarios rig={rig.uuid} node={node} />}
       {links.map(
         ({ label, ids }) =>
           ids.length > 0 && (

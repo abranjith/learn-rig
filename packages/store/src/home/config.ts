@@ -277,7 +277,8 @@ async function writeIfMissing(file: string, text: string): Promise<void> {
 }
 
 /**
- * Creates the home (`config.json`, `jobs/`, `locks/`, `cache/`, and `rigs/` when the library is
+ * Creates the home (`config.json`, `jobs/`, `locks/`, `cache/`, `grading/` (mode 0700), and
+ * `rigs/` when the library is
  * the default) if needed and returns it. Idempotent. A home inside the CLI's install folder is
  * refused (exit 3); an unreadable `config.json` throws `ConfigError` (exit 2).
  */
@@ -294,6 +295,9 @@ export async function ensureHome(options: EnsureHomeOptions): Promise<HomeContex
   for (const dir of [layout.home, layout.jobs, layout.locks, layout.cache]) {
     await mkdir(dir, { recursive: true });
   }
+  // Answer text waits here while a grade job runs: readable by the user only (FEAT-012).
+  await mkdir(layout.grading, { recursive: true, mode: 0o700 });
+  if (platform === "posix") await chmod(layout.grading, 0o700);
   await writeIfMissing(layout.config, serializeConfig(defaultConfig()));
   const config = await readConfig(home.path, platform);
   const library = resolveLibrary({

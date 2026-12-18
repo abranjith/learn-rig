@@ -8,6 +8,8 @@
 //   report         file that gets one JSON line per invocation: argv, stdin, envKeys, cwd, pid,
 //                  and the text of the files named by --mcp-config / --append-system-prompt-file
 //   fixture        a .jsonl file whose lines are printed to stdout
+//   sequence       .jsonl files used one per run, in order (the last repeats); `--version` calls
+//                  do not count. The run counter is kept in `<config>.state`
 //   lines          lines to print (after the fixture's)
 //   delayMs        pause before each line
 //   hang           after printing, stay alive until killed
@@ -84,10 +86,24 @@ if (config.childPidFile) {
   writeFileSync(config.childPidFile, String(child.pid));
 }
 
+function nextInSequence() {
+  const statePath = `${configPath}.state`;
+  let run = 0;
+  try {
+    run = Number.parseInt(readFileSync(statePath, "utf8"), 10) || 0;
+  } catch {
+    // First run.
+  }
+  writeFileSync(statePath, String(run + 1));
+  return config.sequence[Math.min(run, config.sequence.length - 1)];
+}
+
 const lines = [];
-if (config.fixture) {
+const fixture =
+  Array.isArray(config.sequence) && config.sequence.length > 0 ? nextInSequence() : config.fixture;
+if (fixture) {
   lines.push(
-    ...readFileSync(config.fixture, "utf8")
+    ...readFileSync(fixture, "utf8")
       .split(/\r?\n/)
       .filter((line) => line !== ""),
   );

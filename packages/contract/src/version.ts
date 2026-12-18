@@ -1,5 +1,5 @@
 /** Version of the Rig Contract implemented by this package. */
-export const CONTRACT_VERSION = "1.1.0";
+export const CONTRACT_VERSION = "1.2.0";
 
 /**
  * The first contract version of each optional manifest field added after 1.0.0. A rig that

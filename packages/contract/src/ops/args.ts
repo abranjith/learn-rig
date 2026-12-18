@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { hostAllowed } from "../gates/source-policy.js";
 import {
+  contentHashSchema,
   contentIdSchema,
   hostnameSchema,
   humanIdSchema,
@@ -191,6 +192,26 @@ export const reviseArgsSchema = z.strictObject({
   note: z.string().trim().min(1, { message: "the note must not be empty" }).max(2000),
 });
 export type ReviseArgs = z.infer<typeof reviseArgsSchema>;
+
+/**
+ * `rig grade <rig> --scenario <id> …` (one round), or `rig grade <rig> --calibrate`
+ * (FEAT-012). File paths stay in the CLI; they are never op args.
+ */
+export const gradeArgsSchema = z.union([
+  z.strictObject({
+    scenario: contentIdSchema,
+    round: z.union([z.literal(1), z.literal(2)]).default(1),
+    expectHash: contentHashSchema.optional(),
+  }),
+  z.strictObject({
+    calibrate: z.literal(true),
+    scenario: contentIdSchema.optional(),
+    case: contentIdSchema.optional(),
+  }),
+]);
+export type GradeArgs = z.infer<typeof gradeArgsSchema>;
+export type GradeRoundArgs = Extract<GradeArgs, { round: 1 | 2 }>;
+export type CalibrateArgs = Extract<GradeArgs, { calibrate: true }>;
 
 /** `rig approve <rig>`: no arguments. */
 export const approveArgsSchema = z.strictObject({});

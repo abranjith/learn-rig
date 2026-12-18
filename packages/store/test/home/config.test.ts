@@ -34,7 +34,17 @@ describe("ensureHome", () => {
     const ctx = await ensureHome({ env: { LEARN_RIG_HOME: home }, homedir: temp });
     expect(ctx.home).toEqual({ path: home, from: "env" });
     expect(ctx.library).toEqual({ path: join(home, "rigs"), from: "default" });
-    expect(await sortedTree(home)).toEqual(["cache", "config.json", "jobs", "locks", "rigs"]);
+    expect(await sortedTree(home)).toEqual([
+      "cache",
+      "config.json",
+      "grading",
+      "jobs",
+      "locks",
+      "rigs",
+    ]);
+    if (process.platform !== "win32") {
+      expect((await stat(join(home, "grading"))).mode & 0o777).toBe(0o700);
+    }
     expect(JSON.parse(await readFile(join(home, "config.json"), "utf8"))).toEqual(defaultConfig());
     expect(ctx.config).toEqual(defaultConfig());
   });
@@ -63,7 +73,7 @@ describe("ensureHome", () => {
       homedir: temp,
     });
     expect(ctx.library).toEqual({ path: library, from: "env" });
-    expect(await sortedTree(home)).toEqual(["cache", "config.json", "jobs", "locks"]);
+    expect(await sortedTree(home)).toEqual(["cache", "config.json", "grading", "jobs", "locks"]);
   });
 
   it("refuses a home inside the install folder (precondition) and creates nothing", async () => {

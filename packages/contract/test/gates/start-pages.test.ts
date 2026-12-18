@@ -25,8 +25,8 @@ async function withPages(pages: string, contract = "^1.1.0") {
 }
 
 describe("startPages (Rig Contract 1.1)", () => {
-  it("the contract is 1.1.0, and aws-mini's starting page is valid", async () => {
-    expect(CONTRACT_VERSION).toBe("1.1.0");
+  it("the contract is 1.2.0, and aws-mini's starting page is valid", async () => {
+    expect(CONTRACT_VERSION).toBe("1.2.0");
     const { result, diagnostics } = await check(await paperRigFiles("aws-mini"));
     expect(result.rig?.manifest.startPages).toEqual([PAGE]);
     expect(errorsOf(diagnostics)).toEqual([]);

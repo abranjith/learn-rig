@@ -21,6 +21,7 @@
 - [x] Real learner-flag reader for `rig status` (open the database read-only; show flagged layers per node), replacing FEAT-006's `unavailableFlags()` stub once FEAT-008 creates the database and FEAT-010 records flags (discovered during: FEAT-006 spec, D4)
 - [ ] `rig next --all`: run phases one after another until done, or until a spending ceiling is reached (discovered during: FEAT-006 spec)
 - [ ] FEAT-007 milestone on the real `aws` rig, deferred by the user to the end of the project with the FEAT-005/006 milestones: after the L0 run, run the `l1-networking` phase, `rig assess aws --what cards --track networking` and the `networking-bosses` phase (4–6 scenarios), then check the cards and scenarios by hand and record the cost per op (discovered during: FEAT-007 spec, D9)
+- [ ] FEAT-012 milestone on the real `aws` rig, deferred with the FEAT-005/006/007 milestones: after the `networking-bosses` phase, write `calibration/<scenario>.yaml` for one Networking boss, run `rig grade aws --calibrate`, then answer and grade 4–6 Networking bosses in the shell, recording cost and spread (discovered during: FEAT-012 spec, D12)
 - [ ] Section-level source hashes, so a change elsewhere on a long page does not make `rig refresh` regenerate layers that cite another section (needs a Rig Contract 1.x field next to the normalization version) (discovered during: FEAT-007 spec, D6)
 - [ ] Ship the built shell inside the published CLI package (copy `apps/web/dist` into the CLI build so `rig serve` finds it without `LEARN_RIG_WEB_DIST`) (discovered during: FEAT-008 spec, D11)
 - [ ] A `rig db repair` command (or server action) that runs `rebuildReviewItemStates` to rebuild the FSRS projection from the ledger after a crash or an FSRS parameter change (discovered during: FEAT-010 spec)
@@ -59,6 +60,8 @@
 - [ ] Stale flashcards: detect a card whose cheat-sheet row text changed after `rig author --regenerate` or `rig refresh` (for example by recording the row's hash when the card is made) and offer to regenerate it (discovered during: FEAT-007 spec)
 - [ ] A header badge for jobs awaiting Keep or Revert, and a bulk "Keep all" in job history (discovered during: FEAT-011 spec)
 - [ ] `rig changes <job-id> [--json]`: print a job's per-commit diff in the CLI, matching the shell's Changes view (discovered during: FEAT-011 spec, D1)
+- [ ] "Save as a calibration case" from a graded boss attempt in the shell: copy the answer into the rig's `calibration/<scenario>.yaml` with the learner's own hand grade (needs a deterministic op that commits) (discovered during: FEAT-012 spec)
+- [ ] "Disagree with this grade": a report on a mentor grade, tied to the grade's job, so disputed grades can become calibration cases (discovered during: FEAT-012 spec)
 
 ## Security
 
@@ -66,3 +69,5 @@
 - [ ] Rig trust prompt: the first op on a rig registered via `rig add` from outside the library shows its source policy and asks for confirmation (discovered during: plan_critic)
 
 ## Performance
+
+- [ ] The API body limit is 64 KiB, so a 20 000-character Arena answer in a script that needs 3–4 bytes per character can hit 413 before the answer limits apply; raise the limit for the submissions route or count bytes in the answer schema (discovered during: FEAT-012 TASK-008)

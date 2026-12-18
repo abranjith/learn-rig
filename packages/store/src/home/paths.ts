@@ -88,6 +88,8 @@ export interface HomeLayout {
   readonly jobs: string;
   readonly locks: string;
   readonly cache: string;
+  /** Answer files of running grade jobs, one folder per job (FEAT-012); private to the user. */
+  readonly grading: string;
 }
 
 /** The fixed files and folders of a home. */
@@ -100,5 +102,6 @@ export function homeLayout(home: string, platform: PathPlatform): HomeLayout {
     jobs: join(home, "jobs"),
     locks: join(home, "locks"),
     cache: join(home, "cache"),
+    grading: join(home, "grading"),
   };
 }

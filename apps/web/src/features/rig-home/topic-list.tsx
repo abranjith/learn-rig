@@ -3,6 +3,7 @@ import { Badge, type BadgeTone, Heading, Label, MasteryBadge, Switch, Text } fro
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useMastery } from "../../api/queries.js";
+import { arenaPath } from "../arena/paths.js";
 
 export type AvailableRig = Extract<RigDetail, { availability: "available" }>;
 export type Curriculum = AvailableRig["curriculum"];
@@ -54,7 +55,11 @@ export function TopicList({ rig }: { rig: AvailableRig }) {
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             className="font-semibold underline"
-                            to={readerPath(rig.uuid, node.id, level)}
+                            to={
+                              node.role === "boss"
+                                ? arenaPath(rig.uuid, node.id)
+                                : readerPath(rig.uuid, node.id, level)
+                            }
                           >
                             {node.title}
                           </Link>

@@ -10,7 +10,7 @@ import { readProgressEvents } from "../ledger/events.js";
 import { reviewStates } from "../review/state.js";
 import { loadAliases } from "./aliases.js";
 import { levelFor } from "./level.js";
-import { deriveMastery } from "./mastery.js";
+import { deriveMastery, type NodeTrack } from "./mastery.js";
 import { deriveStreak } from "./streak.js";
 import { deriveXp } from "./xp.js";
 
@@ -32,12 +32,14 @@ export function emptyMasteryCounts(): MasteryCounts {
 
 /**
  * The mastery state of one rig's nodes. With `activeNodes` (the loaded curriculum), every active
- * node is listed and counted; otherwise only the nodes the ledger knows about.
+ * node is listed and counted; otherwise only the nodes the ledger knows about. `tracks` (also
+ * from the curriculum) lets a passed boss make its track's studied nodes `applied`.
  */
 export function rigMastery(
   database: LearnerDatabase,
   rigUuid: string,
   activeNodes?: readonly string[],
+  tracks?: ReadonlyMap<string, NodeTrack>,
 ): { nodes: Record<string, MasteryStateValue>; counts: MasteryCounts } {
   const aliases = loadAliases(database, rigUuid);
   const states = deriveMastery({
@@ -45,6 +47,7 @@ export function rigMastery(
     events: readProgressEvents(database, { rigUuid }).events,
     reviewStates: reviewStates(database, rigUuid),
     aliases,
+    tracks,
   });
   const ids = activeNodes ?? [...states.keys()];
   const nodes: Record<string, MasteryStateValue> = {};
@@ -64,6 +67,8 @@ export interface ProfileRigInput {
   availability: "available" | "invalid" | "incompatible" | "missing" | "unregistered";
   /** Active node ids, when the rig is loaded. */
   activeNodes?: readonly string[] | undefined;
+  /** Active nodes' tracks and roles, when the rig is loaded. */
+  tracks?: ReadonlyMap<string, NodeTrack> | undefined;
 }
 
 /**
@@ -82,7 +87,7 @@ export function profileRigs(database: LearnerDatabase, rigs: readonly ProfileRig
   return rigs
     .filter(({ uuid, availability }) => availability === "available" || withHistory.has(uuid))
     .map((rig) => {
-      const { counts } = rigMastery(database, rig.uuid, rig.activeNodes);
+      const { counts } = rigMastery(database, rig.uuid, rig.activeNodes, rig.tracks);
       return {
         uuid: rig.uuid,
         humanId: rig.humanId,

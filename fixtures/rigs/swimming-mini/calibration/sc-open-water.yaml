@@ -1,0 +1,21 @@
+# Hand-graded sample answers for `rig grade --calibrate` (FEAT-012). Never shown to learners.
+scenario: sc-open-water
+cases:
+  - id: strong
+    note: Meets every property.
+    answer:
+      training: In every pool session I do ten bobs, breathing out steadily under water, and swim lengths breathing every three strokes so I can breathe to both sides.
+      on-the-day: I start slowly at the back. If my breathing races, I roll onto my back, take a few calm breaths, then restart with a steady hum.
+    met: [exhale, both-sides, reset]
+  - id: partial
+    note: Exactly the pass mark.
+    answer:
+      training: I practise a slow, steady exhale under water at the start of each session, and I breathe to my left on one length and to my right on the next.
+      on-the-day: I just keep swimming and hope it gets easier.
+    met: [exhale, both-sides]
+  - id: weak
+    note: Below the pass mark, with a blank section.
+    answer:
+      training: I swim as many lengths as I can, holding my breath for as long as possible.
+      on-the-day: ""
+    met: []

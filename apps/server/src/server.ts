@@ -9,6 +9,7 @@ import {
 } from "@learn-rig/store";
 import { monotonicFactory } from "ulid";
 import { createApp } from "./app.js";
+import { type ArenaGrading, createArenaGrading } from "./arena/grading.js";
 import { createPtyFactory, type PtyFactory } from "./jobs/pty.js";
 import { JobRunner, type RigCommand } from "./jobs/runner.js";
 import { createLogger, type ServerLogger } from "./logger.js";
@@ -52,6 +53,8 @@ export async function startServer({
     const token = randomBytes(32).toString("base64url");
     const cache = new RigCache(handle, home, clock);
     const newId = monotonicFactory();
+    const newJobId = () => newId(clock());
+    let arena: ArenaGrading | undefined;
     const jobs = new JobRunner({
       db: handle,
       home,
@@ -59,14 +62,17 @@ export async function startServer({
       logger,
       rigCommand,
       pty: pty ?? (await createPtyFactory()),
-      newJobId: () => newId(clock()),
+      newJobId,
+      onFinish: (job, request) => arena?.onJobFinish(job, request),
       findRig: (uuid) => cache.rows.find((row) => row.uuid === uuid),
       refresh: (uuid) => cache.afterJob(uuid),
       ...(env === undefined ? {} : { env }),
     });
+    arena = createArenaGrading({ db: handle, home, jobs, clock, logger, newJobId });
     await jobs.reconcile();
     await cache.refresh();
     await jobs.reconcile();
+    await arena.reconcile();
 
     let port = requestedPort;
     const app = createApp({
@@ -75,7 +81,14 @@ export async function startServer({
       staticDir,
       logger,
       jobs,
-      services: { db: handle, home, cache, clock, reconcile: () => jobs.reconcile() },
+      services: {
+        db: handle,
+        home,
+        cache,
+        clock,
+        reconcile: () => jobs.reconcile(),
+        arena,
+      },
     });
     const sockets = mountJobSockets(app, { token, jobs, jobsDir: home.layout.jobs, logger });
     const http = createAdaptorServer({ fetch: app.fetch });

@@ -9,6 +9,10 @@ Small, hand-written rigs that prove the Rig Contract works for very different su
 | `spanish-mini` | A spoken language | An `english` bridge with false friends, choice, flashcard and scenario practice, web sources from two reference domains, and the `pronunciation-drill` kind proposal. |
 | `swimming-mini` | A physical skill | `citations: optional` with some uncited beats, a local-only source policy (`coaching-notes`), no bridges, `analogies: encouraged`, and the `practice-log` kind proposal. |
 
+- **Calibration cases:** `aws-mini` and `swimming-mini` each have a `calibration/<scenario>.yaml`
+  (Rig Contract 1.2) with three hand-graded answers (`strong`, `partial` at exactly the pass mark,
+  and `weak` with a blank section). `rig grade <rig> --calibrate` grades them and reports the
+  spread against the hand grades.
 - **Validate one:** `pnpm rig validate fixtures/rigs/<name>` (add `--json` for the report).
 - **Validated in CI:** `pnpm validate:fixtures` runs `rig validate <rig> --json` on every
   paper rig and fails if any rig fails.

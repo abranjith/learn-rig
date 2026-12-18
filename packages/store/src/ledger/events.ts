@@ -1,7 +1,12 @@
 import { z } from "zod";
 import type { progressEventTypeValues } from "../db/enums.js";
 import type { LearnerDatabase } from "../db/open.js";
-import { answerDataSchema, ratingDataSchema, runStartedDataSchema } from "./append.js";
+import {
+  answerDataSchema,
+  ratingDataSchema,
+  runStartedDataSchema,
+  scenarioGradedDataSchema,
+} from "./append.js";
 
 interface EventBase {
   id: number;
@@ -26,6 +31,7 @@ type Typed =
   | { type: "review_run_started"; data: z.infer<typeof runStartedDataSchema> }
   | { type: "review_rated"; data: z.infer<typeof ratingDataSchema> }
   | { type: "review_run_finished"; data: Empty }
+  | { type: "scenario_graded"; data: z.infer<typeof scenarioGradedDataSchema> }
   | {
       type: Exclude<
         (typeof progressEventTypeValues)[number],
@@ -35,6 +41,7 @@ type Typed =
         | "review_run_started"
         | "review_rated"
         | "review_run_finished"
+        | "scenario_graded"
       >;
       data: Record<string, unknown>;
     };
@@ -50,6 +57,7 @@ const dataSchemas: Partial<Record<string, z.ZodType>> = {
   review_run_started: runStartedDataSchema,
   review_rated: ratingDataSchema,
   review_run_finished: emptyData,
+  scenario_graded: scenarioGradedDataSchema,
 };
 const genericData = z.record(z.string(), z.unknown());
 

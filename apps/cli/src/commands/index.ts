@@ -5,6 +5,7 @@ import { registerAssess } from "./assess.js";
 import { registerAuthor } from "./author.js";
 import { registerBridge } from "./bridge.js";
 import { registerConfig } from "./config.js";
+import { registerGrade } from "./grade.js";
 import { registerNew } from "./new.js";
 import { registerNext } from "./next.js";
 import { registerQuiz } from "./quiz.js";
@@ -36,6 +37,7 @@ export const defaultRegistrars: readonly CommandRegistrar[] = [
   registerAuthor,
   registerQuiz,
   registerAssess,
+  registerGrade,
   registerRefresh,
   registerNext,
 ];

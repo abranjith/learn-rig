@@ -2,8 +2,10 @@ import {
   type AnswerRequest,
   type AnswerResult,
   answerResultSchema,
+  arenaSchema,
   type FlagGroup,
   type FlagRequest,
+  type FollowUpAnswers,
   flagDismissalSchema,
   flagListSchema,
   flagSchema,
@@ -30,8 +32,10 @@ import {
   runSummarySchema,
   type Settings,
   type SettingsPatch,
+  scenarioDetailSchema,
   searchResultSchema,
   settingsSchema,
+  submissionSchema,
   todaySchema,
 } from "@learn-rig/contract";
 import {
@@ -359,6 +363,7 @@ export const profileKey = ["profile"] as const;
 export function invalidateProgress(client: QueryClient) {
   return Promise.all([
     client.invalidateQueries({ queryKey: ["mastery"] }),
+    client.invalidateQueries({ queryKey: ["arena"] }),
     client.invalidateQueries({ queryKey: todayKey }),
     client.invalidateQueries({ queryKey: profileKey }),
   ]);
@@ -455,6 +460,102 @@ export function useGenerateQuestions(rig: string, node: string, level: string) {
       ),
     onSuccess: (job) => client.setQueryData(["job", job.id], job),
   });
+}
+
+export const arenaKey = (rig: string) => ["arena", rig] as const;
+
+/** The rig's bosses and scenarios with the learner's status (FEAT-012). */
+export function useArena(rig: string, enabled = true) {
+  return useQuery({
+    queryKey: arenaKey(rig),
+    enabled,
+    queryFn: ({ signal }) =>
+      apiFetch(`/api/rigs/${encodeURIComponent(rig)}/arena`, arenaSchema, { signal }),
+  });
+}
+
+export const scenarioKey = (rig: string, id: string) => ["scenario", rig, id] as const;
+export const submissionKey = (rig: string, id: number) => ["submission", rig, id] as const;
+
+function arenaApi(rig: string) {
+  return `/api/rigs/${encodeURIComponent(rig)}`;
+}
+
+export function useScenario(rig: string, id: string) {
+  return useQuery({
+    queryKey: scenarioKey(rig, id),
+    queryFn: ({ signal }) =>
+      apiFetch(`${arenaApi(rig)}/scenarios/${encodeURIComponent(id)}`, scenarioDetailSchema, {
+        signal,
+      }),
+  });
+}
+
+/** One attempt; polled every 2 s while it is grading (not while the page is hidden). */
+export function useSubmission(rig: string, id: number | undefined) {
+  return useQuery({
+    queryKey: submissionKey(rig, id ?? 0),
+    enabled: id !== undefined,
+    queryFn: ({ signal }) =>
+      apiFetch(`${arenaApi(rig)}/submissions/${id}`, submissionSchema, { signal }),
+    refetchInterval: (query) => (query.state.data?.state === "grading" ? 2000 : false),
+    refetchIntervalInBackground: false,
+  });
+}
+
+/** Refreshes what a stored or started grade changes: the arena, the scenario and progress. */
+export function invalidateArena(client: QueryClient, rig: string, scenario: string) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: arenaKey(rig) }),
+    client.invalidateQueries({ queryKey: scenarioKey(rig, scenario) }),
+    invalidateProgress(client),
+  ]);
+}
+
+function useArenaWrite<T>(
+  rig: string,
+  scenario: string,
+  request: (input: T) => { path: string; init: RequestInit },
+) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: T) => {
+      const { path, init } = request(input);
+      return apiFetch(`${arenaApi(rig)}${path}`, submissionSchema, init);
+    },
+    onSuccess: (submission) => {
+      client.setQueryData(submissionKey(rig, submission.id), submission);
+      void invalidateArena(client, rig, scenario);
+    },
+  });
+}
+
+export function useSubmitAnswer(rig: string, scenario: string) {
+  return useArenaWrite(rig, scenario, (sections: Record<string, string>) => ({
+    path: `/scenarios/${encodeURIComponent(scenario)}/submissions`,
+    init: jsonRequest("POST", { sections }),
+  }));
+}
+
+export function useAnswerFollowUps(rig: string, scenario: string) {
+  return useArenaWrite(rig, scenario, (input: { id: number; answers: FollowUpAnswers }) => ({
+    path: `/submissions/${input.id}/followup`,
+    init: jsonRequest("POST", { answers: input.answers }),
+  }));
+}
+
+export function useFinishAttempt(rig: string, scenario: string) {
+  return useArenaWrite(rig, scenario, (id: number) => ({
+    path: `/submissions/${id}/finish`,
+    init: { method: "POST" },
+  }));
+}
+
+export function useRetryRound(rig: string, scenario: string) {
+  return useArenaWrite(rig, scenario, (input: { id: number; round: 1 | 2 }) => ({
+    path: `/submissions/${input.id}/rounds/${input.round}/retry`,
+    init: { method: "POST" },
+  }));
 }
 
 export function useMastery(rig: string) {

@@ -9,6 +9,8 @@ export const PROGRESS_RULES = {
   reviewRecallXp: 1,
   /** XP for a finished review run that has at least one rating. */
   runFinishedXp: 10,
+  /** XP for the first passing grade of each boss scenario (FEAT-012). */
+  bossPassXp: 50,
   /** The combo cap (FEAT-013 sets combos above 1). */
   maxCombo: 3,
   /** Distinct follow-up questions of one level answered correctly for `checked`. */

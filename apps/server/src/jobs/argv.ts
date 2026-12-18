@@ -76,3 +76,33 @@ export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string
   argv.push(...positionals, `--job-id=${jobId}`);
   return argv;
 }
+
+/** The server-made files of one grade job, all under `<home>/grading/<jobId>/`. */
+export interface GradeJobFiles {
+  readonly submission: string;
+  readonly followUp?: string | undefined;
+  readonly out: string;
+}
+
+/**
+ * The `rig grade` tokens for an Arena round (FEAT-012). Answer text never reaches argv: it is in
+ * the files. Only the validated scenario id, the content hash and server-made paths do.
+ */
+export function buildGradeArgv(input: {
+  readonly rigPath: string;
+  readonly scenario: string;
+  readonly files: GradeJobFiles;
+  readonly expectHash: string;
+  readonly jobId: string;
+}): string[] {
+  return [
+    "grade",
+    input.rigPath,
+    `--scenario=${input.scenario}`,
+    `--submission=${input.files.submission}`,
+    ...(input.files.followUp === undefined ? [] : [`--followup=${input.files.followUp}`]),
+    `--expect-hash=${input.expectHash}`,
+    `--out=${input.files.out}`,
+    `--job-id=${input.jobId}`,
+  ];
+}

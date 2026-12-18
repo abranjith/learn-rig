@@ -1,0 +1,24 @@
+# Hand-graded sample answers for `rig grade --calibrate` (FEAT-012). Never shown to learners.
+scenario: sc-three-tier-network
+cases:
+  - id: strong
+    note: Meets every property.
+    answer:
+      layout: One VPC with a /16 range. Public subnets in two Availability Zones hold only the load balancer; the application servers and the database sit in private subnets in both zones.
+      routing: The public subnets route to an internet gateway. Each private subnet routes outbound traffic through a NAT gateway in its own zone, so servers can fetch updates.
+      failure: Every tier runs in two zones, so losing one zone leaves the load balancer, half the servers and the database standby running.
+    met: [private-tiers, public-lb, two-zones, egress]
+  - id: partial
+    note: Exactly the pass mark; no outbound path and no zone plan for the load balancer.
+    answer:
+      layout: The servers and the database go in private subnets, and the load balancer and a bastion host go in public subnets. Everything is spread over two Availability Zones.
+      routing: Public subnets use an internet gateway. The private subnets have no internet route.
+      failure: Two zones per tier, so one zone can fail.
+    met: [private-tiers, two-zones]
+  - id: weak
+    note: Below the pass mark, with a blank section.
+    answer:
+      layout: Put the web servers in a public subnet so the load balancer can reach them, and keep the database in a private subnet.
+      routing: Servers use the internet gateway for updates.
+      failure: ""
+    met: []

@@ -1,6 +1,7 @@
 import type { Diagnostic, DocPath } from "./diagnostics.js";
 import type { LayerBody } from "./markdown/layer.js";
 import type { OverlayBody } from "./markdown/overlay.js";
+import type { CalibrationFileContent } from "./schemas/calibration.js";
 import type { Curriculum } from "./schemas/curriculum.js";
 import type { LayerFrontMatter, OverlayFrontMatter } from "./schemas/front-matter.js";
 import type { Manifest } from "./schemas/manifest.js";
@@ -69,6 +70,11 @@ export interface KindProposal {
   readonly headings: readonly string[];
 }
 
+/** A `calibration/<name>.yaml` file that parsed (FEAT-012). */
+export interface CalibrationFile extends CalibrationFileContent {
+  readonly file: string;
+}
+
 /** A loaded rig: typed content plus what gates need to report lines. */
 export interface Rig {
   readonly manifest: Manifest;
@@ -77,6 +83,8 @@ export interface Rig {
   /** Node folders by folder name. */
   readonly content: ReadonlyMap<string, NodeContent>;
   readonly proposals: readonly KindProposal[];
+  /** Hand-graded sample answers for `rig grade --calibrate`; never shown to learners. */
+  readonly calibration: readonly CalibrationFile[];
   /** Every rig-relative file path the reader listed. */
   readonly files: readonly string[];
   /** Line of a path inside a YAML file (`rig.yaml`, `curriculum.yaml`, `practice.yaml`, …). */

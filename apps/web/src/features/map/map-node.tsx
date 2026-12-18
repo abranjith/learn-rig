@@ -2,6 +2,7 @@ import { Button, cn, MasteryBadge } from "@learn-rig/ui";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { createContext, useContext } from "react";
 import { useNavigate } from "react-router";
+import { arenaPath } from "../arena/paths.js";
 import { readerPath } from "../rig-home/topic-list.js";
 import type { TopicNode } from "./layout.js";
 
@@ -28,7 +29,9 @@ export function MapNode({ data: { topic } }: NodeProps<TopicNode>) {
         aria-label={label}
         onClick={() =>
           void navigate(
-            readerPath(rig, topic.id, topic.role === "boss" ? undefined : topic.written[0]),
+            topic.role === "boss"
+              ? arenaPath(rig, topic.id)
+              : readerPath(rig, topic.id, topic.written[0]),
           )
         }
       >

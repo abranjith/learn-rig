@@ -23,6 +23,24 @@ export function firstCorrectAnswers(events: readonly LedgerEvent[], aliases: Ali
   return result;
 }
 
+/**
+ * Ids of the `scenario_graded` events that earn boss XP: the earliest passing grade of each
+ * scenario, after resolving renamed item ids (FEAT-012).
+ */
+export function firstPassingGrades(events: readonly LedgerEvent[], aliases: Aliases): Set<number> {
+  const seen = new Set<string>();
+  const result = new Set<number>();
+  for (const event of events) {
+    if (event.type !== "scenario_graded" || !event.data.passed) continue;
+    if (!event.rigUuid || !event.itemId) continue;
+    const key = itemKey(aliases, event.rigUuid, event.itemId);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.add(event.id);
+  }
+  return result;
+}
+
 /** XP a review rating earns: recalled (Hard or better) × combo. */
 export function ratingXp(
   rating: number,
@@ -39,7 +57,9 @@ export function deriveXp(
   aliases: Aliases,
   rules: ProgressRules = PROGRESS_RULES,
 ): number {
-  let xp = firstCorrectAnswers(events, aliases).size * rules.followUpXp;
+  let xp =
+    firstCorrectAnswers(events, aliases).size * rules.followUpXp +
+    firstPassingGrades(events, aliases).size * rules.bossPassXp;
   const ratedRuns = new Set<string>();
   const finished = new Set<string>();
   for (const event of events) {

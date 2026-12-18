@@ -46,3 +46,33 @@ export function readReaderMode(): BeatMode {
 export function writeReaderMode(value: BeatMode) {
   write(READER_MODE, value);
 }
+
+const DRAFT = "arena-draft";
+const draftKey = (rig: string, scenario: string) => `${DRAFT}:${rig}:${scenario}`;
+
+/** An unsent Arena answer, kept on this device only. */
+export function readDraft(rig: string, scenario: string): Record<string, string> {
+  try {
+    const value: unknown = JSON.parse(read(draftKey(rig, scenario)) ?? "null");
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+    return Object.fromEntries(
+      Object.entries(value).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+export function writeDraft(rig: string, scenario: string, sections: Record<string, string>) {
+  write(draftKey(rig, scenario), JSON.stringify(sections));
+}
+
+export function clearDraft(rig: string, scenario: string) {
+  try {
+    window.localStorage.removeItem(draftKey(rig, scenario));
+  } catch {
+    // Nothing to clear when storage is unavailable.
+  }
+}

@@ -14,6 +14,7 @@ import {
   textOf,
 } from "./markdown/parse.js";
 import type {
+  CalibrationFile,
   KindProposal,
   Layer,
   LoadResult,
@@ -25,6 +26,7 @@ import type {
 } from "./model.js";
 import type { RigReader } from "./reader.js";
 import { MAX_FILE_BYTES } from "./reader.js";
+import { CALIBRATION_DIR, calibrationFileSchema } from "./schemas/calibration.js";
 import { type Curriculum, curriculumSchema } from "./schemas/curriculum.js";
 import { layerFrontMatterSchema, overlayFrontMatterSchema } from "./schemas/front-matter.js";
 import {
@@ -47,6 +49,8 @@ type FileKind =
   | { type: "proposal" }
   | { type: "other-node-file"; folder: string }
   | { type: "other-proposal-file" }
+  | { type: "calibration" }
+  | { type: "other-calibration-file" }
   | { type: "ignored" };
 
 function classify(path: string): FileKind {
@@ -74,6 +78,11 @@ function classify(path: string): FileKind {
     return parts.length === 2 && parts[1]?.endsWith(".md")
       ? { type: "proposal" }
       : { type: "other-proposal-file" };
+  }
+  if (parts[0] === CALIBRATION_DIR && parts.length >= 2) {
+    return parts.length === 2 && parts[1]?.endsWith(".yaml")
+      ? { type: "calibration" }
+      : { type: "other-calibration-file" };
   }
   return { type: "ignored" };
 }
@@ -211,6 +220,30 @@ function loadYamlFile<T>(
     return undefined;
   }
   return result.data;
+}
+
+/**
+ * Loads a calibration file (FEAT-012). Problems are warnings: a bad calibration file never makes
+ * a rig unservable; `rig grade --calibrate` treats them as errors.
+ */
+function loadCalibration(
+  file: string,
+  text: string,
+  diagnostics: Diagnostic[],
+  locators: Map<string, Locator>,
+): CalibrationFile | undefined {
+  const found: Diagnostic[] = [];
+  const content = loadYamlFile(file, text, calibrationFileSchema, found, locators);
+  for (const diagnostic of found) {
+    diagnostics.push({
+      ...diagnostic,
+      severity: "warning",
+      code: diagnostic.code.startsWith("calibration.")
+        ? diagnostic.code
+        : `calibration.${diagnostic.code}`,
+    });
+  }
+  return content === undefined ? undefined : { ...content, file };
 }
 
 /** Parses front matter (if any) against a schema; reports problems under `meta`. */
@@ -519,13 +552,18 @@ export async function loadRig(reader: RigReader): Promise<LoadResult> {
     return entry;
   };
   const proposals: KindProposal[] = [];
+  const calibration: CalibrationFile[] = [];
 
   for (const path of files) {
     const kind = classify(path);
     if (kind.type === "ignored") {
       continue;
     }
-    if (kind.type === "other-node-file" || kind.type === "other-proposal-file") {
+    if (
+      kind.type === "other-node-file" ||
+      kind.type === "other-proposal-file" ||
+      kind.type === "other-calibration-file"
+    ) {
       diagnostics.push(
         warning(
           "file.unexpected",
@@ -540,6 +578,13 @@ export async function loadRig(reader: RigReader): Promise<LoadResult> {
       continue;
     }
     if (!readable.has(path)) {
+      continue;
+    }
+    if (kind.type === "calibration") {
+      const file = loadCalibration(path, await reader.read(path), diagnostics, locators);
+      if (file !== undefined) {
+        calibration.push(file);
+      }
       continue;
     }
     if (kind.type !== "proposal" && !CONTENT_ID_PATTERN.test(kind.folder)) {
@@ -599,6 +644,7 @@ export async function loadRig(reader: RigReader): Promise<LoadResult> {
     curriculum,
     content: new Map<string, NodeContent>(content),
     proposals,
+    calibration,
     files,
     locate: (file, path) => locators.get(file)?.(path),
   };

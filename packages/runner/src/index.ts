@@ -81,6 +81,33 @@ export {
   type TrailerKey,
   type Trailers,
 } from "./git/trailers.js";
+export {
+  type CalibrationCaseInput,
+  type CalibrationCaseResult,
+  type CalibrationDimensionResult,
+  type CalibrationDimensionSummary,
+  type CalibrationDryRun,
+  type CalibrationInput,
+  type CalibrationReport,
+  type CalibrationResult,
+  calibrationReport,
+  dryRunCalibration,
+  runCalibration,
+} from "./grade/calibrate.js";
+export { escapeAnswer, type GradePromptInput, gradePrompt } from "./grade/prompt.js";
+export {
+  checkGradeOutput,
+  dryRunGrade,
+  GRADE_TASK_ID,
+  type GradeDryRun,
+  type GradeJobInput,
+  type GradeJobResult,
+  type GradePlan,
+  gradePreflight,
+  gradeTask,
+  openGradeLog,
+  runGradeJob,
+} from "./grade/run.js";
 export { assignIds } from "./ids/assign.js";
 export { reconcilePracticeItems } from "./ids/reconcile.js";
 export { type IdAssignment, IdReservations } from "./ids/reserve.js";
@@ -122,6 +149,7 @@ export {
   describePhases,
   planBridge,
 } from "./ops/bridge-add.js";
+export { type GradeOpDefinition, gradeOp } from "./ops/grade.js";
 export { appendToTopLevelList } from "./ops/manifest-edit.js";
 export { INTERVIEW_FILE, interviewFor, manifestSkeleton, NOTES_FILE, newOp } from "./ops/new.js";
 export { quizOp } from "./ops/quiz.js";

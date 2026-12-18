@@ -1,6 +1,7 @@
 import { type Diagnostic, sortDiagnostics } from "./diagnostics.js";
 import { bridgesGate } from "./gates/bridges.js";
 import { budgetsGate } from "./gates/budgets.js";
+import { calibrationGate } from "./gates/calibration.js";
 import { citationsGate } from "./gates/citations.js";
 import type { Gate, GateContext } from "./gates/context.js";
 import { idStabilityGate } from "./gates/id-stability.js";
@@ -22,6 +23,7 @@ export const GATES: readonly (readonly [string, Gate])[] = [
   ["kinds", kindsGate],
   ["layer-shape", layerShapeGate],
   ["practice", practiceGate],
+  ["calibration", calibrationGate],
   ["sources", sourcesGate],
   ["bridges", bridgesGate],
   ["citations", citationsGate],

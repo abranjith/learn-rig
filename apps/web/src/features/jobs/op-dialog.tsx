@@ -70,17 +70,20 @@ function OpForm({
   rig,
   op,
   fixed,
+  preset,
   close,
   onStarted,
 }: {
   rig: AvailableRig;
   op: RigOperation;
   fixed: FixedAuthor | undefined;
+  preset: Readonly<Record<string, unknown>> | undefined;
   close: () => void;
   onStarted: OnStarted | undefined;
 }) {
   const [form, setForm] = useState<Record<string, unknown>>(() => ({
     ...opDefaults(rig, op),
+    ...preset,
     ...fixed,
   }));
   const [flags, setFlags] = useState<Record<string, unknown>>({});
@@ -485,12 +488,15 @@ export function OpDialog({
   op,
   trigger,
   fixed,
+  preset,
   onStarted,
 }: {
   rig: AvailableRig;
   op: RigOperation;
   trigger: ReactElement;
   fixed?: FixedAuthor;
+  /** Initial form values, such as `{ what: "scenarios", tracks: [id] }` for assess. */
+  preset?: Readonly<Record<string, unknown>>;
   onStarted?: OnStarted;
 }) {
   const [open, setOpen] = useState(false);
@@ -510,7 +516,7 @@ export function OpDialog({
             {fixed ? (node ? node.title : fixed.node) : rig.title}
           </DialogDescription>
         </DialogHeader>
-        <OpForm {...{ rig, op, fixed, onStarted }} close={() => setOpen(false)} />
+        <OpForm {...{ rig, op, fixed, preset, onStarted }} close={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );

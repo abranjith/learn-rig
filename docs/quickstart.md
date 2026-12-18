@@ -45,7 +45,7 @@ Build, then run the `rig` command:
 ```text
 $ pnpm build
 $ pnpm rig --version
-rig 0.0.0 (contract 1.1.0)
+rig 0.0.0 (contract 1.2.0)
 $ pnpm rig validate fixtures/rigs/aws-mini
 aws-mini (72b1b4b8-a232-4270-87ad-a64eb202e625): valid
 ```

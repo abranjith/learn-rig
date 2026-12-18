@@ -276,7 +276,14 @@ describe("rig revert", { timeout: 60_000 }, () => {
     const created = await runJob(
       createOp,
       temp.rigDir,
-      { writes: fixtureFiles("swimming-mini") },
+      {
+        // Ops never write hand-graded calibration files (FEAT-012 D9).
+        writes: Object.fromEntries(
+          Object.entries(fixtureFiles("swimming-mini")).filter(
+            ([path]) => !path.startsWith("calibration/"),
+          ),
+        ),
+      },
       {},
       testEnv(temp, dirs),
     );

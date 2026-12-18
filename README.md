@@ -10,7 +10,7 @@ Early development. These features exist today:
 
 - **Workspace foundation** (FEAT-001): a pnpm monorepo of seven strict-ESM TypeScript packages,
   with lint, typecheck, tests, repository rule checks, build and CI.
-- **Rig Contract** (FEAT-002): the format of a rig folder (contract 1.1), a registry of 11 content and
+- **Rig Contract** (FEAT-002): the format of a rig folder (contract 1.2.0), a registry of 11 content and
   practice kinds, three paper rigs in `fixtures/rigs/` (`aws-mini`, `spanish-mini`,
   `swimming-mini`), and `rig validate`, which checks a rig folder against the contract without
   an LLM.
@@ -43,11 +43,16 @@ Early development. These features exist today:
 - **Jobs in the shell** (FEAT-011) lets you start rig operations, follow their progress in an
   interactive terminal, and review each commit before choosing Keep or Revert. Job history
   includes operations started from the shell and the CLI.
+- **Scenario arena** (FEAT-012) adds the Arena to the shell. Answer a track's boss scenarios there,
+  and the rig's mentor grades each answer against its checklist, quoting your words, and asks
+  follow-up questions for a second round. Passing earns XP and marks topics **Applied**. `rig grade`
+  runs the same grading from the CLI, and `rig grade --calibrate` checks it against hand-graded
+  answers.
 - **Design system** (FEAT-014): tokens, themes and components in `@learn-rig/ui`, used by the
   shell.
 
 The `rig` commands today are `validate`, `config`, `sources`, `new`, `revise`, `approve`,
-`bridge add`, `author`, `quiz`, `assess`, `refresh`, `status`, `next`, `review`, `revert`,
+`bridge add`, `author`, `quiz`, `assess`, `grade`, `refresh`, `status`, `next`, `review`, `revert`,
 `add`, `remove`, and `serve`.
 The AWS L0 milestone is pending.
 
@@ -69,7 +74,7 @@ The first launch creates the learner database and prints a private URL for that 
 Press Ctrl+C to stop the server. Run `pnpm rig remove aws-mini` to remove the registration and
 keep the rig files.
 
-`rig new`, `rig revise`, `rig author`, `rig quiz`, `rig assess` and `rig next` can run an agent,
+`rig new`, `rig revise`, `rig author`, `rig quiz`, `rig assess`, `rig grade` and `rig next` can run an agent,
 as can `rig refresh` when it regenerates content. Live agent runs need git 2.30 or newer with a
 name and email set, and [Claude Code](https://claude.com/claude-code) installed and logged in, at a
 version in `>=2.1.327 <2.2.0`. With the CLI built, preview a first rig with a dry run.
@@ -83,23 +88,24 @@ its first L0 lessons and add practice. [Usage](docs/usage.md) covers all command
 
 ## Documentation
 
-| Document                                                                        | What it covers                                                                             |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [Quickstart](docs/quickstart.md)                                                | Setup and a walkthrough from rig creation through the first lessons and practice.          |
-| [Usage](docs/usage.md)                                                          | Every `rig` command, op flags, environment variables, exit codes, the shell, scripts.      |
-| [Architecture](docs/architecture.md)                                            | Packages, dependency rules, the op pipeline, data flow, repository checks, build and CI.   |
-| [Workspace foundation](docs/features/workspace_foundation.md)                   | Developer scripts, repository checks, browser smoke test and CI in detail.                 |
-| [Rig Contract](docs/features/rig_contract.md)                                   | Rig folder format, content and practice kinds, validation gates, paper rigs.               |
-| [Agent adapter](docs/features/agent_adapter.md)                                 | Agent boundary, Claude Code requirements, isolation, errors, live tests.                   |
-| [Op pipeline](docs/features/runner_op_pipeline.md)                              | Learn-rig home, source registry, how an op runs, `--git-init`, `rig review`, `rig revert`. |
-| [Rig Designer](docs/features/rig_designer.md)                                   | `rig new` interview, starting pages, `rig revise`, `rig approve`, `rig bridge add`.        |
-| [Lesson authoring](docs/features/authoring.md)                                  | `rig author`, `rig status`, `rig next`, lesson coverage and phase progress.                |
-| [Practice generation and source refresh](docs/features/practice_and_refresh.md) | Quiz questions, flashcards, boss scenarios and refreshing lessons from cited sources.      |
-| [Local server, rig catalog, and jobs](docs/features/local_server.md)            | Shell startup, rig discovery and search, session authentication, and streamed jobs.        |
-| [Learning shell](docs/features/learning_shell.md)                               | Library, concept map, lesson reader, issue reports, search, and settings.                  |
-| [Progress and review](docs/features/progress_and_review.md)                     | Follow-up questions, Today, review sessions, XP, levels, streaks and mastery rules.        |
-| [Jobs in the learning shell](docs/features/jobs_ui.md)                          | Operation forms, the job terminal, history, per-commit diffs, Keep and Revert.             |
-| [Design system](docs/features/design_system.md)                                 | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests.  |
+| Document                                                                        | What it covers                                                                                |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [Quickstart](docs/quickstart.md)                                                | Setup and a walkthrough from rig creation through the first lessons and practice.             |
+| [Usage](docs/usage.md)                                                          | Every `rig` command, op flags, environment variables, exit codes, the shell, scripts.         |
+| [Architecture](docs/architecture.md)                                            | Packages, dependency rules, the op pipeline, data flow, repository checks, build and CI.      |
+| [Workspace foundation](docs/features/workspace_foundation.md)                   | Developer scripts, repository checks, browser smoke test and CI in detail.                    |
+| [Rig Contract](docs/features/rig_contract.md)                                   | Rig folder format, content and practice kinds, validation gates, paper rigs.                  |
+| [Agent adapter](docs/features/agent_adapter.md)                                 | Agent boundary, Claude Code requirements, isolation, errors, live tests.                      |
+| [Op pipeline](docs/features/runner_op_pipeline.md)                              | Learn-rig home, source registry, how an op runs, `--git-init`, `rig review`, `rig revert`.    |
+| [Rig Designer](docs/features/rig_designer.md)                                   | `rig new` interview, starting pages, `rig revise`, `rig approve`, `rig bridge add`.           |
+| [Lesson authoring](docs/features/authoring.md)                                  | `rig author`, `rig status`, `rig next`, lesson coverage and phase progress.                   |
+| [Practice generation and source refresh](docs/features/practice_and_refresh.md) | Quiz questions, flashcards, boss scenarios and refreshing lessons from cited sources.         |
+| [Local server, rig catalog, and jobs](docs/features/local_server.md)            | Shell startup, rig discovery and search, session authentication, and streamed jobs.           |
+| [Learning shell](docs/features/learning_shell.md)                               | Library, concept map, lesson reader, issue reports, search, and settings.                     |
+| [Progress and review](docs/features/progress_and_review.md)                     | Follow-up questions, Today, review sessions, XP, levels, streaks and mastery rules.           |
+| [Jobs in the learning shell](docs/features/jobs_ui.md)                          | Operation forms, the job terminal, history, per-commit diffs, Keep and Revert.                |
+| [Scenario arena](docs/features/scenario_arena.md)                               | The Arena, answering boss scenarios, mentor grading, follow-ups, `rig grade` and calibration. |
+| [Design system](docs/features/design_system.md)                                 | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests.     |
 
 ## Development
 

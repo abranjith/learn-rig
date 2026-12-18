@@ -213,12 +213,22 @@ export {
   MasteryBadge,
   type MasteryBadgeProps,
 } from "./patterns/mastery.tsx";
+export { MentorMessage, type MentorMessageProps } from "./patterns/mentor-message.tsx";
 export {
   type ReportFeedback,
   ReportIssueDialog,
   type ReportIssueDialogProps,
   type ReportReason,
 } from "./patterns/report-issue-dialog.tsx";
+export {
+  DEFAULT_RUBRIC_LABELS,
+  type RubricDimension,
+  type RubricEvidence,
+  type RubricProperty,
+  RubricScore,
+  type RubricScoreLabels,
+  type RubricScoreProps,
+} from "./patterns/rubric-score.tsx";
 export { Snippet, type SnippetProps } from "./patterns/snippet.tsx";
 export {
   CitationMarker,

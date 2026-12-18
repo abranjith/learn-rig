@@ -67,6 +67,28 @@ export const ev = {
       data: { rating, combo },
     };
   },
+  graded(
+    nodeId: string,
+    itemId: string,
+    passed: boolean,
+    { rigUuid = RIG, roundNo = 1 as 1 | 2, submissionId = 1 } = {},
+  ): LedgerEvent {
+    return {
+      ...base,
+      id: ++next,
+      type: "scenario_graded",
+      rigUuid,
+      nodeId,
+      itemId,
+      data: {
+        submission_id: submissionId,
+        round_no: roundNo,
+        score: passed ? 4 : 1,
+        max_score: 6,
+        passed,
+      },
+    };
+  },
   finished(runId = RUN, localDay = base.localDay): LedgerEvent {
     return {
       ...base,

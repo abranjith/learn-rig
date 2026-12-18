@@ -208,8 +208,14 @@ export const scenarioSubmission = sqliteTable(
     scenarioContentHash: text().notNull(),
     createdAt: integer({ mode: "timestamp_ms" }).notNull(),
     updatedAt: integer({ mode: "timestamp_ms" }).notNull(),
+    /** Set when the learner ends the attempt after round 1 without a follow-up (FEAT-012). */
+    finishedAt: integer({ mode: "timestamp_ms" }),
   },
   (t) => [
+    check(
+      "scenario_submission_finished_at_check",
+      sql`finished_at IS NULL OR finished_at >= created_at`,
+    ),
     check(
       "scenario_submission_scenario_item_id_check",
       sql`length(scenario_item_id) BETWEEN 1 AND 128`,
@@ -245,8 +251,12 @@ export const scenarioRound = sqliteTable(
     submittedAt: integer({ mode: "timestamp_ms" }).notNull(),
     gradedAt: integer({ mode: "timestamp_ms" }),
     updatedAt: integer({ mode: "timestamp_ms" }).notNull(),
+    /** `{code, message, resetsAt?}` when the round failed (FEAT-012). */
+    failure: text({ mode: "json" }).$type<Record<string, unknown>>(),
   },
   (t) => [
+    check("scenario_round_failure_check", sql`failure IS NULL OR json_valid(failure)`),
+    check("scenario_round_failure_status_check", sql`status = 'failed' OR failure IS NULL`),
     check("scenario_round_round_no_check", sql`round_no IN (1, 2)`),
     check("scenario_round_answer_check", sql`json_valid(answer)`),
     check("scenario_round_status_check", sql`status IN ('pending', 'grading', 'graded', 'failed')`),

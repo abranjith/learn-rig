@@ -15,6 +15,7 @@ import { lazy, Suspense, useCallback, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { jobPending, rigQuery, useJob } from "../../api/queries.js";
+import { ArenaCard } from "../arena/arena-card.js";
 import { OpsPanel } from "../jobs/ops-panel.js";
 import { RecentJobs } from "../jobs/recent-jobs.js";
 import { ErrorView } from "../shell/error-view.js";
@@ -131,6 +132,7 @@ export function RigHomeView() {
                 <TopicList rig={detail} />
               </TabsContent>
             </Tabs>
+            <ArenaCard rig={detail.uuid} />
             <PhasePlan phases={detail.phases} />
             <OpsPanel rig={detail} tracked={job.data} />
             <FlagsPanel rig={detail} />

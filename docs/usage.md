@@ -2,13 +2,13 @@
 # Usage
 
 Use the `rig` CLI to register and validate rigs, manage settings and sources, design a curriculum,
-generate Markdown lessons, add practice, refresh lessons from their sources, review drafts, undo
-jobs, and open the local shell. For setup and a first rig to read, see [Quickstart](quickstart.md).
+generate Markdown lessons, add practice, grade boss scenario answers, refresh lessons from their
+sources, review drafts, undo jobs, and open the local shell. For setup and a first rig to read, see [Quickstart](quickstart.md).
 
 ### Claude Code, for agent-driven commands
 
-`rig new`, `rig revise`, `rig author`, `rig quiz`, `rig assess`, `rig next` when it runs a phase,
-and `rig refresh` when it regenerates content use an agent. They need
+`rig new`, `rig revise`, `rig author`, `rig quiz`, `rig assess`, `rig grade`, `rig next` when it
+runs a phase, and `rig refresh` when it regenerates content use an agent. They need
 [Claude Code](https://claude.com/claude-code) installed and logged in, at a version in the
 supported range `>=2.1.327 <2.2.0`. `rig status` and `rig refresh --check-only` work without an agent.
 
@@ -28,7 +28,7 @@ pnpm build
 
 ```text
 $ pnpm rig --version
-rig 0.0.0 (contract 1.1.0)
+rig 0.0.0 (contract 1.2.0)
 ```
 
 `-v` works too. The output shows the CLI version and the version of the contract it was built
@@ -75,6 +75,8 @@ Commands:
                                  topics
   quiz [options] <rig>           add follow-up questions for one layer
   assess [options] <rig>         add practice grounded in written lessons
+  grade [options] <rig>          grade an answer to a boss scenario (read-only:
+                                 changes nothing in the rig)
   refresh [options] <rig>        check cited sources and regenerate affected
                                  lessons
   next [options] <rig>           run the first unfinished phase in the committed
@@ -235,8 +237,8 @@ rig: no source named "wiki"
 ## Name a rig
 
 Use a folder or rig id for `<rig>` in `rig validate`, `rig revise`, `rig approve`, `rig bridge add`,
-`rig author`, `rig quiz`, `rig assess`, `rig refresh`, `rig status`, `rig next`, `rig review`,
-`rig remove`, and `rig revert --rig`.
+`rig author`, `rig quiz`, `rig assess`, `rig grade`, `rig refresh`, `rig status`, `rig next`,
+`rig review`, `rig remove`, and `rig revert --rig`.
 
 1. **An existing path wins.** It must be the rig folder or its `rig.yaml`; a relative path is
    resolved against the folder you run the command from (`pnpm rig` runs from the repository
@@ -917,6 +919,65 @@ pnpm rig assess fixtures/rigs/aws-mini --what scenarios --track networking --dry
 Each successful task appends to the node's `practice.yaml` and reports how many items it wrote.
 Use `ops.assess` to set rig defaults. The default spending limit is $1 per task.
 
+## Grade a scenario answer with `rig grade`
+
+```text
+rig grade <rig> --scenario <id> --submission <file> [--followup <file>] [--expect-hash <hash>]
+    [--out <file>] [--json] [--dry-run] [--model <model>] [--max-budget-usd <usd>]
+rig grade <rig> --calibrate [--scenario <id>] [--case <id>] [--concurrency <n>] [--json] [--dry-run]
+```
+
+`rig grade` runs the rig's mentor on one answer to a boss scenario and grades one round. It is
+not an op: it changes nothing in the rig, needs no Git repository, takes no lock and makes no
+commit. It reads the working tree, so uncommitted edits count.
+
+| Flag                     | What it does                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| `--scenario <id>`        | The scenario to grade. With `--calibrate`, only that scenario's cases.                           |
+| `--submission <file>`    | The answer, in YAML or JSON: `{sections: {<id>: text}}`, one key per template section.           |
+| `--followup <file>`      | Grades round 2: `{round1: <the round-1 grade>, answers: [{question, text}]}`.                    |
+| `--expect-hash <hash>`   | Refuses when the scenario's content hash differs.                                                |
+| `--out <file>`           | Writes the outcome to the file as JSON and prints one line.                                      |
+| `--json`                 | Prints the outcome as JSON, the default without `--out`.                                         |
+| `--dry-run`              | Shows the agent, model, budget, command and prompt size without running the agent.               |
+| `--model <model>`        | The model (default: the rig's `ops.grade` setting, else the agent's own).                        |
+| `--max-budget-usd <usd>` | Spending limit per round, or per case with `--calibrate` (default: the rig's setting, else 0.5). |
+| `--calibrate`            | Grades the hand-graded cases in `calibration/<scenario>.yaml` and reports the spread.            |
+| `--case <id>`            | With `--calibrate`: only this case.                                                              |
+| `--concurrency <n>`      | With `--calibrate`: cases graded at once, 1–8 (default: the rig's setting, else 2).              |
+
+Check the setup first with `--dry-run`. It prints the scenario's content hash and the prompt
+size, never the prompt:
+
+```text
+$ pnpm rig grade fixtures/rigs/aws-mini --scenario sc-three-tier-network --submission answer.yaml --dry-run
+would grade sc-three-tier-network round 1 (sha256:a463e1c3…)
+agent: claude-code 2.1.346
+model: the agent's default
+budget: $0.50
+command: …
+prompt: 1944 characters on stdin (not shown)
+$ pnpm rig grade fixtures/rigs/aws-mini --calibrate --dry-run
+would grade 3 cases, 2 at once, at most $0.50 each:
+  sc-three-tier-network/strong
+  sc-three-tier-network/partial
+  sc-three-tier-network/weak
+```
+
+(Abridged: the hash and the agent command are shortened.) `--case` and `--concurrency` apply
+to `--calibrate` only, and `--submission`, `--followup`, `--expect-hash` and `--out` do not
+apply to it. Either mix exits 2, as does a grade without `--scenario` and `--submission`:
+
+```text
+rig: rig grade needs --scenario and --submission (or --calibrate)
+rig: --out does not apply to --calibrate
+```
+
+A graded round exits 0. The outcome format, the calibration file format, the report and every
+exit code are in
+[Grade from the CLI](features/scenario_arena.md#grade-from-the-cli-rig-grade) and
+[Check the grader](features/scenario_arena.md#check-the-grader-rig-grade---calibrate).
+
 ## Check and refresh lesson sources with `rig refresh`
 
 ```text
@@ -1190,6 +1251,15 @@ stop the server.
 
 The rules for XP, levels, streaks, mastery, and review scheduling are in [Progress and review](features/progress_and_review.md).
 
+### Answer boss scenarios in the Arena
+
+1. On the rig home, select **Open arena** on the **Arena** card. The card appears once any boss has scenarios. Boss topics on **Map** and **Topics** also open the Arena.
+2. Each track's boss lists its scenarios with a status, your best score and your attempt count. Open a scenario to read its prompt and what the mentor looks for.
+3. Fill in each section of the answer form and select **Submit answer**, then **Submit**. Drafts are kept in this browser. The mentor grades the answer, quoting your words as evidence for each property met.
+4. Answer any of the **Follow-up questions** and select **Answer follow-ups** for a second round, or select **Finish without answering**. The complete attempt shows the **Final result**, a reference answer and the full checklist. Select **Try again** for a new attempt.
+
+The first passing grade of each scenario earns 50 XP. Grading needs `rig serve` and the agent set up as for [agent-driven commands](#claude-code-for-agent-driven-commands). [Scenario arena](features/scenario_arena.md)
+
 ### Search and personalize
 
 Press Ctrl+K, Cmd+K, or `/` outside a text field, or select **Search** in the header. Type at least two characters. Results show highlighted matches across rigs. Use the arrow keys and Enter to open a topic, lesson, cheat sheet, or bridge.
@@ -1261,6 +1331,7 @@ repository checks, the browser smoke test and CI.
 - [Rig Designer](features/rig_designer.md)
 - [Lesson authoring](features/authoring.md)
 - [Practice generation and source refresh](features/practice_and_refresh.md)
+- [Scenario arena: mentor and bosses](features/scenario_arena.md)
 - [Learning shell](features/learning_shell.md)
 - [Jobs in the learning shell](features/jobs_ui.md)
 - [Progress and review](features/progress_and_review.md)

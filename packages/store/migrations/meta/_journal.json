@@ -15,6 +15,13 @@
       "when": 1797384877112,
       "tag": "0001_search_and_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797569930471,
+      "tag": "0002_scenario_attempts",
+      "breakpoints": true
     }
   ]
 }

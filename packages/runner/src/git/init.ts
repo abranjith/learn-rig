@@ -20,10 +20,12 @@ const MAX_LISTED = 20;
 const NODE_FILE = /^nodes\/[^/]+\/(?:L\d\.md|practice\.yaml|sources\.yaml|bridges\/[^/]+\.md)$/;
 /** A kind proposal: a markdown file directly under `proposals/`. */
 const PROPOSAL_FILE = /^proposals\/[^/]+\.md$/;
+/** A hand-graded calibration file (Rig Contract 1.2, FEAT-012 D9): `calibration/<scenario>.yaml`. */
+const CALIBRATION_FILE = /^calibration\/[^/]+\.yaml$/;
 
 /**
  * True for a rig-relative path that belongs to a rig (the only files git-init commits): the
- * root files, node files the loader knows and kind proposals. Anything else, such as an
+ * root files, node files the loader knows, kind proposals and calibration files. Anything else, such as an
  * editor's draft inside a node folder, is stray.
  */
 export function isRigFile(path: string): boolean {
@@ -34,7 +36,8 @@ export function isRigFile(path: string): boolean {
     path === "LICENSE" ||
     path === ".gitignore" ||
     NODE_FILE.test(path) ||
-    PROPOSAL_FILE.test(path)
+    PROPOSAL_FILE.test(path) ||
+    CALIBRATION_FILE.test(path)
   );
 }
 

@@ -15,13 +15,7 @@ import {
 } from "@learn-rig/contract";
 import { z } from "zod";
 import { AGENT_ERROR_POLICY } from "../agent/adapter.js";
-import { AgentProtocolError, type CollectedRun, collectRun } from "../agent/run.js";
-import type {
-  AgentErrorCode,
-  AgentEvent,
-  AgentRunSpec,
-  AgentSandboxProfile,
-} from "../agent/types.js";
+import type { AgentErrorCode, AgentRunSpec, AgentSandboxProfile } from "../agent/types.js";
 import {
   commitTask,
   type Repo,
@@ -56,6 +50,7 @@ import {
   type ProposedSourceRecord,
   proposedSourceRecordSchema,
 } from "../sources/types.js";
+import { runAgentAttempt } from "./agent-attempt.js";
 import {
   AGENT_DEFAULT_MODEL,
   MAX_AGENT_ATTEMPTS,
@@ -352,65 +347,27 @@ async function agentAttempt<Args>(
         !op.capabilities.files.write &&
         !op.capabilities.webSearch;
       const redact = promptOnly || op.redactAgentContent === true;
-      async function* logged(events: AsyncIterable<AgentEvent>): AsyncGenerator<AgentEvent> {
-        for await (const event of events) {
-          if (!redact || event.type !== "text") {
-            let loggedEvent: AgentEvent = event;
-            if (redact && event.type === "structured_output")
-              loggedEvent = { ...event, value: null };
-            if (redact && event.type === "tool_call" && event.tool.kind === "file_write") {
-              loggedEvent = { ...event, input: null };
-            }
-            if (redact && event.type === "tool_result") {
-              loggedEvent = {
-                ...event,
-                content: "",
-                truncated: event.content.length > 0 || event.truncated === true,
-              };
-            }
-            log.write({ type: "agent_event", taskId: task.id, attempt, event: loggedEvent });
-          }
-          yield event;
-        }
-      }
-      let run: CollectedRun;
-      try {
-        run = await collectRun(logged(adapter.run(spec, job.signal)));
-      } catch (cause) {
-        if (cause instanceof AgentProtocolError) {
-          return {
-            outcome: { kind: "agent_error", code: "protocol", message: cause.message },
-            costUsd: 0,
-          };
-        }
-        throw cause;
-      }
-      const usage = run.usage;
-      if (usage !== undefined) {
-        log.write({
-          type: "usage",
-          taskId: task.id,
-          attempt,
-          ...(usage.costUsd === undefined ? {} : { costUsd: usage.costUsd }),
-          inputTokens: usage.inputTokens,
-          outputTokens: usage.outputTokens,
-          cacheReadTokens: usage.cacheReadTokens,
-          cacheWriteTokens: usage.cacheWriteTokens,
-        });
-      }
-      const costUsd = usage?.costUsd ?? 0;
-      if (!run.ok) {
-        const err = run.error;
+      const attemptResult = await runAgentAttempt({
+        adapter,
+        spec,
+        log,
+        taskId: task.id,
+        attempt,
+        redact,
+        signal: job.signal,
+      });
+      if (!attemptResult.ok) {
         return {
           outcome: {
             kind: "agent_error",
-            code: err?.code ?? "agent_failed",
-            message: err?.message ?? "the agent run failed",
-            ...(err?.resetsAt === undefined ? {} : { resetsAt: err.resetsAt }),
+            code: attemptResult.code,
+            message: attemptResult.message,
+            ...(attemptResult.resetsAt === undefined ? {} : { resetsAt: attemptResult.resetsAt }),
           },
-          costUsd,
+          costUsd: attemptResult.costUsd,
         };
       }
+      const { run, costUsd } = attemptResult;
       const observed = observeReads(run.events, profile, env.platform);
       for (const ignored of observed.ignored) {
         env.logger.debug({ taskId: task.id, ...ignored }, "tool call is not a source read");

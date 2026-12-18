@@ -11,6 +11,7 @@ import {
   type Clock,
   type LearnerDatabase,
   learningDay,
+  type NodeTrack,
   profileRigs,
   progressSummary,
   rigMastery,
@@ -21,6 +22,17 @@ import {
 import type { Hono } from "hono";
 import { validate } from "../errors.js";
 import type { RigCache } from "../rig-cache.js";
+
+/** Tracks and roles of a loaded rig's active nodes, for `applied` mastery (FEAT-012). */
+export function nodeTracks(cache: RigCache, uuid: string): Map<string, NodeTrack> | undefined {
+  const loaded = cache.get(uuid);
+  if (!loaded) return undefined;
+  return new Map(
+    [...indexNodes(loaded.rig.curriculum)]
+      .filter(([, info]) => !info.retired)
+      .map(([id, info]) => [id, { trackId: info.track.id, role: info.node.role }]),
+  );
+}
 
 /** Active node ids of a loaded rig, in curriculum order. */
 export function activeNodeIds(cache: RigCache, uuid: string): string[] | undefined {
@@ -59,6 +71,7 @@ function suggestionInput(
     db,
     row.uuid,
     nodes.map(({ id }) => id),
+    nodeTracks(cache, row.uuid),
   );
   return {
     uuid: row.uuid,
@@ -76,7 +89,9 @@ export function mountProgressRoutes(
   app.get("/api/rigs/:rig/mastery", (c) => {
     const { rig } = validate(rigParamsSchema, c.req.param());
     const row = cache.resolve(rig);
-    return c.json<RigMastery>(rigMastery(db, row.uuid, activeNodeIds(cache, row.uuid)));
+    return c.json<RigMastery>(
+      rigMastery(db, row.uuid, activeNodeIds(cache, row.uuid), nodeTracks(cache, row.uuid)),
+    );
   });
 
   app.get("/api/profile", (c) =>
@@ -90,6 +105,7 @@ export function mountProgressRoutes(
           title: row.title,
           availability: row.availability,
           activeNodes: activeNodeIds(cache, row.uuid),
+          tracks: nodeTracks(cache, row.uuid),
         })),
       ),
     }),

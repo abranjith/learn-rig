@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { jobPending, useCancelJob, useJob } from "../../api/queries.js";
+import { scenarioPath } from "../arena/paths.js";
 import { ErrorView } from "../shell/error-view.js";
 import { SessionExpired } from "../shell/session-expired.js";
 import { ChangesView } from "./changes-view.js";
@@ -62,6 +63,13 @@ function JobPage({ job }: { job: Job }) {
     logStart?.args.dryRun === true;
   const rigName = job.rigId ?? job.rigUuid;
   const reverts = job.op === "revert" ? ulidSchema.safeParse(job.args.job).data : undefined;
+  const graded =
+    job.op === "grade" &&
+    job.rigUuid &&
+    typeof job.args.scenario === "string" &&
+    typeof job.args.submission === "number"
+      ? { rig: job.rigUuid, scenario: job.args.scenario, submission: job.args.submission }
+      : undefined;
   if (stream.lastError instanceof ApiError && stream.lastError.status === 401)
     return <SessionExpired />;
   return (
@@ -101,6 +109,18 @@ function JobPage({ job }: { job: Job }) {
           {job.origin === "shell" ? "Started in the shell" : "Started from the CLI"} ·{" "}
           {usd.format(progress?.costUsd ?? 0)}
         </Text>
+        {graded && (
+          <Text>
+            Graded for {graded.scenario} (
+            <Link
+              className="text-accent underline"
+              to={scenarioPath(graded.rig, graded.scenario, graded.submission)}
+            >
+              open attempt
+            </Link>
+            )
+          </Text>
+        )}
         {reverts && (
           <Text>
             Reverts job{" "}

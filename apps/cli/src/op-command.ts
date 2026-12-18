@@ -21,7 +21,7 @@ import {
   strayFilesMessage,
   toAgentPlatform,
 } from "@learn-rig/runner";
-import { type GitInitSetting, gitInitSetting, readConfig } from "@learn-rig/store";
+import { type Config, type GitInitSetting, gitInitSetting, readConfig } from "@learn-rig/store";
 import { type Command, Option } from "commander";
 import { OpFailedError, PreconditionError, type RigCliError, UsageError } from "./errors.js";
 import { askGitConsent, consentSource, resolveGitInit } from "./git-consent.js";
@@ -225,6 +225,52 @@ export async function applyGitConsent(input: {
   return true;
 }
 
+/**
+ * The runner environment of a CLI command: the configured agent (or the test's), pino at
+ * `RIG_LOG_LEVEL` on stderr, the user's source registry and the home's job folders.
+ */
+export function createRunnerEnv(input: {
+  readonly io: CliIo;
+  readonly config: Config;
+  readonly layout: { readonly jobs: string; readonly locks: string };
+  readonly agent: boolean;
+  readonly extraSources?: SourceRegistry | undefined;
+  readonly newJobId: () => string;
+  readonly gitEnv: Record<string, string>;
+}): RunnerEnv {
+  const { io, config } = input;
+  const version = readCliVersion();
+  return {
+    ...(input.agent
+      ? {
+          adapter:
+            io.services?.adapter ?? createAgentAdapter(config.settings.agent ?? "claude-code"),
+        }
+      : {}),
+    registry: { ...config.sources, ...input.extraSources },
+    jobsDir: input.layout.jobs,
+    locksDir: input.layout.locks,
+    tmpDir: tmpdir(),
+    logger: createLogger({
+      ...(io.env.RIG_LOG_LEVEL === undefined ? {} : { level: io.env.RIG_LOG_LEVEL }),
+      destination: { write: (line: string) => void io.stderr.write(line) },
+    }),
+    clock: () => new Date(),
+    newJobId: input.newJobId,
+    platform: toAgentPlatform(process.platform),
+    readers: (setup) =>
+      createSourceReaders({
+        ...setup,
+        userAgent: `learn-rig/${version}`,
+        clientVersion: version,
+        ...(io.services?.fetch === undefined ? {} : { fetch: io.services.fetch }),
+      }),
+    signal: io.signal,
+    gitEnv: input.gitEnv,
+    keepStaging: io.env.RIG_KEEP_STAGING === "1",
+  };
+}
+
 export interface OpOutput {
   /**
    * The git consent the command already settled (`rig new` asks before its interview); the op
@@ -296,37 +342,18 @@ export async function runOpCommand<Args>(
       output.gitConsent ??
       resolveGitInit(flags.gitInit, gitInitSetting(config), canPrompt(io, flags)),
   };
-  const version = readCliVersion();
   const json = flags.json === true;
   const printer = createProgressPrinter((line) => io.stdout.write(`${line}\n`));
   const env: RunnerEnv = {
-    ...(op.mode === "agent"
-      ? {
-          adapter:
-            io.services?.adapter ?? createAgentAdapter(config.settings.agent ?? "claude-code"),
-        }
-      : {}),
-    registry: { ...config.sources, ...output.extraSources },
-    jobsDir: ctx.layout.jobs,
-    locksDir: ctx.layout.locks,
-    tmpDir: tmpdir(),
-    logger: createLogger({
-      ...(io.env.RIG_LOG_LEVEL === undefined ? {} : { level: io.env.RIG_LOG_LEVEL }),
-      destination: { write: (line: string) => void io.stderr.write(line) },
+    ...createRunnerEnv({
+      io,
+      config,
+      layout: ctx.layout,
+      agent: op.mode === "agent",
+      extraSources: output.extraSources,
+      newJobId,
+      gitEnv,
     }),
-    clock: () => new Date(),
-    newJobId,
-    platform: toAgentPlatform(process.platform),
-    readers: (setup) =>
-      createSourceReaders({
-        ...setup,
-        userAgent: `learn-rig/${version}`,
-        clientVersion: version,
-        ...(io.services?.fetch === undefined ? {} : { fetch: io.services.fetch }),
-      }),
-    signal: io.signal,
-    gitEnv,
-    keepStaging: io.env.RIG_KEEP_STAGING === "1",
     ...(json
       ? {}
       : {

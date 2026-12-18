@@ -28,6 +28,16 @@ export const ratingDataSchema = z.strictObject({
   combo: z.number().int().min(1).max(3),
 });
 export const runStartedDataSchema = z.strictObject({ item_count: z.number().int().min(1) });
+/** A graded scenario round (FEAT-012): the typed copy of the score, linked to its round. */
+export const scenarioGradedDataSchema = z
+  .strictObject({
+    submission_id: z.number().int().positive(),
+    round_no: z.union([z.literal(1), z.literal(2)]),
+    score: z.number().int().nonnegative(),
+    max_score: z.number().int().positive(),
+    passed: z.boolean(),
+  })
+  .refine((data) => data.score <= data.max_score, { message: "score exceeds max_score" });
 
 const progressEventInputSchema = z.discriminatedUnion("type", [
   z.strictObject({
@@ -88,6 +98,14 @@ const progressEventInputSchema = z.discriminatedUnion("type", [
     runId: ulidSchema,
     data: empty,
   }),
+  z.strictObject({
+    type: z.literal("scenario_graded"),
+    rigUuid: rigUuidSchema,
+    nodeId: contentIdSchema,
+    itemId: contentIdSchema,
+    contentHash: contentHashSchema,
+    data: scenarioGradedDataSchema,
+  }),
 ]);
 export type ProgressEventInput = z.input<typeof progressEventInputSchema>;
 
@@ -140,6 +158,13 @@ function columns(event: z.output<typeof progressEventInputSchema>) {
     case "review_run_started":
     case "review_run_finished":
       return { runId: event.runId };
+    case "scenario_graded":
+      return {
+        rigUuid: event.rigUuid,
+        nodeId: event.nodeId,
+        itemId: event.itemId,
+        contentHash: event.contentHash,
+      };
   }
 }
 

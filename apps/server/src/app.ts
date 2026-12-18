@@ -2,9 +2,11 @@ import type { Clock } from "@learn-rig/store";
 import { Hono } from "hono";
 import { routePath } from "hono/route";
 import { monotonicFactory } from "ulid";
+import type { ArenaGrading } from "./arena/grading.js";
 import { ApiError } from "./errors.js";
 import type { JobRunner } from "./jobs/runner.js";
 import { createLogger, type ServerLogger } from "./logger.js";
+import { mountArenaRoutes } from "./routes/arena.js";
 import { mountContentRoutes } from "./routes/content.js";
 import { mountFlagRoutes } from "./routes/flags.js";
 import { mountIndexRoute } from "./routes/index-rebuild.js";
@@ -35,6 +37,8 @@ export interface AppOptions {
     reconcile: () => Promise<{ imported: number }>;
     /** Review-run ids (ULIDs); defaults to a monotonic factory on the clock. */
     newRunId?: () => string;
+    /** Starts Arena grade jobs (FEAT-012). */
+    arena?: ArenaGrading;
   };
   jobs?: JobRunner;
 }
@@ -84,6 +88,7 @@ export function createApp({
     const { db, cache, clock } = services;
     mountPracticeRoutes(app, { db, cache, clock, logger, jobs });
     mountProgressRoutes(app, { db, cache, clock });
+    mountArenaRoutes(app, { db, cache, clock, grading: services.arena });
     const ids = monotonicFactory();
     mountReviewRunRoutes(app, {
       db,
