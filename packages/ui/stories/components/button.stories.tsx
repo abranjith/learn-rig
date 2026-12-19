@@ -15,6 +15,9 @@ function Showcase() {
       <Button size="icon" aria-label="Settings">
         <Icon name="settings" />
       </Button>
+      <Button size="icon-sm" variant="outline" aria-label="Close">
+        <Icon name="close" />
+      </Button>
       <Button disabled>Disabled</Button>
     </div>
   );

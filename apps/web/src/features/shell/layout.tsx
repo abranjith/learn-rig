@@ -21,7 +21,7 @@ export function Layout() {
   }, []);
   useSearchShortcut(searchOpen, setOpen);
   return (
-    <div className="min-h-screen bg-surface text-fg">
+    <div className="min-h-screen bg-bg text-fg">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3">
           <Link className="font-display text-xl font-bold" to="/">
@@ -43,7 +43,7 @@ export function Layout() {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl bg-surface px-4 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-8">
         <Outlet />
       </main>
       <ScrollRestoration getKey={(location) => location.key} />

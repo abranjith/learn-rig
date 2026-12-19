@@ -6,6 +6,8 @@
   --lr-font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --lr-font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --lr-reading-measure: 68ch;
-  --lr-radius: 0.5rem;
+  --lr-radius: 0.875rem;
+  --lr-radius-card: 1.5rem;
+  --lr-font-display: "Bricolage Grotesque Variable", var(--lr-font-sans);
   --lr-spacing: 0.25rem;
 }

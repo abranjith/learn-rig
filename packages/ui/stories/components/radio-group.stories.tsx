@@ -8,13 +8,16 @@ function Showcase() {
   return (
     <RadioGroup defaultValue="a" aria-label="Answer">
       {["a", "b", "c"].map((value) => (
-        <div key={value} className="flex items-center gap-2">
+        <div key={value} className="flex items-start gap-3 leading-6">
           <RadioGroupItem
+            className="mt-0.5"
             value={value}
             id={`radio-${value}-${id}`}
             aria-label={`Option ${value}`}
           />
-          <Label>Option {value}</Label>
+          <Label className="leading-6" htmlFor={`radio-${value}-${id}`}>
+            Option {value}
+          </Label>
         </div>
       ))}
     </RadioGroup>
@@ -28,3 +31,13 @@ export default meta;
 
 export const Default: StoryObj<typeof meta> = {};
 export const Themes = themesStory(() => <Showcase />);
+
+/** Align the first line with half the difference between line height and control height. */
+export const InAFormRow: StoryObj<typeof meta> = {
+  name: "In a form row",
+  render: () => (
+    <div className="max-w-48 p-4 bg-surface">
+      <Showcase />
+    </div>
+  ),
+};

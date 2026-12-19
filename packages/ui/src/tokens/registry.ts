@@ -3,7 +3,8 @@
  * file (`src/themes/<id>.css`). Tests keep the two in step (plan FEAT-014, decision D2).
  *
  * Usage rules behind {@link CONTRAST_PAIRS}:
- * - Text only in `fg`, `fg-muted`, `accent` and the `*-fg` tokens.
+ * - Vivid hl-* fills carry only on-highlight. Use hl-*-ink only on its own soft tint, surface or bg.
+ * - Other text only in `fg`, `fg-muted`, `accent` and the `*-fg` tokens.
  * - Mastery, tier and game colors are marks (dot, ring, bar, icon) next to a text label in
  *   `fg` or `fg-muted`; never text.
  * - Intent colors (`success`, `warning`, `danger`, `info`) as text only through their `*-fg`
@@ -16,6 +17,7 @@ export type ColorTokenGroup =
   | "surface"
   | "text"
   | "line"
+  | "highlight"
   | "intent"
   | "mastery"
   | "tier"
@@ -39,6 +41,8 @@ function colorToken(
   return { name, group, description, opaque };
 }
 
+export const HIGHLIGHT_TONES = ["yellow", "mint", "coral", "lilac", "sky"] as const;
+export type HighlightTone = (typeof HIGHLIGHT_TONES)[number];
 const INTENTS = ["accent", "success", "warning", "danger", "info"] as const;
 export const MASTERY_STATES = ["unseen", "studied", "checked", "retained", "applied"] as const;
 export type MasteryState = (typeof MASTERY_STATES)[number];
@@ -57,6 +61,25 @@ export const COLOR_TOKEN_NAMES = [
   "border",
   "border-strong",
   "ring",
+  "primary",
+  "primary-fg",
+  "on-highlight",
+  "hl-yellow",
+  "hl-yellow-soft",
+  "hl-yellow-ink",
+  "hl-mint",
+  "hl-mint-soft",
+  "hl-mint-ink",
+  "hl-coral",
+  "hl-coral-soft",
+  "hl-coral-ink",
+  "hl-lilac",
+  "hl-lilac-soft",
+  "hl-lilac-ink",
+  "hl-sky",
+  "hl-sky-soft",
+  "hl-sky-ink",
+
   "accent",
   "accent-fg",
   "accent-subtle",
@@ -124,7 +147,25 @@ const DESCRIPTIONS: Readonly<Record<ColorTokenName, readonly [ColorTokenGroup, s
   border: ["line", "Dividers and decorative outlines."],
   "border-strong": ["line", "Control outlines (inputs, checkboxes)."],
   ring: ["line", "Focus ring."],
-  accent: ["intent", "Primary actions, links and selection."],
+  primary: ["intent", "Main action fill."],
+  "primary-fg": ["intent", "Text on the main action."],
+  "on-highlight": ["highlight", "Text on vivid highlighters."],
+  "hl-yellow": ["highlight", "Yellow highlighter."],
+  "hl-yellow-soft": ["highlight", "Yellow tinted background."],
+  "hl-yellow-ink": ["highlight", "Yellow text on its tint or page and card surfaces."],
+  "hl-mint": ["highlight", "Mint highlighter."],
+  "hl-mint-soft": ["highlight", "Mint tinted background."],
+  "hl-mint-ink": ["highlight", "Mint text on its tint or page and card surfaces."],
+  "hl-coral": ["highlight", "Coral highlighter."],
+  "hl-coral-soft": ["highlight", "Coral tinted background."],
+  "hl-coral-ink": ["highlight", "Coral text on its tint or page and card surfaces."],
+  "hl-lilac": ["highlight", "Lilac highlighter."],
+  "hl-lilac-soft": ["highlight", "Lilac tinted background."],
+  "hl-lilac-ink": ["highlight", "Lilac text on its tint or page and card surfaces."],
+  "hl-sky": ["highlight", "Sky highlighter."],
+  "hl-sky-soft": ["highlight", "Sky tinted background."],
+  "hl-sky-ink": ["highlight", "Sky text on its tint or page and card surfaces."],
+  accent: ["intent", "Focus, links and selection."],
   "accent-fg": ["intent", "Text on a solid accent fill."],
   "accent-subtle": ["intent", "Tinted accent background."],
   success: ["intent", "Success icons and fills."],
@@ -200,6 +241,8 @@ export const SCALAR_TOKEN_NAMES = [
   "font-mono",
   "reading-measure",
   "radius",
+  "radius-card",
+  "font-display",
   "spacing",
   "duration-fast",
   "duration-base",
@@ -216,6 +259,8 @@ const SCALARS: Readonly<Record<ScalarTokenName, readonly [ScalarTokenKind, boole
   "font-sans": ["font", false, "Body and UI font stack."],
   "font-mono": ["font", false, "Code and terminal font stack."],
   "reading-measure": ["length", false, "Maximum line length of reading text."],
+  "radius-card": ["length", false, "Card radius."],
+  "font-display": ["font", false, "Display and heading font."],
   radius: ["length", false, "Base corner radius; sm/md/lg/xl derive from it."],
   spacing: ["length", false, "Tailwind's base spacing unit."],
   "duration-fast": ["duration", false, "Short transitions (hover, press)."],
@@ -268,6 +313,13 @@ function buildPairs(): ContrastPair[] {
   };
   add(["fg", "fg-muted"], SURFACES, TEXT_CONTRAST, "body text");
   add(["accent"], SURFACES, TEXT_CONTRAST, "links and accent text");
+  add(["primary-fg"], ["primary"], TEXT_CONTRAST, "primary action");
+  add(["primary"], SURFACES, NON_TEXT_CONTRAST, "control boundary");
+  for (const tone of HIGHLIGHT_TONES) {
+    add(["on-highlight"], [`hl-${tone}`], TEXT_CONTRAST, "highlighter");
+    add(["fg", "fg-muted"], [`hl-${tone}-soft`], TEXT_CONTRAST, "tint");
+    add([`hl-${tone}-ink`], [`hl-${tone}-soft`, "surface", "bg"], TEXT_CONTRAST, "highlighter ink");
+  }
   for (const intent of INTENTS) {
     add([`${intent}-fg` as ColorTokenName], [intent], TEXT_CONTRAST, "text on a solid fill");
     add(["fg", "fg-muted"], [`${intent}-subtle` as ColorTokenName], TEXT_CONTRAST, "tinted fill");

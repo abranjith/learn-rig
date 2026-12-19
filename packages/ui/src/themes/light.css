@@ -7,22 +7,41 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  --lr-bg: #f6f7f9;
+  --lr-bg: #ecebe7;
   --lr-surface: #ffffff;
   --lr-surface-raised: #ffffff;
-  --lr-surface-sunken: #eef0f3;
+  --lr-surface-sunken: #f6f5f1;
   --lr-overlay: #0b0d1280;
 
-  --lr-fg: #1b1d22;
-  --lr-fg-muted: #565b69;
+  --lr-fg: #1d1d1b;
+  --lr-fg-muted: #4f4e4a;
 
-  --lr-border: #e1e4e9;
-  --lr-border-strong: #767c8b;
-  --lr-ring: #3451b2;
+  --lr-border: #dcdad4;
+  --lr-border-strong: #7f7a6e;
+  --lr-ring: #5636c2;
 
-  --lr-accent: #3451b2;
+  --lr-primary: #1d1d1b;
+  --lr-primary-fg: #ffffff;
+  --lr-on-highlight: #1d1d1b;
+  --lr-hl-yellow: #ffe45c;
+  --lr-hl-yellow-soft: #fff4bf;
+  --lr-hl-yellow-ink: #5e4a00;
+  --lr-hl-mint: #a6ebc9;
+  --lr-hl-mint-soft: #ddf6e9;
+  --lr-hl-mint-ink: #0b5a3a;
+  --lr-hl-coral: #ffc2b0;
+  --lr-hl-coral-soft: #ffe8dc;
+  --lr-hl-coral-ink: #7a2a14;
+  --lr-hl-lilac: #d6c7ff;
+  --lr-hl-lilac-soft: #efe9ff;
+  --lr-hl-lilac-ink: #3b2391;
+  --lr-hl-sky: #b5deff;
+  --lr-hl-sky-soft: #dcefff;
+  --lr-hl-sky-ink: #10406a;
+
+  --lr-accent: #5636c2;
   --lr-accent-fg: #ffffff;
-  --lr-accent-subtle: #e9edfb;
+  --lr-accent-subtle: #efe9ff;
   --lr-success: #1d7442;
   --lr-success-fg: #ffffff;
   --lr-success-subtle: #e5f3eb;
@@ -78,7 +97,7 @@
   --lr-term-bright-cyan: #0b6372;
   --lr-term-bright-white: #f2f3f5;
 
-  --lr-shadow-sm: 0 1px 2px 0 rgb(16 24 40 / 0.06);
-  --lr-shadow-md: 0 4px 8px -2px rgb(16 24 40 / 0.1), 0 2px 4px -2px rgb(16 24 40 / 0.06);
-  --lr-shadow-lg: 0 12px 24px -4px rgb(16 24 40 / 0.12), 0 4px 8px -4px rgb(16 24 40 / 0.06);
+  --lr-shadow-sm: 0 1px 2px 0 rgb(29 29 27 / 0.06);
+  --lr-shadow-md: 0 6px 16px -4px rgb(29 29 27 / 0.1), 0 2px 4px -2px rgb(29 29 27 / 0.06);
+  --lr-shadow-lg: 0 14px 36px -4px rgb(29 29 27 / 0.12), 0 4px 8px -4px rgb(29 29 27 / 0.06);
 }

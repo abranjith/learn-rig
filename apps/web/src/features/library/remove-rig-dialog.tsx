@@ -12,6 +12,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  IconButton,
   Text,
 } from "@learn-rig/ui";
 import { useRef, useState } from "react";
@@ -27,9 +28,7 @@ export function RemoveRigDialog({ rig }: { rig: RigSummary }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" ref={menuButton} aria-label={`Options for ${rig.title}`}>
-            Options
-          </Button>
+          <IconButton icon="menu" ref={menuButton} label={`Options for ${rig.title}`} />
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuItem

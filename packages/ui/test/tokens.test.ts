@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { THEMES } from "../src/themes/registry.ts";
+import { isThemePreference, THEMES } from "../src/themes/registry.ts";
 import { checkContrastPairs, contrastRatio } from "../src/tokens/contrast.ts";
 import {
   COLOR_TOKEN_NAMES,
   COLOR_TOKENS,
   CONTRAST_PAIRS,
   type ColorTokenName,
+  HIGHLIGHT_TONES,
   NON_TEXT_CONTRAST,
   SCALAR_TOKEN_NAMES,
   SCALAR_TOKENS,
@@ -66,6 +67,24 @@ describe("token registry", () => {
     const has = (fg: string, bg: string, min: number) =>
       CONTRAST_PAIRS.some((pair) => pair.fg === fg && pair.bg === bg && pair.min === min);
     expect(has("fg-muted", "surface-sunken", 4.5)).toBe(true);
+    expect(THEMES.map(({ id, label }) => [id, label])).toEqual([
+      ["light", "Paper"],
+      ["dark", "Graphite"],
+    ]);
+    expect(isThemePreference("light")).toBe(true);
+    expect(has("primary-fg", "primary", 4.5)).toBe(true);
+    for (const surface of ["bg", "surface", "surface-raised", "surface-sunken"])
+      expect(has("primary", surface, 3)).toBe(true);
+    expect(COLOR_TOKEN_NAMES.filter((name) => name.startsWith("hl-"))).toEqual(
+      HIGHLIGHT_TONES.flatMap((tone) => ["", "-soft", "-ink"].map((end) => `hl-${tone}${end}`)),
+    );
+    for (const tone of HIGHLIGHT_TONES) {
+      const fill = `hl-${tone}`;
+      expect(has("on-highlight", fill, 4.5)).toBe(true);
+      for (const text of ["fg", "fg-muted"]) expect(has(text, `${fill}-soft`, 4.5)).toBe(true);
+      for (const bg of [`${fill}-soft`, "surface", "bg"])
+        expect(has(`${fill}-ink`, bg, 4.5)).toBe(true);
+    }
     expect(has("accent", "bg", 4.5)).toBe(true);
     expect(has("warning-fg", "warning", 4.5)).toBe(true);
     expect(has("fg", "danger-subtle", 4.5)).toBe(true);

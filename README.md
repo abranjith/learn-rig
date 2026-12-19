@@ -51,8 +51,9 @@ Early development. These features exist today:
 - **Game layer** (FEAT-013) adds daily quests and review combos to Today. Reveal topic names
   on the map as you study, track mastery in Collection and replay a lesson's questions to beat
   your best score. Calm mode hides the game elements while keeping your progress.
-- **Design system** (FEAT-014): tokens, themes and components in `@learn-rig/ui`, used by the
-  shell.
+- **Design system** (FEAT-014 and FEAT-015) gives the shell shared tokens and components
+  through `@learn-rig/ui`. Choose Paper (light) or Graphite (dark) in Settings. In follow-up
+  questions, click anywhere on an answer card to select it.
 
 The `rig` commands today are `validate`, `config`, `sources`, `new`, `revise`, `approve`,
 `bridge add`, `author`, `quiz`, `assess`, `grade`, `refresh`, `status`, `next`, `review`, `revert`,

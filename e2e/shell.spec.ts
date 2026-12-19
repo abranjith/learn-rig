@@ -157,7 +157,7 @@ test("persists dark and calm settings across reloads", async ({ page }) => {
     const errors = browserErrors(page);
     await page.goto(url);
     await page.getByRole("link", { name: "Settings" }).click();
-    await page.getByRole("radio", { name: "Dark" }).click();
+    await page.getByRole("radio", { name: "Graphite" }).click();
     await page.getByRole("switch", { name: "Calm mode" }).click();
     await expect
       .poll(() =>

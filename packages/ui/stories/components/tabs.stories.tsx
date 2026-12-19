@@ -5,7 +5,7 @@ import { themesStory } from "../support/themes-story.tsx";
 function Showcase() {
   return (
     <Tabs defaultValue="read" className="max-w-sm">
-      <TabsList>
+      <TabsList aria-label="Lesson">
         <TabsTrigger value="read">Read</TabsTrigger>
         <TabsTrigger value="practice">Practice</TabsTrigger>
       </TabsList>

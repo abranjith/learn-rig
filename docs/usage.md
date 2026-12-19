@@ -1234,7 +1234,7 @@ stop the server.
 
 ### Open and read a rig
 
-1. Open a card from **Library**. To register a folder from elsewhere on your computer, choose **Add rig from folder** and paste the absolute path to the folder containing `rig.yaml`. An explicitly registered rig's **Options** menu has **Remove from library**, which keeps its files and learner history.
+1. In **Library**, select a rig's title to open it. To register a folder from elsewhere on your computer, choose **Add rig from folder** and paste the absolute path to the folder containing `rig.yaml`. To remove a rig you registered, open the menu at the top right of its card (**Options for** followed by the rig title) and choose **Remove from library**. This keeps its files and learner history.
 2. On the rig home, use **Map** to follow prerequisites or **Topics** to scan the curriculum. **Phase plan** shows the status and progress of the rig's planned phases. Select a topic to open its first written level.
 3. Read the hunch and choose **Reveal**. Move through the beats with **Next** or the arrow keys while focused in the beat stepper. A numbered citation opens **Sources** and highlights the entries for that beat. Open **Cheat sheet** when the lesson provides one, and use **Show source** on a diagram to see its definition.
 4. In Step mode, select **Continue to questions** or **Finish layer** if there are no questions. In Scroll mode, read to the end. **Go deeper** appears when the next level is written. It opens that level below the current one and collapses the shallower lesson. Use the breadcrumbs to move between levels or browser Back to return to your previous scroll position.
@@ -1281,7 +1281,9 @@ The first passing grade of each scenario earns 50 XP. Grading needs `rig serve` 
 
 Press Ctrl+K, Cmd+K, or `/` outside a text field, or select **Search** in the header. Type at least two characters. Results show highlighted matches across rigs. Use the arrow keys and Enter to open a topic, lesson, cheat sheet, or bridge.
 
-Open **Settings** to select **Light**, **Dark**, or **System** and choose active bridges for individual rigs. These preferences persist when you reload.
+In **Settings**, under **Theme**, choose **Paper** for light mode, **Graphite** for dark mode,
+or **Match my computer** to follow your system preference. You can also choose active bridges
+for individual rigs. These preferences persist when you reload.
 
 Turn on **Calm mode** in **Settings** to reveal all map titles and hide XP, streaks, quests,
 combos, Collection and personal bests. It also turns off animations and smooth scrolling.

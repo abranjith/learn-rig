@@ -335,6 +335,17 @@ describe("SourcesPanel", () => {
     expect(screen.getByText("javascript:alert(1)").closest("a")).toBeNull();
   });
 
+  it("wraps long source URLs", () => {
+    const href = `https://example.org/${"x".repeat(200)}`;
+    render(
+      <SourcesPanel
+        sources={[{ id: "long", kind: "web", title: href, href, fetchedAt: new Date() }]}
+        open
+        onOpenChange={() => {}}
+      />,
+    );
+    expect(screen.getByRole("link", { name: href }).className).toContain("wrap-anywhere");
+  });
   it("marks highlighted sources as cited here", () => {
     render(
       <SourcesPanel sources={SOURCES} highlighted={["m1"]} open onOpenChange={() => undefined} />,

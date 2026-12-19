@@ -5,7 +5,11 @@ import { openStory, type StoryGlobals } from "./stories.ts";
 // differs per platform, so other platforms skip instead of comparing against Linux pixels.
 test.skip(process.platform !== "linux", "Screenshot baselines are Linux-only");
 
-const PATTERNS = [
+const STORIES = [
+  ["choice-card", "components-choicecard--default"],
+  ["highlight", "components-highlight--default"],
+  ["segmented-control", "components-segmentedcontrol--default"],
+  ["icon-button", "components-iconbutton--default"],
   ["beat-stepper", "patterns-beatstepper--default"],
   ["follow-up-answered", "patterns-followupquestion--correct"],
   ["bridge", "patterns-mappingcallout--bridge-with-sources"],
@@ -23,7 +27,7 @@ const MODES: readonly (readonly [string, StoryGlobals])[] = [
   ["calm", { theme: "light", calm: true }],
 ];
 
-for (const [name, id] of PATTERNS) {
+for (const [name, id] of STORIES) {
   for (const [mode, globals] of MODES) {
     test(`${name} (${mode})`, async ({ page }) => {
       await openStory(page, id, globals);

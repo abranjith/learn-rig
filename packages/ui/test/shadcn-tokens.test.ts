@@ -17,7 +17,7 @@ function sourceFiles(dir: string): string[] {
 
 /** shadcn's own token classes: they do not exist here, so Tailwind would drop them silently. */
 const SHADCN_ONLY =
-  /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring|ring-offset|fill|stroke|outline)-(?:background|foreground|primary(?:-foreground)?|secondary(?:-foreground)?|muted(?:-foreground)?|popover(?:-foreground)?|card(?:-foreground)?|destructive(?:-foreground)?|input|accent-foreground)(?:\/\d+)?(?![\w-])/g;
+  /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring|ring-offset|fill|stroke|outline)-(?:background|foreground|primary-foreground|secondary(?:-foreground)?|muted(?:-foreground)?|popover(?:-foreground)?|card(?:-foreground)?|destructive(?:-foreground)?|input|accent-foreground)(?:\/\d+)?(?![\w-])/g;
 
 const files = sourceFiles(SRC).map((path) => ({
   path: relative(join(SRC, ".."), path).replaceAll("\\", "/"),
@@ -51,11 +51,12 @@ describe("owned components use learn-rig tokens only", () => {
   });
 
   it("detects the shadcn names it guards against", () => {
-    const sample = 'className="bg-background text-muted-foreground hover:bg-primary/90 bg-surface"';
+    const sample =
+      'className="bg-background text-muted-foreground hover:bg-primary/90 text-primary-fg hover:text-primary-foreground/90 bg-surface"';
     expect([...sample.matchAll(SHADCN_ONLY)].map((match) => match[0])).toEqual([
       "bg-background",
       "text-muted-foreground",
-      "hover:bg-primary/90",
+      "hover:text-primary-foreground/90",
     ]);
   });
 });

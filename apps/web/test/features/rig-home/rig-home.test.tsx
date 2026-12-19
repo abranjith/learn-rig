@@ -23,6 +23,8 @@ it("defaults to topics for a proposal and reveals retired nodes on request", asy
   );
   expect(screen.getByText("L1 · none")).toBeTruthy();
   expect(screen.queryByText("Retired topic")).toBeNull();
+  expect(screen.queryByText(/ citations$/)).toBeNull();
+  expect(screen.getByText("proposed")).toBeTruthy();
   fireEvent.click(screen.getByRole("switch", { name: "Show retired" }));
   expect(screen.getByRole("link", { name: "Retired topic" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Phase plan" })).toBeTruthy();

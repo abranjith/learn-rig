@@ -1,11 +1,18 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ComponentPropsWithoutRef, ElementType } from "react";
+import type { ComponentPropsWithoutRef, ElementType, ReactNode } from "react";
 import { cn } from "../lib/cn.ts";
+import type { HighlightTone } from "../tokens/registry.ts";
 
 export const textVariants = cva("", {
   variants: {
     tone: { default: "text-fg", muted: "text-fg-muted" },
-    size: { sm: "text-sm", base: "text-base", lg: "text-lg" },
+    size: {
+      xs: "text-[13px]",
+      reading: "text-lg leading-[1.6] text-pretty",
+      sm: "text-sm",
+      base: "text-base",
+      lg: "text-lg",
+    },
   },
   defaultVariants: { tone: "default" },
 });
@@ -28,13 +35,20 @@ export function Text<T extends ElementType = "p">({
   return <Component className={cn(textVariants({ tone, size }), className)} {...rest} />;
 }
 
-export const headingVariants = cva("text-fg font-semibold tracking-tight", {
+export const headingVariants = cva("text-fg font-display tracking-tight text-balance", {
   variants: {
-    size: { lg: "text-lg", xl: "text-xl", "2xl": "text-2xl", "3xl": "text-3xl" },
+    size: {
+      lg: "text-lg font-semibold",
+      xl: "text-[22px] font-bold",
+      "2xl": "text-2xl font-bold",
+      "3xl": "text-3xl font-bold",
+      "5xl": "text-5xl font-bold",
+      display: "text-[56px] leading-tight font-bold",
+    },
   },
 });
 
-const DEFAULT_HEADING_SIZE = { 1: "3xl", 2: "2xl", 3: "xl", 4: "lg" } as const;
+const DEFAULT_HEADING_SIZE = { 1: "5xl", 2: "3xl", 3: "xl", 4: "lg" } as const;
 
 export type HeadingLevel = 1 | 2 | 3 | 4;
 
@@ -62,4 +76,26 @@ export type ProseProps = ComponentPropsWithoutRef<"div">;
  */
 export function Prose({ className, ...rest }: ProseProps) {
   return <div className={cn("prose max-w-measure", className)} {...rest} />;
+}
+
+const swashes = {
+  yellow: "shadow-[inset_0_-0.38em_var(--lr-hl-yellow)]",
+  mint: "shadow-[inset_0_-0.38em_var(--lr-hl-mint)]",
+  coral: "shadow-[inset_0_-0.38em_var(--lr-hl-coral)]",
+  lilac: "shadow-[inset_0_-0.38em_var(--lr-hl-lilac)]",
+  sky: "shadow-[inset_0_-0.38em_var(--lr-hl-sky)]",
+} satisfies Record<HighlightTone, string>;
+
+export function Highlight({
+  tone = "yellow",
+  children,
+}: {
+  tone?: HighlightTone;
+  children: ReactNode;
+}) {
+  return (
+    <mark className={cn("bg-transparent text-fg box-decoration-clone", swashes[tone])}>
+      <span className="highlight-ink">{children}</span>
+    </mark>
+  );
 }

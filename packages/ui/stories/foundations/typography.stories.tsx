@@ -5,10 +5,15 @@ import { themesStory } from "../support/themes-story.tsx";
 function Typography() {
   return (
     <div className="flex flex-col gap-4">
+      <Heading level={1} size="display">
+        Display
+      </Heading>
       <Heading level={1}>Heading level 1</Heading>
       <Heading level={2}>Heading level 2</Heading>
       <Heading level={3}>Heading level 3</Heading>
       <Heading level={4}>Heading level 4</Heading>
+      <Text size="xs">Small labels</Text>
+      <Text size="reading">Reading text for lessons.</Text>
       <Text size="lg">Large body text for lead paragraphs.</Text>
       <Text>Body text in the foreground token.</Text>
       <Text tone="muted" size="sm">

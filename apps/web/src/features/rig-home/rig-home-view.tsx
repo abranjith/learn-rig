@@ -74,10 +74,11 @@ export function RigHomeView() {
           <Text tone="muted">{detail.id}</Text>
           {detail.availability === "available" && (
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="accent">
-                {detail.hasPendingChangeSet ? "changes pending" : detail.curriculum.status}
-              </Badge>
-              <Badge>{detail.manifest.citations} citations</Badge>
+              {(detail.hasPendingChangeSet || detail.curriculum.status === "proposed") && (
+                <Badge tone="yellow">
+                  {detail.hasPendingChangeSet ? "changes pending" : detail.curriculum.status}
+                </Badge>
+              )}
               <Text as="span" size="sm">
                 {detail.manifest.mentor.name}
               </Text>

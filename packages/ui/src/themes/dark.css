@@ -6,22 +6,41 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --lr-bg: #0f1115;
-  --lr-surface: #171a20;
-  --lr-surface-raised: #1f232b;
-  --lr-surface-sunken: #0b0d10;
+  --lr-bg: #18181a;
+  --lr-surface: #232326;
+  --lr-surface-raised: #303034;
+  --lr-surface-sunken: #1c1c1e;
   --lr-overlay: #000000a6;
 
-  --lr-fg: #e8eaef;
-  --lr-fg-muted: #a3a9b7;
+  --lr-fg: #ecebe7;
+  --lr-fg-muted: #bcbab5;
 
-  --lr-border: #2a2f38;
-  --lr-border-strong: #6e7585;
-  --lr-ring: #7c9cff;
+  --lr-border: #414146;
+  --lr-border-strong: #919197;
+  --lr-ring: #bcaaff;
 
-  --lr-accent: #8aa4ff;
-  --lr-accent-fg: #0f1115;
-  --lr-accent-subtle: #1e2640;
+  --lr-primary: #ecebe7;
+  --lr-primary-fg: #18181a;
+  --lr-on-highlight: #1d1d1b;
+  --lr-hl-yellow: #ffe45c;
+  --lr-hl-yellow-soft: #393318;
+  --lr-hl-yellow-ink: #ffe885;
+  --lr-hl-mint: #a6ebc9;
+  --lr-hl-mint-soft: #18372c;
+  --lr-hl-mint-ink: #b0f1d1;
+  --lr-hl-coral: #ffc2b0;
+  --lr-hl-coral-soft: #422820;
+  --lr-hl-coral-ink: #ffc2b0;
+  --lr-hl-lilac: #d6c7ff;
+  --lr-hl-lilac-soft: #342952;
+  --lr-hl-lilac-ink: #d6c7ff;
+  --lr-hl-sky: #b5deff;
+  --lr-hl-sky-soft: #1d3245;
+  --lr-hl-sky-ink: #b5deff;
+
+  --lr-accent: #bcaaff;
+  --lr-accent-fg: #18181a;
+  --lr-accent-subtle: #342952;
   --lr-success: #4cc38a;
   --lr-success-fg: #0f1115;
   --lr-success-subtle: #13291f;
@@ -39,7 +58,7 @@
   --lr-info-fg: #0f1115;
   --lr-info-subtle: #132636;
 
-  --lr-mastery-unseen: #6e7585;
+  --lr-mastery-unseen: #797f90;
   --lr-mastery-studied: #6f9bf2;
   --lr-mastery-checked: #3cc4b0;
   --lr-mastery-retained: #a98bf0;
@@ -78,6 +97,6 @@
   --lr-term-bright-white: #ffffff;
 
   --lr-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
-  --lr-shadow-md: 0 4px 8px -2px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.3);
-  --lr-shadow-lg: 0 12px 24px -4px rgb(0 0 0 / 0.55), 0 4px 8px -4px rgb(0 0 0 / 0.35);
+  --lr-shadow-md: 0 6px 16px -4px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --lr-shadow-lg: 0 14px 36px -4px rgb(0 0 0 / 0.55), 0 4px 8px -4px rgb(0 0 0 / 0.35);
 }

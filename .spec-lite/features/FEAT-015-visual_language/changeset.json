@@ -1,0 +1,667 @@
+{
+  "vcs": "git",
+  "files": [
+    {
+      "path": "apps/web/src/features/library/remove-rig-dialog.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/web/src/features/library/rig-card.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/web/src/features/replay/replay-view.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/web/src/features/rig-home/rig-home-view.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/web/src/features/settings/settings-view.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/web/src/features/shell/layout.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/web/test/features/library/library-view.test.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/web/test/features/practice/follow-ups.test.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-005"
+    },
+    {
+      "path": "apps/web/test/features/rig-home/rig-home.test.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/web/test/features/settings/settings.test.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "docs/features/design_system.md",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "docs/features/learning_shell.md",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "docs/usage.md",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "e2e/shell.spec.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "e2e/smoke.spec.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/beat-stepper-calm-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/beat-stepper-dark-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/beat-stepper-light-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/bridge-calm-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/bridge-dark-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/bridge-light-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/choice-card-calm-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/choice-card-dark-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/choice-card-light-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/codex-tiers-calm-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/codex-tiers-dark-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/codex-tiers-light-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/combo-calm-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/combo-dark-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/combo-light-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/follow-up-answered-calm-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/follow-up-answered-dark-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/follow-up-answered-light-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/highlight-calm-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/highlight-dark-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/highlight-light-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/icon-button-calm-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/icon-button-dark-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/icon-button-light-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/job-running-calm-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/job-running-dark-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/job-running-light-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/quests-calm-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/quests-dark-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/quests-light-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/segmented-control-calm-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/segmented-control-dark-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/segmented-control-light-ui-linux.png",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/sources-open-calm-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/sources-open-dark-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/sources-open-light-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/streak-calm-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/streak-dark-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "e2e/ui/patterns.spec.ts-snapshots/streak-light-ui-linux.png",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    },
+    {
+      "path": "packages/ui/package.json",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/ui/src/components/badge.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/ui/src/components/button.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/ui/src/components/card.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/ui/src/components/checkbox.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-004"
+    },
+    {
+      "path": "packages/ui/src/components/choice-card.tsx",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-005"
+    },
+    {
+      "path": "packages/ui/src/components/command.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/ui/src/components/dropdown-menu.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/ui/src/components/icon-button.tsx",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-007"
+    },
+    {
+      "path": "packages/ui/src/components/radio-group.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-004"
+    },
+    {
+      "path": "packages/ui/src/components/segmented-control.tsx",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/ui/src/components/switch.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-004"
+    },
+    {
+      "path": "packages/ui/src/components/tabs.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/ui/src/components/toggle-group.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/ui/src/components/tooltip.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-007"
+    },
+    {
+      "path": "packages/ui/src/components/typography.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/ui/src/fonts.css",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/ui/src/index.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/ui/src/patterns/beat-stepper.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/ui/src/patterns/follow-up-question.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-005"
+    },
+    {
+      "path": "packages/ui/src/patterns/sources-panel.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/ui/src/styles.css",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/ui/src/themes/dark.css",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/ui/src/themes/foundation.css",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/ui/src/themes/light.css",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/ui/src/themes/registry.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/ui/src/tokens/registry.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/ui/stories/components/badge.stories.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/ui/stories/components/button.stories.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/ui/stories/components/card.stories.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/ui/stories/components/checkbox.stories.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-004"
+    },
+    {
+      "path": "packages/ui/stories/components/choice-card.stories.tsx",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-005"
+    },
+    {
+      "path": "packages/ui/stories/components/highlight.stories.tsx",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/ui/stories/components/icon-button.stories.tsx",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-007"
+    },
+    {
+      "path": "packages/ui/stories/components/radio-group.stories.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-004"
+    },
+    {
+      "path": "packages/ui/stories/components/segmented-control.stories.tsx",
+      "status": "U",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/ui/stories/components/switch.stories.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-004"
+    },
+    {
+      "path": "packages/ui/stories/components/tabs.stories.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/ui/stories/components/toggle-group.stories.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-006"
+    },
+    {
+      "path": "packages/ui/stories/foundations/colors.stories.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/ui/stories/foundations/typography.stories.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "packages/ui/stories/patterns/follow-up-question.stories.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-005"
+    },
+    {
+      "path": "packages/ui/test/__snapshots__/theme-runtime.test.tsx.snap",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/ui/test/components.test.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-003"
+    },
+    {
+      "path": "packages/ui/test/patterns/explanations.test.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/ui/test/patterns/reading.test.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-005"
+    },
+    {
+      "path": "packages/ui/test/shadcn-tokens.test.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/ui/test/theme-runtime.test.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/ui/test/tokens.test.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-001"
+    },
+    {
+      "path": "packages/ui/test/typography.test.tsx",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-002"
+    },
+    {
+      "path": "README.md",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "scripts/ui-baselines.sh",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-009"
+    }
+  ],
+  "excluded": [
+    ".spec-lite/feature-summary.md",
+    ".spec-lite/features/FEAT-015-visual_language/changeset.json",
+    ".spec-lite/features/FEAT-015-visual_language/spec.md",
+    ".spec-lite/plan_ux_redesign.md",
+    "pnpm-lock.yaml"
+  ],
+  "baseline": {
+    "sha": "ce6578a6a15363b4bd32bc0d43c326a6cfa15dc8",
+    "capturedAt": "2026-12-19T18:53:33.600Z",
+    "dirtyAtBaseline": [
+      ".spec-lite/features/FEAT-015-visual_language/spec.md",
+      ".spec-lite/plan_ux_redesign.md"
+    ],
+    "dirtyBlobHashes": {
+      ".spec-lite/features/FEAT-015-visual_language/spec.md": "b9a6327f1c935f7ba5eec4f5fb31e8a6b73836aa",
+      ".spec-lite/plan_ux_redesign.md": "9d50ca41ffacfdb6082c8fab640d599ce1ab6d0c"
+    }
+  },
+  "featureId": "FEAT-015"
+}

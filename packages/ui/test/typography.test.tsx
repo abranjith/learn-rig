@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { Heading, Prose, Text } from "../src/index.ts";
+import { Heading, HIGHLIGHT_TONES, Highlight, Prose, Text } from "../src/index.ts";
 
 afterEach(cleanup);
 
@@ -35,6 +37,8 @@ describe("Text", () => {
 
   it.each([
     [{ tone: "muted" as const }, "text-fg-muted"],
+    [{ size: "reading" as const }, "text-fg text-lg leading-[1.6] text-pretty"],
+    [{ size: "xs" as const }, "text-fg text-[13px]"],
     [{ size: "sm" as const }, "text-fg text-sm"],
     [{ tone: "muted" as const, size: "lg" as const }, "text-fg-muted text-lg"],
   ])("variant %j → %s", (variant, expected) => {
@@ -50,16 +54,22 @@ describe("Text", () => {
 
 describe("Heading", () => {
   it.each([
-    [1, "text-3xl"],
-    [2, "text-2xl"],
-    [3, "text-xl"],
+    [1, "text-5xl"],
+    [2, "text-3xl"],
+    [3, "text-[22px]"],
     [4, "text-lg"],
   ] as const)("level %s renders h%s with its default size", (level, size) => {
     render(<Heading level={level}>Title</Heading>);
     const heading = screen.getByRole("heading", { level, name: "Title" });
     expect(heading.tagName).toBe(`H${level}`);
     expect(heading.className.split(" ")).toEqual(
-      expect.arrayContaining(["text-fg", "font-semibold", size]),
+      expect.arrayContaining([
+        "text-fg",
+        "font-display",
+        "text-balance",
+        level === 4 ? "font-semibold" : "font-bold",
+        size,
+      ]),
     );
   });
 
@@ -78,7 +88,7 @@ describe("Heading", () => {
   it("uses only token color classes", () => {
     render(<Heading level={2}>x</Heading>);
     const classes = screen.getByRole("heading").className.split(" ");
-    expect(classes.filter((name) => /^text-(?!fg\b|lg|xl|2xl|3xl)/.test(name))).toEqual([]);
+    expect(classes.filter((name) => /^text-(?!fg\b|balance|lg|xl|2xl|3xl)/.test(name))).toEqual([]);
   });
 });
 
@@ -98,4 +108,22 @@ describe("Prose", () => {
     render(<Prose data-testid="prose" className="max-w-none" />);
     expect(screen.getByTestId("prose").className).toBe("prose max-w-none");
   });
+});
+
+it.each([...HIGHLIGHT_TONES, undefined])("marks a word with %s", (tone) => {
+  render(tone ? <Highlight tone={tone}>word</Highlight> : <Highlight>word</Highlight>);
+  const ink = screen.getByText("word");
+  expect(ink.classList.contains("highlight-ink")).toBe(true);
+  const mark = screen.getByRole("mark");
+  expect(mark.tagName).toBe("MARK");
+  expect(mark.className).toContain(`--lr-hl-${tone ?? "yellow"}`);
+});
+it("keeps labels in sentence case", () => {
+  const root = join(import.meta.dirname, "../src");
+  for (const file of readdirSync(root, { recursive: true, encoding: "utf8" }))
+    if (/\.(tsx?|css)$/.test(file)) {
+      expect(readFileSync(join(root, file), "utf8"), file).not.toMatch(
+        /\buppercase\b|tracking-wide/,
+      );
+    }
 });

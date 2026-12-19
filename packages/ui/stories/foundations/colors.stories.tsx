@@ -66,5 +66,5 @@ function Swatches() {
 const meta = { title: "Foundations/Colors", component: Swatches } satisfies Meta<typeof Swatches>;
 export default meta;
 
-export const Default: StoryObj<typeof meta> = {};
-export const Dark: StoryObj<typeof meta> = { globals: { theme: "dark" } };
+export const Default: StoryObj<typeof meta> = { name: "Paper" };
+export const Dark: StoryObj<typeof meta> = { name: "Graphite", globals: { theme: "dark" } };

@@ -2,6 +2,7 @@ import { Tooltip as TooltipPrimitive } from "radix-ui";
 import type * as React from "react";
 import { cn } from "../lib/cn.ts";
 
+/** Keep Radix for keyboard and hover support until interest invokers for popover="hint" are Baseline. */
 function TooltipProvider({
   delayDuration = 0,
   ...props
@@ -25,7 +26,7 @@ function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimiti
 
 function TooltipContent({
   className,
-  sideOffset = 0,
+  sideOffset = 4,
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
@@ -35,7 +36,7 @@ function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-fade-in rounded-md bg-fg px-3 py-1.5 text-xs text-balance text-bg",
+          "z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-fade-in [animation-duration:var(--lr-duration-fast)] [animation-delay:var(--lr-duration-fast)] [animation-fill-mode:backwards] max-w-[260px] rounded-md bg-fg px-2.5 py-1.5 text-[13px] text-balance text-bg",
           className,
         )}
         {...props}

@@ -26,9 +26,6 @@ export function ReplayView() {
   return (
     <section className="space-y-5">
       <Replay key={readerPath(rig, node, level)} rig={rig} node={node} level={level} />
-      <Link className="inline-block underline" to={readerPath(rig, node, level)}>
-        Back to the layer
-      </Link>
     </section>
   );
 }
@@ -39,21 +36,41 @@ function Replay({ rig, node, level }: { rig: string; node: string; level: string
   const refresh = useRefreshQuestions(rig, node, level);
   const start = useStartReplay(rig, node, level);
   const [expired, setExpired] = useState(false);
+  const back = (
+    <Link className="inline-block underline" to={readerPath(rig, node, level)}>
+      Back to the layer
+    </Link>
+  );
   if (start.data)
     return (
-      <Session
-        key={start.data.replayId}
-        session={start.data}
-        refresh={refresh}
-        restart={() => start.mutate()}
-        expire={() => {
-          setExpired(true);
-          start.reset();
-        }}
-      />
+      <>
+        <Session
+          key={start.data.replayId}
+          session={start.data}
+          refresh={refresh}
+          restart={() => start.mutate()}
+          expire={() => {
+            setExpired(true);
+            start.reset();
+          }}
+        />
+        {back}
+      </>
     );
-  if (detail.error || questions.error) return <ErrorView error={detail.error ?? questions.error} />;
-  if (!detail.data || !questions.data) return <Skeleton className="h-40" />;
+  if (detail.error || questions.error)
+    return (
+      <>
+        <ErrorView error={detail.error ?? questions.error} />
+        {back}
+      </>
+    );
+  if (!detail.data || !questions.data)
+    return (
+      <>
+        <Skeleton className="h-40" />
+        {back}
+      </>
+    );
   const { personalBest: best, poolSize, flaggedCount, replayable } = questions.data;
   return (
     <>
@@ -68,21 +85,24 @@ function Replay({ rig, node, level }: { rig: string; node: string; level: string
         </Text>
       )}
       {start.error && <ErrorView error={start.error} />}
-      {poolSize - flaggedCount > REPLAY_SIZE_MAX ? (
-        <Text>This session supports up to {REPLAY_SIZE_MAX} questions.</Text>
-      ) : replayable ? (
-        <Button
-          disabled={start.isPending}
-          onClick={() => {
-            setExpired(false);
-            start.mutate();
-          }}
-        >
-          Start
-        </Button>
-      ) : (
-        <Text>This layer needs at least two available questions.</Text>
-      )}
+      <div className="flex flex-wrap items-center gap-4">
+        {poolSize - flaggedCount > REPLAY_SIZE_MAX ? (
+          <Text>This session supports up to {REPLAY_SIZE_MAX} questions.</Text>
+        ) : replayable ? (
+          <Button
+            disabled={start.isPending}
+            onClick={() => {
+              setExpired(false);
+              start.mutate();
+            }}
+          >
+            Start
+          </Button>
+        ) : (
+          <Text>This layer needs at least two available questions.</Text>
+        )}
+        {back}
+      </div>
     </>
   );
 }

@@ -14,16 +14,14 @@ function Switch({
       data-slot="switch"
       data-size={size}
       className={cn(
-        "peer group/switch inline-flex shrink-0 items-center rounded-full border border-transparent shadow-sm transition-all outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-[1.15rem] data-[size=default]:w-8 data-[size=sm]:h-3.5 data-[size=sm]:w-6 data-[state=checked]:bg-accent data-[state=unchecked]:bg-surface-sunken",
+        "peer inline-flex shrink-0 items-center justify-center rounded-full border-[1.5px] border-border-strong bg-surface transition-colors outline-none hover:border-fg focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger! data-[state=checked]:border-primary data-[state=checked]:bg-primary [--track:40px] [--height:24px] data-[size=sm]:[--track:34px] data-[size=sm]:[--height:20px] w-(--track) h-(--height)",
         className,
       )}
       {...props}
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className={cn(
-          "pointer-events-none block rounded-full bg-bg ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0",
-        )}
+        className="pointer-events-none size-[calc(var(--height)-6px)] shrink-0 rounded-full bg-fg-muted transition-transform [--travel:calc((var(--track)-var(--height))/2)] -translate-x-(--travel) data-[state=checked]:translate-x-(--travel) data-[state=checked]:bg-primary-fg"
       />
     </SwitchPrimitive.Root>
   );

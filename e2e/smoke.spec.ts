@@ -33,13 +33,15 @@ test("the API refuses a browser request without the token", async ({ page }) => 
 
 test("semantic token classes are styled by the built CSS", async ({ page }) => {
   await page.goto(shellUrl());
-  const background = await page
-    .getByRole("main")
-    .evaluate(
-      (element) => element.ownerDocument.defaultView?.getComputedStyle(element).backgroundColor,
-    );
-  // bg-surface resolves to the theme's surface token, not the browser default (transparent).
-  expect(background).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(page.getByRole("main")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(page.getByRole("main").locator("..")).toHaveCSS(
+    "background-color",
+    "rgb(236, 235, 231)",
+  );
+  await expect(page.getByTestId("rig-card").first()).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
 });
 
 /** Reads a custom property of the page's root element (the name is passed into the page). */
@@ -61,7 +63,7 @@ test.describe("theme runtime", () => {
       const html = page.locator("html");
       await expect(html).toHaveAttribute("data-theme", scheme);
       const bg = await cssVar(page, "--lr-bg");
-      expect(bg).toBe(scheme === "light" ? "#f6f7f9" : "#0f1115");
+      expect(bg).toBe(scheme === "light" ? "#ecebe7" : "#18181a");
     });
   }
 
@@ -109,12 +111,13 @@ test("self-hosted fonts load and nothing comes from a font CDN", async ({ page }
   const loaded = await page.evaluate(async () => {
     await document.fonts.ready;
     await document.fonts.load('16px "Inter Variable"');
-    return document.fonts.check('16px "Inter Variable"');
+    const display = await document.fonts.load('700 48px "Bricolage Grotesque Variable"');
+    return display.length > 0 && document.fonts.check('16px "Inter Variable"');
   });
   expect(loaded).toBe(true);
   const family = await page
     .getByRole("heading", { level: 1, name: "Library" })
     .evaluate((element) => getComputedStyle(element).fontFamily);
-  expect(family).toContain("Inter Variable");
+  expect(family).toMatch(/^"Bricolage Grotesque Variable"/);
   expect(external).toEqual([]);
 });

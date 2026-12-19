@@ -1,10 +1,9 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactElement, type ReactNode, useId, useState } from "react";
 import { Button } from "../components/button.tsx";
 import { Checkbox } from "../components/checkbox.tsx";
-import { Label } from "../components/label.tsx";
+import { ChoiceCard } from "../components/choice-card.tsx";
 import { RadioGroup, RadioGroupItem } from "../components/radio-group.tsx";
 import { Icon } from "../icons/icon.tsx";
-import { cn } from "../lib/cn.ts";
 
 export interface FollowUpOption {
   readonly id: string;
@@ -30,8 +29,8 @@ export const DEFAULT_FOLLOW_UP_LABELS: FollowUpQuestionLabels = {
   submit: "Check answer",
   correct: "Correct",
   incorrect: "Not quite",
-  yourAnswer: "your answer",
-  correctAnswer: "correct answer",
+  yourAnswer: "Your answer",
+  correctAnswer: "Correct answer",
   xp: (amount) => `+${amount} XP`,
   practice: "Practice: no XP",
   flagged: "Reported: hidden from review until the layer changes",
@@ -103,32 +102,30 @@ export function FollowUpQuestion({
     return result;
   };
 
-  const optionRow = (option: FollowUpOption, control: ReactNode, inputId: string) => {
+  const optionRow = (option: FollowUpOption, control: ReactElement, inputId: string) => {
     const notes = marks(option.id);
     const isRight =
       correctIds?.includes(option.id) ?? (status === "correct" && chosen.includes(option.id));
     const isWrongPick = chosen.includes(option.id) && status === "incorrect" && !isRight;
+    const state =
+      notes.length === 0
+        ? undefined
+        : isWrongPick
+          ? "incorrect"
+          : chosen.includes(option.id)
+            ? "correct"
+            : "answer";
     return (
-      <div
+      <ChoiceCard
         key={option.id}
-        className={cn(
-          "flex items-start gap-3 rounded-md border p-3",
-          answered && isRight && notes.length > 0 && "border-success bg-success-subtle",
-          answered && isWrongPick && "border-danger bg-danger-subtle",
-        )}
         data-option={option.id}
+        htmlFor={inputId}
+        control={control}
+        state={state}
+        stateLabel={notes.join(", ")}
       >
-        {control}
-        <Label htmlFor={inputId} className="flex-1 font-normal">
-          {option.content}
-          {notes.length === 0 ? null : (
-            <span className="ml-2 inline-flex items-center gap-1 text-sm font-medium">
-              <Icon name={isWrongPick ? "danger" : "success"} size="sm" />
-              {notes.join(", ")}
-            </span>
-          )}
-        </Label>
-      </div>
+        {option.content}
+      </ChoiceCard>
     );
   };
 
@@ -153,7 +150,6 @@ export function FollowUpQuestion({
               option,
               <Checkbox
                 id={inputId}
-                className="mt-1"
                 checked={chosen.includes(option.id)}
                 disabled={answered}
                 onCheckedChange={(checked) =>
@@ -178,11 +174,7 @@ export function FollowUpQuestion({
         >
           {options.map((option) => {
             const inputId = `${promptId}-${option.id}`;
-            return optionRow(
-              option,
-              <RadioGroupItem id={inputId} value={option.id} className="mt-1" />,
-              inputId,
-            );
+            return optionRow(option, <RadioGroupItem id={inputId} value={option.id} />, inputId);
           })}
         </RadioGroup>
       )}

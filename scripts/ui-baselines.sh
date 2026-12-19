@@ -11,7 +11,7 @@ set -eu
 
 PLAYWRIGHT_VERSION=$(node -p "require('./package.json').devDependencies['@playwright/test'].replace(/^[^0-9]*/, '')")
 PNPM_VERSION=$(node -p "require('./package.json').packageManager.split('@')[1]")
-UPDATE="--update-snapshots"
+UPDATE="--update-snapshots=all"
 if [ "${1:-}" = "--check" ]; then
   UPDATE=""
 fi
@@ -31,8 +31,8 @@ docker run --rm \
       --exclude=test-results --exclude=playwright-report -cf - . | tar -xf - -C /work
     cd /work
     npm install -g --silent pnpm@${PNPM_VERSION}
-    pnpm install --frozen-lockfile --reporter=silent
-    pnpm build
+    # Only Storybook and Playwright are needed. The CLI and server require native PTY builds.
+    pnpm --filter learn-rig-workspace --filter @learn-rig/ui --filter @learn-rig/contract install --frozen-lockfile
     pnpm --filter @learn-rig/ui build-storybook --quiet
     pnpm exec playwright test --project ui ${UPDATE}
     if [ -n '${UPDATE}' ]; then cp -r e2e/ui/*-snapshots /out/; fi"

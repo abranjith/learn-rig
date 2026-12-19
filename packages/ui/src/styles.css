@@ -32,6 +32,26 @@
   --color-border: var(--lr-border);
   --color-border-strong: var(--lr-border-strong);
   --color-ring: var(--lr-ring);
+  --color-primary: var(--lr-primary);
+  --color-primary-fg: var(--lr-primary-fg);
+  --color-on-highlight: var(--lr-on-highlight);
+  --color-hl-yellow: var(--lr-hl-yellow);
+  --color-hl-yellow-soft: var(--lr-hl-yellow-soft);
+  --color-hl-yellow-ink: var(--lr-hl-yellow-ink);
+  --color-hl-mint: var(--lr-hl-mint);
+  --color-hl-mint-soft: var(--lr-hl-mint-soft);
+  --color-hl-mint-ink: var(--lr-hl-mint-ink);
+  --color-hl-coral: var(--lr-hl-coral);
+  --color-hl-coral-soft: var(--lr-hl-coral-soft);
+  --color-hl-coral-ink: var(--lr-hl-coral-ink);
+  --color-hl-lilac: var(--lr-hl-lilac);
+  --color-hl-lilac-soft: var(--lr-hl-lilac-soft);
+  --color-hl-lilac-ink: var(--lr-hl-lilac-ink);
+  --color-hl-sky: var(--lr-hl-sky);
+  --color-hl-sky-soft: var(--lr-hl-sky-soft);
+  --color-hl-sky-ink: var(--lr-hl-sky-ink);
+  --font-display: var(--lr-font-display);
+  --radius-card: var(--lr-radius-card);
   --color-accent: var(--lr-accent);
   --color-accent-fg: var(--lr-accent-fg);
   --color-accent-subtle: var(--lr-accent-subtle);
@@ -181,7 +201,14 @@
  * the typography plugin sets its own --tw-prose-* values in a cascade layer, and unlayered
  * rules win over every layer.
  */
+.prose :where(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--lr-font-display);
+  text-wrap: balance;
+}
 .prose {
+  font-size: 1.125rem;
+  line-height: 1.6;
+  text-wrap: pretty;
   --tw-prose-body: var(--lr-fg);
   --tw-prose-headings: var(--lr-fg);
   --tw-prose-lead: var(--lr-fg-muted);
@@ -199,4 +226,16 @@
   --tw-prose-pre-bg: var(--lr-surface-sunken);
   --tw-prose-th-borders: var(--lr-border-strong);
   --tw-prose-td-borders: var(--lr-border);
+}
+
+/* Only the part of a glyph crossing the inset swash needs the ink for vivid fills. */
+@media (forced-colors: none) {
+  @supports (background-clip: text) {
+    .highlight-ink {
+      background-image: linear-gradient(to top, var(--lr-on-highlight) 0.38em, var(--lr-fg) 0.38em);
+      background-clip: text;
+      box-decoration-break: clone;
+      color: transparent;
+    }
+  }
 }

@@ -54,10 +54,10 @@ export function SettingsView() {
               onValueChange={(theme) => patch.mutate({ theme })}
             >
               {THEME_PREFERENCES.map((theme) => (
-                <div key={theme} className="flex items-center gap-2">
-                  <RadioGroupItem id={`theme-${theme}`} value={theme} />
-                  <Label htmlFor={`theme-${theme}`}>
-                    {THEMES.find(({ id }) => id === theme)?.label ?? "System"}
+                <div key={theme} className="flex items-start gap-3">
+                  <RadioGroupItem className="mt-0.5" id={`theme-${theme}`} value={theme} />
+                  <Label className="leading-6" htmlFor={`theme-${theme}`}>
+                    {THEMES.find(({ id }) => id === theme)?.label ?? "Match my computer"}
                   </Label>
                 </div>
               ))}

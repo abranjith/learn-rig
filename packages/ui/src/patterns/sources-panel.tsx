@@ -163,7 +163,7 @@ export function SourcesPanel({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        className="overflow-y-auto"
+        className="min-w-0 overflow-x-hidden overflow-y-auto"
         data-pattern="sources-panel"
         onCloseAutoFocus={onCloseAutoFocus}
       >
@@ -205,13 +205,13 @@ export function SourcesPanel({
                           <span className="flex flex-wrap items-center gap-2 font-medium">
                             <Icon name="source" size="sm" />
                             {href === undefined ? (
-                              <span>{source.title}</span>
+                              <span className="min-w-0 wrap-anywhere">{source.title}</span>
                             ) : (
                               <a
                                 href={href}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-accent underline underline-offset-2"
+                                className="min-w-0 wrap-anywhere text-accent underline underline-offset-2"
                               >
                                 {source.title}
                                 <Icon name="external-link" size="sm" className="ml-1 inline" />
@@ -220,12 +220,12 @@ export function SourcesPanel({
                             {cited ? <Badge tone="accent">{text.citedHere}</Badge> : null}
                           </span>
                           {source.location === undefined ? null : (
-                            <span className="font-mono text-xs break-all text-fg-muted">
+                            <span className="font-mono text-xs wrap-anywhere text-fg-muted">
                               {source.location}
                             </span>
                           )}
                           {href === undefined && source.href !== undefined ? (
-                            <span className="font-mono text-xs break-all text-fg-muted">
+                            <span className="font-mono text-xs wrap-anywhere text-fg-muted">
                               {source.href}
                             </span>
                           ) : null}

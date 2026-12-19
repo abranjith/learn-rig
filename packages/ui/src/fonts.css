@@ -4,5 +4,6 @@
  * unicode-range, so browsers download only the subsets a page uses (Latin and Latin Extended
  * for most rigs). The token --lr-font-sans / --lr-font-mono picks the family.
  */
+@import "@fontsource-variable/bricolage-grotesque";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";

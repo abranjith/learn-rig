@@ -132,7 +132,7 @@ it("shows the right option and explanation for a wrong answer", async () => {
   fireEvent.click(within(second).getByRole("button", { name: "Check answer" }));
   expect(await within(region).findByText("Because the first option holds.")).toBeTruthy();
   expect(within(region).getByText("Not quite")).toBeTruthy();
-  expect(within(second).getAllByText(/correct answer/).length).toBeGreaterThan(0);
+  expect(within(second).getAllByText(/correct answer/i).length).toBeGreaterThan(0);
 });
 
 it("hides XP and practice labels in calm mode", async () => {
@@ -307,6 +307,10 @@ it.each([true, false])("offers an explicit full-pool session, calm=%s", async (c
     }),
   );
   const start = await screen.findByRole("button", { name: "Start" });
+  expect(start.parentElement?.className).toContain("gap-4");
+  expect(screen.getByRole("link", { name: "Back to the layer" }).parentElement).toBe(
+    start.parentElement,
+  );
   expect(posts(fetcher, "/replays")).toHaveLength(0);
   fireEvent.click(start);
   for (const n of [1, 2]) {

@@ -19,7 +19,7 @@ function Showcase() {
       </CardHeader>
       <CardContent>Card body content.</CardContent>
       <CardFooter>
-        <Button size="sm">Open</Button>
+        <Button size="md">Open</Button>
       </CardFooter>
     </Card>
   );

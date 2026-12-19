@@ -21,6 +21,7 @@ export {
   CardTitle,
 } from "./components/card.tsx";
 export { Checkbox } from "./components/checkbox.tsx";
+export { ChoiceCard, type ChoiceCardProps } from "./components/choice-card.tsx";
 export { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./components/collapsible.tsx";
 export {
   Command,
@@ -62,6 +63,7 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./components/dropdown-menu.tsx";
+export { IconButton, type IconButtonProps } from "./components/icon-button.tsx";
 export { Input } from "./components/input.tsx";
 export { Kbd, KbdGroup } from "./components/kbd.tsx";
 export { Label } from "./components/label.tsx";
@@ -77,6 +79,7 @@ export {
 export { Progress } from "./components/progress.tsx";
 export { RadioGroup, RadioGroupItem } from "./components/radio-group.tsx";
 export { ScrollArea, ScrollBar } from "./components/scroll-area.tsx";
+export { SegmentedControl, type SegmentedControlProps } from "./components/segmented-control.tsx";
 export {
   Select,
   SelectContent,
@@ -111,6 +114,7 @@ export {
   Heading,
   type HeadingLevel,
   type HeadingProps,
+  Highlight,
   headingVariants,
   Prose,
   type ProseProps,
@@ -293,6 +297,8 @@ export {
   type ColorTokenName,
   type ColorTokenSpec,
   type ContrastPair,
+  HIGHLIGHT_TONES,
+  type HighlightTone,
   MASTERY_STATES,
   type MasteryState,
   SCALAR_TOKEN_NAMES,

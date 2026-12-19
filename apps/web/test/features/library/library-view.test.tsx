@@ -49,7 +49,10 @@ it("lists rigs by title with availability, counts and UUID links", async () => {
   for (const [index, card] of cards.entries()) {
     const rig = rigs[3 - index];
     if (!rig) throw new Error("Unexpected library card");
-    expect(within(card).getByText(rig.availability)).toBeTruthy();
+    if (rig.availability === "available")
+      expect(card.querySelector("[data-slot=badge]")).toBeNull();
+    else expect(within(card).getByText(rig.availability).dataset.slot).toBe("badge");
+    expect(card.querySelectorAll("[data-slot=badge]").length).toBeLessThanOrEqual(1);
     expect(within(card).getByRole("link").getAttribute("href")).toBe(`/rigs/${rig.uuid}`);
   }
   expect(screen.getByText("1 tracks · 4 nodes · 5 layers")).toBeTruthy();
@@ -57,6 +60,26 @@ it("lists rigs by title with availability, counts and UUID links", async () => {
   expect(screen.getByText("locked-folder")).toBeTruthy();
 });
 
+it("marks a proposal in yellow", async () => {
+  openLibrary({
+    rigs: [
+      {
+        uuid,
+        id: "topic",
+        title: "Topic",
+        availability: "available",
+        curriculumStatus: "proposed",
+        hasPendingChangeSet: false,
+        path: null,
+        discoveredVia: null,
+        contractVersion: null,
+        indexedAt: null,
+      },
+    ],
+    unreadable: [],
+  });
+  expect((await screen.findByText("proposed")).dataset.tone).toBe("yellow");
+});
 it("shows an empty library", async () => {
   openLibrary({ rigs: [], unreadable: [] });
   expect(await screen.findByRole("heading", { name: "No rigs yet" })).toBeTruthy();

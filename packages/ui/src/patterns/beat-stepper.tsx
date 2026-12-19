@@ -128,8 +128,6 @@ export function BeatStepper({
         }}
         aria-label={text.mode}
         className="self-end"
-        variant="outline"
-        size="sm"
       >
         <ToggleGroupItem value="step">{text.step}</ToggleGroupItem>
         <ToggleGroupItem value="scroll">{text.scroll}</ToggleGroupItem>

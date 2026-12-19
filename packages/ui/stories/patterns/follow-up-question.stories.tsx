@@ -26,7 +26,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const Multiple: Story = {
-  args: { multiple: true, prompt: "Which are stateful? (pick all)" },
+  args: { multiple: true, selected: ["b"], prompt: "Which are stateful? (pick all)" },
 };
 export const Correct: Story = {
   args: {

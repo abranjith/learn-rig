@@ -11,7 +11,7 @@ it("patches one appearance setting at a time and caches persisted values", async
     return Response.json(state);
   });
   renderShell("/settings");
-  fireEvent.click(await screen.findByRole("radio", { name: "Dark" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "Graphite" }));
   await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
   fireEvent.click(screen.getByRole("switch", { name: "Calm mode" }));
   await waitFor(() =>
@@ -34,7 +34,7 @@ it("rolls back a failed theme change", async () => {
       : Response.json({ ...settings, theme: "light" });
   });
   renderShell("/settings");
-  fireEvent.click(await screen.findByRole("radio", { name: "Dark" }));
+  fireEvent.click(await screen.findByRole("radio", { name: "Graphite" }));
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(document.documentElement.dataset.theme).toBe("light");
 });

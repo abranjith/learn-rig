@@ -12,8 +12,8 @@ export interface ThemeSpec {
 }
 
 export const THEMES = [
-  { id: "light", label: "Light", colorScheme: "light", file: "light.css" },
-  { id: "dark", label: "Dark", colorScheme: "dark", file: "dark.css" },
+  { id: "light", label: "Paper", colorScheme: "light", file: "light.css" },
+  { id: "dark", label: "Graphite", colorScheme: "dark", file: "dark.css" },
 ] as const satisfies readonly ThemeSpec[];
 
 export type ThemeId = (typeof THEMES)[number]["id"];

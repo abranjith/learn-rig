@@ -145,6 +145,9 @@ describe("BeatStepper", () => {
   it("renders every beat in scroll mode and keeps the index when switching back", async () => {
     const user = userEvent.setup();
     render(<Stepper defaultIndex={1} />);
+    expect(screen.getByRole("radio", { name: "Scroll" }).className).toContain(
+      "data-[state=on]:bg-primary",
+    );
     await user.click(screen.getByRole("radio", { name: "Scroll" }));
     for (const text of ["First beat", "Second beat", "Third beat"]) {
       expect(screen.getByText(text)).toBeTruthy();
@@ -208,6 +211,9 @@ describe("FollowUpQuestion", () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     render(question({ multiple: true, onSubmit }));
+    expect(
+      screen.getAllByRole("checkbox").every((box) => box.closest("label[data-slot=choice-card]")),
+    ).toBe(true);
     await user.click(screen.getByLabelText("Gamma"));
     await user.click(screen.getByLabelText("Alpha"));
     await user.click(screen.getByLabelText("Beta"));
@@ -229,7 +235,7 @@ describe("FollowUpQuestion", () => {
     expect(screen.getByRole("status").textContent).toContain("Correct");
     expect(screen.getByText("+10 XP")).toBeTruthy();
     expect(screen.getByText("Because.")).toBeTruthy();
-    expect(screen.getByText("your answer, correct answer")).toBeTruthy();
+    expect(screen.getByText("Your answer, Correct answer")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Check answer" })).toBeNull();
   });
 
@@ -238,9 +244,9 @@ describe("FollowUpQuestion", () => {
       question({ status: "incorrect", selected: ["a"], correctIds: ["c"] }),
     );
     expect(screen.getByRole("status").textContent).toContain("Not quite");
-    expect(container.querySelector('[data-option="a"]')?.textContent).toContain("your answer");
+    expect(container.querySelector('[data-option="a"]')?.textContent).toContain("Your answer");
     expect(container.querySelector('[data-option="a"]')?.className).toContain("border-danger");
-    expect(container.querySelector('[data-option="c"]')?.textContent).toContain("correct answer");
+    expect(container.querySelector('[data-option="c"]')?.textContent).toContain("Correct answer");
     expect(screen.queryByText(/XP/)).toBeNull();
   });
 

@@ -102,7 +102,7 @@ describe("getThemeTokens", () => {
     expect(tokens.colors.overlay).toBe("#0b0d1280");
     expect(tokens.fonts.sans).toContain("Inter Variable");
     expect(tokens.fonts.mono).toContain("JetBrains Mono Variable");
-    expect(tokens.radius).toBe(8);
+    expect(tokens.radius).toBe(14);
     expect(tokens.motion).toEqual({ fast: 120, base: 200, slow: 320 });
     expect(tokens).toMatchObject({
       themeId: "light",
@@ -118,7 +118,7 @@ describe("getThemeTokens", () => {
     const tokens = getThemeTokens();
     expect(tokens.themeId).toBe("dark");
     expect(tokens.colorScheme).toBe("dark");
-    expect(tokens.colors.surface).toBe("#171a20");
+    expect(tokens.colors.surface).toBe("#232326");
     expect(tokens.calm).toBe(true);
     expect(tokens.motion).toEqual({ fast: 0, base: 0, slow: 0 });
   });
@@ -130,7 +130,7 @@ describe("getThemeTokens", () => {
     const inner = document.createElement("span");
     panel.append(inner);
     document.body.append(panel);
-    expect(getThemeTokens(inner).colors.bg).toBe("#0f1115");
+    expect(getThemeTokens(inner).colors.bg).toBe("#18181a");
     panel.remove();
   });
 
@@ -263,7 +263,7 @@ describe("ThemeProvider", () => {
     );
     expect(root.getAttribute("data-theme")).toBe("dark");
     expect(root.getAttribute("data-calm")).toBe("true");
-    expect(screen.getByTestId("probe").textContent).toBe("dark/dark/true/#0f1115/0");
+    expect(screen.getByTestId("probe").textContent).toBe("dark/dark/true/#18181a/0");
   });
 
   it("follows the operating system while the preference is system", async () => {
@@ -272,13 +272,13 @@ describe("ThemeProvider", () => {
         <Probe />
       </ThemeProvider>,
     );
-    expect(screen.getByTestId("probe").textContent).toBe("system/light/false/#f6f7f9/200");
+    expect(screen.getByTestId("probe").textContent).toBe("system/light/false/#ecebe7/200");
     await act(async () => {
       media.query(PREFERS_DARK_QUERY).set(true);
     });
     expect(root.getAttribute("data-theme")).toBe("dark");
     await vi.waitFor(() =>
-      expect(screen.getByTestId("probe").textContent).toBe("system/dark/false/#0f1115/200"),
+      expect(screen.getByTestId("probe").textContent).toBe("system/dark/false/#18181a/200"),
     );
   });
 
@@ -318,7 +318,7 @@ describe("widget adapters", () => {
     const config = mermaidThemeVariables(tokens());
     expect(config.theme).toBe("base");
     expect(config.themeVariables.darkMode).toBe(true);
-    expect(config.themeVariables.primaryTextColor).toBe("#e8eaef");
+    expect(config.themeVariables.primaryTextColor).toBe("#ecebe7");
     expect(Object.values(config.themeVariables)).not.toContain(undefined);
   });
 

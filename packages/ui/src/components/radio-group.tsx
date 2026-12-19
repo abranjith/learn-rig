@@ -1,6 +1,5 @@
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import type * as React from "react";
-import { Icon } from "../icons/icon.tsx";
 import { cn } from "../lib/cn.ts";
 
 function RadioGroup({
@@ -24,20 +23,15 @@ function RadioGroupItem({
     <RadioGroupPrimitive.Item
       data-slot="radio-group-item"
       className={cn(
-        "aspect-square size-4 shrink-0 rounded-full border border-border-strong text-accent shadow-sm transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger aria-invalid:ring-danger",
+        "aspect-square grid size-5 place-items-center shrink-0 rounded-full border-2 border-border-strong bg-surface data-[state=checked]:border-primary transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger! aria-invalid:ring-danger",
         className,
       )}
       {...props}
     >
       <RadioGroupPrimitive.Indicator
         data-slot="radio-group-indicator"
-        className="relative flex items-center justify-center"
-      >
-        <Icon
-          name="dot"
-          className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 fill-accent"
-        />
-      </RadioGroupPrimitive.Indicator>
+        className="size-2.5 rounded-full bg-primary"
+      />
     </RadioGroupPrimitive.Item>
   );
 }

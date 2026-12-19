@@ -4,7 +4,7 @@ import { themesStory } from "../support/themes-story.tsx";
 
 function Showcase() {
   return (
-    <ToggleGroup type="single" defaultValue="step" aria-label="Reading mode">
+    <ToggleGroup type="single" defaultValue="scroll" aria-label="Reading mode">
       <ToggleGroupItem value="step">Step</ToggleGroupItem>
       <ToggleGroupItem value="scroll">Scroll</ToggleGroupItem>
     </ToggleGroup>
