@@ -1,7 +1,7 @@
 import { defineProject } from "vitest/config";
-import { sourceResolve } from "../../vitest.shared.ts";
+import { sourceResolve, workerLimits } from "../../vitest.shared.ts";
 
 export default defineProject({
   ...sourceResolve,
-  test: { name: "ui", environment: "jsdom", setupFiles: ["./test/setup.ts"] },
+  test: { ...workerLimits, name: "ui", environment: "jsdom", setupFiles: ["./test/setup.ts"] },
 });

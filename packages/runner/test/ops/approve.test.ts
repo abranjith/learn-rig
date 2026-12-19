@@ -204,27 +204,17 @@ describe("rig approve", { timeout: 60_000 }, () => {
     expect(await snapshot(t.rigDir)).toEqual(before);
   });
 
-  it("rig revert of the approve job restores the proposed state or the pending set exactly", async () => {
-    for (const [name, edit] of [
-      ["swimming-mini", proposed],
-      ["aws-mini", (text: string) => `${text}${PENDING}`],
-    ] as const) {
-      const t = await rigWith(name, edit);
-      const before = await snapshot(t.rigDir);
-      const result = await approve(t);
-      expect(result.commits).toBe(1);
-      const reverted = await runJob(
-        revertOp,
-        t.rigDir,
-        { job: result.jobId },
-        {},
-        testEnv(t, dirs),
-      );
-      expect(reverted.exitCode).toBe(0);
-      expect(await snapshot(t.rigDir)).toEqual(before);
-      await t.cleanup();
-      temp = undefined;
-    }
+  it.each([
+    ["swimming-mini", proposed],
+    ["aws-mini", (text: string) => `${text}${PENDING}`],
+  ] as const)("rig revert restores the exact pre-approval state of %s", async (name, edit) => {
+    const t = await rigWith(name, edit);
+    const before = await snapshot(t.rigDir);
+    const result = await approve(t);
+    expect(result.commits).toBe(1);
+    const reverted = await runJob(revertOp, t.rigDir, { job: result.jobId }, {}, testEnv(t, dirs));
+    expect(reverted.exitCode).toBe(0);
+    expect(await snapshot(t.rigDir)).toEqual(before);
   });
 });
 

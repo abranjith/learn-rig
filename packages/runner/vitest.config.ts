@@ -1,9 +1,10 @@
 import { configDefaults, defineProject } from "vitest/config";
-import { sourceResolve } from "../../vitest.shared.ts";
+import { sourceResolve, workerLimits } from "../../vitest.shared.ts";
 
 export default defineProject({
   ...sourceResolve,
   test: {
+    ...workerLimits,
     name: "runner",
     environment: "node",
     // Pipeline tests run git in temp repositories, which is slow on Windows under a full run.

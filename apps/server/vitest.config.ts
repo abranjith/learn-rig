@@ -1,7 +1,7 @@
 import { defineProject } from "vitest/config";
-import { sourceResolve } from "../../vitest.shared.ts";
+import { sourceResolve, workerLimits } from "../../vitest.shared.ts";
 
 export default defineProject({
   ...sourceResolve,
-  test: { name: "server", environment: "node" },
+  test: { ...workerLimits, name: "server", environment: "node" },
 });
