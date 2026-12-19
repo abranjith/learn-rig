@@ -15,8 +15,12 @@
 - [ ] Golden eval set for the `author` op: a few fixed nodes scored on structure, citation coverage and hand-checked facts, rerun when a skill file or model changes (discovered during: plan_critic)
 - [ ] Turn on `erasableSyntaxOnly` in `tsconfig.base.json` so typecheck catches syntax Node's strip-only type stripping rejects (a parameter property in `runner/src/ids/assign.ts` passed typecheck but failed when the CLI ran from source) (discovered during: FEAT-004 TASK-011 manual check)
 - [ ] `rig revert` restores file content but not the executable bit, and refuses files that were not UTF-8 text before the job (recover by hand with git); consider a byte-exact restore through git itself (discovered during: FEAT-004 TASK-012)
-- [ ] Run the FEAT-005 live Designer cases (`pnpm test:live`, `packages/runner/test/live/designer.live.test.ts`; about $3 per Designer run) and the manual `aws` milestone (`rig new aws --git-init --topic "AWS architecture for experienced engineers" --compare Azure`, then `rig revise` / `rig approve`; expect 6 tracks, about 60–80 nodes and an `azure` bridge). Both need a logged-in agent and were not run during implementation (discovered during: FEAT-005 TASK-010)
-- [ ] `apps/cli/test/revert.test.ts`: two cases time out at 30 s under a full parallel `vitest run` on Windows but pass alone (about 76 s for the file); raise their timeout or reduce the git work they do (discovered during: FEAT-005 full-suite run)
+- [x] Run the FEAT-005 live Designer cases. FEAT-007 records the corrected revision case and successful live checks (discovered during: FEAT-005 TASK-010)
+- [ ] Create and approve the real `aws` curriculum with six tracks, about 60–80 nodes and an Azure bridge using the learner's chosen sources (discovered during: FEAT-005 TASK-010)
+- [ ] Review the first three AWS lessons, finish all applicable L0 cells, record time and cost per task, and validate the completed rig (discovered during: FEAT-006 TASK-007)
+- [x] Give the Git-heavy cases in `apps/cli/test/revert.test.ts` more time under parallel Windows runs. REV-002 raised this suite's timeout to 90 seconds (discovered during: FEAT-005 full-suite run)
+- [ ] Investigate Windows worker contention in the CLI review, runner approval, server changes and web reader/practice suites. Eleven failures at default parallelism passed with five workers (discovered during: REV-002 verification)
+- [ ] Install Python 3, make and g++ in `scripts/ui-baselines.sh` as CI does so the pinned Playwright container can build `node-pty` (discovered during: REV-004 verification)
 - [ ] `rig new --url` checks each starting page once, before the job; a page that later becomes unreadable is only noticed when an op cites it. Consider a `rig sources check <rig>` that rereads the starting pages (discovered during: FEAT-005 TASK-008)
 - [x] Real learner-flag reader for `rig status` (open the database read-only; show flagged layers per node), replacing FEAT-006's `unavailableFlags()` stub once FEAT-008 creates the database and FEAT-010 records flags (discovered during: FEAT-006 spec, D4)
 - [ ] `rig next --all`: run phases one after another until done, or until a spending ceiling is reached (discovered during: FEAT-006 spec)
@@ -69,6 +73,9 @@
 
 ## Security
 
+- [ ] Evaluate a high-severity CI audit gate and automated dependency security updates (discovered during: plan review, ongoing practice)
+- [ ] Remove the scoped parser override once Tailwind Typography selects a patched version itself (discovered during: REV-004)
+- [ ] Recheck Drizzle's dev-only esbuild exception by 2027-03-18 or when drizzle-kit 1.0 is stable, whichever comes first (discovered during: REV-005)
 - [ ] A command to edit a rig's source policy safely (add or remove web domains, local and MCP ids, with validation and a commit), which can also apply the Designer's suggested domains; today the user edits `rig.yaml` by hand (discovered during: FEAT-005 spec)
 - [ ] Rig trust prompt: the first op on a rig registered via `rig add` from outside the library shows its source policy and asks for confirmation (discovered during: plan_critic)
 

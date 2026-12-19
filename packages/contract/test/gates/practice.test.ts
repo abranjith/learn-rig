@@ -190,6 +190,22 @@ describe("practice gate", () => {
     expect(first?.message).toContain(first?.file === VPC ? SUBNETS : VPC);
   });
 
+  it.each(["q-vpc-region", "q-vpc-default-old", "sc-web-fleet"])(
+    "rejects an alias matching the item's own, retired or another node's id (%s)",
+    async (id) => {
+      const found = withCode(await editVpc("[q-vpc-intro-region]", `[${id}]`), "id.alias.conflict");
+      expect(found).toEqual([
+        expect.objectContaining({
+          severity: "error",
+          file: VPC,
+          field: "items[0].formerly[0]",
+          line: 7,
+          message: expect.stringContaining(id),
+        }),
+      ]);
+    },
+  );
+
   it("keeps a retired id reserved", async () => {
     const found = withCode(
       await editVpc(

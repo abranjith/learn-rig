@@ -23,7 +23,8 @@ async function reviewed() {
   return { repo, homedir, before, head, jobId, run };
 }
 
-describe("rig revert", () => {
+// Each case commits a review before reverting it. Git is slower under parallel Windows CI load.
+describe("rig revert", { timeout: 90_000 }, () => {
   it("undoes a job by id alone, in one commit, and prints the summary", async () => {
     const { repo, before, head, jobId, run } = await reviewed();
     const result = await run(["revert", jobId]);

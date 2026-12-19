@@ -168,6 +168,20 @@ A newer run on the same branch cancels the older one.
 To reproduce the `verify` job locally, run `pnpm verify`. For the full `e2e` job, install
 Chromium, build the workspace and Storybook, run the story checks, and run `pnpm e2e`.
 
+### Dependency audit policy
+
+Run `pnpm audit` manually. CI does not run it. The learn-rig maintainers own the accepted
+exception for [GHSA-67mh-4wv8-2f99](https://github.com/advisories/GHSA-67mh-4wv8-2f99)
+(REV-005). It covers only the development dependency path from `@learn-rig/store` through
+`drizzle-kit` → `@esbuild-kit/esm-loader` → `@esbuild-kit/core-utils` → `esbuild@0.18.20`.
+`drizzle-kit generate` uses this copy to transpile TypeScript configuration and schema files
+and never starts the affected development server (`serve`). We keep the finding visible
+without overriding esbuild or suppressing the advisory.
+
+The exception expires **2027-03-18**. Recheck sooner if `drizzle-kit` 1.0 becomes stable or
+usage changes. Run `pnpm --filter @learn-rig/store why esbuild` and `pnpm audit`. Remove the
+exception once the dependency tree no longer includes esbuild 0.18.x.
+
 ## Inputs and Outputs
 
 ### `pnpm check` exit codes

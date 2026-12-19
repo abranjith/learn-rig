@@ -716,9 +716,17 @@ Learner history points at ids, so ids must never vanish or come back. Instead of
 - **Retire** a track, node or practice item with `retired: true`. It stays in the file and its
   id stays reserved.
 - **Rename** a node or item by giving it a new id and listing the old one in `formerly`. Rename
-  the node's folder to the new id too. An old id may not also be a current id or appear in two
-  `formerly` lists (`id.alias.conflict`).
+  the node's folder to the new id too.
 - **Change a question** by adding a new item with a new id and retiring the old one.
+
+With or without `--against`, `rig validate` checks node aliases in `curriculum.yaml` and
+practice item aliases across all `practice.yaml` files in the rig. Only one item can claim a
+former item id, and no active or retired item can use it as its `id`. The same rules apply
+separately to nodes.
+
+For `id.alias.conflict`, open the reported file and field (for example,
+`items[0].formerly[0]`). Search the rig for that id. Keep the alias only on the node or item
+that was renamed. If a new entry reused the old id, give the new entry a fresh id.
 
 Content hashes are computed by `rig validate`, never written in files:
 

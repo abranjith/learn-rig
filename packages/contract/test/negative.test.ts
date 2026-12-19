@@ -162,6 +162,26 @@ const CATALOGUE: [string, Mutation, string, string, string][] = [
     "tracks[0].nodes[2].id",
   ],
   [
+    "a former item id still in use later in the file",
+    (f) => edit(f, PRACTICE, "[q-vpc-intro-region]", "[q-vpc-intro-region, q-vpc-range]"),
+    "id.alias.conflict",
+    PRACTICE,
+    "items[0].formerly[1]",
+  ],
+  [
+    "two items claiming the same former id",
+    (f) =>
+      edit(
+        f,
+        PRACTICE,
+        "id: q-vpc-range\n",
+        "id: q-vpc-range\n    formerly: [q-vpc-intro-region]\n",
+      ),
+    "id.alias.conflict",
+    PRACTICE,
+    "items[1].formerly[0]",
+  ],
+  [
     "missing uuid",
     (f) => edit(f, "rig.yaml", /^uuid: .*\n/m, ""),
     "schema.invalid",
@@ -180,6 +200,6 @@ describe("plan §9 negative catalogue", () => {
   });
 
   it("covers every row the plan lists", () => {
-    expect(CATALOGUE).toHaveLength(20);
+    expect(CATALOGUE).toHaveLength(22);
   });
 });

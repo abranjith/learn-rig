@@ -232,8 +232,11 @@ flowchart TD
   `source-policy`, `budgets`, `links`, `proposals`. When `context.previous` (the rig at an earlier
   commit) is given, it also runs `idStabilityGate`. Every gate is a pure function
   `(rig, context) => Diagnostic[]`; the result is sorted with `sortDiagnostics`.
-  The practice gate checks that ids are unique among scenario template sections, among
-  rubric dimensions, and across all properties in the rubric.
+  The practice gate checks aliases across the whole rig, even without `--against`. It reports
+  `id.alias.conflict` at a practice item's `formerly` entry if the alias matches an active or
+  retired practice item id or another item already claims it. The gate also checks that ids are
+  unique among scenario template sections, among rubric dimensions, and across all properties
+  in the rubric.
 - **Diagnostics.** Content problems are reported as `Diagnostic` values (`severity`, stable dotted
   `code`, rig-relative `file`, `field`, optional `line`, `message`), never thrown.
   `validateReportSchema` (`report.ts`) defines the `rig validate --json` document.

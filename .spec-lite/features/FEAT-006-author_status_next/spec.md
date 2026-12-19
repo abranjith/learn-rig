@@ -403,4 +403,10 @@ The full `pnpm verify` run passed with 2,296 tests passing and 2 skipped. All th
 
 The live suite reported 13 passing, 1 skipped and 1 failing case. The FEAT-005 Designer revise case reached `designer.changeSet.missing` with Haiku. A focused retry with Sonnet reached the same gate.
 
-The manual AWS L0 milestone is pending. `rig status aws` found no `aws` rig in the configured library. The milestone requires the approved curriculum from FEAT-005 before the three-lesson review and full L0 run can be measured.
+### TASK-007 follow-up, 2026-12-19
+
+The Designer failure above was resolved during FEAT-007 (commit `07f8060`). The live case had requested a track split, which approved change sets do not support. It now adds a concept to an existing track and checks that approval applies the change. FEAT-007 records that all 15 enabled live cases passed across the full run and an authoring retry. The quickstart covers the design, approval, first batch and reading steps.
+
+The remaining work is the manual AWS L0 milestone deferred on 2026-12-14 (FEAT-007 D9). `rig status aws` still found no `aws` rig in the configured library. A `rig new aws --git-init --dry-run` preview with an Azure comparison, AWS documentation and Microsoft Learn passed preflight without creating a rig or calling the agent.
+
+After choosing sources and a usage budget, create the FEAT-005 curriculum, check the six tracks and Azure bridge, and approve it. Run `rig status aws`, then `rig next aws --limit 3`. Review the three lessons before continuing L0. Record the elapsed time and cost per task, confirm all applicable L0 cells are written, and run `rig validate aws`.

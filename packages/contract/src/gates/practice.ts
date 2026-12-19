@@ -211,6 +211,27 @@ export const practiceGate: Gate = (rig) => {
     }
   }
 
+  // Check aliases only after collecting every item id, including retired ids and later files.
+  const aliasOwner = new Map<string, string>();
+  for (const item of itemIds.values()) {
+    for (const [index, old] of item.formerly.entries()) {
+      const owner = aliasOwner.get(old);
+      let message: string;
+      if (itemIds.has(old)) {
+        message = `\`${old}\` is still a practice item id and cannot also be a former id`;
+      } else if (owner !== undefined && owner !== item.id) {
+        message = `former id \`${old}\` is already claimed by \`${owner}\``;
+      } else {
+        aliasOwner.set(old, item.id);
+        continue;
+      }
+      const key = ["formerly", index];
+      out.push(
+        error("id.alias.conflict", item.file, field(item, key), message, line(rig, item, key)),
+      );
+    }
+  }
+
   // Pool size per authored layer, and scenarios per boss.
   for (const content of rig.content.values()) {
     const info = nodes.get(content.folder);

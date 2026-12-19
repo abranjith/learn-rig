@@ -59,6 +59,11 @@ describe("id-stability gate", () => {
       },
     ],
     [
+      "renaming an item with an alias",
+      (f) =>
+        edit(f, PRACTICE, "id: q-vpc-range\n", "id: q-new-range\n    formerly: [q-vpc-range]\n"),
+    ],
+    [
       "retiring an item",
       (f) => edit(f, PRACTICE, "    tests: b1\n", "    tests: b1\n    retired: true\n"),
     ],
@@ -209,6 +214,32 @@ describe("id-stability gate", () => {
       const changed = edit(files, PRACTICE, "What do you choose when", "What must you choose when");
       expect(withCode(await versus(files, changed), "id.item.changed")).toHaveLength(1);
     });
+  });
+
+  it.each([
+    ["reusing an alias as an id", NEW_ITEM.replace("q-vpc-new", "q-vpc-intro-region")],
+    [
+      "claiming an alias a second time",
+      NEW_ITEM.replace("    kind:", "    formerly: [q-vpc-intro-region]\n    kind:"),
+    ],
+  ])("rejects %s in another node with a previous rig", async (_name, added) => {
+    const files = await paperRigFiles("aws-mini");
+    const previous = await rigOf(files);
+    const changed = edit(
+      files,
+      "nodes/subnets-and-routing/practice.yaml",
+      "items:\n",
+      `items:\n${added}`,
+    );
+    const { diagnostics } = await check(changed, { previous });
+    expect(withCode(diagnostics, "id.alias.conflict")).toEqual([
+      expect.objectContaining({
+        severity: "error",
+        field: "items[0].formerly[0]",
+        line: expect.any(Number),
+        message: expect.stringContaining("q-vpc-intro-region"),
+      }),
+    ]);
   });
 
   it("runs through validateRig when a previous rig is given", async () => {
