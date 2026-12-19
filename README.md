@@ -108,7 +108,7 @@ its first L0 lessons and add practice. [Usage](docs/usage.md) covers all command
 | [Progress and review](docs/features/progress_and_review.md)                     | Follow-up questions, Today, review sessions, XP, levels, streaks and mastery rules.           |
 | [Jobs in the learning shell](docs/features/jobs_ui.md)                          | Operation forms, the job terminal, history, per-commit diffs, Keep and Revert.                |
 | [Scenario arena](docs/features/scenario_arena.md)                               | The Arena, answering boss scenarios, mentor grading, follow-ups, `rig grade` and calibration. |
-| [Game layer](docs/features/game_layer.md)                                       | Daily quests, review combos, streak freezes, map discovery, Collection and personal bests.   |
+| [Game layer](docs/features/game_layer.md)                                       | Daily quests, review combos, streak freezes, map discovery, Collection and personal bests.    |
 | [Design system](docs/features/design_system.md)                                 | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests.     |
 
 ## Development
