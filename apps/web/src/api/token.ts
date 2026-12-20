@@ -1,5 +1,6 @@
 const KEY = "learn-rig.session-token";
-export const SESSION_EXPIRED = "Session expired. Open the link printed by rig serve.";
+
+export { SESSION_EXPIRED } from "../copy/shell.js";
 
 export function readSessionToken(): string | undefined {
   const params = new URLSearchParams(window.location.hash.slice(1));

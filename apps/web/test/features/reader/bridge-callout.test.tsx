@@ -32,7 +32,7 @@ it("shows the active mapping, boundaries and cited records", () => {
   expect(screen.getByText("Mapping note")).toBeTruthy();
   expect(screen.getByText("Different meaning")).toBeTruthy();
   expect(screen.getByText("Only in the first case")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Sources for this step: 1" }));
+  fireEvent.click(screen.getByRole("button", { name: "Source 1" }));
   expect(onCite).toHaveBeenCalledWith(["reference"]);
 });
 

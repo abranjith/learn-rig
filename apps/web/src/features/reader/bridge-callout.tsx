@@ -2,6 +2,7 @@ import type { LayerResponse } from "@learn-rig/contract";
 import { Badge, Bridge, CitationMarker, Text } from "@learn-rig/ui";
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router";
+import { lessonCopy } from "../../copy/lesson.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
 import type { ReportTarget } from "./report-issue.js";
 
@@ -31,9 +32,7 @@ export function BridgeCallout({
     return current && hash === "#bridge" ? (
       <div ref={anchor} id="bridge">
         <Text>
-          {rig.manifest.bridges.length
-            ? "Choose an active bridge above to see its mapping for this topic."
-            : "This topic has no bridge mapping."}
+          {rig.manifest.bridges.length ? lessonCopy.chooseComparison : lessonCopy.noComparison}
         </Text>
       </div>
     ) : null;
@@ -43,7 +42,7 @@ export function BridgeCallout({
   return (
     <div ref={anchor} id={current ? "bridge" : undefined}>
       <Bridge
-        bridgeLabel={declaration?.familiar ?? declaration?.label ?? "Active bridge"}
+        bridgeLabel={declaration?.label ?? declaration?.familiar ?? lessonCopy.comparison}
         conceptLabel={rig.title}
         showReportLabel
         rows={rows.map((row, index) => ({
@@ -57,7 +56,9 @@ export function BridgeCallout({
                   {row.note}
                 </Text>
               )}
-              {row.id && reported.includes(row.id) && <Badge tone="warning">Reported</Badge>}
+              {row.id && reported.includes(row.id) && (
+                <Badge tone="warning">{lessonCopy.reported}</Badge>
+              )}
             </>
           ),
           citations: row.cite.length ? (
@@ -74,7 +75,7 @@ export function BridgeCallout({
                   onReport({
                     target: { type: "bridge_row", bridgeId: bridge.id, blockId },
                     contentHash: bridge.contentHash,
-                    subject: row.from ?? "Bridge mapping row",
+                    subject: row.from ?? lessonCopy.comparison,
                     trigger:
                       document.activeElement instanceof HTMLElement ? document.activeElement : null,
                   });
@@ -82,7 +83,7 @@ export function BridgeCallout({
             }
           : {})}
         falseFriends={bridge.falseFriends.map(({ text }) => ({ note: text }))}
-        whereItBreaks={bridge.breaks.map(({ text }) => text).join(" ") || "Not stated"}
+        whereItBreaks={bridge.breaks.map(({ text }) => text).join(" ") || lessonCopy.notStated}
       />
     </div>
   );

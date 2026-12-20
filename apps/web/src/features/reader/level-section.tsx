@@ -17,9 +17,14 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { useLayer, useQuestions } from "../../api/queries.js";
+import { depthLabel, loadingDepth, missingDepth, stepTitle } from "../../copy/index.js";
+import { lessonCopy } from "../../copy/lesson.js";
+import { terms } from "../../copy/terms.js";
+import * as paths from "../../routes/paths.js";
+import { OpDialog } from "../jobs/op-dialog.js";
 import { FollowUps } from "../practice/follow-ups.js";
 import { useLayerRead } from "../practice/use-layer-read.js";
-import { type AvailableRig, readerPath } from "../rig-home/topic-list.js";
+import type { AvailableRig } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
 import type { Block } from "./blocks/render-blocks.js";
 import { renderBlocks } from "./blocks/render-blocks.js";
@@ -97,7 +102,9 @@ export function LevelSection({
     enabled: expanded,
   });
   const questions = useQuestions(rig.uuid, node.canonicalId, level, current && ready);
-  const finishLabel = questions.data?.poolSize ? "Continue to questions" : "Finish layer";
+  const finishLabel = questions.data?.poolSize
+    ? lessonCopy.continueToQuestions
+    : lessonCopy.finishLesson;
   useEffect(() => {
     if (!ready || !focusKey || focused.current === focusKey) return;
     focused.current = focusKey;
@@ -117,8 +124,8 @@ export function LevelSection({
     event.preventDefault();
     (trigger.current ?? cheatButton.current)?.focus();
   }
-  const label = rig.manifest.levels.find(({ id }) => id === level)?.label ?? level;
-  if (query.isPending) return <Skeleton className="h-60" aria-label={`Loading ${label}`} />;
+  const label = depthLabel(rig.manifest.levels, levelIndex(level) ?? 0);
+  if (query.isPending) return <Skeleton className="h-60" aria-label={loadingDepth(label)} />;
   if (query.isError) {
     const error = query.error;
     return (
@@ -126,15 +133,23 @@ export function LevelSection({
         <Heading level={2}>{label}</Heading>
         {error instanceof ApiError && error.code === "layer_missing" ? (
           <>
-            <ErrorView error={error} />
+            <Text role="alert">{missingDepth(label)}</Text>
+            {!node.retired && rig.curriculum.status === "approved" && (
+              <OpDialog
+                rig={rig}
+                op="author"
+                fixed={{ node: node.canonicalId, level }}
+                trigger={<Button>{terms.goDeeper}</Button>}
+              />
+            )}
             <ul className="space-y-2">
               {(error.issues.length
                 ? error.issues.map(({ path }) => path)
                 : node.layers.map(({ levelId }) => levelId)
               ).map((id) => (
                 <li key={id}>
-                  <Link className="underline" to={readerPath(rig.uuid, node.canonicalId, id)}>
-                    {id}
+                  <Link className="underline" to={paths.lesson(rig.uuid, node.canonicalId, id)}>
+                    {depthLabel(rig.manifest.levels, Number(id.slice(1)))}
                   </Link>
                 </li>
               ))}
@@ -144,8 +159,8 @@ export function LevelSection({
           <ErrorView error={error} retry={() => void query.refetch()} />
         )}
         {error instanceof ApiError && error.code === "rig_unavailable" && (
-          <Link className="underline" to={`/rigs/${rig.uuid}`}>
-            Rig home
+          <Link className="underline" to={paths.course(rig.uuid)}>
+            {lessonCopy.course}
           </Link>
         )}
       </section>
@@ -182,9 +197,7 @@ export function LevelSection({
     <section className="space-y-5" aria-labelledby={`heading-${level}`}>
       <Heading id={`heading-${level}`} level={2} tabIndex={-1}>
         {current ? (
-          <>
-            {level} · {label}
-          </>
+          label
         ) : (
           <Button
             variant="ghost"
@@ -192,7 +205,7 @@ export function LevelSection({
             aria-expanded={expanded}
             onClick={() => setExpandedFor(expanded ? undefined : location)}
           >
-            {level} · {label}
+            {label}
             {!expanded && body.hunches[0] && (
               <Text as="span" tone="muted" className="truncate">
                 {body.hunches[0].prompt.map(blockText).join(" ")}
@@ -212,11 +225,11 @@ export function LevelSection({
         ))}
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => cite([])}>
-            Sources
+            {lessonCopy.sources}
           </Button>
           {body.cheatsheets.length > 0 && (
             <Button ref={cheatButton} variant="outline" onClick={() => setCheatSheet(true)}>
-              Cheat sheet
+              {lessonCopy.cheatSheet}
             </Button>
           )}
         </div>
@@ -243,17 +256,17 @@ export function LevelSection({
                         setReport({
                           target: { type: "beat", level: number, blockId: beat.id },
                           contentHash: query.data.contentHash,
-                          subject: `Beat ${index + 1} · ${node.title}`,
+                          subject: stepTitle(index + 1, node.title),
                           trigger: event.currentTarget,
                         });
                       }}
                     >
                       <Icon name="flag" size="sm" />
-                      Report an issue
+                      {terms.reportProblem}
                     </Button>
                   )}
                   {beat.id && reportedBeats.includes(beat.id) && (
-                    <Badge tone="warning">Reported</Badge>
+                    <Badge tone="warning">{lessonCopy.reported}</Badge>
                   )}
                 </div>
               ),

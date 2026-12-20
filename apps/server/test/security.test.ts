@@ -110,6 +110,7 @@ describe("local HTTP security", () => {
       for (const uri of [
         "/",
         "/reader/page",
+        "/courses/sample/topics/first/1",
         "/../private/data.txt",
         "/%2e%2e/private/data.txt",
         "/%5c..%5cprivate/data.txt",

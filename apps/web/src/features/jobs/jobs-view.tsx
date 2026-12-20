@@ -17,19 +17,21 @@ import {
 import { useId, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useJobs, useRigs } from "../../api/queries.js";
+import { activityCopy } from "../../copy/activity.js";
+import * as paths from "../../routes/paths.js";
 import { ErrorView } from "../shell/error-view.js";
 import { opLabel } from "./describe.js";
 import { JobRunBadge, jobDecisionLabel } from "./recent-jobs.js";
 
 const columns = [
-  "Operation",
-  "Rig",
-  "Status",
-  "Decision",
-  "Origin",
-  "Started",
-  "Duration",
-  "Commits",
+  activityCopy.task,
+  activityCopy.course,
+  activityCopy.status,
+  activityCopy.decision,
+  activityCopy.origin,
+  activityCopy.started,
+  activityCopy.duration,
+  activityCopy.commits,
 ];
 const cell = "px-3 py-2";
 const linkClass = "text-accent underline";
@@ -41,13 +43,13 @@ function JobRow({ job, title, now }: { job: Job; title: string | undefined; now:
   return (
     <tr className="border-t border-border">
       <th scope="row" className="px-3 py-2 text-left font-medium">
-        <Link className={linkClass} to={`/jobs/${job.id}`}>
+        <Link className={linkClass} to={paths.activityTask(job.id)}>
           {opLabel(job.op)}
         </Link>
       </th>
       <td className={cell}>
         {job.rigUuid ? (
-          <Link className={linkClass} to={`/rigs/${job.rigUuid}`}>
+          <Link className={linkClass} to={paths.course(job.rigUuid)}>
             {title ?? job.rigId ?? job.rigUuid}
           </Link>
         ) : (
@@ -58,7 +60,7 @@ function JobRow({ job, title, now }: { job: Job; title: string | undefined; now:
         <JobRunBadge status={job.status} />
       </td>
       <td className={cell}>{jobDecisionLabel(job.decision)}</td>
-      <td className={cell}>{job.origin === "cli" ? "CLI" : "Shell"}</td>
+      <td className={cell}>{job.origin === "cli" ? activityCopy.commandLine : activityCopy.app}</td>
       <td className={cell}>
         {started ? (
           <time dateTime={started.toISOString()} title={started.toLocaleString()}>
@@ -76,7 +78,7 @@ function JobRow({ job, title, now }: { job: Job; title: string | undefined; now:
 
 export function JobsView() {
   const [params, setParams] = useSearchParams();
-  const rig = rigUuidSchema.safeParse(params.get("rig")).data;
+  const rig = rigUuidSchema.safeParse(params.get("course")).data;
   const [needsDecision, setNeedsDecision] = useState(false);
   const id = useId();
   const rigs = useRigs();
@@ -88,16 +90,16 @@ export function JobsView() {
 
   return (
     <section className="space-y-4">
-      <Heading level={1}>Jobs</Heading>
+      <Heading level={1}>{activityCopy.activity}</Heading>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex items-center gap-2">
-          <Label htmlFor={`${id}-rig`}>Rig</Label>
+          <Label htmlFor={`${id}-rig`}>{activityCopy.course}</Label>
           <Select
             value={rig ?? "all"}
             onValueChange={(value) => {
               const next = new URLSearchParams(params);
-              if (value === "all") next.delete("rig");
-              else next.set("rig", value);
+              if (value === "all") next.delete("course");
+              else next.set("course", value);
               setParams(next);
             }}
           >
@@ -105,7 +107,7 @@ export function JobsView() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent position="popper">
-              <SelectItem value="all">All rigs</SelectItem>
+              <SelectItem value="all">{activityCopy.allCourses}</SelectItem>
               {rig && !titles.has(rig) && <SelectItem value={rig}>{rig}</SelectItem>}
               {rigs.data?.rigs.map(({ uuid, title }) => (
                 <SelectItem key={uuid} value={uuid}>
@@ -121,10 +123,10 @@ export function JobsView() {
             checked={needsDecision}
             onCheckedChange={(checked) => setNeedsDecision(checked === true)}
           />
-          <Label htmlFor={`${id}-decision`}>Needs a decision</Label>
+          <Label htmlFor={`${id}-decision`}>{activityCopy.decision}</Label>
         </div>
       </div>
-      {jobs.isPending && <Skeleton className="h-40" aria-label="Loading jobs" />}
+      {jobs.isPending && <Skeleton className="h-40" aria-label={activityCopy.loadingTasks} />}
       {jobs.isError && (
         <ErrorView
           error={jobs.error}
@@ -132,22 +134,22 @@ export function JobsView() {
         />
       )}
       {jobs.data && !filtered.length && (
-        <Text>
-          {all.length
-            ? "No jobs on the loaded pages need a decision."
-            : "No jobs yet. Run an operation from a rig's home page."}
-        </Text>
+        <Text>{all.length ? activityCopy.noDecisions : activityCopy.empty}</Text>
       )}
       {!!filtered.length && (
         <div className="overflow-x-auto rounded-md border border-border">
-          <table aria-label="Job history" className="w-full text-sm">
+          <table aria-label={activityCopy.taskHistory} className="w-full text-sm">
             <thead className="bg-surface-sunken">
               <tr>
                 {columns.map((label) => (
                   <th
                     key={label}
                     scope="col"
-                    className={label === "Commits" ? "px-3 py-2 text-right" : "px-3 py-2 text-left"}
+                    className={
+                      label === activityCopy.commits
+                        ? "px-3 py-2 text-right"
+                        : "px-3 py-2 text-left"
+                    }
                   >
                     {label}
                   </th>
@@ -173,7 +175,7 @@ export function JobsView() {
           disabled={jobs.isFetching}
           onClick={() => void jobs.fetchNextPage()}
         >
-          {jobs.isFetchingNextPage ? "Loading…" : "Load more"}
+          {jobs.isFetchingNextPage ? activityCopy.loading : activityCopy.loadMore}
         </Button>
       )}
     </section>

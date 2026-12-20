@@ -1,4 +1,4 @@
-import { levelId, type SearchResult } from "@learn-rig/contract";
+import type { SearchResult } from "@learn-rig/contract";
 import {
   CommandDialog,
   CommandGroup,
@@ -9,22 +9,27 @@ import {
   Snippet,
   Text,
 } from "@learn-rig/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { describeApiError } from "../../api/errors.js";
-import { useSearch } from "../../api/queries.js";
+import { rigQuery, useSearch } from "../../api/queries.js";
+import { depthLabel, lessonLabel } from "../../copy/index.js";
+import { searchCopy } from "../../copy/search.js";
 import { resultTarget } from "./result-target.js";
 
-function label(result: SearchResult[number]) {
+export function label(result: SearchResult[number], levels: readonly { label: string }[] = []) {
   switch (result.docType) {
     case "node":
-      return "Topic";
+      return searchCopy.topic;
     case "layer":
-      return result.level === null ? "Lesson" : `Lesson ${levelId(result.level)}`;
+      return result.level === null
+        ? searchCopy.lesson
+        : lessonLabel(depthLabel(levels, result.level));
     case "bridge_entry":
-      return "Bridge";
+      return searchCopy.bridge;
     case "cheat_sheet":
-      return "Cheat sheet";
+      return searchCopy.cheatSheet;
   }
 }
 
@@ -41,8 +46,8 @@ export function SearchDialog({
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Search rigs"
-      description="Find topics, lessons, bridges and cheat sheets."
+      title={searchCopy.title}
+      description={searchCopy.description}
       shouldFilter={false}
       onCloseAutoFocus={onCloseAutoFocus}
       showCloseButton={false}
@@ -55,6 +60,7 @@ export function SearchDialog({
 function SearchResults({ onSelect }: { onSelect: () => void }) {
   const [input, setInput] = useState("");
   const [debounced, setDebounced] = useState("");
+  const client = useQueryClient();
   const navigate = useNavigate();
   const trimmed = input.trim();
   useEffect(() => {
@@ -72,21 +78,21 @@ function SearchResults({ onSelect }: { onSelect: () => void }) {
   return (
     <>
       <CommandInput
-        aria-label="Search all rigs"
+        aria-label={searchCopy.inputLabel}
         value={input}
         onValueChange={setInput}
         maxLength={200}
-        placeholder="Search all rigs…"
+        placeholder={searchCopy.placeholder}
         data-learn-rig-search=""
       />
-      <CommandList label="Search results">
+      <CommandList label={searchCopy.searchResults}>
         {trimmed.length < 2 && (
           <Text className="p-4" tone="muted">
-            Type at least 2 characters.
+            {searchCopy.typeAtLeast2Characters}
           </Text>
         )}
         {loading && (
-          <div role="status" aria-label="Searching" className="space-y-2 p-4">
+          <div role="status" aria-label={searchCopy.searching} className="space-y-2 p-4">
             <Skeleton className="h-9" />
             <Skeleton className="h-9" />
           </div>
@@ -98,12 +104,13 @@ function SearchResults({ onSelect }: { onSelect: () => void }) {
         )}
         {search.data?.length === 0 && (
           <Text role="status" className="p-4">
-            No results
+            {searchCopy.noResults}
           </Text>
         )}
         {[...groups.entries()].map(([uuid, results]) => (
           <CommandGroup key={uuid} heading={results[0]?.rigId}>
             {results.map((result) => {
+              const course = client.getQueryData(rigQuery(result.rigUuid).queryKey);
               const target = resultTarget(result);
               const key = `${target}/${result.docType}/${result.bridgeId ?? ""}`;
               return (
@@ -118,7 +125,11 @@ function SearchResults({ onSelect }: { onSelect: () => void }) {
                   <div className="space-y-1">
                     <div className="font-semibold">{result.title}</div>
                     <Text as="div" size="sm" tone="muted">
-                      {label(result)} · <Snippet {...result.snippet} />
+                      {label(
+                        result,
+                        course?.availability === "available" ? course.manifest.levels : [],
+                      )}{" "}
+                      · <Snippet {...result.snippet} />
                     </Text>
                   </div>
                 </CommandItem>

@@ -12,7 +12,7 @@ import { themesStory } from "../support/themes-story.tsx";
 
 const QUESTS: readonly Quest[] = [
   { id: "q1", title: "Answer 5 follow-ups", progress: 3, target: 5, done: false, xp: 20 },
-  { id: "q2", title: "Finish a layer", progress: 1, target: 1, done: true, xp: 50 },
+  { id: "q2", title: "Finish a lesson", progress: 1, target: 1, done: true, xp: 50 },
   { id: "q3", title: "Review 10 cards", progress: 0, target: 10, done: false, xp: 30 },
 ];
 

@@ -31,7 +31,7 @@ function Typography() {
             Inline <code>code</code> uses the mono font.
           </li>
         </ul>
-        <blockquote>Where it breaks: floors do not route traffic to each other.</blockquote>
+        <blockquote>Where this breaks: floors do not route traffic to each other.</blockquote>
       </Prose>
     </div>
   );

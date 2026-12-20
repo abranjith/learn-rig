@@ -25,7 +25,7 @@ function show(revealed: boolean, calm = false) {
     },
     { progress: false },
   );
-  renderShell(`/rigs/${rig.uuid}/collection`);
+  renderShell(`/courses/${rig.uuid}/stickers`);
 }
 it.each([null, "broken", '{"first-topic":"bronze"}', '{"first-topic":"gold"}'])(
   "compares tiers with %s",
@@ -40,11 +40,11 @@ it.each([null, "broken", '{"first-topic":"bronze"}', '{"first-topic":"gold"}'])(
 );
 it("obscures titles", async () => {
   show(false);
-  expect((await screen.findAllByText("Not yet discovered")).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText("Hidden topic")).length).toBeGreaterThan(0);
   expect(screen.queryByText("First topic")).toBeNull();
 });
 it("keeps the calm route accessible", async () => {
   show(true, true);
-  expect(await screen.findByText(/Turn calm mode off/)).toBeTruthy();
+  expect(await screen.findByText(/Turn on Game elements/)).toBeTruthy();
   expect(document.querySelector('[data-pattern="codex-card"]')).toBeNull();
 });

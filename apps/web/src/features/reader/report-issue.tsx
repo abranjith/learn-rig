@@ -3,6 +3,7 @@ import { Button, ReportIssueDialog, Text } from "@learn-rig/ui";
 import { ApiError } from "../../api/client.js";
 import { describeApiError } from "../../api/errors.js";
 import { useRecordFlag } from "../../api/queries.js";
+import { lessonCopy } from "../../copy/lesson.js";
 
 export interface ReportTarget {
   target: FlagTarget;
@@ -57,7 +58,7 @@ export function ReportIssue({
             <Text>{describeApiError(record.error)}</Text>
             {stale && (
               <Button type="button" variant="outline" onClick={() => void onReload().then(onClose)}>
-                Reload
+                {lessonCopy.reload}
               </Button>
             )}
           </div>

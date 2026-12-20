@@ -19,7 +19,7 @@ function Showcase() {
       <SheetContent>
         <SheetHeader>
           <SheetTitle>Sources</SheetTitle>
-          <SheetDescription>Where this layer's claims come from.</SheetDescription>
+          <SheetDescription>Where this comes from</SheetDescription>
         </SheetHeader>
       </SheetContent>
     </Sheet>

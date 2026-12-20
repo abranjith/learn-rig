@@ -23,12 +23,17 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Switch,
   Text,
 } from "@learn-rig/ui";
 import { type FormEvent, type ReactElement, useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ApiError } from "../../api/client.js";
+import { describeApiError } from "../../api/errors.js";
 import { jobPending, useRecentJobs, useStartJob } from "../../api/queries.js";
+import { activityCopy } from "../../copy/activity.js";
+import { choose, phaseState, terms, writeDepth } from "../../copy/index.js";
+import * as paths from "../../routes/paths.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
 import { opLabel } from "./describe.js";
@@ -46,9 +51,9 @@ type OnStarted = (job: Job, request: JobRequest) => void;
 
 const defaultSize = { cols: 100, rows: 30 };
 const scopes: { id: Scope; label: string }[] = [
-  { id: "rig", label: "Whole rig" },
-  { id: "track", label: "Tracks" },
-  { id: "node", label: "One node" },
+  { id: "rig", label: activityCopy.wholeCourse },
+  { id: "track", label: activityCopy.chapters },
+  { id: "node", label: activityCopy.oneTopic },
 ];
 const scopeOps: readonly RigOperation[] = ["author", "refresh", "review"];
 
@@ -95,7 +100,7 @@ function OpForm({
   const recent = useRecentJobs(rig.uuid);
   const tracks = rig.curriculum.tracks.filter(({ retired }) => !retired);
   const nodes = tracks.flatMap(({ nodes }) => nodes.filter(({ retired }) => !retired));
-  const levels = rig.manifest.levels.map(({ id, label }) => ({ id, title: `${id} · ${label}` }));
+  const levels = rig.manifest.levels.map(({ id, label }) => ({ id, title: label }));
   const phase = nextPhase(rig.phases);
   const scoped = !fixed && scopeOps.includes(op);
   const args = { ...form, rig: rig.uuid };
@@ -120,7 +125,11 @@ function OpForm({
   const localIssues: FieldIssues = {
     ...(result.ok ? {} : result.issues),
     ...(scopeRequired
-      ? { [scopeField]: [scope === "node" ? "Choose a node." : "Choose a track."] }
+      ? {
+          [scopeField]: [
+            scope === "node" ? activityCopy.chooseATopic : activityCopy.chooseAChapter,
+          ],
+        }
       : {}),
   };
   const agent =
@@ -204,12 +213,12 @@ function OpForm({
           onValueChange={(selected) => put(name, selected === "none:" ? "" : selected)}
         >
           <SelectTrigger id={inputId} {...a11y} className="w-full">
-            <SelectValue placeholder={`Choose ${label.toLowerCase()}`} />
+            <SelectValue placeholder={choose(label)} />
           </SelectTrigger>
           <SelectContent position="popper">
             {optional && (
               <SelectItem value="none:">
-                {name === "level" ? "Any level" : "No node selected"}
+                {name === "level" ? activityCopy.anyDepth : activityCopy.noTopicSelected}
               </SelectItem>
             )}
             {options.map(({ id, title }) => (
@@ -224,11 +233,12 @@ function OpForm({
     );
   }
   function check(name: string, label: string, advanced = false, hint?: string) {
+    const Control = name === "dryRun" ? Switch : Checkbox;
     const { inputId, issue, a11y } = field(name);
     return (
       <div className="space-y-1">
         <div className="flex items-start gap-2">
-          <Checkbox
+          <Control
             id={inputId}
             checked={(advanced ? flags : form)[name] === true}
             onCheckedChange={(checked) =>
@@ -254,7 +264,7 @@ function OpForm({
     const selected: string[] = Array.isArray(form.tracks) ? form.tracks : [];
     return (
       <fieldset className="space-y-2 rounded-md border border-border p-2" {...a11y}>
-        <legend className="px-1 text-sm font-medium">Tracks</legend>
+        <legend className="px-1 text-sm font-medium">{activityCopy.chapters}</legend>
         {tracks.map((track) => {
           const itemId = `${id}-track-${track.id}`;
           return (
@@ -277,7 +287,7 @@ function OpForm({
         })}
         {!tracks.length && (
           <Text size="sm" tone="muted">
-            No active tracks
+            {activityCopy.noActiveChapters}
           </Text>
         )}
         {issue}
@@ -286,7 +296,7 @@ function OpForm({
   }
   const scopeControls = scoped ? (
     <fieldset className="space-y-2">
-      <legend className="pb-2 text-sm font-medium">Scope</legend>
+      <legend className="pb-2 text-sm font-medium">{activityCopy.scope}</legend>
       <RadioGroup
         className="flex flex-wrap gap-4"
         value={scope}
@@ -299,25 +309,26 @@ function OpForm({
           <div key={option.id} className="flex items-center gap-2">
             <RadioGroupItem id={`${id}-scope-${option.id}`} value={option.id} />
             <Label htmlFor={`${id}-scope-${option.id}`}>
-              {option.id === "track" && op !== "author" ? "One track" : option.label}
+              {option.id === "track" && op !== "author" ? activityCopy.oneChapter : option.label}
             </Label>
           </div>
         ))}
       </RadioGroup>
-      {scope === "track" && (op === "author" ? trackPicker() : select("track", "Track", tracks))}
-      {scope === "node" && select("node", "Node", nodes)}
+      {scope === "track" &&
+        (op === "author" ? trackPicker() : select("track", activityCopy.chapter, tracks))}
+      {scope === "node" && select("node", activityCopy.topic, nodes)}
     </fieldset>
   ) : null;
 
   let fields: ReactElement | null = null;
-  const limit = () => input("limit", "Limit tasks", { number: true, min: 1, max: 500 });
+  const limit = () => input("limit", activityCopy.limitTasks, { number: true, min: 1, max: 500 });
   switch (op) {
     case "next":
       fields = (
         <>
           {phase && (
             <Text>
-              {phase.title} · {phase.op} · {phase.state}
+              {phase.title} · {opLabel(phase.op)} · {phaseState[phase.state]}
             </Text>
           )}
           {limit()}
@@ -327,15 +338,10 @@ function OpForm({
     case "author":
       fields = fixed ? null : (
         <>
-          {select("level", "Level", levels)}
+          {select("level", activityCopy.depth, levels)}
           {scopeControls}
-          {check("bridgesOnly", "Bridge overlays only")}
-          {check(
-            "regenerate",
-            "Rewrite lessons that already exist",
-            false,
-            "Unchanged questions keep their ids. Replaced ones are retired.",
-          )}
+          {check("bridgesOnly", activityCopy.comparisonsOnly)}
+          {check("regenerate", activityCopy.rewrite, false, activityCopy.rewriteHint)}
           {limit()}
         </>
       );
@@ -343,18 +349,18 @@ function OpForm({
     case "assess":
       fields = (
         <>
-          {select("what", "What", [
-            { id: "cards", title: "Flashcards" },
-            { id: "scenarios", title: "Boss scenarios" },
+          {select("what", activityCopy.what, [
+            { id: "cards", title: activityCopy.flashcards },
+            { id: "scenarios", title: activityCopy.challenges },
           ])}
           <Text size="sm" tone="muted">
-            Choose tracks or one node to limit the scope.
+            {activityCopy.scopeHint}
           </Text>
           {trackPicker()}
-          {select("node", "Node", nodes, true)}
+          {select("node", activityCopy.topic, nodes, true)}
           {form.what === "cards"
-            ? select("level", "Level", levels, true)
-            : input("count", "Count", { number: true, min: 1, max: 6 })}
+            ? select("level", activityCopy.depth, levels, true)
+            : input("count", activityCopy.count, { number: true, min: 1, max: 6 })}
           {limit()}
         </>
       );
@@ -363,8 +369,8 @@ function OpForm({
       fields = (
         <>
           {scopeControls}
-          {check("checkOnly", "Check only (no changes, no agent)")}
-          {check("includeUnreadable", "Also retry unreadable sources")}
+          {check("checkOnly", activityCopy.checkOnly)}
+          {check("includeUnreadable", activityCopy.retrySources)}
           {limit()}
         </>
       );
@@ -373,37 +379,44 @@ function OpForm({
       fields = (
         <>
           {scopeControls}
-          {select("level", "Level", levels, true)}
-          {check("bridges", "Include bridge overlays")}
+          {select("level", activityCopy.depth, levels, true)}
+          {check("bridges", activityCopy.includeComparisons)}
         </>
       );
       break;
     case "bridge-add":
       fields = (
         <>
-          {input("bridge", "Bridge id", {
-            hint: "Use lowercase letters and digits joined by hyphens.",
+          {input("bridge", activityCopy.comparisonName, {
+            hint: activityCopy.nameHint,
           })}
-          {input("label", "Label")}
-          {input("familiar", "What it maps from", { hint: "Defaults to the label." })}
+          {input("label", activityCopy.label)}
+          {input("familiar", activityCopy.whatItMapsFrom, {
+            hint: activityCopy.defaultsToTheLabel,
+          })}
         </>
       );
       break;
   }
   const advancedFields = (
     <>
-      {input("model", "Model", { advanced: true })}
-      {input("maxBudgetUsd", "Budget per task in USD", { advanced: true, number: true })}
-      {input("concurrency", "Concurrency", { advanced: true, number: true, min: 1, max: 8 })}
-      {check("gitInit", "If the rig is not in a git repository, make it its own repository", true)}
-      {check("dryRun", "Dry run: show what would run, change nothing", true)}
+      {input("model", activityCopy.model, { advanced: true })}
+      {input("maxBudgetUsd", activityCopy.budget, { advanced: true, number: true })}
+      {input("concurrency", activityCopy.concurrency, {
+        advanced: true,
+        number: true,
+        min: 1,
+        max: 8,
+      })}
+      {check("gitInit", activityCopy.initGit, true)}
+      {check("dryRun", activityCopy.preview, true)}
     </>
   );
   const error = start.error;
   const unknownIssues = Object.entries(serverIssues ?? {}).some(([name]) => !fieldNames.has(name));
   const serverMessage =
     error instanceof ApiError && error.status === 422 && (unknownIssues || !error.issues.length)
-      ? error.message
+      ? describeApiError(error)
       : undefined;
 
   function submit(event: FormEvent) {
@@ -414,7 +427,7 @@ function OpForm({
       onSuccess: (job) => {
         close();
         if (onStarted) onStarted(job, request);
-        else void navigate(`/jobs/${job.id}`);
+        else void navigate(paths.activityTask(job.id));
       },
       onError: (error) => {
         if (error instanceof ApiError && error.code === "rig_busy") void recent.refetch();
@@ -433,8 +446,7 @@ function OpForm({
       {fields}
       {agent && (
         <Text tone="muted" size="sm">
-          This runs your coding agent and uses your plan's quota. Each task is limited to the budget
-          (default $1).
+          {activityCopy.costHint}
         </Text>
       )}
       <Collapsible
@@ -444,7 +456,7 @@ function OpForm({
       >
         <CollapsibleTrigger asChild>
           <Button variant="ghost" size="sm" type="button">
-            <Icon name="chevron-down" size="sm" /> Advanced
+            <Icon name="chevron-down" size="sm" /> {activityCopy.advanced}
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent className="space-y-3 px-1 pb-1">{advancedFields}</CollapsibleContent>
@@ -452,18 +464,18 @@ function OpForm({
       {localIssues._form && <Text role="alert">{localIssues._form.join(" ")}</Text>}
       {error instanceof ApiError && error.code === "rig_busy" ? (
         <Text role="alert">
-          A job is already running on this rig
+          {activityCopy.busy}
           {busyJob && (
             <>
               .{" "}
-              <Link className="text-accent underline" to={`/jobs/${busyJob.id}`}>
-                Open job
+              <Link className="text-accent underline" to={paths.activityTask(busyJob.id)}>
+                {activityCopy.openTask}
               </Link>
             </>
           )}
         </Text>
       ) : error instanceof ApiError && error.code === "too_many_jobs" ? (
-        <Text role="alert">Four jobs are already running. Wait for one to finish.</Text>
+        <Text role="alert">{activityCopy.atCapacity}</Text>
       ) : serverMessage ? (
         <Text role="alert">{serverMessage}</Text>
       ) : (
@@ -472,11 +484,11 @@ function OpForm({
       <DialogFooter>
         <DialogClose asChild>
           <Button variant="outline" type="button">
-            Cancel
+            {activityCopy.cancel}
           </Button>
         </DialogClose>
         <Button type="submit" disabled={!result.ok || scopeRequired || start.isPending}>
-          Start job
+          {op === "assess" && form.what === "scenarios" ? terms.addChallenges : opLabel(op)}
         </Button>
       </DialogFooter>
     </form>
@@ -510,7 +522,11 @@ export function OpDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {fixed ? `Write ${level ? level.label : fixed.level} for this concept` : opLabel(op)}
+            {fixed
+              ? writeDepth(level?.label ?? terms.depth)
+              : op === "assess" && preset?.what === "scenarios"
+                ? terms.addChallenges
+                : opLabel(op)}
           </DialogTitle>
           <DialogDescription>
             {fixed ? (node ? node.title : fixed.node) : rig.title}

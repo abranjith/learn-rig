@@ -6,6 +6,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@learn-rig/ui";
+import { problemCount } from "../../copy/course.js";
 
 export function ProblemsPanel({
   problems,
@@ -30,7 +31,7 @@ export function ProblemsPanel({
       ))}
     </ul>
   );
-  const title = `${count} ${count === 1 ? "problem" : "problems"} in this rig's files`;
+  const title = problemCount(count);
   if (alwaysOpen)
     return (
       <Callout type="warning" title={title}>

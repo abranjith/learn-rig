@@ -10,7 +10,7 @@ const meta = {
   title: "Patterns/JobStatus",
   component: JobStatus,
   args: {
-    op: "layer generate",
+    op: "Write the next part",
     status: "running",
     progress: { done: 3, total: 7 },
     startedAt: START,
@@ -32,7 +32,7 @@ export const PendingDecision: Story = {
       <>
         <Button size="sm">Keep</Button>
         <Button size="sm" variant="outline">
-          Revert
+          Undo
         </Button>
       </>
     ),
@@ -42,7 +42,13 @@ export const AllStatuses: Story = {
   render: () => (
     <div className="flex flex-col gap-3">
       {STATUSES.map((status) => (
-        <JobStatus key={status} op="layer generate" status={status} startedAt={START} now={NOW} />
+        <JobStatus
+          key={status}
+          op="Write the next part"
+          status={status}
+          startedAt={START}
+          now={NOW}
+        />
       ))}
     </div>
   ),
@@ -51,7 +57,7 @@ export const Decisions: Story = {
   render: () => (
     <div className="flex flex-col gap-3">
       {(["pending", "kept", "reverted"] as const).map((decision) => (
-        <JobStatus key={decision} op="layer generate" status="succeeded" decision={decision} />
+        <JobStatus key={decision} op="Write the next part" status="succeeded" decision={decision} />
       ))}
     </div>
   ),
@@ -61,7 +67,7 @@ export const Themes = themesStory(() => (
     {STATUSES.map((status) => (
       <JobStatus
         key={status}
-        op="layer generate"
+        op="Write the next part"
         status={status}
         progress={{ done: 3, total: 7 }}
         startedAt={START}

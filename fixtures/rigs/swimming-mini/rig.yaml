@@ -2,7 +2,7 @@
 contract: ^1.0.0
 uuid: 961bdf88-39d4-47ad-939b-e842f6cd7125
 id: swimming-mini
-title: Freestyle swimming (paper rig)
+title: Freestyle swimming
 description: A small hand-written slice of a coached freestyle course, used to test the Rig Contract.
 license: CC-BY-4.0
 citations: optional

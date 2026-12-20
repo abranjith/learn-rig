@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { readerPath } from "../../../src/features/rig-home/topic-list.js";
+import { lesson as readerPath } from "../../../src/routes/paths.js";
 import { detail, fakeApi, layer, node, rig, settings } from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 

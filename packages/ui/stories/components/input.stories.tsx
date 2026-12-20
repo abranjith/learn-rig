@@ -5,8 +5,8 @@ import { themesStory } from "../support/themes-story.tsx";
 function Showcase() {
   return (
     <div className="flex max-w-sm flex-col gap-2">
-      <Label htmlFor="input-story">Rig name</Label>
-      <Input id="input-story" placeholder="my-rig" />
+      <Label htmlFor="input-story">Course name</Label>
+      <Input id="input-story" placeholder="My course" />
     </div>
   );
 }

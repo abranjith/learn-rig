@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { readerPath } from "../../../src/features/rig-home/topic-list.js";
+import { lesson as readerPath } from "../../../src/routes/paths.js";
 import { detail, fakeApi, layer, node, rig, settings } from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 
@@ -17,9 +17,9 @@ it("sends the displayed layer hash and offers to reload stale content", async ()
     return Response.json(url.pathname.includes("/nodes/") ? node : detail);
   });
   renderShell(readerPath(rig.uuid, node.id));
-  fireEvent.click(await screen.findByRole("button", { name: "Report an issue" }));
-  const dialog = screen.getByRole("dialog");
-  expect(within(dialog).getByText("Beat 1 · First topic")).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "Report a problem" }));
+  const dialog = screen.getByRole("dialog", { name: "Report a problem" });
+  expect(within(dialog).getByText("Step 1 · First topic")).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("radio", { name: "Unclear" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Send report" }));
   const reload = await within(dialog).findByRole("button", { name: "Reload" });

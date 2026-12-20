@@ -13,7 +13,7 @@ it("patches one appearance setting at a time and caches persisted values", async
   renderShell("/settings");
   fireEvent.click(await screen.findByRole("radio", { name: "Graphite" }));
   await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
-  fireEvent.click(screen.getByRole("switch", { name: "Calm mode" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Game elements" }));
   await waitFor(() =>
     expect(JSON.parse(localStorage.getItem("learn-rig.appearance") ?? "{}")).toEqual({
       theme: "dark",
@@ -37,4 +37,17 @@ it("rolls back a failed theme change", async () => {
   fireEvent.click(await screen.findByRole("radio", { name: "Graphite" }));
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(document.documentElement.dataset.theme).toBe("light");
+});
+it("opens the glossary on demand", async () => {
+  fakeApi((url) =>
+    Response.json(url.pathname === "/api/rigs" ? { rigs: [], unreadable: [] } : settings),
+  );
+  renderShell("/settings");
+  const summary = await screen.findByText("What words mean");
+  expect(summary.closest("details")?.open).toBe(false);
+  fireEvent.click(summary);
+  expect(summary.closest("details")?.open).toBe(true);
+  expect(screen.getByText("Course").nextElementSibling?.querySelector("code")?.textContent).toBe(
+    "rig",
+  );
 });

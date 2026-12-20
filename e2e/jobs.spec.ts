@@ -3,8 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { execa } from "execa";
 import startSmokeServer, { cli, smokeEnv } from "./serve-setup.js";
 
-const awsTitle = "AWS architecture (paper rig)";
-const swimTitle = "Freestyle swimming (paper rig)";
+const awsTitle = "AWS architecture";
+const swimTitle = "Freestyle swimming";
 const jobWait = { timeout: 30_000 };
 
 function setup() {
@@ -25,16 +25,18 @@ async function startReview(page: Page, node: string) {
   // TASK-007: The rig form starts the selected scope through the existing job route.
   await page
     .getByRole("region", { name: "Operations" })
-    .getByRole("button", { name: "Mark reviewed" })
+    .getByRole("button", { name: "Mark as checked" })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Mark reviewed" });
-  await dialog.getByRole("radio", { name: "One node" }).click();
-  await dialog.getByRole("combobox", { name: "Node" }).click();
+  const dialog = page.getByRole("dialog", { name: "Mark as checked" });
+  await dialog.getByRole("radio", { name: "One topic" }).click();
+  await dialog.getByRole("combobox", { name: "Topic" }).click();
   await page.getByRole("option", { name: node, exact: true }).click();
-  await dialog.getByRole("button", { name: "Start job" }).click();
-  await expect(page).toHaveURL(/\/jobs\/[0-9A-Z]{26}$/);
+  await dialog.getByRole("button", { name: "Mark as checked" }).click();
+  await expect(page).toHaveURL(/\/activity\/[0-9A-Z]{26}$/);
   // TASK-004/005: The real terminal mounts and can switch to accessible text.
-  await expect(page.getByRole("region", { name: "Job output" }).locator(".xterm")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Output from the command line" }).locator(".xterm"),
+  ).toBeVisible();
   await page.getByRole("switch", { name: "Show as text" }).click();
 }
 
@@ -63,53 +65,51 @@ test.describe("jobs from the shell", () => {
       progress.getByRole("listitem").filter({ hasText: /Commit [0-9a-f]{7}/ }),
     ).toHaveCount(1);
     // TASK-001/002/006: The Git diff is scoped to the rig and presents both changed lines.
-    const changes = page.getByRole("region", { name: "Changes" });
+    const changes = page.getByRole("region", { name: "Review changes" });
     const lesson = changes.getByRole("table", { name: "Changes to nodes/vpc-basics/L0.md" });
     await expect(lesson.getByText("− status: draft", { exact: true })).toBeVisible();
     await expect(lesson.getByText("+ status: reviewed", { exact: true })).toBeVisible();
-    await changes.getByRole("button", { name: "Revert", exact: true }).click();
+    await changes.getByRole("button", { name: "Undo", exact: true }).click();
     await page
-      .getByRole("dialog", { name: "Revert this job?" })
-      .getByRole("button", { name: "Confirm revert" })
+      .getByRole("dialog", { name: "Undo these changes?" })
+      .getByRole("button", { name: "Confirm undo" })
       .click();
-    await expect(changes.getByText("Changes reverted by job", { exact: false })).toBeVisible(
-      jobWait,
-    );
+    await expect(changes.getByText("Undone by task", { exact: false })).toBeVisible(jobWait);
     const { repo, env } = setup();
     const log = await execa("git", ["log", "-1", "--format=%B"], { cwd: repo, env });
     expect(log.stdout).toContain("Rig-Op: revert");
     // TASK-008: The global history and the rig home both link to the two jobs.
     await page
       .getByRole("navigation", { name: "Main navigation" })
-      .getByRole("link", { name: "Jobs" })
+      .getByRole("link", { name: "Activity" })
       .click();
-    const history = page.getByRole("table", { name: "Job history" });
-    await expect(history.getByRole("link", { name: "Mark reviewed" })).toBeVisible();
-    await expect(history.getByRole("link", { name: "Revert", exact: true })).toBeVisible();
-    await page.getByRole("combobox", { name: "Rig", exact: true }).click();
+    const history = page.getByRole("table", { name: "Task history" });
+    await expect(history.getByRole("link", { name: "Mark as checked" })).toBeVisible();
+    await expect(history.getByRole("link", { name: "Undo", exact: true })).toBeVisible();
+    await page.getByRole("combobox", { name: "Course", exact: true }).click();
     await page.getByRole("option", { name: awsTitle }).click();
-    await expect(page).toHaveURL(new RegExp(`/jobs\\?rig=${rig.split("/").at(-1)}$`));
+    await expect(page).toHaveURL(new RegExp(`/activity\\?course=${rig.split("/").at(-1)}$`));
     await page.goto(new URL(rig, page.url()).href);
-    const recent = page.getByRole("region", { name: "Recent jobs" });
-    await expect(recent.getByRole("link", { name: "Mark reviewed" })).toBeVisible();
-    await expect(recent.getByRole("link", { name: "Revert", exact: true })).toBeVisible();
+    const recent = page.getByRole("region", { name: "Recent tasks" });
+    await expect(recent.getByRole("link", { name: "Mark as checked" })).toBeVisible();
+    await expect(recent.getByRole("link", { name: "Undo", exact: true })).toBeVisible();
   });
 
   test("keeps the changes from another review", async ({ page }) => {
     await openRig(page, awsTitle);
     await startReview(page, "EC2 instances");
     // TASK-006: Keep records the decision and removes the available actions.
-    const changes = page.getByRole("region", { name: "Changes" });
+    const changes = page.getByRole("region", { name: "Review changes" });
     await expect(changes.getByRole("button", { name: "Keep", exact: true })).toBeEnabled(jobWait);
     await changes.getByRole("button", { name: "Keep", exact: true }).click();
     await expect(changes.getByText("Changes kept", { exact: true })).toBeVisible();
-    await expect(changes.getByRole("button", { name: "Revert", exact: true })).toHaveCount(0);
+    await expect(changes.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
   });
 
   test("answers Git consent in the PTY and shows the resulting review commit", async ({ page }) => {
     await openRig(page, swimTitle);
     await startReview(page, "Breathe out under water");
-    const output = page.getByRole("region", { name: "Job output" });
+    const output = page.getByRole("region", { name: "Output from the command line" });
     // TASK-003/004: The text view receives the PTY prompt and xterm sends the reply.
     await expect(output).toContainText("Make the rig its own repository?", jobWait);
     await page.getByRole("switch", { name: "Show as text" }).click();
@@ -120,7 +120,7 @@ test.describe("jobs from the shell", () => {
       jobWait,
     );
     // TASK-001/006: A job's diff excludes the git-init commit which preceded it.
-    const changes = page.getByRole("region", { name: "Changes" });
+    const changes = page.getByRole("region", { name: "Review changes" });
     await expect(changes.getByText(/^1 commit ·/)).toBeVisible();
     await expect(
       changes.getByRole("table", { name: "Changes to nodes/exhale-underwater/L0.md" }),
@@ -138,10 +138,10 @@ test.describe("jobs from the shell", () => {
     await page.getByRole("button", { name: "Add practice" }).click();
     const dialog = page.getByRole("dialog", { name: "Add practice" });
     await dialog.getByRole("checkbox", { name: "Networking", exact: true }).check();
-    await dialog.getByRole("combobox", { name: "Node" }).click();
+    await dialog.getByRole("combobox", { name: "Topic" }).click();
     await page.getByRole("option", { name: "Virtual private clouds", exact: true }).click();
-    await expect(dialog.getByText("give --track or --node, not both")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Start job" })).toBeDisabled();
+    await expect(dialog.getByText("Choose chapters or a single topic.")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Add practice" })).toBeDisabled();
     expect(jobsStarted).toBe(0);
   });
 
@@ -159,14 +159,14 @@ test.describe("jobs from the shell", () => {
     // TASK-005/008: Reconciliation imports terminal jobs and their progress into the shell.
     await openRig(page, awsTitle);
     await page
-      .getByRole("region", { name: "Recent jobs" })
-      .getByRole("link", { name: "All jobs for this rig" })
+      .getByRole("region", { name: "Recent tasks" })
+      .getByRole("link", { name: "See all activity" })
       .click();
     const cliRow = page
-      .getByRole("table", { name: "Job history" })
+      .getByRole("table", { name: "Task history" })
       .getByRole("row")
-      .filter({ hasText: "CLI" });
-    await cliRow.getByRole("link", { name: "Mark reviewed" }).click();
+      .filter({ hasText: "Command line" });
+    await cliRow.getByRole("link", { name: "Mark as checked" }).click();
     await expect(page.getByText(/its output was not recorded/)).toBeVisible();
     await expect(
       page.getByRole("region", { name: "Progress" }).getByText(/Commit [0-9a-f]{7}/),

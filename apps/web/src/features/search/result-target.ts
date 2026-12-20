@@ -1,9 +1,9 @@
 import { levelId, type SearchResult } from "@learn-rig/contract";
-import { readerPath } from "../rig-home/topic-list.js";
+import * as paths from "../../routes/paths.js";
 
 export function resultTarget(result: SearchResult[number]): string {
   const { rigUuid, nodeId, level, docType } = result;
-  const path = readerPath(
+  const path = paths.lesson(
     rigUuid,
     nodeId,
     (docType === "layer" || docType === "cheat_sheet") && level !== null

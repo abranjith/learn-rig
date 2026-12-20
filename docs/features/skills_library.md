@@ -29,6 +29,14 @@ Sync writes local copies to `.claude/skills/` for Claude Code, `.agents/skills/`
 - If a same-named folder is unmanaged, sync stops before applying changes. Move that folder aside and rerun sync. Unrelated skills stay in place.
 - A same-named personal skill may take precedence. Sync prints a warning and leaves personal files untouched. Move the personal copy aside or keep it at the same revision.
 
+### Check shell copy
+
+Keep shell text and accessible names in [apps/web/src/copy/](../../apps/web/src/copy/). Follow the [vocabulary](../../skills/learn-rig-voice/references/vocabulary.md). For example, use “2 of 5 parts” for task progress and “Practise again” for replay.
+
+Run `pnpm check vocabulary` after editing copy. It flags banned terms in the copy files and in JSX text and selected attributes across the shell, shared components and UI stories. Use the reported file and line to find the term and replace it with the wording from the guide.
+
+If you change the guide’s banned list, update the [check configuration](../../scripts/checks/config/vocabulary.json) too. A test compares the two lists. Run `pnpm skills:sync` after editing the skill.
+
 ### Add a project skill
 
 1. Create `skills/<name>/SKILL.md` in UTF-8. Choose a name of 1–64 characters starting with a lowercase letter and using only lowercase letters, digits and hyphens.
@@ -67,4 +75,4 @@ Vendored updates require Git and Bash. On Windows install Git for Windows with G
 
 ## Limitations
 
-The voice skill provides guidance. The separate shell vocabulary check belongs to FEAT-016. The visual-explainer smoke test covers one example. Installing the skill does not enable animated scenes inside rig lessons.
+The vocabulary check skips tests and `apps/web/src/copy/cli.ts`, where commands keep their exact spelling. The visual-explainer smoke test covers one example. Installing the skill does not enable animated scenes inside rig lessons.

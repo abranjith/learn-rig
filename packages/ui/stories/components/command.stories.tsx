@@ -15,7 +15,7 @@ function Showcase() {
       <CommandInput placeholder="Search…" aria-label="Search" />
       <CommandList>
         <CommandEmpty>No results.</CommandEmpty>
-        <CommandGroup heading="Nodes">
+        <CommandGroup heading="Topics">
           <CommandItem>Routing basics</CommandItem>
           <CommandItem>Present tense verbs</CommandItem>
           <CommandItem>Breathing rhythm</CommandItem>

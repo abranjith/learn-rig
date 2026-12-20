@@ -30,3 +30,5 @@
 
 - Write TypeScript that Node can run by type stripping alone: no parameter properties, enums or namespaces (the CLI and tests run source through `scripts/test-support/register-ts.mjs`; `tsc` alone does not catch these yet). *(auto-captured 2026-12-12)*
 - Build shell UI only from `@learn-rig/ui`: semantic token classes (never raw colors, palette utilities, raw durations or easings), the `Icon` registry and the owned components and patterns. Every new `packages/ui` component or pattern gets a same-named story file with a side-by-side `Themes` story that passes the axe check in `test:stories`. *(auto-captured 2026-12-13)*
+- Keep shell text and accessible names in `apps/web/src/copy/` and follow `learn-rig-voice`. Use depth labels for lessons and reserve level for XP. Run `pnpm check vocabulary` when changing shell words. *(auto-captured 2026-12-20)*
+- Run `pnpm verify` after the final documentation edits and before marking a feature complete. *(auto-captured 2026-12-20)*

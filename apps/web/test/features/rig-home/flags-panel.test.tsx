@@ -32,17 +32,15 @@ it("links to the flagged level and removes dismissed reports", async () => {
     if (url.pathname.endsWith("/flags")) return Response.json(dismissed ? [] : [group]);
     return Response.json({ ...detail, curriculum: { ...detail.curriculum, status: "proposed" } });
   });
-  renderShell(`/rigs/${rig.uuid}`);
-  expect(await screen.findByRole("heading", { name: "Reported issues (1)" })).toBeTruthy();
+  renderShell(`/courses/${rig.uuid}`);
+  expect(await screen.findByRole("heading", { name: "Reports (1)" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "First topic · Start" }).getAttribute("href")).toContain(
-    "/first-topic/L0",
+    "/first-topic/0",
   );
-  expect(screen.getByText("Beat 1")).toBeTruthy();
+  expect(screen.getByText("Step 1")).toBeTruthy();
   expect(screen.getByText("Needs context")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-  await waitFor(() =>
-    expect(screen.queryByRole("heading", { name: /Reported issues/ })).toBeNull(),
-  );
+  await waitFor(() => expect(screen.queryByRole("heading", { name: /Reports/ })).toBeNull());
   expect(
     fetcher.mock.calls.some(
       ([url, init]) => init.method === "DELETE" && url.pathname.endsWith("/flags/12"),
@@ -57,7 +55,7 @@ it("marks the reported beat only in the reader", async () => {
     if (url.pathname.includes("/layers/")) return Response.json(layer);
     return Response.json(url.pathname.includes("/nodes/") ? node : detail);
   });
-  renderShell(`/rigs/${rig.uuid}/nodes/${node.id}/L0`);
+  renderShell(`/courses/${rig.uuid}/topics/${node.id}/0`);
   expect(await screen.findByText("Reported")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   expect(screen.queryByText("Reported")).toBeNull();
@@ -77,6 +75,6 @@ it("shows a question flag's subject", async () => {
     if (url.pathname.endsWith("/flags")) return Response.json([{ ...group, flags: [question] }]);
     return Response.json({ ...detail, curriculum: { ...detail.curriculum, status: "proposed" } });
   });
-  renderShell(`/rigs/${rig.uuid}`);
+  renderShell(`/courses/${rig.uuid}`);
   expect(await screen.findByText("Which statement is true?")).toBeTruthy();
 });

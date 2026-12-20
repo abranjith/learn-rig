@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { hiddenLabel, masteryLegend } from "../../../src/copy/map.js";
 import { cachedMapLayout, layoutMap } from "../../../src/features/map/layout.js";
 import { mapModel } from "../../../src/features/map/map-model.js";
 import { detail } from "../../support/fake-api.js";
@@ -29,4 +30,8 @@ it("lays out track groups and children deterministically", async () => {
   expect(topic?.position.y).toBeGreaterThan(0);
   expect((topic?.position.x ?? 0) + (topic?.width ?? 0)).toBeLessThan(group?.width ?? 0);
   expect(cachedMapLayout(model)).toBe(cachedMapLayout(structuredClone(model)));
+});
+it("labels hidden topics and orders mastery", () => {
+  expect(hiddenLabel).toBe("Hidden topic. Explore to reveal.");
+  expect(masteryLegend).toBe("New · Read · Answered · Remembered · Mastered");
 });

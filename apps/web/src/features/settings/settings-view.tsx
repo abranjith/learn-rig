@@ -18,6 +18,8 @@ import {
   useSettings,
   useSettingsValue,
 } from "../../api/queries.js";
+import { glossary } from "../../copy/index.js";
+import { settingsCopy } from "../../copy/settings.js";
 import { appearance } from "../../lib/storage.js";
 import { BridgeSelect } from "../rig-home/bridge-select.js";
 import { ErrorView } from "../shell/error-view.js";
@@ -37,8 +39,10 @@ export function SettingsView() {
   const value = appearance(current?.theme, current?.calmMode);
   return (
     <section className="max-w-measure space-y-8">
-      <Heading level={1}>Settings</Heading>
-      {settings.isPending && <Skeleton className="h-32" aria-label="Loading settings" />}
+      <Heading level={1}>{settingsCopy.settings}</Heading>
+      {settings.isPending && (
+        <Skeleton className="h-32" aria-label={settingsCopy.loadingSettings} />
+      )}
       {settings.isError && (
         <ErrorView error={settings.error} retry={() => void settings.refetch()} />
       )}
@@ -46,7 +50,7 @@ export function SettingsView() {
         <>
           <section className="space-y-3" aria-labelledby="theme-heading">
             <Heading id="theme-heading" level={2}>
-              Theme
+              {settingsCopy.theme}
             </Heading>
             <RadioGroup
               aria-labelledby="theme-heading"
@@ -57,7 +61,7 @@ export function SettingsView() {
                 <div key={theme} className="flex items-start gap-3">
                   <RadioGroupItem className="mt-0.5" id={`theme-${theme}`} value={theme} />
                   <Label className="leading-6" htmlFor={`theme-${theme}`}>
-                    {THEMES.find(({ id }) => id === theme)?.label ?? "Match my computer"}
+                    {THEMES.find(({ id }) => id === theme)?.label ?? settingsCopy.matchMyComputer}
                   </Label>
                 </div>
               ))}
@@ -68,21 +72,18 @@ export function SettingsView() {
               <Switch
                 id="calm-mode"
                 aria-describedby="calm-description"
-                checked={value.calm}
-                onCheckedChange={(calmMode) => patch.mutate({ calmMode })}
+                checked={!value.calm}
+                onCheckedChange={(checked) => patch.mutate({ calmMode: !checked })}
               />
-              <Label htmlFor="calm-mode">Calm mode</Label>
+              <Label htmlFor="calm-mode">{settingsCopy.calmMode}</Label>
             </div>
-            <Text id="calm-description">
-              Hides XP, streaks, quests, combos, the collection and fog of war, and turns off
-              motion.
-            </Text>
+            <Text id="calm-description">{settingsCopy.gameHint}</Text>
           </section>
         </>
       )}
       {patch.error && <ErrorView error={patch.error} />}
       <section className="space-y-3">
-        <Heading level={2}>Bridges per rig</Heading>
+        <Heading level={2}>{settingsCopy.explainWith}</Heading>
         {rigs.isError && <ErrorView error={rigs.error} retry={() => void rigs.refetch()} />}
         {rigs.data?.rigs
           .filter(({ availability }) => availability === "available")
@@ -90,6 +91,24 @@ export function SettingsView() {
             <RigBridge key={rig.uuid} rig={rig} />
           ))}
       </section>
+      <details id="glossary">
+        <summary>{settingsCopy.words}</summary>
+        <dl className="space-y-3">
+          {glossary.map((entry) => (
+            <div key={entry.id}>
+              <dt className="font-semibold">{entry.term}</dt>
+              <dd>
+                {entry.meaning}{" "}
+                {entry.cli && (
+                  <span>
+                    {settingsCopy.command} <code>{entry.cli}</code>
+                  </span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
     </section>
   );
 }

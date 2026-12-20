@@ -1,7 +1,7 @@
 import type { ReviewCard, ReviewRun, Today } from "@learn-rig/contract";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { readerPath } from "../../../src/features/rig-home/topic-list.js";
+import { lesson as readerPath } from "../../../src/routes/paths.js";
 import { detail, fakeApi, rig, settings, summary, today } from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 
@@ -91,25 +91,23 @@ const body = (fetcher: ReturnType<typeof fakeApi>, suffix: string, index = 0) =>
 
 it("shows the empty state", async () => {
   serve(today);
-  renderShell("/today");
-  expect(
-    await screen.findByText(
-      "Nothing to review. Read a layer and answer its questions to fill your queue.",
-    ),
-  ).toBeTruthy();
+  renderShell("/review");
+  expect(await screen.findByText("Nothing to review today. Continue your course.")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Review" })).toBeTruthy();
+  expect(screen.getByText("Today's goals")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Start review" })).toBeNull();
 });
 
 it("shows the due counts, the header badge, progress and suggestions", async () => {
   serve({ ...due, unavailable: 1 });
-  renderShell("/today");
+  renderShell("/review");
   expect(await screen.findByText("2 cards due, including 1 new")).toBeTruthy();
   const nav = screen.getByRole("navigation", { name: "Main navigation" });
-  expect(within(nav).getByRole("link", { name: "Today 2" })).toBeTruthy();
-  expect(screen.getByText(/A streak freeze saved your streak on Wednesday/)).toBeTruthy();
+  expect(within(nav).getByRole("link", { name: "Review 2" })).toBeTruthy();
+  expect(screen.getByText(/A streak saver kept your streak going on Wednesday/)).toBeTruthy();
   expect(within(nav).getByText("30 XP")).toBeTruthy();
   expect(within(nav).getByText("2-day streak")).toBeTruthy();
-  expect(screen.getByText(/waiting for a rig that is unavailable/)).toBeTruthy();
+  expect(screen.getByText(/waiting for an unavailable course/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "First topic" }).getAttribute("href")).toBe(
     readerPath(rig.uuid, "first-topic", "L0"),
   );
@@ -117,7 +115,7 @@ it("shows the due counts, the header badge, progress and suggestions", async () 
 
 it("hides XP and streak chrome in calm mode", async () => {
   serve(due, undefined, { calm: true });
-  renderShell("/today");
+  renderShell("/review");
   expect(await screen.findByText("2 cards due, including 1 new")).toBeTruthy();
   await waitFor(() => expect(screen.queryByText("30 XP")).toBeNull());
   expect(screen.queryByText("2-day streak")).toBeNull();
@@ -166,7 +164,7 @@ it("runs a review: a choice card, a flashcard rated with a key, then the summary
       ),
     ),
   );
-  renderShell("/today");
+  renderShell("/review");
   expect(await screen.findByText("About 1 min · 2 cards")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Start review" }));
   expect(await screen.findByText("Card 1 of 2")).toBeTruthy();
@@ -190,7 +188,7 @@ it("runs a review: a choice card, a flashcard rated with a key, then the summary
   expect(screen.getByText(/Best combo ×2/)).toBeTruthy();
   expect(screen.getByText(/2 rated · 1 recalled/)).toBeTruthy();
   expect(screen.getByText("+12 XP")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Back to Today" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to Review" }));
   expect(await screen.findByRole("button", { name: "Start review" })).toBeTruthy();
 });
 
@@ -213,7 +211,7 @@ it("skips a card that answers 409 and hides XP in the summary in calm mode", asy
     ),
     { calm: true },
   );
-  renderShell("/today");
+  renderShell("/review");
   expect(await screen.findByText("About 1 min · 2 cards")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Start review" }));
   fireEvent.click(await screen.findByRole("button", { name: "Show answer" }));
@@ -237,7 +235,7 @@ it("shows nothing_due as an error message", async () => {
       ? Response.json({ error: { code: "nothing_due", message: "x" } }, { status: 409 })
       : undefined,
   );
-  renderShell("/today");
+  renderShell("/review");
   expect(await screen.findByText("About 1 min · 2 cards")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Start review" }));
   expect(await screen.findByText("Nothing is due for review right now.")).toBeTruthy();
@@ -258,7 +256,7 @@ it("keeps the latest combo across card changes", async () => {
         }),
     ),
   );
-  renderShell("/today");
+  renderShell("/review");
   fireEvent.click(await screen.findByRole("button", { name: "Start review" }));
   for (let i = 0; i < 4; i++) {
     fireEvent.click(await screen.findByRole("button", { name: "Show answer" }));

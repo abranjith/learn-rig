@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, openJobSocket } from "../../api/client.js";
 import { invalidateJobContent, jobPending } from "../../api/queries.js";
 import { SESSION_EXPIRED } from "../../api/token.js";
+import { activityCopy } from "../../copy/activity.js";
 
 type Connection = "connecting" | "open" | "closed" | "failed";
 const backoff = [500, 1000, 2000, 4000, 8000];
@@ -72,7 +73,7 @@ export function useJobStream(
       try {
         ws = openJobSocket(id);
       } catch (error) {
-        fail(error instanceof Error ? error : new Error("Could not connect to the job."));
+        fail(error instanceof Error ? error : new Error(activityCopy.connectionFailed));
         return;
       }
       socket.current = ws;
@@ -92,7 +93,7 @@ export function useJobStream(
         const parsed = wsServerMessageSchema.safeParse(wire);
         if (!parsed.success) {
           // biome-ignore lint/suspicious/noConsole: Development-only diagnostics for malformed messages.
-          if (import.meta.env.DEV) console.warn("Ignored an invalid job stream message.");
+          if (import.meta.env.DEV) console.warn(activityCopy.invalidUpdate);
           return;
         }
         const message = parsed.data;
@@ -141,7 +142,7 @@ export function useJobStream(
         } else if (code === 4401) {
           fail(new ApiError(401, "unauthorized", SESSION_EXPIRED));
         } else if (code === 4404) {
-          fail(new ApiError(404, "not_found", "Job not found"));
+          fail(new ApiError(404, "not_found", activityCopy.taskNotFound));
         } else {
           const delay = backoff[attempts++];
           if (
@@ -151,7 +152,7 @@ export function useJobStream(
             setState((current) => ({ ...current, connection: "connecting" }));
             retry = setTimeout(connect, delay);
           } else {
-            fail(new Error("The job stream disconnected."));
+            fail(new Error(activityCopy.disconnected));
           }
         }
       });

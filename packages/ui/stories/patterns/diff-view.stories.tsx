@@ -3,7 +3,7 @@ import { type DiffFile, DiffView } from "../../src/index.ts";
 import { themesStory } from "../support/themes-story.tsx";
 
 const modified: DiffFile = {
-  path: "nodes/first/L0.md",
+  path: "topics/first/overview.md",
   oldPath: null,
   change: "modified",
   binary: false,

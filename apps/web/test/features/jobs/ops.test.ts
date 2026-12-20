@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { opLabel } from "../../../src/features/jobs/describe.js";
 import {
   buildJobRequest,
   opAvailability,
@@ -39,7 +40,7 @@ it("maps schema refinements and rejects invalid advanced flags", () => {
       { rig: rig.uuid, level: "L0", tracks: ["track-one"], node: "first-topic" },
       {},
     ),
-  ).toMatchObject({ ok: false, issues: { node: ["give --track or --node, not both"] } });
+  ).toMatchObject({ ok: false, issues: { node: ["Choose chapters or a single topic."] } });
   expect(buildJobRequest("assess", { rig: rig.uuid, what: "cards", count: "2" }, {})).toMatchObject(
     { ok: false, issues: { count: ["--count applies to scenarios"] } },
   );
@@ -74,7 +75,7 @@ it("applies availability, busy, curriculum and phase rules in order", () => {
   const busy = jobFixture({ status: "running" });
   expect(opAvailability({ ...detail, availability: "missing" }, "next", busy)).toMatchObject({
     enabled: false,
-    reason: "The rig is not available",
+    reason: "This course is unavailable",
   });
   const proposed = { ...detail, curriculum: { ...detail.curriculum, status: "proposed" as const } };
   expect(opAvailability(proposed, "bridge-add", busy)).toMatchObject({
@@ -86,13 +87,23 @@ it("applies availability, busy, curriculum and phase rules in order", () => {
   });
   expect(opAvailability(proposed, "review")).toMatchObject({
     enabled: false,
-    reason: "Approve the topic list first",
+    reason: "Approve the outline first",
   });
   expect(
     opAvailability(
       { ...detail, phases: detail.phases.map((phase) => ({ ...phase, state: "unsupported" })) },
       "next",
     ),
-  ).toMatchObject({ enabled: false, reason: "All phases are done" });
+  ).toMatchObject({ enabled: false, reason: "All parts are done" });
   expect(opAvailability(detail, "next")).toEqual({ enabled: true });
 });
+it.each([
+  ["next", "Write the next part"],
+  ["author", "Go deeper"],
+  ["refresh", "Check sources again"],
+  ["assess", "Add practice"],
+  ["bridge-add", "Add a comparison"],
+  ["review", "Mark as checked"],
+  ["grade", "Check answer"],
+  ["revert", "Undo"],
+])("names %s", (op, label) => expect(opLabel(op)).toBe(label));

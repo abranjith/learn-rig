@@ -47,7 +47,7 @@ describe("CodexCard", () => {
     const card = container.querySelector('[data-pattern="codex-card"]');
     expect(card?.getAttribute("data-tier")).toBe(tier);
     expect(card?.className).toContain(tier === "none" ? "border-border" : `border-tier-${tier}`);
-    expect(screen.getByText("Studied")).toBeTruthy();
+    expect(screen.getByText("Read")).toBeTruthy();
   });
 
   it("adds the sheen only to foil cards", () => {
@@ -81,7 +81,7 @@ describe("CodexCard", () => {
       />,
     );
     expect(container.textContent).not.toContain("Secret");
-    expect(container.textContent).toContain("Not yet discovered");
+    expect(container.textContent).toContain("Hidden topic");
     const button = screen.getByRole("button");
     expect(button.textContent).not.toContain("Secret");
     expect(screen.queryByRole("button", { name: /Secret/ })).toBeNull();
@@ -149,14 +149,14 @@ describe("StreakBadge", () => {
   it("renders held and empty freeze slots with text", () => {
     const { container } = render(<StreakBadge days={12} freezes={1} />);
     expect(screen.getByText("12-day streak")).toBeTruthy();
-    expect(screen.getByText("1 freeze held")).toBeTruthy();
+    expect(screen.getByText("1 streak saver")).toBeTruthy();
     expect(container.querySelectorAll('[data-slot="held"]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-slot="empty"]')).toHaveLength(1);
   });
 
   it.each([
-    [0, "No freezes held"],
-    [2, "2 freezes held"],
+    [0, "You have no streak savers yet"],
+    [2, "2 streak savers"],
   ] as const)("describes %s freezes", (freezes, label) => {
     render(<StreakBadge days={1} freezes={freezes} />);
     expect(screen.getByText(label)).toBeTruthy();
@@ -166,7 +166,7 @@ describe("StreakBadge", () => {
   it("caps held freezes at maxFreezes", () => {
     const { container } = render(<StreakBadge days={3} freezes={2} maxFreezes={1} />);
     expect(container.querySelectorAll("[data-slot]")).toHaveLength(1);
-    expect(screen.getByText("1 freeze held")).toBeTruthy();
+    expect(screen.getByText("1 streak saver")).toBeTruthy();
   });
 
   it("warns when the streak is at risk", () => {
@@ -211,7 +211,7 @@ describe("QuestList", () => {
 
   it("shows an empty state", () => {
     render(<QuestList quests={[]} />);
-    expect(screen.getByText("No quests right now.")).toBeTruthy();
+    expect(screen.getByText("No goals right now.")).toBeTruthy();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 });

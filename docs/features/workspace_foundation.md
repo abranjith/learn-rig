@@ -69,7 +69,7 @@ Run all checks:
 
 ```text
 $ pnpm check
-All checks passed (dependencies, domain-terms, personal-paths, raw-style, skills, subprocess).
+All checks passed (vocabulary, dependencies, domain-terms, personal-paths, raw-style, skills, subprocess).
 ```
 
 Run only some checks by naming them, for example `pnpm check raw-style subprocess`. Add
@@ -93,6 +93,22 @@ The message says how to fix it. Package-level violations have no line number.
 | `skills`         | Missing, stale or duplicate catalogue entries, invalid `SKILL.md` metadata or instructions, non-UTF-8 files, an invalid lock, or files that differ from the lock.                                                                  | `skills/README.md`, `skills/skills.lock.json` and skill folders under `skills/`                                 | Match each folder to one catalogue row and its `SKILL.md` name. Restore locked files from the pinned revision.                                                                                                     |
 | `subprocess`     | `shell: true` or a shell string option, `execaCommand` / `execaCommandSync`, template-literal execa (`` $`…` ``, `` execa`…` ``), and `require` or dynamic `import` of `child_process`. Comments are ignored.                      | `packages/*/src`, `apps/*/src`, `scripts/`, excluding test files                                                | Call execa with a program and an argument array, for example `execa("git", ["status"])`.                                                                                                                           |
 | `personal-paths` | Paths into a real user's home folder: `C:\Users\<name>`, `C:/Users/<name>`, `/Users/<name>`, `/home/<name>`. Placeholder names such as `<user>`, `user`, `you`, `me` or `example` are allowed. Binary files are skipped.           | Every tracked or untracked, non-ignored file                                                                    | Use a relative path, `~`, or a placeholder such as `<user>`.                                                                                                                                                       |
+| `vocabulary`     | Banned words in shell copy, such as “rig” and “node”.                                                                                                                                                                              | String literals and template text in `apps/web/src/copy/**`, plus JSX in configured files.                      | Use the [voice guide](../../skills/learn-rig-voice/references/vocabulary.md) to choose the learner’s word, such as “course” or “topic”.                                                                            |
+
+### Checking shell copy
+
+Run `pnpm check vocabulary` to check wording on its own. The check reports each banned
+term once per line. It skips `**/test/**`, `**/*.test.*` and the CLI commands in
+`apps/web/src/copy/cli.ts`.
+
+The `scan` list is currently empty. Adding `apps/web/src/**/*.tsx` and
+`packages/ui/src/**/*.tsx` extends the check to shell components and design system stories.
+In those files it checks JSX text and strings in `aria-label`, `aria-description`, `title`,
+`placeholder` and `alt`.
+
+For an exception, put `// vocabulary-allow-next-line: <reason>` immediately above the
+line where the text starts. Replace `<reason>` with an explanation. An empty reason
+leaves the check in effect.
 
 ### Validating paper rigs
 
@@ -197,7 +213,7 @@ An unknown check name lists the valid ones:
 
 ```text
 $ pnpm check nope
-Unknown check: nope. Available: dependencies, domain-terms, personal-paths, raw-style, skills, subprocess
+Unknown check: nope. Available: vocabulary, dependencies, domain-terms, personal-paths, raw-style, skills, subprocess
 ```
 
 With `--json`, each violation has these fields:
@@ -239,6 +255,9 @@ stack trace, and the cause of an expected error.
   - `dependency-rules.json`: `allowed` maps each package to the workspace packages it may
     depend on; `forbidden` adds a specific explanation for edges that must never exist.
   - `domain-terms.json`: `terms` (lowercase letters and digits), `scan` and `exclude` globs.
+  - `vocabulary.json` lists `banned` terms with optional regular expression patterns,
+    `copy` and `scan` globs, `exclude` globs and JSX `attributes`. A test compares the
+    banned list with the voice guide.
   - `style-rules.json`: `scan` globs, `themeFiles` (where raw colors are allowed) and `allow`
     (reviewed exceptions, each with a `reason`). It is empty today.
 

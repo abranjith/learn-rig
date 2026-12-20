@@ -7,7 +7,7 @@ function Showcase() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Report an issue</Button>
+      <Button onClick={() => setOpen(true)}>Report a problem</Button>
       <ReportIssueDialog
         open={open}
         onOpenChange={setOpen}

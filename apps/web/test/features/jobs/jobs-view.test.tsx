@@ -24,18 +24,18 @@ it("pages through job history and filters loaded decisions", async () => {
     if (url.pathname === "/api/rigs") return Response.json({ rigs: [rig], unreadable: [] });
     return Response.json(url.searchParams.has("before") ? [tail] : head);
   });
-  renderShell("/jobs");
-  const table = within(await screen.findByRole("table", { name: "Job history" }));
+  renderShell("/activity");
+  const table = within(await screen.findByRole("table", { name: "Task history" }));
   expect(table.getAllByRole("row")).toHaveLength(21);
-  expect(table.getByText("CLI")).toBeTruthy();
+  expect(table.getByText("Command line")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Load more" }));
-  expect(await table.findByRole("link", { name: "Go deeper" })).toBeTruthy();
+  expect(await table.findByRole("link", { name: /Go deeper/ })).toBeTruthy();
   expect(
     requests.mock.calls
       .find(([url]) => url.searchParams.has("before"))?.[0]
       .searchParams.get("before"),
   ).toBe(head.at(-1)?.id);
-  fireEvent.click(screen.getByRole("checkbox", { name: "Needs a decision" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Decision" }));
   expect(table.getAllByRole("row")).toHaveLength(2);
   expect(table.getByText("Pending")).toBeTruthy();
 });
@@ -46,11 +46,11 @@ it("keeps the rig filter in the URL and shows the empty state", async () => {
     if (url.pathname === "/api/rigs") return Response.json({ rigs: [rig], unreadable: [] });
     return Response.json([]);
   });
-  const { router } = renderShell("/jobs");
-  expect(await screen.findByText(/No jobs yet/)).toBeTruthy();
-  fireEvent.keyDown(screen.getByRole("combobox", { name: "Rig" }), { key: "ArrowDown" });
+  const { router } = renderShell("/activity");
+  expect(await screen.findByText(/No tasks yet/)).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Course" }), { key: "ArrowDown" });
   fireEvent.click(await screen.findByRole("option", { name: rig.title }));
-  await waitFor(() => expect(router.state.location.search).toBe(`?rig=${rig.uuid}`));
+  await waitFor(() => expect(router.state.location.search).toBe(`?course=${rig.uuid}`));
   expect(
     requests.mock.calls.some(
       ([url]) => url.pathname === "/api/jobs" && url.searchParams.get("rig") === rig.uuid,
@@ -58,18 +58,18 @@ it("keeps the rig filter in the URL and shows the empty state", async () => {
   ).toBe(true);
 });
 
-it("shows at most five recent jobs and links to that rig's history", async () => {
+it("shows at most five recent tasks and links to that rig's history", async () => {
   fakeApi((url) => {
     if (url.pathname === "/api/settings") return Response.json(settings);
     if (url.pathname === "/api/jobs") return Response.json(head.slice(0, 6));
     if (url.pathname.endsWith("/flags")) return Response.json([]);
     return Response.json(detail);
   });
-  renderShell(`/rigs/${rig.uuid}#track-track-one`);
-  const recent = within(await screen.findByRole("region", { name: "Recent jobs" }));
+  renderShell(`/courses/${rig.uuid}#track-track-one`);
+  const recent = within(await screen.findByRole("region", { name: "Recent tasks" }));
   expect(await recent.findAllByRole("listitem")).toHaveLength(5);
-  expect(recent.getByRole("link", { name: "All jobs for this rig" }).getAttribute("href")).toBe(
-    `/jobs?rig=${rig.uuid}`,
+  expect(recent.getByRole("link", { name: "See all activity" }).getAttribute("href")).toBe(
+    `/activity?course=${rig.uuid}`,
   );
 });
 

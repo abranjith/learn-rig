@@ -4,10 +4,13 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { describeApiError } from "../../api/errors.js";
 import { useAnswer, useQuestions, useResetQuestions } from "../../api/queries.js";
+import { answered, practiceBest, practiceHint, questionReport, terms } from "../../copy/index.js";
+import { practiceCopy } from "../../copy/practice.js";
+import * as paths from "../../routes/paths.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
 import type { ReportTarget } from "../reader/report-issue.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
-import { readerPath } from "../rig-home/topic-list.js";
+
 import { ErrorView } from "../shell/error-view.js";
 import { GenerateQuestions } from "./generate-questions.js";
 import { QuestionReport, questionReportTarget } from "./question-report.js";
@@ -43,20 +46,19 @@ export function FollowUps({
   const [failed, setFailed] = useState<{ itemId: string; error: unknown }>();
   const [report, setReport] = useState<{ itemId: string; target: ReportTarget }>();
 
-  if (query.isPending) return <Skeleton className="h-40" aria-label="Loading questions" />;
+  if (query.isPending)
+    return <Skeleton className="h-40" aria-label={practiceCopy.loadingQuestions} />;
   if (query.isError) return <ErrorView error={query.error} retry={() => void query.refetch()} />;
   const draw = query.data;
   return (
     <section className="space-y-4" aria-labelledby={`questions-${level}`}>
       <Heading id={`questions-${level}`} level={3}>
-        Check yourself
+        {practiceCopy.checkYourself}
       </Heading>
       {draw.poolSize === 0 ? (
-        <Text>No questions for this layer yet.</Text>
+        <Text>{practiceCopy.noQuestions}</Text>
       ) : (
-        <Text tone="muted">
-          {draw.answeredCount} of {draw.poolSize} answered
-        </Text>
+        <Text tone="muted">{answered(draw.answeredCount, draw.poolSize)}</Text>
       )}
       {draw.items.map((item) => {
         const status = statusOf(item);
@@ -64,6 +66,7 @@ export function FollowUps({
         return (
           <div key={item.itemId} className="space-y-2">
             <FollowUpQuestion
+              labels={{ reportIssue: questionReport }}
               id={`question-${item.itemId}`}
               prompt={item.prompt}
               options={item.options.map(({ id, text }) => ({ id, content: text }))}
@@ -115,13 +118,11 @@ export function FollowUps({
       })}
       {draw.replayable && (
         <div className="flex flex-wrap gap-3">
-          <Link className="underline" to={`${readerPath(rig.uuid, node, level)}/replay`}>
-            {game ? "Replay all questions" : "Practise all questions"}
+          <Link className="underline" to={paths.replay(rig.uuid, node, Number(level.slice(1)))}>
+            {terms.replay}
           </Link>
           {game && draw.personalBest && (
-            <Text>
-              Best {draw.personalBest.correct} of {draw.personalBest.total}
-            </Text>
+            <Text>{practiceBest(draw.personalBest.correct, draw.personalBest.total)}</Text>
           )}
         </div>
       )}
@@ -139,10 +140,11 @@ export function FollowUps({
               })
             }
           >
-            Reset questions
+            {practiceCopy.resetQuestions}
           </Button>
           <Text tone="muted">
-            Answer them again for practice.{game && " Questions you already got right earn no XP."}
+            {practiceCopy.resetHint}
+            {game && practiceHint}
           </Text>
         </div>
       )}

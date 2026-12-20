@@ -116,19 +116,19 @@ function serveChanges({
 
 it("shows changes while running and hides decision controls", async () => {
   serveChanges({ running: true });
-  renderShell(`/jobs/${id}`);
+  renderShell(`/activity/${id}`);
   expect(await screen.findByText("1 commit · 1 file · +1 −1")).toBeTruthy();
   expect(screen.getByText("+ status: reviewed")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Keep" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Revert" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
 
 it.each([false, true])("displays the updated Keep decision with conflict=%s", async (conflict) => {
   const request = serveChanges({ conflict });
-  renderShell(`/jobs/${id}`);
+  renderShell(`/activity/${id}`);
   fireEvent.click(await screen.findByRole("button", { name: "Keep" }));
   expect(await screen.findByText("Changes kept")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Revert" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   expect(
     request.mock.calls.some(
       ([url, init]) => url.pathname.endsWith("/ack") && init.method === "POST",
@@ -142,22 +142,22 @@ it.each([false, true])("displays the updated Keep decision with conflict=%s", as
 
 it.each([false, true])("tracks a confirmed revert with failure=%s", async (revertFails) => {
   serveChanges({ revertFails });
-  renderShell(`/jobs/${id}`);
+  renderShell(`/activity/${id}`);
   await screen.findByText("1 commit · 1 file · +1 −1");
-  fireEvent.click(screen.getByRole("button", { name: "Revert" }));
-  const dialog = screen.getByRole("dialog", { name: "Revert this job?" });
-  expect(within(dialog).getByText(/later commits changed the same files/)).toBeTruthy();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Confirm revert" }));
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  const dialog = screen.getByRole("dialog", { name: "Undo these changes?" });
+  expect(within(dialog).getByText(/files have not changed/)).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Confirm undo" }));
   if (revertFails) {
-    expect(await screen.findByText("Revert was refused or failed.")).toBeTruthy();
-    expect(screen.getByText(/A prerequisite is missing/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open job" }).getAttribute("href")).toBe(
-      `/jobs/${alternate}`,
+    expect(await screen.findByText("Could not undo these changes.")).toBeTruthy();
+    expect(screen.getByText(/Check that Git/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open task" }).getAttribute("href")).toBe(
+      `/activity/${alternate}`,
     );
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Revert" }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Undo" }).disabled).toBe(false);
   } else {
-    expect(await screen.findByText("Changes reverted by job", { exact: false })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Revert" })).toBeNull();
+    expect(await screen.findByText("Undone by task", { exact: false })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   }
 });
 
@@ -166,13 +166,13 @@ it.each([
   ["present", false],
 ] as const)("disables revert for state %s onBranch=%s", async (state, onBranch) => {
   serveChanges({ state, onBranch });
-  renderShell(`/jobs/${id}`);
-  expect(await screen.findByText(/Revert is unavailable because/)).toBeTruthy();
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Revert" }).disabled).toBe(true);
+  renderShell(`/activity/${id}`);
+  expect(await screen.findByText(/Undo is unavailable because/)).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Undo" }).disabled).toBe(true);
 });
 it("links to the library when the rig is unavailable", async () => {
   serveChanges({ missingRig: true });
-  renderShell(`/jobs/${id}`);
-  expect(await screen.findByText(/The rig folder is missing or not registered/)).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Open the library" }).getAttribute("href")).toBe("/");
+  renderShell(`/activity/${id}`);
+  expect(await screen.findByText(/Open the course folder from Home/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open Home" }).getAttribute("href")).toBe("/");
 });

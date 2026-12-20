@@ -1,5 +1,6 @@
 import type { Today } from "@learn-rig/contract";
 import { useEffect, useRef, useState } from "react";
+import { goalComplete } from "../../copy/game.js";
 import { questTitle } from "./quest-titles.js";
 export function QuestAnnouncer({ today }: { today: Today }) {
   const last = useRef(today);
@@ -14,8 +15,7 @@ export function QuestAnnouncer({ today }: { today: Today }) {
     const done = today.quests.filter(
       (q) => q.done && previous.quests.some((p) => p.key === q.key && !p.done),
     );
-    if (done.length)
-      setMessage(done.map((q) => `Quest complete: ${questTitle(q)} · +${q.xp} XP`).join(" "));
+    if (done.length) setMessage(done.map((q) => goalComplete(questTitle(q), q.xp)).join(" "));
   }, [today]);
   useEffect(() => {
     if (!message) return;

@@ -33,8 +33,8 @@ export const DEFAULT_FOLLOW_UP_LABELS: FollowUpQuestionLabels = {
   correctAnswer: "Correct answer",
   xp: (amount) => `+${amount} XP`,
   practice: "Practice: no XP",
-  flagged: "Reported: hidden from review until the layer changes",
-  reportIssue: "Report an issue",
+  flagged: "Reported: hidden from review until the lesson changes",
+  reportIssue: "Report a problem",
 };
 
 export interface FollowUpQuestionProps {
@@ -56,7 +56,7 @@ export interface FollowUpQuestionProps {
   readonly practice?: boolean;
   /** Called with the chosen ids, in option order. Grading happens outside this component. */
   readonly onSubmit: (selectedIds: readonly string[]) => void;
-  /** Shows "Report an issue" when given. */
+  /** Shows "Report a problem" when given. */
   readonly onReportIssue?: () => void;
   readonly labels?: Partial<FollowUpQuestionLabels>;
 }

@@ -2,7 +2,7 @@ import { contentIdSchema, levelIdSchema } from "@learn-rig/contract";
 import { Icon } from "@learn-rig/ui";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { readerPath } from "../../rig-home/topic-list.js";
+import * as paths from "../../../routes/paths.js";
 
 export function ContentLink({
   href,
@@ -21,7 +21,7 @@ export function ContentLink({
       (level === undefined || levelIdSchema.safeParse(level).success) &&
       node
     ) {
-      return <Link to={readerPath(rig, node, level)}>{children}</Link>;
+      return <Link to={paths.lesson(rig, node, level)}>{children}</Link>;
     }
   }
   if (href && /^(https:\/\/|mailto:)/i.test(href) && URL.canParse(href)) {

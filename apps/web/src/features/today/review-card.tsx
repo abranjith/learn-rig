@@ -1,13 +1,14 @@
 import type { ReviewCard as Card, RatingResult } from "@learn-rig/contract";
 import { Button, FollowUpQuestion, Text } from "@learn-rig/ui";
 import { useEffect, useState } from "react";
+import { reviewCopy } from "../../copy/review.js";
 import { ReportIssue, type ReportTarget } from "../reader/report-issue.js";
 
 export const RATINGS = [
-  { rating: 1, label: "Again" },
-  { rating: 2, label: "Hard" },
-  { rating: 3, label: "Good" },
-  { rating: 4, label: "Easy" },
+  { rating: 1, label: reviewCopy.again },
+  { rating: 2, label: reviewCopy.hard },
+  { rating: 3, label: reviewCopy.good },
+  { rating: 4, label: reviewCopy.easy },
 ] as const;
 
 function reportTarget(card: Extract<Card, { kind: "choice" }>, trigger: HTMLElement | null) {
@@ -73,7 +74,7 @@ export function ReviewCard({
             <fieldset className="space-y-2">
               <legend>
                 <Text as="span" tone="muted">
-                  How well did you recall it?
+                  {reviewCopy.ratingPrompt}
                 </Text>
               </legend>
               <div className="flex flex-wrap gap-2">
@@ -92,7 +93,7 @@ export function ReviewCard({
             </fieldset>
           </>
         ) : (
-          <Button onClick={() => setRevealed(true)}>Show answer</Button>
+          <Button onClick={() => setRevealed(true)}>{reviewCopy.showAnswer}</Button>
         )}
       </div>
     );
@@ -117,7 +118,7 @@ export function ReviewCard({
           setReport(reportTarget(card, document.activeElement as HTMLElement | null))
         }
       />
-      {result && <Button onClick={onNext}>Next</Button>}
+      {result && <Button onClick={onNext}>{reviewCopy.next}</Button>}
       {report && (
         <ReportIssue
           rig={card.rigUuid}

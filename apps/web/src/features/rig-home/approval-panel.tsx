@@ -1,5 +1,6 @@
 import { Button, Card, CardContent, CardHeader, Heading, Text } from "@learn-rig/ui";
 import { useStartJob } from "../../api/queries.js";
+import { courseCopy } from "../../copy/course.js";
 import { ErrorView } from "../shell/error-view.js";
 import { ReviseDialog } from "./revise-dialog.js";
 import type { AvailableRig } from "./topic-list.js";
@@ -21,10 +22,10 @@ export function ApprovalPanel({
   return (
     <Card>
       <CardHeader>
-        <Heading level={2}>{proposed ? "Proposed topics" : "Pending curriculum changes"}</Heading>
+        <Heading level={2}>{proposed ? courseCopy.outlineReady : courseCopy.reviewChanges}</Heading>
       </CardHeader>
       <CardContent className="space-y-3">
-        {proposed && <Text>Review the outline in Topics, then approve it or request changes.</Text>}
+        {proposed && <Text>{courseCopy.approveHint}</Text>}
         {!!pendingChanges.length && (
           <ul className="list-disc pl-5">
             {pendingChanges.map((change, index) => (
@@ -43,7 +44,7 @@ export function ApprovalPanel({
               )
             }
           >
-            Approve
+            {courseCopy.approveOutline}
           </Button>
           <ReviseDialog
             disabled={disabled}

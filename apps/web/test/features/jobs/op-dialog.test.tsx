@@ -28,7 +28,7 @@ function setup({
       proposed ? { ...detail, curriculum: { ...detail.curriculum, status: "proposed" } } : detail,
     );
   });
-  const { router } = renderShell(`/rigs/${rig.uuid}?tab=topics#track-track-one`);
+  const { router } = renderShell(`/courses/${rig.uuid}?tab=topics#track-track-one`);
   return { request, router };
 }
 
@@ -42,16 +42,19 @@ it("submits selected author scope and level, then opens the job page", async () 
   const { request, router } = setup();
   const form = await dialog("Go deeper");
   expect(form.getByText(/uses your plan's quota/)).toBeTruthy();
-  fireEvent.click(form.getByRole("radio", { name: "One node" }));
-  fireEvent.keyDown(form.getByRole("combobox", { name: "Node" }), { key: "ArrowDown" });
+  fireEvent.click(form.getByRole("radio", { name: "One topic" }));
+  fireEvent.keyDown(form.getByRole("combobox", { name: "Topic" }), { key: "ArrowDown" });
   fireEvent.click(await screen.findByRole("option", { name: "First topic" }));
-  fireEvent.click(form.getByRole("button", { name: "Start job" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe(`/jobs/${id}`));
+  fireEvent.click(form.getByText("Advanced"));
+  fireEvent.click(form.getByRole("switch", { name: "Preview (changes nothing)" }));
+  fireEvent.click(form.getByRole("button", { name: "Go deeper" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/activity/${id}`));
   const body = request.mock.calls.find(
     ([url, init]) => url.pathname === "/api/jobs" && init.method === "POST",
   )?.[1].body;
   expect(JSON.parse(String(body))).toMatchObject({
     op: "author",
+    flags: { dryRun: true },
     args: { level: "L0", node: "first-topic" },
     terminal: { cols: 100, rows: 30 },
   });
@@ -59,7 +62,7 @@ it("submits selected author scope and level, then opens the job page", async () 
 
 it("defaults Refresh to check only and shows the cost note when unchecked", async () => {
   setup();
-  const form = await dialog("Refresh");
+  const form = await dialog("Check sources again");
   const check = form.getByRole("checkbox", { name: "Check only (no changes, no agent)" });
   expect(check.getAttribute("aria-checked")).toBe("true");
   expect(form.queryByText(/uses your plan's quota/)).toBeNull();
@@ -72,11 +75,11 @@ it("shows a live job link when the start races with another job", async () => {
     busy: true,
     error: Response.json({ error: { code: "rig_busy", message: "Busy" } }, { status: 409 }),
   });
-  const form = await dialog("Mark reviewed");
-  fireEvent.click(form.getByRole("button", { name: "Start job" }));
-  expect(await form.findByText(/A job is already running on this rig/)).toBeTruthy();
-  expect((await form.findByRole("link", { name: "Open job" })).getAttribute("href")).toBe(
-    `/jobs/${id}`,
+  const form = await dialog("Mark as checked");
+  fireEvent.click(form.getByRole("button", { name: "Mark as checked" }));
+  expect(await form.findByText(/This course already has a task running/)).toBeTruthy();
+  expect((await form.findByRole("link", { name: "Open task" })).getAttribute("href")).toBe(
+    `/activity/${id}`,
   );
 });
 
@@ -93,23 +96,23 @@ it("places a server validation issue next to its field", async () => {
       { status: 422 },
     ),
   });
-  const form = await dialog("Generate next phase");
+  const form = await dialog("Write the next part");
   const limit = form.getByLabelText("Limit tasks");
   fireEvent.change(limit, { target: { value: "10" } });
-  fireEvent.click(form.getByRole("button", { name: "Start job" }));
+  fireEvent.click(form.getByRole("button", { name: "Write the next part" }));
   const issue = await form.findByText("This rig limits runs to five tasks");
   expect(limit.getAttribute("aria-describedby")).toContain(issue.id);
   expect(limit.getAttribute("aria-invalid")).toBe("true");
 });
 
-it("disables content ops for proposed curricula and still allows Add bridge", async () => {
+it("disables content ops for proposed curricula and still allows Add a comparison", async () => {
   setup({ proposed: true });
   const section = within(await screen.findByRole("region", { name: "Operations" }));
-  expect(section.getAllByText("Approve the topic list first")).toHaveLength(5);
-  expect(section.getByRole<HTMLButtonElement>("button", { name: "Mark reviewed" }).disabled).toBe(
+  expect(section.getAllByText("Approve the outline first")).toHaveLength(5);
+  expect(section.getByRole<HTMLButtonElement>("button", { name: "Mark as checked" }).disabled).toBe(
     true,
   );
-  expect(section.getByRole<HTMLButtonElement>("button", { name: "Add bridge" }).disabled).toBe(
-    false,
-  );
+  expect(
+    section.getByRole<HTMLButtonElement>("button", { name: "Add a comparison" }).disabled,
+  ).toBe(false);
 });

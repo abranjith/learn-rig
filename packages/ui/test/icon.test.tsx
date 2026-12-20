@@ -46,8 +46,8 @@ describe("Icon", () => {
   });
 
   it("has an accessible name when labeled", () => {
-    render(<Icon name="flag" label="Report an issue" />);
-    const img = screen.getByRole("img", { name: "Report an issue" });
+    render(<Icon name="flag" label="Report a problem" />);
+    const img = screen.getByRole("img", { name: "Report a problem" });
     expect(img.getAttribute("aria-hidden")).toBe("false");
   });
 

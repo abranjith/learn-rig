@@ -16,10 +16,12 @@ import { useEffect } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { rigQuery, useArena } from "../../api/queries.js";
+import { attemptSummary, challengesCopy, courseFlavor, passCount } from "../../copy/challenges.js";
+import * as paths from "../../routes/paths.js";
 import { OpDialog } from "../jobs/op-dialog.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
-import { bossHeading, scenarioPath } from "./paths.js";
+
 import { ScenarioStatusBadge } from "./scenario-status.js";
 
 function TrackSection({ rig, track }: { rig: AvailableRig; track: ArenaTrack }) {
@@ -41,13 +43,13 @@ function TrackSection({ rig, track }: { rig: AvailableRig; track: ArenaTrack }) 
       </div>
       {track.scenarios.length === 0 ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Text tone="muted">No scenarios yet</Text>
+          <Text tone="muted">{challengesCopy.noChallengesYet}</Text>
           {rig.curriculum.status === "approved" && (
             <OpDialog
               rig={rig}
               op="assess"
               preset={{ what: "scenarios", tracks: [track.trackId] }}
-              trigger={<Button variant="outline">Add boss scenarios</Button>}
+              trigger={<Button variant="outline">{challengesCopy.addChallenges}</Button>}
             />
           )}
         </div>
@@ -60,7 +62,7 @@ function TrackSection({ rig, track }: { rig: AvailableRig; track: ArenaTrack }) 
                   <CardTitle>
                     <Link
                       className="underline-offset-4 hover:underline"
-                      to={scenarioPath(rig.uuid, scenario.id)}
+                      to={paths.challenge(rig.uuid, scenario.id)}
                     >
                       {scenario.title}
                     </Link>
@@ -70,12 +72,11 @@ function TrackSection({ rig, track }: { rig: AvailableRig; track: ArenaTrack }) 
                   <ScenarioStatusBadge status={scenario.status} />
                   {scenario.best && (
                     <Text as="span" size="sm">
-                      Best {scenario.best.score} / {scenario.best.maxScore}
+                      {challengesCopy.best} {scenario.best.score} / {scenario.best.maxScore}
                     </Text>
                   )}
                   <Text as="span" size="sm" tone="muted">
-                    {scenario.attempts === 1 ? "1 attempt" : `${scenario.attempts} attempts`} · pass
-                    mark {scenario.passPoints} of {scenario.maxScore}
+                    {attemptSummary(scenario.attempts, scenario.passPoints, scenario.maxScore)}
                   </Text>
                 </CardContent>
               </Card>
@@ -98,20 +99,21 @@ function ArenaContent({ rig }: { rig: AvailableRig }) {
     section?.scrollIntoView?.({ block: "start" });
     section?.focus();
   }, [loaded, boss]);
-  if (arena.isPending) return <Skeleton className="h-40" aria-label="Loading arena" />;
+  if (arena.isPending)
+    return <Skeleton className="h-40" aria-label={challengesCopy.loadingChallenges} />;
   if (arena.isError) return <ErrorView error={arena.error} retry={() => void arena.refetch()} />;
   const { tracks, counts } = arena.data;
   return (
     <section className="space-y-6">
       <div className="space-y-2">
-        <Heading level={1}>{bossHeading(arena.data.boss.noun)}</Heading>
-        <Text>{arena.data.boss.flavor}</Text>
+        <Heading level={1}>{challengesCopy.challenges}</Heading>
+        <Text>{courseFlavor(arena.data.boss.flavor)}</Text>
         <Text tone="muted">
-          {counts.passed} of {counts.bosses} passed · {rig.title}
+          {passCount(counts.passed, counts.bosses)} · {rig.title}
         </Text>
       </div>
       {tracks.length === 0 ? (
-        <Text>This rig has no boss nodes yet.</Text>
+        <Text>{challengesCopy.empty}</Text>
       ) : (
         tracks.map((track) => <TrackSection key={track.trackId} rig={rig} track={track} />)
       )}
@@ -121,16 +123,17 @@ function ArenaContent({ rig }: { rig: AvailableRig }) {
 
 /** The Arena: every track's boss and its scenarios (FEAT-012). */
 export function ArenaView() {
-  const { rig = "" } = useParams();
+  const { course: rig = "" } = useParams();
   const query = useQuery(rigQuery(rig));
-  if (query.isPending) return <Skeleton className="h-40" aria-label="Loading rig" />;
+  if (query.isPending)
+    return <Skeleton className="h-40" aria-label={challengesCopy.loadingCourse} />;
   if (query.isError) {
     if (query.error instanceof ApiError && query.error.status === 404) {
       return (
         <section className="space-y-3">
-          <Heading level={1}>Rig not found</Heading>
-          <Link className="underline" to="/">
-            Library
+          <Heading level={1}>{challengesCopy.courseNotFound}</Heading>
+          <Link className="underline" to={paths.home()}>
+            {challengesCopy.home}
           </Link>
         </section>
       );
@@ -142,9 +145,9 @@ export function ArenaView() {
     return (
       <section className="space-y-3">
         <Heading level={1}>{detail.title}</Heading>
-        <Text>This rig is unavailable, so its arena cannot open.</Text>
-        <Link className="underline" to={`/rigs/${encodeURIComponent(detail.uuid)}`}>
-          Rig home
+        <Text>{challengesCopy.unavailable}</Text>
+        <Link className="underline" to={paths.course(detail.uuid)}>
+          {challengesCopy.course}
         </Link>
       </section>
     );

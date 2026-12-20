@@ -1,84 +1,87 @@
 import { Heading, Skeleton } from "@learn-rig/ui";
 import { createBrowserRouter, type RouteObject } from "react-router";
+import { shellCopy } from "./copy/shell.js";
 import { LibraryView } from "./features/library/library-view.js";
 import { RouteError } from "./features/shell/error-view.js";
 import { Layout } from "./features/shell/layout.js";
+import { legacyRoutes } from "./routes/legacy.js";
 
 export const routes: RouteObject[] = [
+  ...legacyRoutes,
   {
     Component: Layout,
     HydrateFallback: () => (
       <main className="mx-auto max-w-6xl p-8">
-        <Skeleton className="h-40" aria-label="Loading page" />
+        <Skeleton className="h-40" aria-label={shellCopy.loadingPage} />
       </main>
     ),
     children: [
       { index: true, Component: LibraryView, ErrorBoundary: RouteError },
       {
-        path: "rigs/:rig",
+        path: "courses/:course",
         lazy: async () => ({
           Component: (await import("./features/rig-home/rig-home-view.js")).RigHomeView,
         }),
         ErrorBoundary: RouteError,
       },
       {
-        path: "rigs/:rig/collection",
+        path: "courses/:course/stickers",
         lazy: async () => ({
           Component: (await import("./features/collection/collection-view.js")).CollectionView,
         }),
         ErrorBoundary: RouteError,
       },
       {
-        path: "rigs/:rig/arena",
+        path: "courses/:course/challenges",
         lazy: async () => ({
           Component: (await import("./features/arena/arena-view.js")).ArenaView,
         }),
         ErrorBoundary: RouteError,
       },
       {
-        path: "rigs/:rig/arena/:scenario",
+        path: "courses/:course/challenges/:id",
         lazy: async () => ({
           Component: (await import("./features/arena/scenario-view.js")).ScenarioView,
         }),
         ErrorBoundary: RouteError,
       },
       {
-        path: "rigs/:rig/nodes/:node/:level/replay",
+        path: "courses/:course/topics/:topic/:depth/replay",
         lazy: async () => ({
           Component: (await import("./features/replay/replay-view.js")).ReplayView,
         }),
         ErrorBoundary: RouteError,
       },
       {
-        path: "rigs/:rig/nodes/:node/:level?",
+        path: "courses/:course/topics/:topic/:depth?",
         lazy: async () => ({
           Component: (await import("./features/reader/reader-view.js")).ReaderView,
         }),
         ErrorBoundary: RouteError,
       },
       {
-        path: "jobs",
+        path: "activity",
         lazy: async () => ({
           Component: (await import("./features/jobs/jobs-view.js")).JobsView,
         }),
         ErrorBoundary: RouteError,
       },
       {
-        path: "jobs/:id",
+        path: "activity/:id",
         lazy: async () => ({
           Component: (await import("./features/jobs/job-view.js")).JobView,
         }),
         ErrorBoundary: RouteError,
       },
       {
-        path: "today",
+        path: "review",
         lazy: async () => ({
           Component: (await import("./features/today/today-view.js")).TodayView,
         }),
         ErrorBoundary: RouteError,
       },
       {
-        path: "profile",
+        path: "journey",
         lazy: async () => ({
           Component: (await import("./features/profile/profile-view.js")).ProfileView,
         }),
@@ -91,7 +94,7 @@ export const routes: RouteObject[] = [
         }),
         ErrorBoundary: RouteError,
       },
-      { path: "*", Component: () => <Heading level={1}>Page not found</Heading> },
+      { path: "*", Component: () => <Heading level={1}>{shellCopy.pageNotFound}</Heading> },
     ],
   },
 ];

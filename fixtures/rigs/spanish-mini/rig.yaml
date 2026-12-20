@@ -2,7 +2,7 @@
 contract: ^1.0.0
 uuid: c1a1c3d7-5d06-43d0-83ed-13b10b9df928
 id: spanish-mini
-title: Spanish for English speakers (paper rig)
+title: Spanish for English speakers
 description: A small hand-written slice of a Spanish course about the two verbs for "to be", used to test the Rig Contract.
 license: CC-BY-4.0
 citations: required

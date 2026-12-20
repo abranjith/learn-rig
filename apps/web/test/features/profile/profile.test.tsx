@@ -54,24 +54,25 @@ function serve(calm = false) {
 
 it("shows the level progress, streaks and one row per rig", async () => {
   serve();
-  renderShell("/profile");
+  renderShell("/journey");
   expect(await screen.findByText("Level 2")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Your journey" })).toBeTruthy();
   const bar = screen.getByRole("progressbar", { name: "Level 2 progress" });
   expect(bar.getAttribute("aria-valuenow")).toBe("50");
   expect(bar.getAttribute("aria-valuemax")).toBe("200");
   expect(screen.getByText("150 XP to level 3")).toBeTruthy();
   expect(screen.getByText("Best streak: 4 days")).toBeTruthy();
   expect(screen.getByRole("link", { name: rig.title }).getAttribute("href")).toBe(
-    `/rigs/${rig.uuid}`,
+    `/courses/${rig.uuid}`,
   );
   const row = screen.getByRole("list", { name: `${rig.title} mastery` });
-  expect(within(row).getByText("Checked").parentElement?.textContent).toBe("Checked1");
+  expect(within(row).getByText("Answered").parentElement?.textContent).toBe("Answered1");
   expect(screen.getByText("3 review items · 2 topics")).toBeTruthy();
 });
 
 it("shows plain numbers in calm mode", async () => {
   serve(true);
-  renderShell("/profile");
+  renderShell("/journey");
   expect(await screen.findByText("Level 2")).toBeTruthy();
   await waitFor(() => expect(screen.getByText("Best streak")).toBeTruthy());
   expect(document.querySelector("[data-pattern='xp-counter']")).toBeNull();

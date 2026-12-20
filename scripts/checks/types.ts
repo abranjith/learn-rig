@@ -7,6 +7,7 @@ export const CHECK_NAMES = [
   "raw-style",
   "skills",
   "subprocess",
+  "vocabulary",
 ] as const;
 
 export const checkNameSchema = z.enum(CHECK_NAMES);
@@ -38,4 +39,9 @@ export function splitLines(text: string): string[] {
 /** Normalizes a path to forward slashes so checks behave the same on Windows and POSIX. */
 export function toPosixPath(path: string): string {
   return path.replaceAll("\\", "/");
+}
+
+/** Raised for problems with the checks themselves (bad config or usage): exit code 2. */
+export class CheckSetupError extends Error {
+  override readonly name = "CheckSetupError";
 }

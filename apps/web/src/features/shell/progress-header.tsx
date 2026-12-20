@@ -2,6 +2,8 @@ import { Badge, StreakBadge, XpCounter } from "@learn-rig/ui";
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router";
 import { useToday } from "../../api/queries.js";
+import { shellCopy } from "../../copy/shell.js";
+import * as paths from "../../routes/paths.js";
 import { QuestAnnouncer } from "../game/quest-announcer.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
 
@@ -26,11 +28,12 @@ export function ProgressHeader() {
   const due = data?.due.total ?? 0;
   return (
     <>
-      <NavLink to="/today" className="inline-flex items-center gap-1.5">
-        Today{due > 0 && " "}
+      <NavLink to={paths.review()} className="inline-flex items-center gap-1.5">
+        {shellCopy.today}
+        {due > 0 && " "}
         {due > 0 && <Badge>{due}</Badge>}
       </NavLink>
-      <NavLink to="/profile">Profile</NavLink>
+      <NavLink to={paths.journey()}>{shellCopy.profile}</NavLink>
       {data && game && (
         <span className="flex flex-wrap items-center gap-3" data-testid="progress-chrome">
           <QuestAnnouncer today={data} />

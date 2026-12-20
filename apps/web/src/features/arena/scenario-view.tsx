@@ -16,19 +16,20 @@ import { useEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { invalidateArena, rigQuery, useScenario, useSubmission } from "../../api/queries.js";
+import { challengesCopy, coachChecklist, passMark } from "../../copy/challenges.js";
+import * as paths from "../../routes/paths.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
 import { AnswerForm } from "./answer-form.js";
 import { type ArenaContext, AttemptView } from "./attempt-view.js";
-import { arenaPath } from "./paths.js";
 
 const NEW = "new";
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 const STATE_LABELS = {
-  grading: "Grading",
-  failed: "Failed",
-  final: "Complete",
-  awaiting_followup: "Follow-up questions",
+  grading: challengesCopy.checkingYourAnswer,
+  failed: challengesCopy.failed,
+  final: challengesCopy.complete,
+  awaiting_followup: challengesCopy.followUpQuestions,
 } as const;
 
 function ScenarioHeader({ rig, scenario }: { rig: AvailableRig; scenario: ScenarioDetail }) {
@@ -41,13 +42,13 @@ function ScenarioHeader({ rig, scenario }: { rig: AvailableRig; scenario: Scenar
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
-              <Link to={`/rigs/${rig.uuid}`}>{rig.title}</Link>
+              <Link to={paths.course(rig.uuid)}>{rig.title}</Link>
             </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
             <BreadcrumbLink asChild>
-              <Link to={arenaPath(rig.uuid, scenario.nodeId)}>
+              <Link to={paths.challenges(rig.uuid, scenario.nodeId)}>
                 {track?.title ?? scenario.trackId} · {boss?.title ?? scenario.nodeId}
               </Link>
             </BreadcrumbLink>
@@ -59,16 +60,14 @@ function ScenarioHeader({ rig, scenario }: { rig: AvailableRig; scenario: Scenar
         </BreadcrumbList>
       </Breadcrumb>
       <Heading level={1}>{scenario.title}</Heading>
-      {scenario.retired && (
-        <Text role="note">This scenario is retired; it can no longer be answered.</Text>
-      )}
+      {scenario.retired && <Text role="note">{challengesCopy.removed}</Text>}
       <div className="space-y-2">
         {paragraphs.map((text) => (
           <Text key={text}>{text}</Text>
         ))}
       </div>
       <section className="space-y-2">
-        <Heading level={2}>What {rig.manifest.mentor.name} looks for</Heading>
+        <Heading level={2}>{coachChecklist(rig.manifest.mentor.name)}</Heading>
         <ul className="space-y-2">
           {scenario.dimensions.map((dimension) => {
             const properties = scenario.rubric?.dimensions.find(
@@ -98,7 +97,7 @@ function ScenarioHeader({ rig, scenario }: { rig: AvailableRig; scenario: Scenar
           })}
         </ul>
         <Text size="sm" tone="muted">
-          Pass mark: {scenario.passPoints} of {scenario.maxScore} points.
+          {passMark(scenario.passPoints, scenario.maxScore)}
         </Text>
       </section>
     </header>
@@ -109,23 +108,26 @@ function AttemptHistory({ rig, scenario }: { rig: string; scenario: ScenarioDeta
   if (scenario.attempts.length === 0) return null;
   return (
     <section className="space-y-2">
-      <Heading level={2}>Your attempts</Heading>
+      <Heading level={2}>{challengesCopy.yourAttempts}</Heading>
       <ul className="space-y-1">
         {[...scenario.attempts].reverse().map((attempt) => (
           <li key={attempt.id} className="flex flex-wrap items-center gap-2 text-sm">
             <Link
               className="text-accent underline"
-              to={`/rigs/${encodeURIComponent(rig)}/arena/${encodeURIComponent(scenario.id)}?attempt=${attempt.id}`}
+              to={paths.challenge(rig, scenario.id, attempt.id)}
             >
               {date.format(attempt.createdAt)}
             </Link>
             <span>{STATE_LABELS[attempt.state]}</span>
             {attempt.score !== undefined && (
               <span>
-                · {attempt.score} / {attempt.maxScore} · {attempt.passed ? "Passed" : "Not passed"}
+                · {attempt.score} / {attempt.maxScore} ·{" "}
+                {attempt.passed ? challengesCopy.passed : challengesCopy.notPassedYet}
               </span>
             )}
-            {!attempt.current && <span className="text-fg-muted">· older version</span>}
+            {!attempt.current && (
+              <span className="text-fg-muted">{challengesCopy.olderVersion}</span>
+            )}
           </li>
         ))}
       </ul>
@@ -157,14 +159,15 @@ function ScenarioContent({ rig, id }: { rig: AvailableRig; id: string }) {
     previous.current = state;
   }, [state, client, rig.uuid, id]);
 
-  if (scenario.isPending) return <Skeleton className="h-40" aria-label="Loading scenario" />;
+  if (scenario.isPending)
+    return <Skeleton className="h-40" aria-label={challengesCopy.loadingChallenge} />;
   if (scenario.isError) {
     if (scenario.error instanceof ApiError && scenario.error.status === 404) {
       return (
         <section className="space-y-3">
-          <Heading level={1}>Scenario not found</Heading>
-          <Link className="underline" to={arenaPath(rig.uuid)}>
-            Arena
+          <Heading level={1}>{challengesCopy.challengeNotFound}</Heading>
+          <Link className="underline" to={paths.challenges(rig.uuid)}>
+            {challengesCopy.challenges}
           </Link>
         </section>
       );
@@ -195,7 +198,7 @@ function ScenarioContent({ rig, id }: { rig: AvailableRig; id: string }) {
       />
     );
   } else if (submission.isPending) {
-    body = <Skeleton className="h-40" aria-label="Loading attempt" />;
+    body = <Skeleton className="h-40" aria-label={challengesCopy.loadingAttempt} />;
   } else if (submission.isError) {
     body = <ErrorView error={submission.error} retry={() => void submission.refetch()} />;
   } else {
@@ -218,13 +221,14 @@ function ScenarioContent({ rig, id }: { rig: AvailableRig; id: string }) {
 
 /** A boss scenario: answer it, read the mentor's grade, answer follow-ups (FEAT-012). */
 export function ScenarioView() {
-  const { rig = "", scenario = "" } = useParams();
+  const { course: rig = "", id: scenario = "" } = useParams();
   const query = useQuery(rigQuery(rig));
-  if (query.isPending) return <Skeleton className="h-40" aria-label="Loading rig" />;
+  if (query.isPending)
+    return <Skeleton className="h-40" aria-label={challengesCopy.loadingCourse} />;
   if (query.isError) return <ErrorView error={query.error} retry={() => void query.refetch()} />;
   const detail = query.data;
   if (detail.availability !== "available") {
-    return <Text>This rig is unavailable, so its arena cannot open.</Text>;
+    return <Text>{challengesCopy.unavailable}</Text>;
   }
   return (
     <AccentScope accent={detail.accent}>

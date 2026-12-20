@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { invalidateJobContent, jobPending, useCancelJob, type useJob } from "../../api/queries.js";
+import { commandHint, courseCopy, unchanged, unknownCode } from "../../copy/course.js";
+import * as paths from "../../routes/paths.js";
 import { cliCommand, exitMeaning, opLabel } from "../jobs/describe.js";
 import { ErrorView } from "../shell/error-view.js";
 
@@ -32,7 +34,7 @@ export function JobTracker({
     notify.current?.(finalStatus);
   }, [finished, finalStatus, client]);
   if (query.isError) return <ErrorView error={query.error} retry={() => void query.refetch()} />;
-  if (!job) return <Skeleton className="h-16" aria-label="Loading job" />;
+  if (!job) return <Skeleton className="h-16" aria-label={courseCopy.loadingTask} />;
   const command = cliCommand(rig.id, job.op, job.args);
   return (
     <div className="space-y-2">
@@ -48,11 +50,11 @@ export function JobTracker({
           job.status === "failed" && (
             <>
               <Text>
-                Exit code {job.exitCode ?? "unknown"}. {exitMeaning(job.exitCode)}
-                {job.exitCode === 1 && job.commits.length === 0 && " The rig is unchanged."}
+                {courseCopy.exitCode} {job.exitCode ?? unknownCode}. {exitMeaning(job.exitCode)}
+                {job.exitCode === 1 && job.commits.length === 0 && unchanged}
               </Text>
               <Text>
-                Run <code>{command}</code> in the CLI for details.
+                {commandHint} <code>{command}</code>.
               </Text>
             </>
           )
@@ -60,7 +62,7 @@ export function JobTracker({
         actions={
           <>
             <Button variant="outline" asChild>
-              <Link to={`/jobs/${job.id}`}>Open job</Link>
+              <Link to={paths.activityTask(job.id)}>{courseCopy.openTask}</Link>
             </Button>
             {job.status === "running" && (
               <Button
@@ -68,7 +70,7 @@ export function JobTracker({
                 disabled={cancel.isPending}
                 onClick={() => cancel.mutate(job.id)}
               >
-                Cancel
+                {courseCopy.cancel}
               </Button>
             )}
           </>

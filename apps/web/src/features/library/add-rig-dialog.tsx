@@ -16,6 +16,7 @@ import { useId, useState } from "react";
 import { ApiError } from "../../api/client.js";
 import { describeApiError } from "../../api/errors.js";
 import { useRegisterRig } from "../../api/queries.js";
+import { homeCopy } from "../../copy/home.js";
 
 export function AddRigDialog({
   onAdded,
@@ -39,14 +40,12 @@ export function AddRigDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button>Add rig from folder</Button>
+        <Button>{homeCopy.addTitle}</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add rig from folder</DialogTitle>
-          <DialogDescription>
-            Paste the absolute folder path. Your browser cannot provide it through a folder picker.
-          </DialogDescription>
+          <DialogTitle>{homeCopy.addTitle}</DialogTitle>
+          <DialogDescription>{homeCopy.folderHint}</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-4"
@@ -63,7 +62,7 @@ export function AddRigDialog({
           }}
         >
           <div className="space-y-2">
-            <Label htmlFor={id}>Folder path</Label>
+            <Label htmlFor={id}>{homeCopy.folderPath}</Label>
             <Input
               id={id}
               value={path}
@@ -72,12 +71,7 @@ export function AddRigDialog({
             />
             {error && (
               <div role="alert">
-                <Text>
-                  {error instanceof ApiError &&
-                  ["duplicate_uuid", "invalid_request"].includes(error.code)
-                    ? error.message
-                    : describeApiError(error)}
-                </Text>
+                <Text>{describeApiError(error)}</Text>
                 {error instanceof ApiError && error.issues.length > 0 && (
                   <ul>
                     {error.issues.map(({ path, message }, index) => (
@@ -93,7 +87,7 @@ export function AddRigDialog({
           </div>
           <DialogFooter>
             <Button disabled={!input.success || registration.isPending} type="submit">
-              Add rig
+              {homeCopy.addCourse}
             </Button>
           </DialogFooter>
         </form>

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { execa } from "execa";
+import { findBannedTerms } from "../scripts/checks/match-vocabulary.ts";
 import startSmokeServer from "./serve-setup.js";
 
 function shellUrl() {
@@ -11,7 +12,7 @@ function shellUrl() {
   return url;
 }
 
-const rigTitle = "AWS architecture (paper rig)";
+const rigTitle = "AWS architecture";
 
 async function withIsolatedServer(run: (url: string) => Promise<void>) {
   const previousServer = process.env.LEARN_RIG_E2E_URL;
@@ -43,9 +44,9 @@ test("reads from the map, checks sources and diagrams, and restores reading posi
   await page.getByRole("link", { name: rigTitle }).click();
   const map = page.getByRole("region", { name: "Concept map" });
   await expect(
-    map.getByRole("button", { name: /written levels|Not yet discovered topic/ }),
+    map.getByRole("button", { name: /, (New|Read|Answered|Remembered|Mastered)|Hidden topic/ }),
   ).toHaveCount(7);
-  await expect(page.getByRole("heading", { name: "Phase plan" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Next part" })).toBeVisible();
   await page.getByRole("tab", { name: "Topics" }).click();
   await expect(page.getByRole("tabpanel").getByRole("link")).toHaveCount(7);
   await page.getByRole("tab", { name: "Map" }).click();
@@ -61,8 +62,8 @@ test("reads from the map, checks sources and diagrams, and restores reading posi
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByText(/Servers are always launched/)).toBeVisible();
   await page
-    .getByRole("region", { name: /Beat 1 of/ })
-    .getByRole("button", { name: "Sources for this step: 1" })
+    .getByRole("region", { name: /Step 1 of/ })
+    .getByRole("button", { name: "Source 1" })
     .click();
   await expect(page.getByRole("dialog", { name: "Sources" }).getByText("cited here")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -83,15 +84,15 @@ test("reads from the map, checks sources and diagrams, and restores reading posi
   const before = await page.evaluate(() => scrollY);
   expect(before).toBeGreaterThan(0);
   await go.click();
-  await expect(page).toHaveURL(/\/L1$/);
-  await expect(page.getByRole("heading", { name: "L1 · Working knowledge" })).toBeFocused();
-  await expect(page.getByRole("button", { name: /L0 · Overview/ })).toHaveAttribute(
+  await expect(page).toHaveURL(/\/1$/);
+  await expect(page.getByRole("heading", { name: "Working knowledge" })).toBeFocused();
+  await expect(page.getByRole("button", { name: /Overview/ })).toHaveAttribute(
     "aria-expanded",
     "false",
   );
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.goBack();
-  await expect(page).toHaveURL(/\/L0$/);
+  await expect(page).toHaveURL(/\/0$/);
   await expect
     .poll(async () => Math.abs((await page.evaluate(() => scrollY)) - before))
     .toBeLessThan(3);
@@ -108,17 +109,17 @@ test("shows active bridges and versioned issue reports, then finds another rig v
     await page.getByRole("link", { name: rigTitle }).click();
     const map = page.getByRole("region", { name: "Concept map" });
     await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
-    const bridge = page.getByRole("combobox", { name: "Active bridge" });
+    const bridge = page.getByRole("combobox", { name: "Explain with" });
     await bridge.click();
-    await page.getByRole("option", { name: "Azure" }).click();
+    await page.getByRole("option", { name: "Compare with Azure" }).click();
     await expect(page.locator("#bridge").getByRole("table")).toBeVisible();
-    await expect(page.locator("#bridge").getByText("Where it breaks")).toBeVisible();
+    await expect(page.locator("#bridge").getByText("Where this breaks")).toBeVisible();
     await page
       .locator("[data-beat]")
       .first()
-      .getByRole("button", { name: "Report an issue" })
+      .getByRole("button", { name: "Report a problem" })
       .click();
-    const report = page.getByRole("dialog", { name: "Report an issue" });
+    const report = page.getByRole("dialog", { name: "Report a problem" });
     await report.getByRole("radio", { name: "Unclear" }).click();
     await report.getByRole("textbox", { name: "Note" }).fill("Please clarify the first example.");
     await report.getByRole("button", { name: "Send report" }).click();
@@ -130,24 +131,24 @@ test("shows active bridges and versioned issue reports, then finds another rig v
       .getByRole("navigation", { name: "Breadcrumb" })
       .getByRole("link", { name: rigTitle })
       .click();
-    await expect(page.getByRole("heading", { name: "Reported issues (1)" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Reports (1)" })).toBeVisible();
     await expect(page.getByText("Please clarify the first example.")).toBeVisible();
     await page.getByRole("button", { name: "Dismiss" }).click();
-    await expect(page.getByRole("heading", { name: /Reported issues/ })).toBeHidden();
+    await expect(page.getByRole("heading", { name: /Reports/ })).toBeHidden();
 
     await page.keyboard.press("Control+k");
-    const search = page.getByRole("combobox", { name: "Search rigs" });
+    const search = page.getByRole("combobox", { name: "Search" });
     await search.fill("estar");
     await expect(page.getByRole("option").first()).toBeVisible();
     await search.press("Enter");
     await expect(page).toHaveURL(
-      /\/nodes\/(?:ser-estar-overview|estar-uses|ser-uses)(?:\/L\d)?(?:\?|#|$)/,
+      /\/topics\/(?:ser-estar-overview|estar-uses|ser-uses)(?:\/\d)?(?:\?|#|$)/,
     );
     await page.keyboard.press("Control+k");
     await search.fill("medico");
     await expect(page.getByRole("option").first().locator("mark").first()).toHaveText(/médico/i);
     await search.press("Enter");
-    await expect(page).toHaveURL(/\/nodes\/ser-uses\/L0/);
+    await expect(page).toHaveURL(/\/topics\/ser-uses\/0/);
     expect(errors).toEqual([]);
   });
 });
@@ -158,7 +159,7 @@ test("persists dark and calm settings across reloads", async ({ page }) => {
     await page.goto(url);
     await page.getByRole("link", { name: "Settings" }).click();
     await page.getByRole("radio", { name: "Graphite" }).click();
-    await page.getByRole("switch", { name: "Calm mode" }).click();
+    await page.getByRole("switch", { name: "Game elements" }).click();
     await expect
       .poll(() =>
         page.evaluate(() => JSON.parse(localStorage.getItem("learn-rig.appearance") ?? "null")),
@@ -210,10 +211,10 @@ test("registers a folder, approves its proposed topics, and keeps its files on r
     await withIsolatedServer(async (url) => {
       const errors = browserErrors(page);
       await page.goto(url);
-      await page.getByRole("button", { name: "Add rig from folder" }).click();
-      const add = page.getByRole("dialog", { name: "Add rig from folder" });
+      await page.getByRole("button", { name: "Add a course" }).click();
+      const add = page.getByRole("dialog", { name: "Add a course" });
       await add.getByRole("textbox", { name: "Folder path" }).fill(folder);
-      await add.getByRole("button", { name: "Add rig", exact: true }).click();
+      await add.getByRole("button", { name: "Add course", exact: true }).click();
       const card = page.getByTestId("rig-card").filter({ hasText: title });
       await expect(card.getByText("Added", { exact: true })).toBeVisible();
       await card.getByRole("link", { name: title }).click();
@@ -221,19 +222,22 @@ test("registers a folder, approves its proposed topics, and keeps its files on r
         "aria-selected",
         "true",
       );
-      await page.getByRole("button", { name: "Approve", exact: true }).click();
+      await page.getByRole("button", { name: "Approve outline", exact: true }).click();
       await expect(
         page.locator('[data-pattern="job-status"]').getByText("Succeeded", { exact: true }),
       ).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByRole("heading", { name: "Proposed topics" })).toBeHidden();
+      await expect(
+        page.getByRole("heading", { name: "Outline ready for your review" }),
+      ).toBeHidden();
+      await expect(page.getByText("Outline approved", { exact: true })).toBeVisible();
       await page
         .getByRole("navigation", { name: "Main navigation" })
-        .getByRole("link", { name: "Library" })
+        .getByRole("link", { name: "Home" })
         .click();
       await card.getByRole("button", { name: `Options for ${title}` }).click();
-      await page.getByRole("menuitem", { name: "Remove from library" }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Remove from library" }).click();
-      await expect(card.getByText("unregistered", { exact: true })).toBeVisible();
+      await page.getByRole("menuitem", { name: "Remove course" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Remove course" }).click();
+      await expect(card.getByText("Removed", { exact: true })).toBeVisible();
       expect(await readFile(curriculum, "utf8")).toMatch(/^status: approved/m);
       expect(errors).toEqual([]);
     });
@@ -294,8 +298,8 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     );
 
     // Report the wrong-answered question.
-    await second.getByRole("button", { name: "Report an issue" }).click();
-    const report = page.getByRole("dialog", { name: "Report an issue" });
+    await second.getByRole("button", { name: "Report a problem with this question" }).click();
+    const report = page.getByRole("dialog", { name: "Report a problem" });
     await report.getByRole("radio", { name: "Unclear" }).click();
     await report.getByRole("button", { name: "Send report" }).click();
     await expect(report).toBeHidden();
@@ -308,11 +312,11 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
       .click();
     await expect(page.getByText(wrongPrompt)).toBeVisible();
     await expect(
-      map.getByRole("button", { name: /Virtual private clouds, concept/ }).getByText("Studied"),
+      map.getByRole("button", { name: /Virtual private clouds,/ }).getByText("Read"),
     ).toBeVisible();
 
     // Today and a review run.
-    await header.getByRole("link", { name: /Today/ }).click();
+    await header.getByRole("link", { name: /Review/ }).click();
     await expect(page.getByText("2 cards due, including 1 new")).toBeVisible();
     await page.getByRole("button", { name: "Start review" }).click();
     await expect(page.getByText("Card 1 of 2")).toBeVisible();
@@ -346,13 +350,81 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     await expect(header.getByText(`${beforeReview + 12} XP`, { exact: true })).toBeVisible();
 
     // Profile, then calm mode.
-    await header.getByRole("link", { name: "Profile" }).click();
+    await header.getByRole("link", { name: "Your journey" }).click();
     await expect(page.getByText("Level 1", { exact: true })).toBeVisible();
     await expect(page.getByText("1-day streak").first()).toBeVisible();
     await header.getByRole("link", { name: "Settings" }).click();
-    await page.getByRole("switch", { name: "Calm mode" }).click();
+    await page.getByRole("switch", { name: "Game elements" }).click();
     await expect(header.getByText(`${beforeReview + 12} XP`, { exact: true })).toBeHidden();
     await expect(header.getByText("1-day streak")).toBeHidden();
     expect(errors).toEqual([]);
   });
+});
+
+test("Back skips a course bookmark", async ({ page }) => {
+  await page.goto(shellUrl());
+  const href = await page.getByRole("link", { name: rigTitle }).getAttribute("href");
+  if (!href) throw new Error("Missing course link");
+  await page.goto(new URL(href.replace("/courses/", "/rigs/"), shellUrl()).href);
+  await expect(page).toHaveURL(new URL(href, shellUrl()).href);
+  await page.goBack();
+  await expect(page.getByTestId("rig-card")).toHaveCount(3);
+});
+test("bookmarks preserve the session, filters and depth", async ({ page }) => {
+  const printed = new URL(shellUrl());
+  printed.pathname = "/today";
+  await page.goto(printed.href);
+  await expect(page).toHaveURL(new URL("/review", printed).href);
+  await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  const course = await page.getByRole("link", { name: rigTitle }).getAttribute("href");
+  if (!course) throw new Error("Missing course link");
+  const old = course.replace("/courses/", "/rigs/");
+  for (const [from, to] of [
+    [old, course],
+    [`${old}/nodes/vpc-basics/L0`, `${course}/topics/vpc-basics/0`],
+    ["/profile", "/journey"],
+    ["/jobs", "/activity"],
+    [
+      `/jobs?rig=${course.split("/").at(-1)}&decision=kept#history`,
+      `/activity?course=${course.split("/").at(-1)}&decision=kept#history`,
+    ],
+  ] as const) {
+    await page.goto(new URL(from, printed).href);
+    await expect(page).toHaveURL(new URL(to, printed).href);
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+  }
+});
+test("shell pages use plain words", async ({ page }) => {
+  const { banned } = JSON.parse(await readFile("scripts/checks/config/vocabulary.json", "utf8"));
+  await page.goto(shellUrl());
+  const link = page.getByRole("link", { name: rigTitle });
+  const course = await link.getAttribute("href");
+  if (!course) throw new Error("Missing course link");
+  const pages = [
+    ["/", "Your courses"],
+    [course, rigTitle],
+    [`${course}/topics/vpc-basics/0`, "Virtual private clouds"],
+    ["/review", "Review"],
+    [`${course}/challenges`, "Challenges"],
+    [`${course}/stickers`, "Sticker book"],
+    ["/journey", "Your journey"],
+    ["/activity", "Activity"],
+    ["/settings", "Settings"],
+  ] as const;
+  for (const [path, title] of pages) {
+    await page.goto(new URL(path, shellUrl()).href);
+    await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+    if (path === course) await page.getByRole("tab", { name: "Topics" }).click();
+    if (path.includes("/topics/"))
+      await expect(page.getByText("Quick guess").first()).toBeVisible();
+    await expect(page.locator("main [aria-label^=Loading]")).toHaveCount(0);
+    const text = await page.locator("body").evaluate((body) => {
+      const terminal = body.querySelector<HTMLElement>("[data-terminal]");
+      if (terminal) terminal.hidden = true;
+      // biome-ignore lint/performance/useDomNodeTextContent: Only visible text belongs in this check.
+      return document.body.innerText;
+    });
+    expect.soft(findBannedTerms(text, banned), `${path}\n${text}`).toEqual([]);
+  }
 });

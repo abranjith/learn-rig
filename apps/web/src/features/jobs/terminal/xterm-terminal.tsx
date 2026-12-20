@@ -3,6 +3,7 @@ import { useThemeTokens, xtermTheme } from "@learn-rig/ui";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { type Ref, useImperativeHandle, useLayoutEffect, useRef } from "react";
+import { activityCopy } from "../../../copy/activity.js";
 import type { TerminalHandle } from "./index.js";
 import "@xterm/xterm/css/xterm.css";
 
@@ -106,7 +107,8 @@ export function XtermTerminal({ ref, ...props }: XtermTerminalProps) {
   return (
     <section
       ref={root}
-      aria-label="Job output"
+      data-terminal=""
+      aria-label={activityCopy.output}
       className="h-80 min-w-0 overflow-hidden rounded-md border border-border bg-term-bg p-2 font-mono text-sm"
     />
   );

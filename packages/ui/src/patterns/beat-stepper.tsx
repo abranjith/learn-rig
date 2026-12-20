@@ -26,7 +26,7 @@ export interface BeatStepperLabels {
 }
 
 export const DEFAULT_BEAT_STEPPER_LABELS: BeatStepperLabels = {
-  beatOf: (current, total) => `Beat ${current} of ${total}`,
+  beatOf: (current, total) => `Step ${current} of ${total}`,
   back: "Back",
   next: "Next",
   finish: "Continue to questions",

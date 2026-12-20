@@ -1,5 +1,6 @@
 import { Button, Heading, Text } from "@learn-rig/ui";
 import { describeApiError } from "../../api/errors.js";
+import { shellCopy } from "../../copy/shell.js";
 
 export function ErrorView({ error, retry }: { error: unknown; retry?: () => void }) {
   return (
@@ -7,7 +8,7 @@ export function ErrorView({ error, retry }: { error: unknown; retry?: () => void
       <Text>{describeApiError(error)}</Text>
       {retry && (
         <Button variant="outline" onClick={retry}>
-          Retry
+          {shellCopy.retry}
         </Button>
       )}
     </div>
@@ -17,8 +18,8 @@ export function ErrorView({ error, retry }: { error: unknown; retry?: () => void
 export function RouteError() {
   return (
     <section className="space-y-3">
-      <Heading level={1}>Something went wrong</Heading>
-      <Button onClick={() => window.location.reload()}>Reload</Button>
+      <Heading level={1}>{shellCopy.somethingWentWrong}</Heading>
+      <Button onClick={() => window.location.reload()}>{shellCopy.reload}</Button>
     </section>
   );
 }

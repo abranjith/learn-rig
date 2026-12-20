@@ -2,8 +2,9 @@ import { Button, cn, Icon, MasteryBadge } from "@learn-rig/ui";
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { createContext, useContext } from "react";
 import { useNavigate } from "react-router";
-import { arenaPath } from "../arena/paths.js";
-import { readerPath } from "../rig-home/topic-list.js";
+import { challengeTitle, hiddenLabel, mastery, terms, topicLabel } from "../../copy/index.js";
+import * as paths from "../../routes/paths.js";
+
 import type { TopicNode } from "./layout.js";
 
 const variants = {
@@ -16,10 +17,8 @@ export const MapRig = createContext("");
 export function MapNode({ data: { topic } }: NodeProps<TopicNode>) {
   const rig = useContext(MapRig);
   const navigate = useNavigate();
-  const label =
-    topic.revealed === false
-      ? `Not yet discovered topic in ${topic.trackTitle}`
-      : `${topic.title}, ${topic.role}, ${topic.written.length ? `written levels ${topic.written.join(", ")}` : "no written levels"}`;
+  const title = topic.role === "boss" ? challengeTitle(topic.title) : topic.title;
+  const label = topic.revealed === false ? hiddenLabel : topicLabel(title, mastery[topic.mastery]);
   return (
     <>
       <Handle type="target" position={Position.Top} className="invisible" isConnectable={false} />
@@ -34,25 +33,24 @@ export function MapNode({ data: { topic } }: NodeProps<TopicNode>) {
         onClick={() =>
           void navigate(
             topic.role === "boss"
-              ? arenaPath(rig, topic.id)
-              : readerPath(rig, topic.id, topic.written[0]),
+              ? paths.challenges(rig, topic.id)
+              : paths.lesson(rig, topic.id, topic.written[0]),
           )
         }
       >
         {topic.revealed === false ? (
           <>
             <Icon name="locked" />
-            Not yet discovered
+            {terms.hiddenTopic}
           </>
         ) : (
           <>
-            <span className="line-clamp-2">{topic.title}</span>
-            <span className="text-xs capitalize">{topic.role}</span>
+            <span className="line-clamp-2">{title}</span>
+
             <MasteryBadge state={topic.mastery} />
             <span className="flex flex-wrap gap-1" aria-hidden="true">
               {topic.levels.map((level) => (
                 <span
-                  title={level}
                   key={level}
                   className={cn(
                     "size-2 rounded-full border border-border-strong",

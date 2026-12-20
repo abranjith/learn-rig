@@ -1,7 +1,7 @@
 import type { NodeDetail } from "@learn-rig/contract";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { readerPath } from "../../../src/features/rig-home/topic-list.js";
+import { lesson as readerPath } from "../../../src/routes/paths.js";
 import { detail, fakeApi, layer, node, rig, settings } from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 import { id, jobFixture } from "../jobs/fixtures.js";
@@ -58,11 +58,11 @@ function setup({
 
 it("starts author for the next declared level and opens it after success", async () => {
   const { router, fetcher } = setup();
-  fireEvent.click(await screen.findByRole("button", { name: "Write Explore for this concept" }));
-  const dialog = within(screen.getByRole("dialog", { name: "Write Explore for this concept" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Write Explore" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Write Explore" }));
   expect(dialog.getByText(/uses your plan's quota/)).toBeTruthy();
   expect(dialog.getByRole("button", { name: "Advanced" })).toBeTruthy();
-  fireEvent.click(dialog.getByRole("button", { name: "Start job" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Go deeper" }));
   await waitFor(() =>
     expect(router.state.location.pathname).toBe(readerPath(rig.uuid, node.id, "L1")),
   );
@@ -73,15 +73,17 @@ it("starts author for the next declared level and opens it after success", async
     op: "author",
     args: { level: "L1", node: node.id },
   });
-  expect(await screen.findByRole("heading", { name: "L1 · Explore" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Explore" })).toBeTruthy();
 });
 
 it("keeps the reader open and shows the failed job's command and link", async () => {
   const { router } = setup({ fail: true });
-  fireEvent.click(await screen.findByRole("button", { name: "Write Explore for this concept" }));
-  fireEvent.click(screen.getByRole("button", { name: "Start job" }));
-  expect(await screen.findByText(/A prerequisite is missing/)).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Open job" }).getAttribute("href")).toBe(`/jobs/${id}`);
+  fireEvent.click(await screen.findByRole("button", { name: "Write Explore" }));
+  fireEvent.click(screen.getByRole("button", { name: "Go deeper" }));
+  expect(await screen.findByText(/Check that Git/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open task" }).getAttribute("href")).toBe(
+    `/activity/${id}`,
+  );
   expect(router.state.location.pathname).toBe(readerPath(rig.uuid, node.id, "L0"));
 });
 
@@ -95,6 +97,6 @@ it.each([
   setup(options);
   expect(await screen.findByRole("heading", { level: 1, name: node.title })).toBeTruthy();
   if (!("role" in options && options.role === "boss"))
-    await screen.findByRole("heading", { name: "L0 · Start" });
-  expect(screen.queryByRole("button", { name: /Write .* for this concept/ })).toBeNull();
+    await screen.findByRole("heading", { name: "Start" });
+  expect(screen.queryByRole("button", { name: /Write Explore/ })).toBeNull();
 });

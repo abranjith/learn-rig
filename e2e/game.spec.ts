@@ -30,8 +30,8 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     const map = page.getByRole("region", { name: "Concept map" });
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const cards = page.locator('[data-pattern="follow-up-question"]');
-    const overview = map.getByRole("button", { name: /Networking at a glance, overview/ });
-    const concept = map.getByRole("button", { name: /Virtual private clouds, concept/ });
+    const overview = map.getByRole("button", { name: /Networking at a glance,/ });
+    const concept = map.getByRole("button", { name: /Virtual private clouds,/ });
     async function handoff() {
       const finish = button("Continue to questions");
       while (!(await finish.isVisible())) await button("Next").click();
@@ -44,21 +44,21 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
       await check(cards.last());
     }
     await page.goto(url);
-    await page.getByRole("link", { name: "AWS architecture (paper rig)" }).click();
+    await page.getByRole("link", { name: "AWS architecture" }).click();
     await expect(overview).toBeVisible();
     const home = page.url();
-    await expect(map.getByText("Not yet discovered")).toHaveCount(5);
+    await expect(map.getByText("Hidden topic")).toHaveCount(5);
     await expect(concept).toHaveCount(0);
     await overview.click();
     await read();
-    await header.getByRole("link", { name: /Today/ }).click();
+    await header.getByRole("link", { name: /Review/ }).click();
     await expect(page.locator("[data-quest]")).toHaveCount(3);
     await expect(page.locator("[data-quest]").first()).toContainText(/Done|1\/2/);
     await page.goto(home);
-    await expect(map.getByText("Not yet discovered")).toHaveCount(2);
+    await expect(map.getByText("Hidden topic")).toHaveCount(2);
     await concept.click();
     await read();
-    await header.getByRole("link", { name: /Today/ }).click();
+    await header.getByRole("link", { name: /Review/ }).click();
     await expect(page.getByText(/About .* min · 5 cards/)).toBeVisible();
     await button("Start review").click();
     for (let n = 1; n <= 4; n++) {
@@ -77,34 +77,36 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     await expect(page.getByText("Time taken")).toBeVisible();
     await expect(page.getByText(/5 rated · 5 recalled/)).toBeVisible();
     await page.goto(home);
-    await page.getByRole("link", { name: "Collection" }).click();
+    await page.getByRole("link", { name: "Sticker book" }).click();
     await expect(page.getByRole("button", { name: /Networking at a glance/ })).toContainText(
       "Silver",
     );
-    await expect(page.getByText("Not yet discovered")).toHaveCount(2);
+    await expect(page.getByText("Hidden topic")).toHaveCount(2);
     const collection = page.url();
     await page.getByRole("button", { name: /Virtual private clouds/ }).click();
     await handoff();
-    await page.getByRole("link", { name: "Replay all questions" }).click();
+    await page.getByRole("link", { name: "Practise again" }).click();
     await button("Start").click();
     for (const first of [true, false]) {
       await check(cards, first);
       await button("Next").click();
       await check(cards);
       await button("Next").click();
-      if (first) await button("Replay again").click();
+      if (first) await button("Practise again").click();
     }
     await expect(page.getByText(/New personal best/)).toBeVisible();
     await header.getByRole("link", { name: "Settings" }).click();
-    await page.getByRole("switch", { name: "Calm mode" }).click();
+    await page.getByRole("switch", { name: "Game elements" }).click();
     await expect(header.getByTestId("progress-chrome")).toHaveCount(0);
     await page.goto(home);
-    await expect(map.getByRole("button", { name: /written levels/ })).toHaveCount(7);
-    await header.getByRole("link", { name: /Today/ }).click();
+    await expect(
+      map.getByRole("button", { name: /, (New|Read|Answered|Remembered|Mastered)/ }),
+    ).toHaveCount(7);
+    await header.getByRole("link", { name: /Review/ }).click();
     await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
     await expect(page.locator("[data-quest]")).toHaveCount(0);
     await page.goto(collection);
-    await expect(page.getByText(/Turn calm mode off/)).toBeVisible();
+    await expect(page.getByText(/Turn on Game elements/)).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     await stop();

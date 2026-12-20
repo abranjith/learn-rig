@@ -36,6 +36,8 @@ Use the course’s own depth labels. Show mastery in order as New, Read, Answere
 | Calm mode                                                              | **Game elements: on / off**                                                         | Off also stops motion, as today                                  |
 | Report an issue, flags                                                 | **Report a problem** (flag icon)                                                    |                                                                  |
 | Changes: Keep / Revert                                                 | **Review changes:** Keep / Undo                                                     |                                                                  |
+| Task progress                                                          | **{done} of {total} parts**                                                         | Save “step” for lessons                                          |
+| Replay                                                                 | **Practise again**                                                                  |                                                                  |
 
 ## Banned in shell copy
 

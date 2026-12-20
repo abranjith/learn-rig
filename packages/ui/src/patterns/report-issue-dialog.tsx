@@ -21,7 +21,7 @@ const reasons = {
 } as const;
 
 const defaults = {
-  title: "Report an issue",
+  title: "Report a problem",
   reason: "Reason",
   note: "Note",
   cancel: "Cancel",

@@ -5,7 +5,7 @@ import startSmokeServer from "./serve-setup.js";
 // `claude` that answers round 1, then round 2, from `e2e/fixtures/grade-round-*.jsonl`. The
 // quotes in those fixtures are copied from the answers typed below.
 
-const rigTitle = "AWS architecture (paper rig)";
+const rigTitle = "AWS architecture";
 const scenarioTitle = "A three-tier network for a payments API";
 const ANSWER = {
   "Network layout":
@@ -54,11 +54,11 @@ test("answers a boss scenario, takes the follow-up round, and passes", async ({ 
     await expect(header.getByText(/^\d+ XP$/)).toBeVisible();
     const before = await xp(page);
 
-    // 1. Rig home → Arena → the networking boss.
-    await page.getByTestId("arena-card").getByRole("link", { name: "Open arena" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Reviews" })).toBeVisible();
+    // 1. Course → Arena → the networking boss.
+    await page.getByTestId("arena-card").getByRole("link", { name: "Challenges" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Challenges" })).toBeVisible();
     const boss = page.getByRole("region", { name: "Networking review" });
-    await expect(boss.getByText("New")).toBeVisible();
+    await expect(boss.locator("[data-status=new]")).toBeVisible();
     await boss.getByRole("link", { name: scenarioTitle }).click();
 
     // 2. Answer → grading → round 1 (not passed, one text hidden, no reference).
@@ -68,13 +68,11 @@ test("answers a boss scenario, takes the follow-up round, and passes", async ({ 
     }
     await page.getByRole("button", { name: "Submit answer" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Submit", exact: true }).click();
-    await expect(
-      page.getByText(/Ada is reviewing your answer|Round 1 feedback/).first(),
-    ).toBeVisible();
+    await expect(page.getByText(/Checking your answer|Round 1 feedback/).first()).toBeVisible();
     const round1 = page.getByRole("group", { name: "Message from Ada" }).first();
     await expect(round1).toContainText("A clean separation", { timeout: 60_000 });
     await expect(page.getByText("3 / 6 points · pass mark 4")).toBeVisible();
-    await expect(page.getByText("Not passed").first()).toBeVisible();
+    await expect(page.getByText("Not passed yet").first()).toBeVisible();
     await expect(
       page.getByText("A property you missed (shown when the attempt is complete)").first(),
     ).toBeVisible();
@@ -103,22 +101,22 @@ test("answers a boss scenario, takes the follow-up round, and passes", async ({ 
       .getByRole("link", { name: rigTitle })
       .click();
     const map = page.getByRole("region", { name: "Concept map" });
-    await expect(map.getByRole("button", { name: /Networking review, boss/ })).toContainText(
-      "Applied",
+    await expect(map.getByRole("button", { name: /Challenge: Networking review/ })).toContainText(
+      "Mastered",
     );
 
-    // 5. The grade job's page: "Grade answer", nothing to keep or revert.
-    await header.getByRole("link", { name: "Jobs" }).click();
-    await page.getByRole("link", { name: "Grade answer" }).first().click();
-    await expect(page.getByRole("heading", { level: 1, name: "Grade answer" })).toBeVisible();
+    // 5. The grade job's page: "Check answer", nothing to keep or revert.
+    await header.getByRole("link", { name: "Activity" }).click();
+    await page.getByRole("link", { name: "Check answer" }).first().click();
+    await expect(page.getByRole("heading", { level: 1, name: "Task: Check answer" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Keep|Revert/ })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "open attempt" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open attempt" })).toBeVisible();
 
-    // 6. Calm mode hides the XP award.
+    // 6. Game elements hides the XP award.
     await header.getByRole("link", { name: "Settings" }).click();
-    await page.getByRole("switch", { name: "Calm mode" }).click();
+    await page.getByRole("switch", { name: "Game elements" }).click();
     await page.goBack();
-    await page.getByRole("link", { name: "open attempt" }).click();
+    await page.getByRole("link", { name: "Open attempt" }).click();
     await expect(page.getByText(/closes the resilience gap/)).toBeVisible();
     await expect(page.getByRole("region", { name: "Attempt" }).getByText("+50 XP")).toHaveCount(0);
     expect(errors).toEqual([]);

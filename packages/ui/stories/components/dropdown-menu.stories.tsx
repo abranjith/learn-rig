@@ -17,10 +17,10 @@ function Showcase() {
         <Button variant="outline">Open menu</Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuLabel>Layer</DropdownMenuLabel>
+        <DropdownMenuLabel>Lesson</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem>Go deeper</DropdownMenuItem>
-        <DropdownMenuItem variant="destructive">Report an issue</DropdownMenuItem>
+        <DropdownMenuItem variant="destructive">Report a problem</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -2,26 +2,29 @@ import { type Flag, levelId } from "@learn-rig/contract";
 import { Badge, Button, Card, CardContent, formatRelative, Heading, Text } from "@learn-rig/ui";
 import { Link } from "react-router";
 import { useDismissFlag, useFlags } from "../../api/queries.js";
+import { courseCopy } from "../../copy/course.js";
+import { questionName, rowName, stepName, terms } from "../../copy/index.js";
+import * as paths from "../../routes/paths.js";
 import { ErrorView } from "../shell/error-view.js";
-import { type AvailableRig, readerPath } from "./topic-list.js";
+import type { AvailableRig } from "./topic-list.js";
 
 const reasonLabels = {
-  incorrect: "Incorrect",
-  outdated: "Outdated",
-  unclear: "Unclear",
-  source_mismatch: "Source mismatch",
-  other: "Other",
+  incorrect: courseCopy.incorrect,
+  outdated: courseCopy.outdated,
+  unclear: courseCopy.unclear,
+  source_mismatch: courseCopy.sourceMismatch,
+  other: courseCopy.other,
 };
 
 function targetLabel({ target, position }: Flag) {
   switch (target.type) {
     case "beat":
-      return `Beat ${position ?? target.blockId}`;
+      return stepName(position ?? target.blockId);
     case "bridge_row":
-      return `Mapping row ${position ?? target.blockId}`;
+      return rowName(position ?? target.blockId);
     case "question":
     case "bridge_question":
-      return `Question · ${target.itemId}`;
+      return questionName(target.itemId);
   }
 }
 
@@ -33,16 +36,20 @@ export function FlagsPanel({ rig }: { rig: AvailableRig }) {
   if (!count) return null;
   return (
     <section className="space-y-4">
-      <Heading level={2}>Reported issues ({count})</Heading>
+      <Heading level={2}>
+        {courseCopy.reports}
+        {count})
+      </Heading>
       {dismiss.error && <ErrorView error={dismiss.error} />}
       {query.data?.map((group) => {
         const level = group.level === null ? undefined : levelId(group.level);
         const label =
           group.bridgeId === null
-            ? (rig.manifest.levels.find(({ id }) => id === level)?.label ?? level)
+            ? (rig.manifest.levels.find(({ id }) => id === level)?.label ?? terms.depth)
             : (rig.manifest.bridges.find(({ id }) => id === group.bridgeId)?.label ??
               group.bridgeId);
-        const path = readerPath(rig.uuid, group.nodeId, level) + (group.bridgeId ? "#bridge" : "");
+        const path =
+          paths.lesson(rig.uuid, group.nodeId, level) + (group.bridgeId ? "#bridge" : "");
         return (
           <Card key={`${group.nodeId}/${group.bridgeId ?? level}`}>
             <CardContent className="space-y-2">
@@ -83,7 +90,7 @@ export function FlagsPanel({ rig }: { rig: AvailableRig }) {
                       disabled={dismiss.isPending}
                       onClick={() => dismiss.mutate(flag.id)}
                     >
-                      Dismiss
+                      {courseCopy.dismiss}
                     </Button>
                   </li>
                 ))}

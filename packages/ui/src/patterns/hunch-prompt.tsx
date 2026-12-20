@@ -14,10 +14,10 @@ export interface HunchPromptLabels {
 }
 
 export const DEFAULT_HUNCH_LABELS: HunchPromptLabels = {
-  title: "Hunch",
-  guess: "Your guess (optional, never graded)",
+  title: "Quick guess",
+  guess: "Just for you, never graded",
   reveal: "Reveal",
-  yourHunch: "Your hunch",
+  yourHunch: "Your guess",
   whatHappens: "What happens",
 };
 

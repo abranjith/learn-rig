@@ -13,6 +13,7 @@ import {
   Textarea,
 } from "@learn-rig/ui";
 import { useId, useState } from "react";
+import { courseCopy } from "../../copy/course.js";
 import { ErrorView } from "../shell/error-view.js";
 
 export function ReviseDialog({
@@ -38,13 +39,13 @@ export function ReviseDialog({
     >
       <DialogTrigger asChild>
         <Button disabled={disabled} variant="outline">
-          Revise…
+          {courseCopy.changeOutline}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Revise the topic list</DialogTitle>
-          <DialogDescription>This runs the configured agent and may cost money.</DialogDescription>
+          <DialogTitle>{courseCopy.changeTheOutline}</DialogTitle>
+          <DialogDescription>{courseCopy.costHint}</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
@@ -57,7 +58,7 @@ export function ReviseDialog({
             });
           }}
         >
-          <Label htmlFor={id}>What should change?</Label>
+          <Label htmlFor={id}>{courseCopy.whatShouldChange}</Label>
           <Textarea
             id={id}
             value={note}
@@ -68,11 +69,11 @@ export function ReviseDialog({
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline" type="button">
-                Cancel
+                {courseCopy.cancel}
               </Button>
             </DialogClose>
             <Button type="submit" disabled={!input.success || disabled}>
-              Request revision
+              {courseCopy.requestChanges}
             </Button>
           </DialogFooter>
         </form>

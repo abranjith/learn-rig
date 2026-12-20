@@ -19,11 +19,11 @@ function Showcase() {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Revert this job?</DialogTitle>
+          <DialogTitle>Undo these changes?</DialogTitle>
           <DialogDescription>Its commits are undone in one restoring commit.</DialogDescription>
         </DialogHeader>
         <DialogFooter showCloseButton>
-          <Button variant="danger">Revert</Button>
+          <Button variant="danger">Undo</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

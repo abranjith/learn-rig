@@ -1,6 +1,8 @@
 import { Button, Icon, Kbd } from "@learn-rig/ui";
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
+import { shellCopy } from "../../copy/shell.js";
+import * as paths from "../../routes/paths.js";
 import { useSearchShortcut } from "../search/use-search-shortcut.js";
 import { ProgressHeader } from "./progress-header.js";
 
@@ -24,21 +26,21 @@ export function Layout() {
     <div className="min-h-screen bg-bg text-fg">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-          <Link className="font-display text-xl font-bold" to="/">
-            learn-rig
+          <Link className="font-display text-xl font-bold" to={paths.home()}>
+            {shellCopy.learnRig}
           </Link>
-          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-4">
-            <NavLink to="/" end>
-              Library
+          <nav aria-label={shellCopy.mainNavigation} className="flex flex-wrap items-center gap-4">
+            <NavLink to={paths.home()} end>
+              {shellCopy.library}
             </NavLink>
             <ProgressHeader />
-            <NavLink to="/jobs" className="inline-flex items-center gap-1.5">
-              <Icon name="jobs" size="sm" /> Jobs
+            <NavLink to={paths.activity()} className="inline-flex items-center gap-1.5">
+              <Icon name="jobs" size="sm" /> {shellCopy.jobs}
             </NavLink>
-            <NavLink to="/settings">Settings</NavLink>
+            <NavLink to={paths.settings()}>{shellCopy.settings}</NavLink>
             <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog">
               <Icon name="search" size="sm" />
-              Search <Kbd aria-hidden="true">Ctrl K</Kbd>
+              {shellCopy.search} <Kbd aria-hidden="true">{shellCopy.ctrlK}</Kbd>
             </Button>
           </nav>
         </div>

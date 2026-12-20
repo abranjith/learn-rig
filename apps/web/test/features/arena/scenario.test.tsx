@@ -13,7 +13,7 @@ import { renderShell } from "../../support/render.js";
 
 const HASH = `sha256:${"b".repeat(64)}`;
 const JOB = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
-const PATH = `/rigs/${rig.uuid}/arena/sc-one`;
+const PATH = `/courses/${rig.uuid}/challenges/sc-one`;
 const API = `/api/rigs/${rig.uuid}`;
 
 const rigDetail = {
@@ -206,7 +206,7 @@ describe("the scenario header and answer form", () => {
     renderShell(PATH);
     expect(await screen.findByRole("heading", { level: 1, name: "Design a network" })).toBeTruthy();
     expect(screen.getByText("Make it survive a zone outage.")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "What Ada looks for" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "What Coach Ada looks for" })).toBeTruthy();
     expect(screen.getByText("Pass mark: 3 of 4 points.")).toBeTruthy();
     expect(await field("Layout")).toBeTruthy();
     expect(await field("Routing")).toBeTruthy();
@@ -230,7 +230,7 @@ describe("the scenario header and answer form", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Blank sections earn no points: Routing.")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Submit" }));
-    expect(await screen.findByText("Ada is reviewing your answer…")).toBeTruthy();
+    expect(await screen.findAllByText("Checking your answer…")).toBeTruthy();
     expect(state.posts).toEqual([
       {
         path: `${API}/scenarios/sc-one/submissions`,
@@ -239,8 +239,8 @@ describe("the scenario header and answer form", () => {
     ]);
     await waitFor(() => expect(readDraft(rig.uuid, "sc-one")).toEqual({}));
     expect(router.state.location.search).toBe("?attempt=8");
-    expect(screen.getByRole("link", { name: "Watch the grading job" }).getAttribute("href")).toBe(
-      `/jobs/${JOB}`,
+    expect(screen.getByRole("link", { name: "Open task" }).getAttribute("href")).toBe(
+      `/activity/${JOB}`,
     );
   });
 
@@ -267,7 +267,7 @@ describe("an attempt", () => {
     ]);
     const fetcher = serve();
     renderShell(`${PATH}?attempt=7`);
-    expect(await screen.findByText("Ada is reviewing your answer…")).toBeTruthy();
+    expect(await screen.findAllByText("Checking your answer…")).toBeTruthy();
     expect(await screen.findByText("Round 1 summary.", {}, { timeout: 4000 })).toBeTruthy();
     const calls = () =>
       fetcher.mock.calls.filter(([url]) => url.pathname === `${API}/submissions/7`).length;
@@ -403,7 +403,7 @@ describe("an attempt", () => {
     state.submissions.set(7, [submission({ current: false })]);
     serve();
     renderShell(`${PATH}?attempt=7`);
-    expect(await screen.findByText("This scenario has changed since this attempt.")).toBeTruthy();
+    expect(await screen.findByText("This challenge has changed since this attempt.")).toBeTruthy();
   });
 });
 
@@ -414,14 +414,14 @@ describe("failures and history", () => {
   it.each([
     [
       { code: "scenario_changed", message: "m" },
-      "This scenario was updated after you answered",
+      "This challenge was updated after you answered",
       "Start again",
     ],
     [{ code: "usage_limited", message: "m", resetsAt: "5pm" }, "It resets at 5pm", "Retry"],
     [{ code: "agent_unavailable", message: "m" }, "rig grade --dry-run", "Retry"],
     [{ code: "auth_required", message: "m" }, "needs you to sign in", "Retry"],
     [{ code: "interrupted", message: "m" }, "Grading stopped before it finished", "Retry"],
-    [{ code: "invalid_input", message: "m" }, "does not fit this scenario", undefined],
+    [{ code: "invalid_input", message: "m" }, "does not fit this challenge", undefined],
   ] as const)("explains %j", async (failure, text, button) => {
     state.submissions.set(7, [failed(failure)]);
     serve();
@@ -486,7 +486,7 @@ describe("failures and history", () => {
       `${PATH}?attempt=7`,
       `${PATH}?attempt=3`,
     ]);
-    expect(within(history).getByText("· older version")).toBeTruthy();
+    expect(within(history).getByText("Older version")).toBeTruthy();
     expect(within(history).getByText(/4 \/ 4 · Passed/)).toBeTruthy();
   });
 
@@ -498,6 +498,6 @@ describe("failures and history", () => {
       return Response.json(rigDetail);
     });
     renderShell(PATH);
-    expect(await screen.findByRole("heading", { name: "Scenario not found" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Challenge not found" })).toBeTruthy();
   });
 });

@@ -39,7 +39,7 @@ it("renders plain markdown, emphasis, code and only the allowed links", () => {
   expect(container.querySelector("em")?.textContent).toBe("important");
   expect(container.querySelector("code")?.textContent).toBe("example()");
   expect(screen.getByRole("link", { name: "link 0" }).getAttribute("href")).toBe(
-    "/rigs/sample/nodes/other/L1",
+    "/courses/sample/topics/other/1",
   );
   expect(screen.getByRole("link", { name: "link 1" }).getAttribute("rel")).toBe(
     "noopener noreferrer",
@@ -73,7 +73,7 @@ it("renders a comparison and nested analogy, with an inert notice for other bloc
     </MemoryRouter>,
   );
   expect(screen.getByRole("columnheader", { name: "First" }).getAttribute("scope")).toBe("col");
-  expect(screen.getByText("Where it breaks")).toBeTruthy();
+  expect(screen.getByText("Where this breaks")).toBeTruthy();
   expect(screen.getByText("Not stated")).toBeTruthy();
-  expect(screen.getByText(/content type isn't supported/)).toBeTruthy();
+  expect(screen.getByText(/can't show this content/)).toBeTruthy();
 });

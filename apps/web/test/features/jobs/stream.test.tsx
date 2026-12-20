@@ -155,7 +155,7 @@ it("reconnects with backoff, replaces state on snapshot, and closes on unmount",
 
 it.each([
   [4401, "Session expired"],
-  [4404, "Job not found"],
+  [4404, "Task not found"],
 ] as const)("handles terminal close %s and ignores invalid messages", (code, message) => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const { result, onOutput } = stream();

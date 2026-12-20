@@ -51,16 +51,25 @@ it("lists rigs by title with availability, counts and UUID links", async () => {
     if (!rig) throw new Error("Unexpected library card");
     if (rig.availability === "available")
       expect(card.querySelector("[data-slot=badge]")).toBeNull();
-    else expect(within(card).getByText(rig.availability).dataset.slot).toBe("badge");
+    else
+      expect(
+        within(card).getByText(
+          new Map([
+            ["invalid", "Needs attention"],
+            ["unregistered", "Removed"],
+            ["missing", "Folder missing"],
+          ]).get(rig.availability) ?? "",
+        ).dataset.slot,
+      ).toBe("badge");
     expect(card.querySelectorAll("[data-slot=badge]").length).toBeLessThanOrEqual(1);
-    expect(within(card).getByRole("link").getAttribute("href")).toBe(`/rigs/${rig.uuid}`);
+    expect(within(card).getByRole("link").getAttribute("href")).toBe(`/courses/${rig.uuid}`);
   }
-  expect(screen.getByText("1 tracks · 4 nodes · 5 layers")).toBeTruthy();
-  expect(screen.getByText("changes pending")).toBeTruthy();
+  expect(screen.getByText("1 chapter · 4 topics · 5 lessons")).toBeTruthy();
+  expect(screen.getByText("Outline ready for your review")).toBeTruthy();
   expect(screen.getByText("locked-folder")).toBeTruthy();
 });
 
-it("marks a proposal in yellow", async () => {
+it("shows a proposal as text", async () => {
   openLibrary({
     rigs: [
       {
@@ -78,11 +87,13 @@ it("marks a proposal in yellow", async () => {
     ],
     unreadable: [],
   });
-  expect((await screen.findByText("proposed")).dataset.tone).toBe("yellow");
+  expect((await screen.findByText("Outline ready for your review")).dataset.slot).not.toBe("badge");
 });
 it("shows an empty library", async () => {
   openLibrary({ rigs: [], unreadable: [] });
-  expect(await screen.findByRole("heading", { name: "No rigs yet" })).toBeTruthy();
+  for (const name of ["Home", "Review", "Your journey", "Activity", "Settings"])
+    expect(await screen.findByRole("link", { name })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Add a course to get started." })).toBeTruthy();
 });
 
 it("replaces the shell when the session expires", async () => {

@@ -2,6 +2,7 @@ import { Button, Text } from "@learn-rig/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { questionsKey, useGenerateQuestions, useJob } from "../../api/queries.js";
+import { practiceCopy } from "../../copy/practice.js";
 import { JobTracker } from "../rig-home/job-tracker.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
@@ -29,9 +30,9 @@ export function GenerateQuestions({
         }
         onClick={() => generate.mutate(undefined, { onSuccess: ({ id }) => setJobId(id) })}
       >
-        Generate new questions
+        {practiceCopy.addPractice}
       </Button>
-      <Text tone="muted">This runs the configured agent and may cost money.</Text>
+      <Text tone="muted">{practiceCopy.costHint}</Text>
       {generate.error && <ErrorView error={generate.error} />}
       {jobId && (
         <JobTracker

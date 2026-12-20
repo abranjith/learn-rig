@@ -150,6 +150,7 @@ describe("main", () => {
       "raw-style",
       "skills",
       "subprocess",
+      "vocabulary",
     ]);
   });
 });
@@ -160,4 +161,15 @@ describe("formatViolation", () => {
       formatViolation({ check: "dependencies", file: "a.json", line: 0, match: "m", message: "x" }),
     ).toBe("a.json  [dependencies] x (m)");
   });
+});
+it("returns setup errors for invalid vocabulary config and syntax", async () => {
+  expect(
+    await main(
+      ["vocabulary"],
+      fakeDeps({}, () => ({})),
+    ),
+  ).toBe(2);
+  const deps = fakeDeps({ "apps/web/src/copy/bad.ts": "const =" });
+  expect(await main(["vocabulary"], deps)).toBe(2);
+  expect(deps.err()).toContain("bad.ts");
 });

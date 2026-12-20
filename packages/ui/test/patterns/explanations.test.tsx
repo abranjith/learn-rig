@@ -52,7 +52,7 @@ describe("Analogy", () => {
         whereItBreaks="Brokers can redeliver."
       />,
     );
-    const section = screen.getByRole("region", { name: /Like a post office/ });
+    const section = screen.getByRole("region", { name: /Think of it like… a post office/ });
     expect(section.getAttribute("data-pattern")).toBe("analogy");
     const table = within(section).getByRole("table");
     expect(within(table).getByRole("columnheader", { name: "a post office" })).toBeTruthy();
@@ -60,7 +60,7 @@ describe("Analogy", () => {
     expect(within(table).getByRole("rowheader", { name: "Mailbox" })).toBeTruthy();
     expect(within(table).getByRole("cell", { name: "Queue" })).toBeTruthy();
     const breaks = section.querySelector('[data-part="where-it-breaks"]');
-    expect(breaks?.textContent).toContain("Where it breaks");
+    expect(breaks?.textContent).toContain("Where this breaks");
     expect(breaks?.textContent).toContain("Brokers can redeliver.");
   });
 
@@ -92,7 +92,7 @@ describe("Analogy", () => {
     );
     expect(screen.getByRole("region", { name: /Custom heading/ })).toBeTruthy();
     expect(screen.getByText("Limits")).toBeTruthy();
-    expect(screen.queryByText("Where it breaks")).toBeNull();
+    expect(screen.queryByText("Where this breaks")).toBeNull();
   });
 
   it("lists false friends", () => {
@@ -115,7 +115,7 @@ describe("Analogy", () => {
   it("requires whereItBreaks at the type level", () => {
     // @ts-expect-error whereItBreaks is required
     render(<Analogy familiar="x" concept="y" />);
-    expect(screen.getByText("Where it breaks")).toBeTruthy();
+    expect(screen.getByText("Where this breaks")).toBeTruthy();
   });
 });
 
@@ -132,7 +132,7 @@ describe("Bridge", () => {
         whereItBreaks="Joins have no sheet equivalent."
       />,
     );
-    const section = screen.getByRole("region", { name: /Coming from spreadsheets/ });
+    const section = screen.getByRole("region", { name: /Compare with spreadsheets/ });
     expect(section.getAttribute("data-pattern")).toBe("bridge");
     expect(screen.getByRole("columnheader", { name: "Sources" })).toBeTruthy();
     expect(screen.getByText("[1]")).toBeTruthy();
@@ -156,7 +156,7 @@ describe("Bridge", () => {
         onReportIssue={onReportIssue}
       />,
     );
-    const buttons = screen.getAllByRole("button", { name: "Report an issue" });
+    const buttons = screen.getAllByRole("button", { name: "Report a problem" });
     expect(buttons).toHaveLength(2);
     const describedBy = buttons[1]?.getAttribute("aria-describedby") ?? "";
     expect(document.getElementById(describedBy)?.textContent).toBe("Letter");
@@ -172,7 +172,7 @@ describe("Bridge", () => {
   it("requires whereItBreaks at the type level", () => {
     // @ts-expect-error whereItBreaks is required
     render(<Bridge bridgeLabel="a" conceptLabel="b" />);
-    expect(screen.getByText("Coming from a")).toBeTruthy();
+    expect(screen.getByText("Compare with a")).toBeTruthy();
   });
 
   it("keeps ids unique when two bridges share row ids", () => {
@@ -195,7 +195,7 @@ describe("Bridge", () => {
       </>,
     );
     const ids = screen
-      .getAllByRole("button", { name: "Report an issue" })
+      .getAllByRole("button", { name: "Report a problem" })
       .map((button) => button.getAttribute("aria-describedby"));
     expect(new Set(ids).size).toBe(4);
   });
@@ -209,7 +209,7 @@ describe("CitationMarker", () => {
       <CitationMarker index={3} sourceIds={["s1", "s2"]} onActivate={onActivate} />,
     );
     expect(container.querySelector("sup")).not.toBeNull();
-    const button = screen.getByRole("button", { name: "Sources for this step: 3" });
+    const button = screen.getByRole("button", { name: "Source 3" });
     expect(button.textContent).toBe("[3]");
     await user.click(button);
     expect(onActivate).toHaveBeenCalledWith(["s1", "s2"]);
@@ -367,7 +367,7 @@ describe("SourcesPanel", () => {
 
   it("shows an empty state", () => {
     render(<SourcesPanel sources={[]} open onOpenChange={() => undefined} />);
-    expect(screen.getByText("No sources recorded for this layer.")).toBeTruthy();
+    expect(screen.getByText("No sources recorded for this lesson")).toBeTruthy();
   });
 
   it("closes via the close button and Escape", async () => {

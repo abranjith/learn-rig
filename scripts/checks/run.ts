@@ -10,7 +10,14 @@ import { checkPersonalPaths } from "./personal-paths.ts";
 import { checkRawStyle, styleRulesSchema } from "./raw-style.ts";
 import { checkSkills, readSkills } from "./skills.ts";
 import { checkSubprocess } from "./subprocess.ts";
-import { type CheckName, type SourceFile, toPosixPath, type Violation } from "./types.ts";
+import {
+  type CheckName,
+  CheckSetupError,
+  type SourceFile,
+  toPosixPath,
+  type Violation,
+} from "./types.ts";
+import { checkVocabulary, vocabularySchema } from "./vocabulary.ts";
 
 /** Everything the check runner reads from or writes to the outside world. */
 export interface CheckDeps {
@@ -27,11 +34,6 @@ export interface CheckDeps {
   loadConfig(name: string): Promise<unknown>;
   readonly stdout: { write(chunk: string): unknown };
   readonly stderr: { write(chunk: string): unknown };
-}
-
-/** Raised for problems with the checks themselves (bad config or usage): exit code 2. */
-export class CheckSetupError extends Error {
-  override readonly name = "CheckSetupError";
 }
 
 interface CheckContext {
@@ -53,6 +55,8 @@ const manifestSchema = z.object({
 
 /** The checks `pnpm check` can run, keyed by name. */
 export const CHECKS: Readonly<Partial<Record<CheckName, CheckFn>>> = {
+  vocabulary: async ({ files, config }) =>
+    checkVocabulary(await files(), await config("vocabulary.json", vocabularySchema)),
   dependencies: async ({ files, config }) => {
     const rules = await config("dependency-rules.json", dependencyRulesSchema);
     const manifests: WorkspaceManifest[] = [];

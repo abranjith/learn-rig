@@ -72,10 +72,10 @@ export interface MappingLabels {
 }
 
 export const DEFAULT_MAPPING_LABELS: MappingLabels = {
-  whereItBreaks: "Where it breaks",
+  whereItBreaks: "Where this breaks",
   falseFriends: "False friends",
   sources: "Sources",
-  reportIssue: "Report an issue",
+  reportIssue: "Report a problem",
 };
 
 export interface MappingCalloutProps {
@@ -219,12 +219,12 @@ export interface AnalogyProps
   readonly heading?: ReactNode;
 }
 
-/** An everyday-life analogy inside a beat. "Where it breaks" is always shown. */
+/** An everyday-life analogy inside a beat. "Where this breaks" is always shown. */
 export function Analogy({ familiar, concept, heading, ...rest }: AnalogyProps) {
   return (
     <MappingCallout
       variant="analogy"
-      heading={heading ?? <>Like {familiar}</>}
+      heading={heading ?? <>Think of it like… {familiar}</>}
       familiarLabel={familiar}
       conceptLabel={concept}
       {...rest}
@@ -246,7 +246,7 @@ export function Bridge({ bridgeLabel, conceptLabel, heading, ...rest }: BridgePr
   return (
     <MappingCallout
       variant="bridge"
-      heading={heading ?? <>Coming from {bridgeLabel}</>}
+      heading={heading ?? <>Compare with {bridgeLabel}</>}
       familiarLabel={bridgeLabel}
       conceptLabel={conceptLabel}
       {...rest}

@@ -10,6 +10,8 @@ import {
 import { useId } from "react";
 import { ApiError } from "../../api/client.js";
 import { usePatchSettings, useSettings, useSettingsValue } from "../../api/queries.js";
+import { courseCopy } from "../../copy/course.js";
+import { terms } from "../../copy/terms.js";
 import { ErrorView } from "../shell/error-view.js";
 
 const NONE = "__none__";
@@ -17,7 +19,7 @@ const NONE = "__none__";
 export function BridgeSelect({
   rig,
   bridges,
-  label = "Active bridge",
+  label = courseCopy.explainWith,
 }: {
   rig: string;
   bridges: readonly { id: string; label: string }[];
@@ -43,17 +45,17 @@ export function BridgeSelect({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NONE}>None</SelectItem>
+          <SelectItem value={NONE}>{courseCopy.plainWords}</SelectItem>
           {bridges.map((bridge) => (
             <SelectItem key={bridge.id} value={bridge.id}>
-              {bridge.label}
+              {terms.compareWith(bridge.label)}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
       {patch.error &&
         (patch.error instanceof ApiError && patch.error.status === 422 ? (
-          <Text role="alert">That bridge is no longer available for this rig.</Text>
+          <Text role="alert">{courseCopy.comparisonUnavailable}</Text>
         ) : (
           <ErrorView error={patch.error} />
         ))}

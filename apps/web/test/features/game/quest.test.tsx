@@ -13,8 +13,8 @@ it("announces only completion transitions", () => {
     />
   );
   const { rerender } = render(view(true));
-  expect(screen.queryByText(/Quest complete/)).toBeNull();
+  expect(screen.queryByText(/Goal complete/)).toBeNull();
   rerender(view(false));
   rerender(view(true));
-  expect(screen.getByText("Quest complete: Read a layer · +15 XP")).toBeTruthy();
+  expect(screen.getByText("Goal complete: Read a lesson · +15 XP")).toBeTruthy();
 });

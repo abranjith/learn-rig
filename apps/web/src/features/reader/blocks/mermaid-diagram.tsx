@@ -1,5 +1,6 @@
 import { mermaidThemeVariables, Skeleton, Text, useThemeTokens } from "@learn-rig/ui";
 import { useEffect, useRef, useState } from "react";
+import { lessonCopy } from "../../../copy/lesson.js";
 
 type DiagramTheme = ReturnType<typeof mermaidThemeVariables>;
 let renderQueue: Promise<unknown> = Promise.resolve();
@@ -75,7 +76,7 @@ export function MermaidDiagram({ code }: { code: string }) {
     code
       .split(/\r?\n/)
       .find((line) => line.trim())
-      ?.trim() || "Diagram";
+      ?.trim() || lessonCopy.diagram;
   return (
     <div className="space-y-2">
       <div
@@ -85,15 +86,15 @@ export function MermaidDiagram({ code }: { code: string }) {
         hidden={status !== "shown"}
         className="overflow-x-auto"
       />
-      {status === "loading" && <Skeleton className="h-48" aria-label="Drawing diagram" />}
+      {status === "loading" && <Skeleton className="h-48" aria-label={lessonCopy.drawingDiagram} />}
       {status === "failed" ? (
         <div>
-          <Text>This diagram could not be drawn.</Text>
+          <Text>{lessonCopy.diagramFailed}</Text>
           <pre className="overflow-x-auto">{code}</pre>
         </div>
       ) : (
         <details>
-          <summary className="cursor-pointer text-sm">Show source</summary>
+          <summary className="cursor-pointer text-sm">{lessonCopy.showSource}</summary>
           <pre className="overflow-x-auto">{code}</pre>
         </details>
       )}

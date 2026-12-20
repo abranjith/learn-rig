@@ -2,6 +2,7 @@ import { flowTheme, type MasteryState, Skeleton, Text, useThemeTokens } from "@l
 import { Background, Controls, type NodeProps, ReactFlow } from "@xyflow/react";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { useMastery } from "../../api/queries.js";
+import { mapCopy, masteryLegend } from "../../copy/map.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
 import { cachedMapLayout, type layoutMap } from "./layout.js";
@@ -50,9 +51,9 @@ export function ConceptMap({ rig, onFallback }: { rig: AvailableRig; onFallback:
       active = false;
     };
   }, [model, onFallback, masteryPending]);
-  if (!model.nodes.length) return <Text>No active topics.</Text>;
+  if (!model.nodes.length) return <Text>{mapCopy.noActiveTopics}</Text>;
   if (result?.model !== model)
-    return <Skeleton className="h-128" aria-label="Laying out the map" />;
+    return <Skeleton className="h-128" aria-label={mapCopy.layingOutTheMap} />;
   const style = {
     "--xy-background-color": theme.background,
     "--xy-edge-stroke": theme.edge,
@@ -64,7 +65,7 @@ export function ConceptMap({ rig, onFallback }: { rig: AvailableRig; onFallback:
   return (
     <>
       <section
-        aria-label="Concept map"
+        aria-label={mapCopy.conceptMap}
         className="h-128 overflow-hidden rounded-lg border border-border"
       >
         <MapRig.Provider value={rig.uuid}>
@@ -88,11 +89,8 @@ export function ConceptMap({ rig, onFallback }: { rig: AvailableRig; onFallback:
           </ReactFlow>
         </MapRig.Provider>
       </section>
-      {game && (
-        <Text tone="muted">
-          Dimmed topics are not discovered yet. Read a track's overview to reveal it.
-        </Text>
-      )}
+      <Text>{masteryLegend}</Text>
+      {game && <Text tone="muted">{mapCopy.revealHint}</Text>}
     </>
   );
 }

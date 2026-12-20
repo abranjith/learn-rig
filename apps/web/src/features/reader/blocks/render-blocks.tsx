@@ -1,6 +1,7 @@
 import type { LayerResponse } from "@learn-rig/contract";
 import { Analogy, Callout, type CalloutType, Text } from "@learn-rig/ui";
 import type { ReactNode } from "react";
+import { lessonCopy } from "../../../copy/lesson.js";
 import { Markdown } from "./markdown.js";
 import { MermaidDiagram } from "./mermaid-diagram.js";
 
@@ -22,10 +23,10 @@ function renderBlock(block: Block, ctx: RenderContext): ReactNode {
     case "analogy":
       return (
         <Analogy
-          familiar={block.familiar ?? "Familiar idea"}
-          concept={block.concept ?? "Concept"}
+          familiar={block.familiar ?? lessonCopy.familiarIdea}
+          concept={block.concept ?? lessonCopy.concept}
           rows={[]}
-          whereItBreaks={block.breaks || "Not stated"}
+          whereItBreaks={block.breaks || lessonCopy.notStated}
         >
           {renderBlocks(block.blocks, ctx)}
         </Analogy>
@@ -35,9 +36,7 @@ function renderBlock(block: Block, ctx: RenderContext): ReactNode {
     default:
       // biome-ignore lint/suspicious/noConsole: Development-only warning for an unsupported kind.
       if (import.meta.env.DEV) console.warn("Unsupported learn-rig content block kind");
-      return (
-        <Text tone="muted">This content type isn't supported by this version of learn-rig.</Text>
-      );
+      return <Text tone="muted">{lessonCopy.unsupported}</Text>;
   }
 }
 
@@ -45,7 +44,7 @@ function ProseTable({ columns, rows }: { columns: string[]; rows: string[][] }) 
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left text-sm">
-        <caption className="sr-only">{columns[0] || "Comparison"}</caption>
+        <caption className="sr-only">{columns[0] || lessonCopy.comparison}</caption>
         <thead>
           <tr>
             {columns.map((column, index) => (

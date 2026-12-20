@@ -88,6 +88,17 @@ You can fill in bridge materials for existing L0 lessons after declaring a new b
 rig author tea-brewing --level L0 --bridges-only --limit 3
 ```
 
+### Check lessons on the course page
+
+Open a course (a _rig_ on the command line) and choose **Topics**. Find the chapter and
+topic you wrote. Each depth uses the course's own label. **Not written yet** means the
+lesson is missing. **Not checked yet** means it's a draft. **Checked by a person** means
+someone marked it as reviewed.
+
+If the course has comparisons, use **Explain with** to switch between **Plain words** and
+a **Compare with** option. If the course has a phase plan, **Next part** shows progress
+for each part.
+
 ### Read the coverage report
 
 `rig status` reads the current working-tree files, including uncommitted changes. It works on

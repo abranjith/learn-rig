@@ -9,6 +9,9 @@ import {
 } from "@learn-rig/ui";
 import { Fragment } from "react";
 import { Link } from "react-router";
+import { depthLabel } from "../../copy/depth.js";
+import { lessonCopy } from "../../copy/lesson.js";
+import * as paths from "../../routes/paths.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
 
 export function ReaderBreadcrumb({
@@ -24,25 +27,19 @@ export function ReaderBreadcrumb({
   current: string;
   onLevel: (level: string) => void;
 }) {
-  const home = `/rigs/${rig.uuid}`;
+  const home = paths.course(rig.uuid);
   return (
     <Breadcrumb>
       <BreadcrumbList>
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
-            <Link to="/">Library</Link>
+            <Link to={paths.home()}>{lessonCopy.home}</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
             <Link to={home}>{rig.title}</Link>
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
-        <BreadcrumbItem>
-          <BreadcrumbLink asChild>
-            <Link to={`${home}#track-${node.track.id}`}>{node.track.title}</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
@@ -61,7 +58,7 @@ export function ReaderBreadcrumb({
                   onLevel(level);
                 }}
               >
-                {level}
+                {depthLabel(rig.manifest.levels, Number(level.slice(1)))}
               </BreadcrumbLink>
             </BreadcrumbItem>
           </Fragment>

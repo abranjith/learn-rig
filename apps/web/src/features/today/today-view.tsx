@@ -3,9 +3,17 @@ import { Button, Heading, QuestList, Skeleton, StreakBadge, Text, XpCounter } fr
 import { useState } from "react";
 import { Link } from "react-router";
 import { useStartReviewRun, useToday } from "../../api/queries.js";
+import {
+  courseDue,
+  dueCount,
+  reviewCopy,
+  reviewEstimate,
+  unavailableCards,
+} from "../../copy/review.js";
+import * as paths from "../../routes/paths.js";
 import { questTitle } from "../game/quest-titles.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
-import { readerPath } from "../rig-home/topic-list.js";
+
 import { ErrorView } from "../shell/error-view.js";
 import { ReviewSession } from "./review-session.js";
 
@@ -14,7 +22,7 @@ export function ProgressLine({ summary }: { summary: ProgressSummary }) {
     <div className="flex flex-wrap items-center gap-4">
       {summary.streak.covered[0] && (
         <Text>
-          A streak freeze saved your streak on{" "}
+          {reviewCopy.streakSaved}{" "}
           {new Date(summary.streak.covered[0]).toLocaleDateString("en", {
             weekday: "long",
             timeZone: "UTC",
@@ -22,7 +30,9 @@ export function ProgressLine({ summary }: { summary: ProgressSummary }) {
           .
         </Text>
       )}
-      <Text as="span">Level {summary.level}</Text>
+      <Text as="span">
+        {reviewCopy.level} {summary.level}
+      </Text>
       <XpCounter value={summary.xp} />
       <StreakBadge
         days={summary.streak.days}
@@ -51,82 +61,71 @@ export function TodayView() {
         }}
       />
     );
-  if (query.isPending) return <Skeleton className="h-60" aria-label="Loading Today" />;
+  if (query.isPending) return <Skeleton className="h-60" aria-label={reviewCopy.loadingReview} />;
   if (query.isError) return <ErrorView error={query.error} retry={() => void query.refetch()} />;
   const { run: estimate, due, summary, suggestions, unavailable } = query.data;
   return (
     <div className="space-y-8">
       <section className="space-y-3" aria-labelledby="today-heading">
         <Heading id="today-heading" level={1}>
-          Today
+          {reviewCopy.review}
         </Heading>
         {game && (
           <>
             <ProgressLine summary={summary} />
-            {query.data.quests.length > 0 && (
+            {
               <QuestList
                 quests={query.data.quests.map((q) => ({ ...q, id: q.key, title: questTitle(q) }))}
               />
-            )}
+            }
           </>
         )}
       </section>
       <section className="space-y-3" aria-labelledby="review-due-heading">
         <Heading id="review-due-heading" level={2}>
-          Review
+          {reviewCopy.reviewCards}
         </Heading>
         {due.total === 0 ? (
-          <Text>Nothing to review. Read a layer and answer its questions to fill your queue.</Text>
+          <Text>{reviewCopy.empty}</Text>
         ) : (
           <>
-            <Text>
-              {due.total} {due.total === 1 ? "card" : "cards"} due
-              {due.newFlashcards > 0 && `, including ${due.newFlashcards} new`}
-            </Text>
+            <Text>{dueCount(due.total, due.newFlashcards)}</Text>
             <ul className="space-y-1">
               {due.byRig.map((rig) => (
                 <li key={rig.rigUuid}>
-                  <Link className="underline" to={`/rigs/${encodeURIComponent(rig.rigUuid)}`}>
+                  <Link className="underline" to={paths.course(rig.rigUuid)}>
                     {rig.title}
                   </Link>
                   <Text as="span" tone="muted">
                     {" "}
-                    · {rig.due} due{rig.newFlashcards > 0 && ` · ${rig.newFlashcards} new`}
+                    · {courseDue(rig.due, rig.newFlashcards)}
                   </Text>
                 </li>
               ))}
             </ul>
-            <Text>
-              About {estimate.minutes} min · {estimate.cards}{" "}
-              {estimate.cards === 1 ? "card" : "cards"}
-            </Text>
+            <Text>{reviewEstimate(estimate.minutes, estimate.cards)}</Text>
             <Button
               disabled={start.isPending}
               onClick={() => start.mutate({}, { onSuccess: setRun })}
             >
-              Start review
+              {reviewCopy.startReview}
             </Button>
             {start.error && <ErrorView error={start.error} />}
           </>
         )}
-        {unavailable > 0 && (
-          <Text tone="muted">
-            {unavailable} due {unavailable === 1 ? "card is" : "cards are"} waiting for a rig that
-            is unavailable. They come back when the rig does.
-          </Text>
-        )}
+        {unavailable > 0 && <Text tone="muted">{unavailableCards(unavailable)}</Text>}
       </section>
       {suggestions.length > 0 && (
         <section className="space-y-3" aria-labelledby="suggestions-heading">
           <Heading id="suggestions-heading" level={2}>
-            Read next
+            {reviewCopy.readNext}
           </Heading>
           <ul className="space-y-1">
             {suggestions.map((suggestion) => (
               <li key={`${suggestion.rigUuid}:${suggestion.nodeId}`}>
                 <Link
                   className="underline"
-                  to={readerPath(suggestion.rigUuid, suggestion.nodeId, suggestion.level)}
+                  to={paths.lesson(suggestion.rigUuid, suggestion.nodeId, suggestion.level)}
                 >
                   {suggestion.nodeTitle}
                 </Link>

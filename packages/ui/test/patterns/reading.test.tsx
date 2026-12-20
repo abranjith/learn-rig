@@ -28,7 +28,7 @@ describe("HunchPrompt", () => {
       />,
     );
     expect(screen.queryByText("It falls.")).toBeNull();
-    await user.type(screen.getByLabelText(/Your guess/), "It floats");
+    await user.type(screen.getByLabelText(/Just for you/), "It floats");
     await user.click(screen.getByRole("button", { name: "Reveal" }));
     expect(onGuess).toHaveBeenCalledWith("It floats");
     expect(onRevealedChange).toHaveBeenCalledWith(true);
@@ -86,7 +86,7 @@ describe("BeatStepper", () => {
     const user = userEvent.setup();
     const onIndexChange = vi.fn();
     render(<Stepper onIndexChange={onIndexChange} />);
-    expect(screen.getByText("Beat 1 of 3")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 3")).toBeTruthy();
     expect(screen.getByText("[1]")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Back" })).toHaveProperty("disabled", true);
     await user.click(screen.getByRole("button", { name: "Next" }));
@@ -102,7 +102,7 @@ describe("BeatStepper", () => {
     render(<Stepper />);
     expect(document.activeElement).toBe(document.body);
     await user.click(screen.getByRole("button", { name: "Next" }));
-    expect(document.activeElement?.textContent).toBe("Beat 2 of 3");
+    expect(document.activeElement?.textContent).toBe("Step 2 of 3");
   });
 
   it("supports the arrow keys and ignores them in text fields", async () => {
@@ -117,12 +117,12 @@ describe("BeatStepper", () => {
     );
     await user.click(screen.getByLabelText("note"));
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByText("Beat 1 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
     screen.getByRole("button", { name: "Next" }).focus();
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByText("Beat 2 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 2 of 4")).toBeTruthy();
     await user.keyboard("{ArrowLeft}");
-    expect(screen.getByText("Beat 1 of 4")).toBeTruthy();
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
   });
 
   it("calls onComplete once from the last beat", async () => {
@@ -132,14 +132,14 @@ describe("BeatStepper", () => {
     const finish = screen.getByRole("button", { name: "Continue to questions" });
     await user.click(finish);
     expect(onComplete).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Beat 3 of 3")).toBeTruthy();
+    expect(screen.getByText("Step 3 of 3")).toBeTruthy();
   });
 
   it("respects a controlled index and clamps an out-of-range one", () => {
     const { rerender } = render(<Stepper index={1} />);
     expect(screen.getByText("Second beat")).toBeTruthy();
     rerender(<Stepper index={9} />);
-    expect(screen.getByText("Beat 3 of 3")).toBeTruthy();
+    expect(screen.getByText("Step 3 of 3")).toBeTruthy();
   });
 
   it("renders every beat in scroll mode and keeps the index when switching back", async () => {
@@ -152,7 +152,7 @@ describe("BeatStepper", () => {
     for (const text of ["First beat", "Second beat", "Third beat"]) {
       expect(screen.getByText(text)).toBeTruthy();
     }
-    expect(screen.getByRole("region", { name: "Beat 2 of 3" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Step 2 of 3" })).toBeTruthy();
     await user.click(screen.getByRole("radio", { name: "Step" }));
     expect(screen.getByText("Second beat")).toBeTruthy();
     expect(screen.queryByText("First beat")).toBeNull();
@@ -265,13 +265,13 @@ describe("FollowUpQuestion", () => {
     }
   });
 
-  it("offers Report an issue only with a callback", async () => {
+  it("offers Report a problem only with a callback", async () => {
     const user = userEvent.setup();
     const onReportIssue = vi.fn();
     const { rerender } = render(question());
-    expect(screen.queryByRole("button", { name: "Report an issue" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Report a problem" })).toBeNull();
     rerender(question({ onReportIssue }));
-    await user.click(screen.getByRole("button", { name: "Report an issue" }));
+    await user.click(screen.getByRole("button", { name: "Report a problem" }));
     expect(onReportIssue).toHaveBeenCalledTimes(1);
   });
 });

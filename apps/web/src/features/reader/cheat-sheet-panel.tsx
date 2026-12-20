@@ -7,6 +7,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@learn-rig/ui";
+import { lessonCopy } from "../../copy/lesson.js";
 
 export function CheatSheetPanel({
   sheets,
@@ -25,8 +26,8 @@ export function CheatSheetPanel({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="overflow-y-auto" onCloseAutoFocus={onCloseAutoFocus}>
         <SheetHeader>
-          <SheetTitle>Cheat sheet</SheetTitle>
-          <SheetDescription>Key terms and reminders from this level.</SheetDescription>
+          <SheetTitle>{lessonCopy.cheatSheet}</SheetTitle>
+          <SheetDescription>{lessonCopy.cheatSheetHint}</SheetDescription>
         </SheetHeader>
         <dl className="space-y-4 px-4 pb-4">
           {sheets

@@ -55,3 +55,5 @@ export function mapModel(
 
 export type MapModel = ReturnType<typeof mapModel>;
 export type MapTopic = MapModel["nodes"][number];
+
+export type { MasteryState };

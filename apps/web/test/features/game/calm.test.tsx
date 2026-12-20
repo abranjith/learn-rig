@@ -25,8 +25,8 @@ vi.mock("@xyflow/react", async (importOriginal) => {
     }) => <div>{nodes.map(({ data }) => (data.topic?.revealed ? data.topic.title : null))}</div>,
   };
 });
-const home = `/rigs/${rig.uuid}`;
-const path = `${home}/nodes/${node.id}/L0`;
+const home = `/courses/${rig.uuid}`;
+const path = `${home}/topics/${node.id}/0`;
 const best = { correct: 1, total: 2, at: 1 };
 const item = {
   itemId: "q-one",
@@ -137,15 +137,15 @@ async function answer() {
   await screen.findByText("Good choice");
 }
 it.each([
-  ["header", "/today", "Review"],
-  ["Today", "/today", "About 1 min · 1 card"],
-  ["card", "/today", "Good choice"],
-  ["summary", "/today", "under a minute"],
+  ["header", "/review", "Review"],
+  ["Today", "/review", "About 1 min · 1 card"],
+  ["card", "/review", "Good choice"],
+  ["summary", "/review", "Under a minute"],
   ["home", home, rig.title],
   ["map", home, "First topic"],
-  ["collection", `${home}/collection`, "Back to rig"],
-  ["profile", "/profile", "Freezes held:"],
-  ["handoff", path, "Practise all questions"],
+  ["collection", `${home}/stickers`, "Back to course"],
+  ["profile", "/journey", "Streak savers"],
+  ["handoff", path, "Practise again"],
   ["replay", `${path}/replay`, "You answered 2 of 2 correctly"],
 ] as const)("keeps learning visible on %s", async (view, url, label) => {
   serve();
@@ -177,7 +177,7 @@ it.each([
   ).toBeNull();
   expect(
     screen.queryByText(
-      /personal best|Best combo|Quest complete|Not yet discovered|Dimmed topics|Last time:|Bronze 0/i,
+      /personal best|Best combo|Goal complete|Hidden topic|Dimmed topics|Last time:|Bronze 0/i,
     ),
   ).toBeNull();
 });

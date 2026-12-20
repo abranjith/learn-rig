@@ -3,9 +3,10 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { ReactFlowProvider } from "@xyflow/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
-import { bossHeading, scenarioPath } from "../../../src/features/arena/paths.js";
+import { bossHeading } from "../../../src/features/arena/boss-heading.js";
 import { cliCommand, opLabel } from "../../../src/features/jobs/describe.js";
 import { MapNode, MapRig } from "../../../src/features/map/map-node.js";
+import { challenge as scenarioPath } from "../../../src/routes/paths.js";
 import { detail, fakeApi, node, rig, settings } from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 
@@ -121,19 +122,19 @@ function serve({
 describe("the arena list", () => {
   it("shows the heading, the counts and every scenario's status", async () => {
     serve();
-    renderShell(`/rigs/${rig.uuid}/arena`);
-    expect(await screen.findByRole("heading", { level: 1, name: "Reviews" })).toBeTruthy();
+    renderShell(`/courses/${rig.uuid}/challenges`);
+    expect(await screen.findByRole("heading", { level: 1, name: "Challenges" })).toBeTruthy();
     expect(screen.getByText("Prove it on a real design.")).toBeTruthy();
     expect(screen.getByText(/1 of 2 passed/)).toBeTruthy();
     const first = screen.getByRole("region", { name: "First review" });
-    expect(within(first).getByText("Applied")).toBeTruthy();
+    expect(within(first).getByText("Mastered")).toBeTruthy();
     const cards = within(first).getAllByRole("listitem");
     expect(cards.map((card) => card.querySelector("[data-status]")?.textContent)).toEqual([
       "Passed",
-      "Grading…",
+      "Checking your answer…",
       "New",
       "In progress",
-      "Not passed",
+      "Not passed yet",
     ]);
     expect(within(cards[0] as HTMLElement).getByText("Best 5 / 6")).toBeTruthy();
     expect(within(cards[0] as HTMLElement).getByText(/2 attempts/)).toBeTruthy();
@@ -145,12 +146,12 @@ describe("the arena list", () => {
 
   it("offers boss scenarios for an empty boss only when the curriculum is approved", async () => {
     serve();
-    renderShell(`/rigs/${rig.uuid}/arena`);
+    renderShell(`/courses/${rig.uuid}/challenges`);
     const second = await screen.findByRole("region", { name: "Second review" });
-    expect(within(second).getByText("No scenarios yet")).toBeTruthy();
-    fireEvent.click(within(second).getByRole("button", { name: "Add boss scenarios" }));
+    expect(within(second).getByText("No challenges yet")).toBeTruthy();
+    fireEvent.click(within(second).getByRole("button", { name: "Add challenges" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("heading", { name: "Add practice" })).toBeTruthy();
+    expect(within(dialog).getByRole("heading", { name: "Add challenges" })).toBeTruthy();
     expect(
       (
         within(dialog).getByRole("checkbox", { name: "Second track" }) as HTMLInputElement
@@ -162,14 +163,14 @@ describe("the arena list", () => {
     serve({
       rigDetail: { ...bossDetail, curriculum: { ...bossDetail.curriculum, status: "proposed" } },
     });
-    renderShell(`/rigs/${rig.uuid}/arena`);
+    renderShell(`/courses/${rig.uuid}/challenges`);
     const second = await screen.findByRole("region", { name: "Second review" });
-    expect(within(second).queryByRole("button", { name: "Add boss scenarios" })).toBeNull();
+    expect(within(second).queryByRole("button", { name: "Add challenges" })).toBeNull();
   });
 
   it("focuses the boss named in ?boss=", async () => {
     serve();
-    renderShell(`/rigs/${rig.uuid}/arena?boss=second-boss`);
+    renderShell(`/courses/${rig.uuid}/challenges?boss=second-boss`);
     const second = await screen.findByRole("region", { name: "Second review" });
     await waitFor(() => expect(document.activeElement).toBe(second));
   });
@@ -178,9 +179,9 @@ describe("the arena list", () => {
     serve({
       data: { ...arena, boss: { flavor: "f" }, tracks: [], counts: { bosses: 0, passed: 0 } },
     });
-    renderShell(`/rigs/${rig.uuid}/arena`);
-    expect(await screen.findByRole("heading", { level: 1, name: "Bosses" })).toBeTruthy();
-    expect(screen.getByText("This rig has no boss nodes yet.")).toBeTruthy();
+    renderShell(`/courses/${rig.uuid}/challenges`);
+    expect(await screen.findByRole("heading", { level: 1, name: "Challenges" })).toBeTruthy();
+    expect(screen.getByText("This course has no challenges yet.")).toBeTruthy();
   });
 
   it("explains an unavailable rig", async () => {
@@ -191,35 +192,35 @@ describe("the arena list", () => {
         problems: { errors: 0, warnings: 0, sample: [] },
       } as never,
     });
-    renderShell(`/rigs/${rig.uuid}/arena`);
-    expect(await screen.findByText(/This rig is unavailable/)).toBeTruthy();
+    renderShell(`/courses/${rig.uuid}/challenges`);
+    expect(await screen.findByText(/Open this course from Home/)).toBeTruthy();
   });
 });
 
 describe("links to the arena", () => {
   it("links boss topics to their arena section", async () => {
     serve();
-    renderShell(`/rigs/${rig.uuid}#track-track-one`);
-    const link = await screen.findByRole("link", { name: "First review" });
-    expect(link.getAttribute("href")).toBe(`/rigs/${rig.uuid}/arena?boss=first-boss`);
+    renderShell(`/courses/${rig.uuid}#track-track-one`);
+    const link = await screen.findByRole("link", { name: "Challenge: First review" });
+    expect(link.getAttribute("href")).toBe(`/courses/${rig.uuid}/challenges?boss=first-boss`);
     expect(screen.getByRole("link", { name: "First topic" }).getAttribute("href")).toContain(
-      "/nodes/first-topic",
+      "/topics/first-topic",
     );
   });
 
   it("shows the arena card on the rig home once a boss has scenarios", async () => {
     serve();
-    renderShell(`/rigs/${rig.uuid}`);
+    renderShell(`/courses/${rig.uuid}`);
     const card = await screen.findByTestId("arena-card");
     expect(within(card).getByText("Reviews: 1 of 2 passed")).toBeTruthy();
-    expect(within(card).getByRole("link", { name: "Open arena" }).getAttribute("href")).toBe(
-      `/rigs/${rig.uuid}/arena`,
+    expect(within(card).getByRole("link", { name: "Challenges" }).getAttribute("href")).toBe(
+      `/courses/${rig.uuid}/challenges`,
     );
   });
 
   it("leaves the card out when no boss has scenarios", async () => {
     serve({ data: { ...arena, tracks: arena.tracks.slice(1) } });
-    renderShell(`/rigs/${rig.uuid}`);
+    renderShell(`/courses/${rig.uuid}`);
     expect(await screen.findByRole("heading", { level: 1, name: detail.title })).toBeTruthy();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByTestId("arena-card")).toBeNull();
@@ -236,10 +237,10 @@ describe("links to the arena", () => {
         practice: { follow_up: 0, flashcard: 0, scenario: 5 },
       },
     });
-    renderShell(`/rigs/${rig.uuid}/nodes/first-boss`);
-    expect(await screen.findByText(/5 scenarios/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open the arena" }).getAttribute("href")).toBe(
-      `/rigs/${rig.uuid}/arena?boss=first-boss`,
+    renderShell(`/courses/${rig.uuid}/topics/first-boss`);
+    expect(await screen.findByText(/5 challenges/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open challenges" }).getAttribute("href")).toBe(
+      `/courses/${rig.uuid}/challenges?boss=first-boss`,
     );
     expect((await screen.findByRole("link", { name: "Design two" })).getAttribute("href")).toBe(
       scenarioPath(rig.uuid, "sc-two"),
@@ -249,7 +250,7 @@ describe("links to the arena", () => {
   it.each([true, false])("opens a boss with revealed=%s", async (revealed) => {
     const topic = {
       revealed,
-      trackTitle: "Track",
+      trackTitle: "Chapter",
       id: "first-boss",
       title: "First review",
       role: "boss" as const,
@@ -280,12 +281,12 @@ describe("links to the arena", () => {
     render(<RouterProvider router={router} />);
     fireEvent.click(
       screen.getByRole("button", {
-        name: revealed ? /First review, boss/ : /Not yet discovered topic in Track/,
+        name: revealed ? /Challenge: First review/ : /Hidden topic/,
       }),
     );
     await waitFor(() =>
       expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(
-        `/rigs/${rig.uuid}/arena?boss=first-boss`,
+        `/courses/${rig.uuid}/challenges?boss=first-boss`,
       ),
     );
   });
@@ -293,7 +294,7 @@ describe("links to the arena", () => {
 
 describe("grade jobs", () => {
   it("labels and describes a grade job without answer text", () => {
-    expect(opLabel("grade")).toBe("Grade answer");
+    expect(opLabel("grade")).toBe("Check answer");
     expect(cliCommand("paper", "grade", { scenario: "sc-one", submission: 3, round: 1 })).toBe(
       "rig grade paper --scenario sc-one --submission <file>",
     );
@@ -301,9 +302,9 @@ describe("grade jobs", () => {
 
   it.each([
     ["review", "Reviews"],
-    ["boss", "Bosses"],
-    ["", "Bosses"],
-    [undefined, "Bosses"],
+    ["boss", "Challenges"],
+    ["", "Challenges"],
+    [undefined, "Challenges"],
   ])("names the noun %s as %s", (noun, heading) => {
     expect(bossHeading(noun)).toBe(heading);
   });

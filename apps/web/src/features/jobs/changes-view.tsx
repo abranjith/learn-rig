@@ -20,16 +20,24 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { jobPending, useAckJob, useJob, useJobChanges, useRevertJob } from "../../api/queries.js";
+import {
+  activityCopy,
+  changeCounts,
+  changesUndone,
+  undoHint,
+  undoneBy,
+} from "../../copy/activity.js";
+import * as paths from "../../routes/paths.js";
 import { JobTracker } from "../rig-home/job-tracker.js";
 import { ErrorView } from "../shell/error-view.js";
 
-const missing = "This commit is no longer in the repository.";
-const offBranch = "This commit is not on the current branch, so it cannot be reverted from here.";
+const missing = activityCopy.missingCommit;
+const offBranch = activityCopy.offBranch;
 
 function CommitDiff({ commit }: { commit: JobChanges["commits"][number] }) {
   return (
     <div className="space-y-2 rounded-md border border-border p-3">
-      <Heading level={3}>{commit.subject || commit.scope || "Commit"}</Heading>
+      <Heading level={3}>{commit.subject || commit.scope || activityCopy.commit}</Heading>
       <Text size="sm" className="text-fg-muted">
         {commit.scope && commit.scope !== commit.subject ? `${commit.scope} · ` : ""}
         <code className="font-mono" title={commit.sha}>
@@ -43,7 +51,7 @@ function CommitDiff({ commit }: { commit: JobChanges["commits"][number] }) {
           {!commit.onBranch && <Text>{offBranch}</Text>}
           {commit.truncated && (
             <Text size="sm" className="text-fg-muted">
-              Some diff lines were omitted.
+              {activityCopy.truncatedDiff}
             </Text>
           )}
           <DiffView files={commit.files} />
@@ -64,23 +72,22 @@ function DecisionBar({ job, data }: { job: Job; data: JobChanges | undefined }) 
   const reverting = !!revertId && (!revertStatus || jobPending(revertStatus)) && !tracker.isError;
   const pending = job.decision === "pending" && !jobPending(job.status);
   const reason = data?.commits.some(({ state }) => state === "missing")
-    ? "Revert is unavailable because a commit is missing."
+    ? activityCopy.missingCommitHint
     : data?.commits.some(({ onBranch }) => !onBranch)
-      ? "Revert is unavailable because a commit is off the current branch."
+      ? activityCopy.offBranchHint
       : undefined;
   const error = keep.error ?? revert.error;
   const failed = revertStatus && !jobPending(revertStatus) && revertStatus !== "succeeded";
   return (
     <div className="space-y-2">
-      {job.decision === "kept" && <Text>Changes kept</Text>}
+      {job.decision === "kept" && <Text>{activityCopy.changesKept}</Text>}
       {job.decision === "reverted" && (
         <Text>
-          Changes reverted
+          {job.revertJobId ? undoneBy : changesUndone}
           {job.revertJobId && (
             <>
               {" "}
-              by job{" "}
-              <Link className="text-accent underline" to={`/jobs/${job.revertJobId}`}>
+              <Link className="text-accent underline" to={paths.activityTask(job.revertJobId)}>
                 {job.revertJobId}
               </Link>
             </>
@@ -89,11 +96,11 @@ function DecisionBar({ job, data }: { job: Job; data: JobChanges | undefined }) 
       )}
       {revertId && job.decision !== "reverted" && (
         <div className="space-y-2">
-          {reverting && <Text role="status">Reverting…</Text>}
-          {failed && <Text role="status">Revert was refused or failed.</Text>}
+          {reverting && <Text role="status">{activityCopy.undoingChanges}</Text>}
+          {failed && <Text role="status">{activityCopy.undoFailed}</Text>}
           <JobTracker
             query={tracker}
-            rig={{ id: job.rigId ?? job.rigUuid ?? "<rig>" }}
+            rig={{ id: job.rigId ?? job.rigUuid ?? activityCopy.course }}
             onFinished={(status) => {
               if (status === "succeeded")
                 void client.invalidateQueries({ queryKey: ["job", job.id] });
@@ -113,7 +120,7 @@ function DecisionBar({ job, data }: { job: Job; data: JobChanges | undefined }) 
                 keep.mutate(job.id);
               }}
             >
-              <Icon name="keep" size="sm" /> Keep
+              <Icon name="keep" size="sm" /> {activityCopy.keep}
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
@@ -121,21 +128,17 @@ function DecisionBar({ job, data }: { job: Job; data: JobChanges | undefined }) 
                   variant="outline"
                   disabled={!data || !!reason || reverting || keep.isPending || revert.isPending}
                 >
-                  <Icon name="revert" size="sm" /> Revert
+                  <Icon name="revert" size="sm" /> {activityCopy.undo}
                 </Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Revert this job?</DialogTitle>
-                  <DialogDescription>
-                    Revert creates a new commit that restores these {data?.totals.files ?? 0} files
-                    to how they were before this job. It is refused if later commits changed the
-                    same files.
-                  </DialogDescription>
+                  <DialogTitle>{activityCopy.undoTheseChanges}</DialogTitle>
+                  <DialogDescription>{undoHint(data?.totals.files ?? 0)}</DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
                   <DialogClose asChild>
-                    <Button variant="outline">Cancel</Button>
+                    <Button variant="outline">{activityCopy.cancel}</Button>
                   </DialogClose>
                   <Button
                     disabled={revert.isPending}
@@ -150,7 +153,7 @@ function DecisionBar({ job, data }: { job: Job; data: JobChanges | undefined }) 
                       });
                     }}
                   >
-                    Confirm revert
+                    {activityCopy.confirmUndo}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -178,14 +181,14 @@ export function ChangesView({ job, commitCount }: { job: Job; commitCount: numbe
   const changes = query.data;
   const totals = changes?.totals;
   return (
-    <section className="space-y-3" aria-label="Changes">
-      <Heading level={2}>Changes</Heading>
+    <section className="space-y-3" aria-label={activityCopy.reviewChanges}>
+      <Heading level={2}>{activityCopy.reviewChanges}</Heading>
       {query.isError ? (
         query.error instanceof ApiError && query.error.code === "rig_unavailable" ? (
           <Text role="alert">
-            The rig folder is missing or not registered; changes can't be shown.{" "}
-            <Link className="text-accent underline" to="/">
-              Open the library
+            {activityCopy.missingFolder}{" "}
+            <Link className="text-accent underline" to={paths.home()}>
+              {activityCopy.openHome}
             </Link>
           </Text>
         ) : (
@@ -194,15 +197,14 @@ export function ChangesView({ job, commitCount }: { job: Job; commitCount: numbe
       ) : totals ? (
         <>
           <Text className="tabular-nums">
-            {totals.commits} {totals.commits === 1 ? "commit" : "commits"} · {totals.files}{" "}
-            {totals.files === 1 ? "file" : "files"} · +{totals.additions} −{totals.deletions}
+            {changeCounts(totals.commits, totals.files, totals.additions, totals.deletions)}
           </Text>
           {changes.commits.map((commit) => (
             <CommitDiff key={commit.sha} commit={commit} />
           ))}
         </>
       ) : (
-        <Skeleton className="h-16" aria-label="Loading changes" />
+        <Skeleton className="h-16" aria-label={activityCopy.loadingChanges} />
       )}
       <DecisionBar job={job} data={query.isError ? undefined : changes} />
     </section>

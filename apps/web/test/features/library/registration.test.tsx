@@ -14,9 +14,9 @@ it("trims a folder, refreshes the list and explains git consent", async () => {
     return Response.json({ rigs: registered ? [rig] : [], unreadable: [] });
   });
   renderShell();
-  fireEvent.click(screen.getByRole("button", { name: "Add rig from folder" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add a course" }));
   const dialog = screen.getByRole("dialog");
-  const add = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Add rig" });
+  const add = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Add course" });
   expect(add.disabled).toBe(true);
   fireEvent.change(within(dialog).getByLabelText("Folder path"), {
     target: { value: "  /sample/rig  " },
@@ -50,11 +50,11 @@ it.each([422, 409])("shows registration errors (%i)", async (status) => {
     );
   });
   renderShell();
-  fireEvent.click(screen.getByRole("button", { name: "Add rig from folder" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add a course" }));
   fireEvent.change(screen.getByLabelText("Folder path"), { target: { value: "/sample/rig" } });
-  fireEvent.click(screen.getByRole("button", { name: "Add rig" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add course" }));
   await screen.findByText(
-    status === 422 ? "manifest · Required" : "This uuid is used by another folder",
+    status === 422 ? "manifest · Required" : "A course with this identity already exists.",
   );
 });
 
@@ -81,14 +81,12 @@ it("offers removal only for registrations and confirms before deleting", async (
   expect(screen.queryByRole("button", { name: "Options for Inside library" })).toBeNull();
   async function openConfirmation() {
     fireEvent.keyDown(options, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove from library" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove course" }));
     return screen.findByRole("dialog");
   }
   fireEvent.click(within(await openConfirmation()).getByRole("button", { name: "Cancel" }));
   expect(fetcher.mock.calls.some(([, init]) => init.method === "DELETE")).toBe(false);
-  fireEvent.click(
-    within(await openConfirmation()).getByRole("button", { name: "Remove from library" }),
-  );
+  fireEvent.click(within(await openConfirmation()).getByRole("button", { name: "Remove course" }));
   await waitFor(() =>
     expect(fetcher.mock.calls.find(([, init]) => init.method === "DELETE")?.[0].pathname).toBe(
       `/api/rigs/${rig.uuid}`,

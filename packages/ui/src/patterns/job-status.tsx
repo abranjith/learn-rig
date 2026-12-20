@@ -46,11 +46,11 @@ export const DEFAULT_JOB_STATUS_LABELS: JobStatusLabels = {
     interrupted: "Interrupted",
   },
   decision: {
-    pending: "Changes pending: Keep or Revert",
+    pending: "Review changes: Keep or Undo",
     kept: "Changes kept",
-    reverted: "Changes reverted",
+    reverted: "Changes undone",
   },
-  progress: (done, total) => `${done} of ${total} steps`,
+  progress: (done, total) => `${done} of ${total} parts`,
   runningFor: (duration) => `Running for ${duration}`,
   took: (duration) => `Took ${duration}`,
 };

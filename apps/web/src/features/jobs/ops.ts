@@ -1,4 +1,5 @@
 import { type Job, type JobRequest, jobRequestSchema, type RigDetail } from "@learn-rig/contract";
+import { activityCopy } from "../../copy/activity.js";
 import type { AvailableRig } from "../rig-home/topic-list.js";
 
 export const rigOperations = [
@@ -15,22 +16,22 @@ export type FieldIssues = Readonly<Record<string, readonly string[]>>;
 
 export function opAvailability(detail: RigDetail, op: RigOperation, busy?: Job) {
   if (detail.availability !== "available")
-    return { enabled: false, reason: "The rig is not available" };
+    return { enabled: false, reason: activityCopy.unavailable };
   if (
     busy?.origin === "shell" &&
     busy.rigUuid === detail.uuid &&
     (busy.status === "queued" || busy.status === "running")
   ) {
-    return { enabled: false, reason: "Another job is running on this rig", jobId: busy.id };
+    return { enabled: false, reason: activityCopy.busy, jobId: busy.id };
   }
   if (op !== "bridge-add" && detail.curriculum.status !== "approved") {
-    return { enabled: false, reason: "Approve the topic list first" };
+    return { enabled: false, reason: activityCopy.needsApproval };
   }
   if (
     op === "next" &&
     detail.phases.every(({ state }) => state === "done" || state === "unsupported")
   ) {
-    return { enabled: false, reason: "All phases are done" };
+    return { enabled: false, reason: activityCopy.allPartsAreDone };
   }
   return { enabled: true };
 }
@@ -80,7 +81,7 @@ export function mapJobIssues(issues: readonly { path: string; message: string }[
             ? "count"
             : "_form";
     const messages = mapped[key] ?? [];
-    messages.push(message);
+    messages.push(/track.*node/i.test(message) ? activityCopy.invalidScope : message);
     mapped[key] = messages;
   }
   return mapped;
@@ -116,6 +117,6 @@ export function buildJobRequest(
   }
   // The rig-home operations exclude Revert, which has its own action.
   if (parsed.data.op === "revert")
-    return { ok: false, issues: { _form: ["Choose a rig operation."] } };
+    return { ok: false, issues: { _form: [activityCopy.chooseACourseTask] } };
   return { ok: true, request: parsed.data };
 }

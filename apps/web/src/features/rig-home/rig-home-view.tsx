@@ -15,6 +15,9 @@ import { lazy, Suspense, useCallback, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { jobPending, rigQuery, useJob } from "../../api/queries.js";
+import { courseCopy } from "../../copy/course.js";
+import { terms } from "../../copy/terms.js";
+import * as paths from "../../routes/paths.js";
 import { ArenaCard } from "../arena/arena-card.js";
 import { CollectionCard } from "../collection/collection-card.js";
 import { OpsPanel } from "../jobs/ops-panel.js";
@@ -29,17 +32,17 @@ import { ProblemsPanel } from "./problems-panel.js";
 import { TopicList } from "./topic-list.js";
 
 const unavailable = {
-  invalid: "Some of this rig's files are invalid.",
-  incompatible: "This rig was written for a different contract version.",
-  missing: "The rig folder could not be found.",
-  unregistered: "This rig was removed from the library.",
+  invalid: courseCopy.invalidFiles,
+  incompatible: courseCopy.incompatible,
+  missing: courseCopy.missingFolder,
+  unregistered: courseCopy.unregistered,
 };
 const ConceptMap = lazy(async () => ({
   default: (await import("../map/concept-map.js")).ConceptMap,
 }));
 
 export function RigHomeView() {
-  const { rig = "" } = useParams();
+  const { course: rig = "" } = useParams();
   const { hash } = useLocation();
   const query = useQuery(rigQuery(rig));
   const [params, setParams] = useSearchParams();
@@ -51,14 +54,14 @@ export function RigHomeView() {
     setMapFailed(true);
     setTab("topics");
   }, []);
-  if (query.isPending) return <Skeleton className="h-40" aria-label="Loading rig" />;
+  if (query.isPending) return <Skeleton className="h-40" aria-label={courseCopy.loadingCourse} />;
   if (query.isError) {
     if (query.error instanceof ApiError && query.error.status === 404) {
       return (
         <section className="space-y-3">
-          <Heading level={1}>Rig not found</Heading>
-          <Link className="underline" to="/">
-            Library
+          <Heading level={1}>{courseCopy.courseNotFound}</Heading>
+          <Link className="underline" to={paths.home()}>
+            {courseCopy.home}
           </Link>
         </section>
       );
@@ -71,15 +74,22 @@ export function RigHomeView() {
       <section className="space-y-6">
         <div className="space-y-2">
           <Heading level={1}>{detail.title}</Heading>
-          <Text tone="muted">{detail.id}</Text>
+          <Text tone="muted">
+            {terms.course} · {detail.id}
+          </Text>
           {detail.availability === "available" && (
             <div className="flex flex-wrap items-center gap-2">
-              {(detail.hasPendingChangeSet || detail.curriculum.status === "proposed") && (
-                <Badge tone="yellow">
-                  {detail.hasPendingChangeSet ? "changes pending" : detail.curriculum.status}
-                </Badge>
+              {detail.hasPendingChangeSet || detail.curriculum.status === "proposed" ? (
+                <Badge tone="yellow">{terms.outlineReady}</Badge>
+              ) : (
+                detail.curriculum.status === "approved" && (
+                  <Text as="span" size="sm">
+                    {terms.outlineApproved}
+                  </Text>
+                )
               )}
               <Text as="span" size="sm">
+                <span aria-hidden="true">{detail.manifest.mentor.name[0]}</span> {terms.coach}{" "}
                 {detail.manifest.mentor.name}
               </Text>
             </div>
@@ -107,9 +117,7 @@ export function RigHomeView() {
               }
             />
             {jobId && <JobTracker query={job} rig={detail} />}
-            {mapFailed && (
-              <Text role="status">The map could not be drawn. Use the topic list below.</Text>
-            )}
+            {mapFailed && <Text role="status">{courseCopy.mapFailed}</Text>}
             <Tabs
               value={
                 tab ??
@@ -119,14 +127,16 @@ export function RigHomeView() {
               }
               onValueChange={setTab}
             >
-              <TabsList aria-label="Curriculum views">
+              <TabsList aria-label={courseCopy.courseViews}>
                 <TabsTrigger value="map" disabled={mapFailed}>
-                  Map
+                  {courseCopy.map}
                 </TabsTrigger>
-                <TabsTrigger value="topics">Topics</TabsTrigger>
+                <TabsTrigger value="topics">{courseCopy.topics}</TabsTrigger>
               </TabsList>
               <TabsContent value="map">
-                <Suspense fallback={<Skeleton className="h-128" aria-label="Loading map" />}>
+                <Suspense
+                  fallback={<Skeleton className="h-128" aria-label={courseCopy.loadingMap} />}
+                >
                   <ConceptMap rig={detail} onFallback={showTopics} />
                 </Suspense>
               </TabsContent>

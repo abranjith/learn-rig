@@ -64,7 +64,7 @@ it("writes and resets, gates input, applies theme changes and clamps debounced s
     </ThemeProvider>
   );
   const { rerender, unmount } = render(view("light", true));
-  expect(screen.getByRole("region", { name: "Job output" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Output from the command line" })).toBeTruthy();
   expect(fake.osc).toHaveBeenCalledWith(8, expect.any(Function));
   expect(onResize).toHaveBeenLastCalledWith(500, 5);
   const light = fake.options.theme.background;

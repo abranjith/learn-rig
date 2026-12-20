@@ -20,9 +20,9 @@ export interface CitationMarkerLabels {
 }
 
 export const DEFAULT_CITATION_LABELS: CitationMarkerLabels = {
-  sourcesFor: (index) => `Sources for this step: ${index}`,
+  sourcesFor: (index) => `Source ${index}`,
   unsourced: "unsourced",
-  unsourcedHint: "This step cites no source (the rig allows uncited content).",
+  unsourcedHint: "This step has no source. This course allows that.",
 };
 
 export interface CitationMarkerProps {
@@ -99,11 +99,11 @@ export interface SourcesPanelLabels {
 
 export const DEFAULT_SOURCES_LABELS: SourcesPanelLabels = {
   title: "Sources",
-  description: "Where this layer's claims come from, as the runner recorded them.",
+  description: "Where this comes from",
   kinds: { web: "Web", mcp: "Documentation tools", local: "Local files" },
   citedHere: "cited here",
   fetched: (date) => `Read ${date}`,
-  empty: "No sources recorded for this layer.",
+  empty: "No sources recorded for this lesson",
 };
 
 const KIND_ORDER: readonly SourceKind[] = ["web", "mcp", "local"];

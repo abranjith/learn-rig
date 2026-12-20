@@ -1,7 +1,7 @@
 import type { AnswerResult, DrawnQuestion, QuestionDraw } from "@learn-rig/contract";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { readerPath } from "../../../src/features/rig-home/topic-list.js";
+import { lesson as readerPath } from "../../../src/routes/paths.js";
 import {
   detail,
   emptyDraw,
@@ -86,16 +86,16 @@ it("records the read once and shows the two drawn questions", async () => {
   expect(JSON.parse(String(posts(fetcher, "/read")[0]?.[1].body))).toEqual({
     contentHash: layer.contentHash,
   });
-  expect(within(region).queryByRole("button", { name: "Generate new questions" })).toBeNull();
+  expect(within(region).queryByRole("button", { name: "Add practice" })).toBeNull();
 });
 
-it("keeps the Finish layer label and shows the empty state without questions", async () => {
+it("keeps the Finish lesson label and shows the empty state without questions", async () => {
   serve((url) => (url.pathname.endsWith("/questions") ? Response.json(emptyDraw) : undefined));
   renderShell(readerPath(rig.uuid, node.id));
   fireEvent.click(await screen.findByRole("button", { name: "Next" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Finish layer" }));
-  expect(await screen.findByText("No questions for this layer yet.")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Generate new questions" })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "Finish lesson" }));
+  expect(await screen.findByText("No questions for this lesson yet.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Add practice" })).toBeTruthy();
 });
 
 it("posts the answer, shows the result and +10 XP, and offers a reset", async () => {
@@ -220,7 +220,9 @@ it("reports a question with its own target and hash and marks it reported", asyn
   );
   const region = await finishLayer();
   const first = within(region).getByText("First question").closest("[data-pattern]") as HTMLElement;
-  fireEvent.click(within(first).getByRole("button", { name: "Report an issue" }));
+  fireEvent.click(
+    within(first).getByRole("button", { name: "Report a problem with this question" }),
+  );
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("First question")).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("radio", { name: "Unclear" }));
@@ -266,10 +268,10 @@ it("generates new questions once everything is answered and refetches when the j
   expect(
     within(region).getByText("This runs the configured agent and may cost money."),
   ).toBeTruthy();
-  fireEvent.click(within(region).getByRole("button", { name: "Generate new questions" }));
+  fireEvent.click(within(region).getByRole("button", { name: "Add practice" }));
   await waitFor(() => expect(drawn.mock.calls.length).toBeGreaterThan(1));
   expect(posts(fetcher, "/generate")).toHaveLength(1);
-  expect(await within(region).findByText(/Generate questions/)).toBeTruthy();
+  expect(await within(region).findAllByText(/Add practice/)).toBeTruthy();
 });
 
 it.each([true, false])("offers an explicit full-pool session, calm=%s", async (calm) => {
@@ -303,12 +305,13 @@ it.each([true, false])("offers an explicit full-pool session, calm=%s", async (c
   const region = await finishLayer();
   fireEvent.click(
     within(region).getByRole("link", {
-      name: calm ? "Practise all questions" : "Replay all questions",
+      name: "Practise again",
     }),
   );
+  expect(await screen.findByRole("heading", { name: "Practise again" })).toBeTruthy();
   const start = await screen.findByRole("button", { name: "Start" });
   expect(start.parentElement?.className).toContain("gap-4");
-  expect(screen.getByRole("link", { name: "Back to the layer" }).parentElement).toBe(
+  expect(screen.getByRole("link", { name: "Back to the lesson" }).parentElement).toBe(
     start.parentElement,
   );
   expect(posts(fetcher, "/replays")).toHaveLength(0);
@@ -345,7 +348,7 @@ it("restarts after an expired replay", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Start" }));
   fireEvent.click(await screen.findByRole("radio", { name: /right/ }));
   fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
-  expect(await screen.findByText(/This replay expired/)).toBeTruthy();
+  expect(await screen.findByText(/This practice session expired/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
   expect(await screen.findByText("Question 1 of 2")).toBeTruthy();
 });

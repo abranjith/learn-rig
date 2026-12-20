@@ -1,6 +1,8 @@
 import { Heading, Skeleton, Text } from "@learn-rig/ui";
 import { useEffect, useState } from "react";
 import { useRigs } from "../../api/queries.js";
+import { cli } from "../../copy/cli.js";
+import { homeCopy } from "../../copy/home.js";
 import { ErrorView } from "../shell/error-view.js";
 import { AddRigDialog } from "./add-rig-dialog.js";
 import { RigCard } from "./rig-card.js";
@@ -17,7 +19,7 @@ export function LibraryView() {
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <Heading level={1}>Library</Heading>
+        <Heading level={1}>{homeCopy.library}</Heading>
         <AddRigDialog
           onAdded={(rig) => {
             setAdded(rig.uuid);
@@ -27,20 +29,16 @@ export function LibraryView() {
       </div>
       {needsGit && (
         <Text role="status">
-          Content operations need <code>--git-init</code> or the <code>git-init always</code>{" "}
-          setting for the added rig.
+          {homeCopy.git} <code>{cli.init}</code>.
         </Text>
       )}
-      {rigs.isPending && <Skeleton className="h-32" aria-label="Loading library" />}
+      {rigs.isPending && <Skeleton className="h-32" aria-label={homeCopy.loading} />}
       {rigs.isError && <ErrorView error={rigs.error} retry={() => void rigs.refetch()} />}
       {rigs.data && (
         <>
           {rigs.data.rigs.length === 0 ? (
             <div className="space-y-2">
-              <Heading level={2}>No rigs yet</Heading>
-              <Text>
-                Create one with <code>rig new &lt;id&gt;</code>.
-              </Text>
+              <Heading level={2}>{homeCopy.empty}</Heading>
             </div>
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -55,7 +53,7 @@ export function LibraryView() {
           )}
           {rigs.data.unreadable.length > 0 && (
             <section className="space-y-2">
-              <Heading level={2}>Unreadable folders</Heading>
+              <Heading level={2}>{homeCopy.unreadableFolders}</Heading>
               <ul>
                 {rigs.data.unreadable.map(({ path, message }) => (
                   <li key={path}>

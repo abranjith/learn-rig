@@ -1,11 +1,15 @@
 import type { LayerResponse } from "@learn-rig/contract";
 import { Callout } from "@learn-rig/ui";
+import { lessonCopy } from "../../copy/lesson.js";
 
 export function LayerProblems({ problems }: { problems: LayerResponse["problems"] }) {
   if (!problems.length) return null;
   return (
     <details className="space-y-2">
-      <summary className="cursor-pointer">Layer problems ({problems.length})</summary>
+      <summary className="cursor-pointer">
+        {lessonCopy.problemsInThisLesson}
+        {problems.length})
+      </summary>
       <Callout type="warning">
         <ul className="list-disc pl-5">
           {problems.map((problem, index) => (

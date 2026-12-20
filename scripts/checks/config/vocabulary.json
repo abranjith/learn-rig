@@ -1,0 +1,23 @@
+{
+  "banned": [
+    { "term": "rig", "pattern": "rigs?" },
+    { "term": "node", "pattern": "nodes?" },
+    { "term": "track", "pattern": "tracks?" },
+    { "term": "layer", "pattern": "layers?" },
+    { "term": "L0–L9", "pattern": "L[0-9]" },
+    { "term": "bridge", "pattern": "bridges?" },
+    { "term": "job", "pattern": "jobs?" },
+    { "term": "arena", "pattern": "arenas?" },
+    { "term": "boss", "pattern": "boss(es)?" },
+    { "term": "paper rig", "pattern": "paper rigs?" },
+    { "term": "dry run", "pattern": "dry[ -]run" },
+    { "term": "fog", "pattern": "fog" },
+    { "term": "freeze", "pattern": "freez(e|es|ing)" },
+    { "term": "quest", "pattern": "quests?" },
+    { "term": "citation", "pattern": "citations?" }
+  ],
+  "scan": ["apps/web/src/**/*.tsx", "packages/ui/src/**/*.tsx", "packages/ui/stories/**/*.tsx"],
+  "copy": ["apps/web/src/copy/**"],
+  "exclude": ["**/test/**", "**/*.test.*", "apps/web/src/copy/cli.ts"],
+  "attributes": ["aria-label", "aria-description", "title", "placeholder", "alt"]
+}

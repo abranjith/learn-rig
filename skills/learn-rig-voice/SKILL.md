@@ -13,3 +13,7 @@ Put the action first on buttons. Replace “Next phase generation” with “Wri
 The CLI and developer documentation keep exact names such as `rig`, `node` and `--dry-run`. When learner documentation introduces the CLI, say “a course (a _rig_ on the command line)”.
 
 The [content rules](references/content-voice.md) also guide lesson authors. Keep the copies in the runner instructions in sync.
+
+## Shell copy
+
+Put every shell string, including accessible names, in `apps/web/src/copy/`. Run `pnpm check vocabulary` to check the banned words in copy, components and stories.

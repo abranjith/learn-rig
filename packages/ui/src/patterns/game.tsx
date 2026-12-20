@@ -65,7 +65,11 @@ export interface StreakBadgeLabels {
 export const DEFAULT_STREAK_LABELS: StreakBadgeLabels = {
   days: (days) => (days === 1 ? "1-day streak" : `${days}-day streak`),
   freezes: (held) =>
-    held === 0 ? "No freezes held" : held === 1 ? "1 freeze held" : `${held} freezes held`,
+    held === 0
+      ? "You have no streak savers yet"
+      : held === 1
+        ? "1 streak saver"
+        : `${held} streak savers`,
   atRisk: "Streak at risk today",
 };
 
@@ -143,10 +147,10 @@ export interface QuestListLabels {
 }
 
 export const DEFAULT_QUEST_LABELS: QuestListLabels = {
-  heading: "Quests",
+  heading: "Today's goals",
   done: "Done",
   reward: (xp) => `+${xp} XP`,
-  empty: "No quests right now.",
+  empty: "No goals right now.",
 };
 
 export interface QuestListProps {

@@ -5,10 +5,14 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigationType, useParams } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { rigQuery, useArena, useFlags, useNode } from "../../api/queries.js";
+import { challengeCount } from "../../copy/challenges.js";
+import { depthLabel, lessonTitle } from "../../copy/index.js";
+import { lessonCopy } from "../../copy/lesson.js";
 import { readReaderMode, writeReaderMode } from "../../lib/storage.js";
-import { arenaPath, scenarioPath } from "../arena/paths.js";
+import * as paths from "../../routes/paths.js";
+
 import { BridgeSelect } from "../rig-home/bridge-select.js";
-import { type AvailableRig, readerPath } from "../rig-home/topic-list.js";
+import type { AvailableRig } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
 import { focusLevel } from "./focus-level.js";
 import { LevelSection } from "./level-section.js";
@@ -21,16 +25,16 @@ function BossScenarios({ rig, node }: { rig: string; node: NodeDetail }) {
   return (
     <section className="space-y-2">
       <Text>
-        {node.practice.scenario === 1 ? "1 scenario" : `${node.practice.scenario} scenarios`} ·{" "}
-        <Link className="underline" to={arenaPath(rig, node.id)}>
-          Open the arena
+        {challengeCount(node.practice.scenario)} ·{" "}
+        <Link className="underline" to={paths.challenges(rig, node.id)}>
+          {lessonCopy.openChallenges}
         </Link>
       </Text>
       {scenarios.length > 0 && (
         <ul className="space-y-1">
           {scenarios.map((scenario) => (
             <li key={scenario.id}>
-              <Link className="underline" to={scenarioPath(rig, scenario.id)}>
+              <Link className="underline" to={paths.challenge(rig, scenario.id)}>
                 {scenario.title}
               </Link>
             </li>
@@ -48,8 +52,8 @@ function NodeSummary({ rig, node }: { rig: AvailableRig; node: NodeDetail }) {
     ),
   );
   const links = [
-    { label: "Prerequisites", ids: node.prerequisites },
-    { label: "Unlocks", ids: node.unlocks },
+    { label: lessonCopy.prerequisites, ids: node.prerequisites },
+    { label: lessonCopy.unlocks, ids: node.unlocks },
   ];
   return (
     <div className="space-y-3">
@@ -63,7 +67,7 @@ function NodeSummary({ rig, node }: { rig: AvailableRig; node: NodeDetail }) {
               <ul className="space-y-1">
                 {ids.map((id) => (
                   <li key={id}>
-                    <Link className="underline" to={readerPath(rig.uuid, id)}>
+                    <Link className="underline" to={paths.lesson(rig.uuid, id)}>
                       {titles.get(id) ?? id}
                     </Link>
                   </li>
@@ -92,7 +96,7 @@ function ReaderContent({
   const { calm } = useTheme();
   const level = requestedLevel ?? node.layers[0]?.levelId ?? "L0";
   const summary = node.role === "boss" || node.layers.length === 0;
-  const label = rig.manifest.levels.find(({ id }) => id === level)?.label ?? level;
+  const label = depthLabel(rig.manifest.levels, Number(level.slice(1)));
   const index = rig.manifest.levels.findIndex(({ id }) => id === level);
   const stack = summary
     ? []
@@ -106,7 +110,7 @@ function ReaderContent({
   const focus = stack.length > 1 && (navigation !== "POP" || location.key === "default");
   useEffect(() => {
     const original = document.title;
-    document.title = summary ? `${node.title} · learn-rig` : `${node.title} · ${label} · learn-rig`;
+    document.title = lessonTitle(node.title, summary ? undefined : label);
     return () => {
       document.title = original;
     };
@@ -116,7 +120,7 @@ function ReaderContent({
       <Navigate
         replace
         to={{
-          pathname: readerPath(rig.uuid, node.canonicalId, requestedLevel),
+          pathname: paths.lesson(rig.uuid, node.canonicalId, requestedLevel),
           search: location.search,
           hash: location.hash,
         }}
@@ -136,7 +140,7 @@ function ReaderContent({
           />
           <Heading level={1}>{node.title}</Heading>
           <Text tone="muted">{node.track.title}</Text>
-          {node.retired && <Text role="status">This topic was retired.</Text>}
+          {node.retired && <Text role="status">{lessonCopy.removedFromTheCourse}</Text>}
           <BridgeSelect rig={rig.uuid} bridges={rig.manifest.bridges} />
         </div>
         {summary ? (
@@ -165,7 +169,8 @@ function ReaderContent({
 }
 
 export function ReaderView() {
-  const { rig = "", node = "", level } = useParams();
+  const { course: rig = "", topic: node = "", depth } = useParams();
+  const level = depth === undefined ? undefined : `L${depth}`;
   const detail = useQuery(rigQuery(rig));
   const topic = useNode(rig, node);
   const error = detail.error ?? topic.error;
@@ -175,9 +180,9 @@ export function ReaderView() {
   if (unavailable) {
     return (
       <section className="space-y-3">
-        <Heading level={1}>Rig unavailable</Heading>
-        <Link className="underline" to={`/rigs/${encodeURIComponent(detail.data?.uuid ?? rig)}`}>
-          Rig home
+        <Heading level={1}>{lessonCopy.courseUnavailable}</Heading>
+        <Link className="underline" to={paths.course(detail.data?.uuid ?? rig)}>
+          {lessonCopy.course}
         </Link>
       </section>
     );
@@ -185,7 +190,7 @@ export function ReaderView() {
   if (error) {
     return (
       <section className="space-y-3">
-        <Heading level={1}>Reader</Heading>
+        <Heading level={1}>{lessonCopy.lesson}</Heading>
         <ErrorView
           error={error}
           retry={() => {
@@ -197,7 +202,9 @@ export function ReaderView() {
     );
   }
   if (detail.data?.availability !== "available" || !topic.data)
-    return <Skeleton className="h-40" aria-label="Loading topic" />;
+    return <Skeleton className="h-40" aria-label={lessonCopy.loadingTopic} />;
+  if (level !== undefined && !detail.data.manifest.levels.some((l) => l.id === level))
+    return <Heading level={1}>{lessonCopy.lessonNotFound}</Heading>;
   return (
     <ReaderContent
       key={`${detail.data.uuid}/${topic.data.canonicalId}`}

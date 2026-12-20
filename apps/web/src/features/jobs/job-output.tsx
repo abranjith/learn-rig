@@ -1,5 +1,6 @@
 import { Button, Label, Skeleton, Switch, Text } from "@learn-rig/ui";
 import { Suspense, useCallback, useId, useRef, useState } from "react";
+import { activityCopy } from "../../copy/activity.js";
 import { stripAnsi } from "./strip-ansi.js";
 import { type TerminalHandle, XtermTerminal } from "./terminal/index.js";
 
@@ -67,7 +68,7 @@ export function JobOutput({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <Switch id={id} checked={output.showText} onCheckedChange={output.toggle} />
-        <Label htmlFor={id}>Show as text</Label>
+        <Label htmlFor={id}>{activityCopy.showAsText}</Label>
         {output.showText && (
           <>
             <Button
@@ -77,13 +78,13 @@ export function JobOutput({
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(output.text);
-                  setFeedback("Output copied");
+                  setFeedback(activityCopy.outputCopied);
                 } catch {
-                  setFeedback("Could not copy the output");
+                  setFeedback(activityCopy.copyFailed);
                 }
               }}
             >
-              Copy
+              {activityCopy.copy}
             </Button>
             <span role="status" className="text-sm text-fg-muted">
               {feedback}
@@ -93,13 +94,16 @@ export function JobOutput({
       </div>
       {output.showText ? (
         <section
-          aria-label="Job output"
+          data-terminal=""
+          aria-label={activityCopy.output}
           className="max-h-80 overflow-auto rounded-md bg-surface-sunken p-3"
         >
           <pre className="whitespace-pre-wrap break-words font-mono text-sm">{output.text}</pre>
         </section>
       ) : (
-        <Suspense fallback={<Skeleton className="h-80" aria-label="Loading terminal" />}>
+        <Suspense
+          fallback={<Skeleton className="h-80" aria-label={activityCopy.loadingTerminal} />}
+        >
           <XtermTerminal
             ref={output.terminalRef}
             inputEnabled={inputEnabled}
@@ -110,7 +114,7 @@ export function JobOutput({
       )}
       {inputEnabled && !output.showText && (
         <Text size="sm" className="text-fg-muted">
-          If the job asks a question, click the terminal and type your answer.
+          {activityCopy.terminalHelp}
         </Text>
       )}
     </div>

@@ -6,7 +6,7 @@ function Showcase() {
   return (
     <div className="flex gap-2">
       <IconButton icon="source" label="Sources" />
-      <IconButton icon="flag" label="Report an issue" />
+      <IconButton icon="flag" label="Report a problem" />
       <IconButton icon="settings" label="Settings" variant="outline" />
       <IconButton icon="search" label="Search" />
       <IconButton icon="close" label="Close" size="sm" />

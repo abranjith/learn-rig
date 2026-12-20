@@ -3,9 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { jobPending, useJob } from "../../api/queries.js";
+import { deeperLink, depthLabel, writeDepth } from "../../copy/index.js";
+import { lessonCopy } from "../../copy/lesson.js";
+import * as paths from "../../routes/paths.js";
 import { OpDialog } from "../jobs/op-dialog.js";
 import { JobTracker } from "../rig-home/job-tracker.js";
-import { type AvailableRig, readerPath } from "../rig-home/topic-list.js";
+import type { AvailableRig } from "../rig-home/topic-list.js";
 import { nextNode } from "./next-node.js";
 
 export function HandOff({
@@ -39,13 +42,15 @@ export function HandOff({
       <div className="flex flex-wrap gap-2">
         {next && (
           <Button asChild>
-            <Link to={readerPath(rig.uuid, next.id, next.level)}>Next topic · {next.title}</Link>
+            <Link to={paths.lesson(rig.uuid, next.id, next.level)}>
+              {lessonCopy.nextTopic} {next.title}
+            </Link>
           </Button>
         )}
         {deeper && (
           <Button variant="outline" asChild>
-            <Link preventScrollReset to={readerPath(rig.uuid, node, deeper)}>
-              Go deeper
+            <Link preventScrollReset to={paths.lesson(rig.uuid, node, deeper)}>
+              {deeperLink(depthLabel(rig.manifest.levels, Number(deeper.slice(1))))}
             </Link>
           </Button>
         )}
@@ -59,7 +64,7 @@ export function HandOff({
                 variant="outline"
                 disabled={!!tracking && (tracker.isPending || jobPending(tracker.data?.status))}
               >
-                <Icon name="generate" size="sm" /> Write {writeNext.label} for this concept
+                <Icon name="generate" size="sm" /> {writeDepth(writeNext.label)}
               </Button>
             }
             onStarted={(job, request) =>
@@ -83,7 +88,7 @@ export function HandOff({
               client.invalidateQueries({ queryKey: ["layer", rig.uuid, node, tracking.level] }),
             ]);
             if (mounted.current)
-              void navigate(readerPath(rig.uuid, node, tracking.level), {
+              void navigate(paths.lesson(rig.uuid, node, tracking.level), {
                 preventScrollReset: true,
               });
           }}

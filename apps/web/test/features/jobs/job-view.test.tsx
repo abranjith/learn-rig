@@ -25,13 +25,13 @@ vi.mock("../../../src/features/jobs/stream.js", () => ({
 }));
 vi.mock("../../../src/features/jobs/terminal/index.js", () => ({
   XtermTerminal: ({ inputEnabled }: { inputEnabled: boolean }) => (
-    <section aria-label="Job output" data-enabled={inputEnabled}>
+    <section aria-label="Output from the command line" data-enabled={inputEnabled}>
       Terminal mock
     </section>
   ),
 }));
 
-const route = `/jobs/${id}`;
+const route = `/activity/${id}`;
 const apiRoute = `/api/jobs/${id}`;
 function serveJob(routes: Record<string, unknown> = {}) {
   return fakeApi((url, init) => {
@@ -64,15 +64,17 @@ it("renders a running terminal, switches to plain text and cancels", async () =>
     [`POST ${apiRoute}/cancel`]: jobFixture({ status: "cancelled" }),
   });
   renderShell(route);
-  const terminal = await screen.findByRole("region", { name: "Job output" });
+  const terminal = await screen.findByRole("region", { name: "Output from the command line" });
   expect(terminal.dataset.enabled).toBe("true");
   expect(
-    within(screen.getByRole("region", { name: "Progress" })).getByText("node:topic"),
+    within(screen.getByRole("region", { name: "Progress" })).getByText("Part · topic"),
   ).toBeTruthy();
   act(() => mock.callbacks?.onOutput("\x1b[31mReviewing\x1b[0m"));
   fireEvent.click(screen.getByRole("switch", { name: "Show as text" }));
-  expect(screen.getByRole("region", { name: "Job output" }).textContent).toBe("Reviewing");
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("region", { name: "Output from the command line" }).textContent).toBe(
+    "Reviewing",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Stop task" }));
   expect(await screen.findByText("Cancelled")).toBeTruthy();
   expect(
     request.mock.calls.some(
@@ -83,14 +85,14 @@ it("renders a running terminal, switches to plain text and cancels", async () =>
 
 it.each([
   ["succeeded", "Succeeded"],
-  ["failed", "A prerequisite is missing"],
+  ["failed", "Check that Git"],
   ["cancelled", "Cancelled"],
-  ["interrupted", "The job stopped without finishing"],
+  ["interrupted", "The task stopped without finishing"],
 ] as const)("renders %s status and CLI guidance", async (status, message) => {
   serveJob({ [apiRoute]: jobFixture({ status, exitCode: status === "failed" ? 3 : null }) });
   renderShell(route);
   expect(await screen.findByText(new RegExp(message))).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Stop task" })).toBeNull();
   if (status === "failed") expect(screen.getByText(`rig review ${rig.id}`)).toBeTruthy();
 });
 
@@ -108,17 +110,19 @@ it("shows CLI progress and links between a revert and its original job", async (
   });
   renderShell(route);
   expect(await screen.findByText(/output was not recorded/)).toBeTruthy();
-  expect(screen.getByText("node:topic")).toBeTruthy();
+  expect(screen.getByText("Part · topic")).toBeTruthy();
   expect(screen.getByRole("link", { name: original }).getAttribute("href")).toBe(
-    `/jobs/${original}`,
+    `/activity/${original}`,
   );
-  expect(screen.getByRole("link", { name: revert }).getAttribute("href")).toBe(`/jobs/${revert}`);
+  expect(screen.getByRole("link", { name: revert }).getAttribute("href")).toBe(
+    `/activity/${revert}`,
+  );
 });
 
 it("shows an invalid job ID as not found", async () => {
   serveJob();
-  renderShell("/jobs/invalid");
-  expect(await screen.findByRole("heading", { name: "Job not found" })).toBeTruthy();
+  renderShell("/activity/invalid");
+  expect(await screen.findByRole("heading", { name: "Task not found" })).toBeTruthy();
 });
 
 it.each([
@@ -158,9 +162,9 @@ it("links a grade job to the attempt it graded", async () => {
     }),
   });
   renderShell(route);
-  expect(await screen.findByRole("heading", { name: "Grade answer" })).toBeTruthy();
-  expect(screen.getByText(/Graded for sc-one/)).toBeTruthy();
-  expect(screen.getByRole("link", { name: "open attempt" }).getAttribute("href")).toBe(
-    "/rigs/00000000-0000-4000-8000-000000000001/arena/sc-one?attempt=7",
+  expect(await screen.findByRole("heading", { name: "Task: Check answer" })).toBeTruthy();
+  expect(screen.getByText(/Checked for sc-one/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open attempt" }).getAttribute("href")).toBe(
+    "/courses/00000000-0000-4000-8000-000000000001/challenges/sc-one?attempt=7",
   );
 });

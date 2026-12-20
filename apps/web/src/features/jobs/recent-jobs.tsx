@@ -11,9 +11,15 @@ import {
 } from "@learn-rig/ui";
 import { Link } from "react-router";
 import { useRecentJobs } from "../../api/queries.js";
+import { activityCopy } from "../../copy/activity.js";
+import * as paths from "../../routes/paths.js";
 import { opLabel } from "./describe.js";
 
-const decisions = { pending: "Pending", kept: "Kept", reverted: "Reverted" };
+const decisions = {
+  pending: activityCopy.pending,
+  kept: activityCopy.kept,
+  reverted: activityCopy.undone,
+};
 
 export function JobRunBadge({ status }: { status: Job["status"] }) {
   const { icon, tone } = JOB_STATUS_STYLE[status];
@@ -32,29 +38,29 @@ export function jobDecisionLabel(decision: Job["decision"]) {
 export function RecentJobs({ rig }: { rig: string }) {
   const query = useRecentJobs(rig);
   return (
-    <section className="space-y-3" aria-label="Recent jobs">
+    <section className="space-y-3" aria-label={activityCopy.recentTasks}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Heading level={2}>Recent jobs</Heading>
-        <Link className="text-accent underline" to={`/jobs?${new URLSearchParams({ rig })}`}>
-          All jobs for this rig
+        <Heading level={2}>{activityCopy.recentTasks}</Heading>
+        <Link className="text-accent underline" to={paths.activity(rig)}>
+          {activityCopy.seeAllActivity}
         </Link>
       </div>
       {query.isPending ? (
-        <Skeleton className="h-12" aria-label="Loading recent jobs" />
+        <Skeleton className="h-12" aria-label={activityCopy.loadingRecentTasks} />
       ) : query.isError ? (
         <div className="flex flex-wrap items-center gap-2">
           <Text tone="muted" size="sm">
-            Could not load recent jobs.
+            {activityCopy.loadFailed}
           </Text>
           <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-            Retry recent jobs
+            {activityCopy.retryRecentTasks}
           </Button>
         </div>
       ) : query.data.length ? (
         <ul className="divide-y divide-border rounded-md border border-border">
           {query.data.slice(0, 5).map((job) => (
             <li key={job.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
-              <Link className="mr-auto text-accent underline" to={`/jobs/${job.id}`}>
+              <Link className="mr-auto text-accent underline" to={paths.activityTask(job.id)}>
                 {opLabel(job.op)}
               </Link>
               <JobRunBadge status={job.status} />
@@ -66,7 +72,7 @@ export function RecentJobs({ rig }: { rig: string }) {
         </ul>
       ) : (
         <Text size="sm" tone="muted">
-          No jobs for this rig yet.
+          {activityCopy.noRecent}
         </Text>
       )}
     </section>

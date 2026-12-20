@@ -25,8 +25,18 @@ import {
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client.js";
+import { describeApiError } from "../../api/errors.js";
 import { useAnswerFollowUps, useFinishAttempt, useRetryRound } from "../../api/queries.js";
+import {
+  challengesCopy,
+  characterCount,
+  limitReset,
+  points,
+  roundFeedback,
+} from "../../copy/challenges.js";
+import { cli } from "../../copy/cli.js";
 import { writeDraft } from "../../lib/storage.js";
+import * as paths from "../../routes/paths.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
 
 export interface ArenaContext {
@@ -38,28 +48,34 @@ export interface ArenaContext {
 
 const NOT_RETRYABLE = new Set<GradeFailure["code"]>(["scenario_changed", "invalid_input"]);
 
-function failureText(failure: GradeFailure): string {
+function failureText(failure: GradeFailure) {
   switch (failure.code) {
     case "scenario_changed":
-      return "This scenario was updated after you answered. Start a new attempt.";
+      return challengesCopy.updated;
     case "usage_limited":
-      return failure.resetsAt
-        ? `The agent's usage limit was reached. It resets at ${failure.resetsAt}.`
-        : "The agent's usage limit was reached. Try again later.";
+      return failure.resetsAt ? limitReset(failure.resetsAt) : challengesCopy.usageLimit;
     case "agent_unavailable":
-      return "The grading agent is not available. Run `rig grade --dry-run` in the CLI to check the setup.";
+      return (
+        <>
+          <span>{challengesCopy.agentUnavailable}</span> <code>{cli.grade}</code>.
+        </>
+      );
     case "auth_required":
-      return "The grading agent needs you to sign in. Run `rig grade --dry-run` in the CLI to check the setup.";
+      return (
+        <>
+          <span>{challengesCopy.signIn}</span> <code>{cli.grade}</code>.
+        </>
+      );
     case "rig_unavailable":
-      return "The rig folder could not be read. Check that it is still there, then try again.";
+      return challengesCopy.missingFolder;
     case "interrupted":
-      return "Grading stopped before it finished.";
+      return challengesCopy.interrupted;
     case "invalid_output":
-      return "The grader's answer could not be used.";
+      return challengesCopy.invalidResponse;
     case "invalid_input":
-      return "The answer does not fit this scenario. Start a new attempt.";
+      return challengesCopy.invalidAnswer;
     default:
-      return "Grading failed.";
+      return challengesCopy.gradingFailed;
   }
 }
 
@@ -92,7 +108,7 @@ function FailureNotice({
               onNewAttempt();
             }}
           >
-            Start again
+            {challengesCopy.startAgain}
           </Button>
         ) : (
           !NOT_RETRYABLE.has(failure.code) && (
@@ -100,14 +116,16 @@ function FailureNotice({
               disabled={retry.isPending}
               onClick={() => retry.mutate({ id: submission.id, round: round.roundNo })}
             >
-              Retry
+              {challengesCopy.retry}
             </Button>
           )
         )}
       </div>
       {retry.error && (
         <Text size="sm" className="text-danger">
-          {retry.error instanceof ApiError ? retry.error.message : "Grading did not start."}
+          {retry.error instanceof ApiError
+            ? describeApiError(retry.error)
+            : challengesCopy.gradingDidNotStart}
         </Text>
       )}
     </div>
@@ -132,10 +150,12 @@ function GradeView({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Heading level={3}>Round {round.roundNo}</Heading>
-        {round.firstPass && game && <Badge tone="accent">+50 XP</Badge>}
+        <Heading level={3}>
+          {challengesCopy.round} {round.roundNo}
+        </Heading>
+        {round.firstPass && game && <Badge tone="accent">{challengesCopy.count50XP}</Badge>}
       </div>
-      <MentorMessage name={context.mentor} caption={`Round ${round.roundNo} feedback`}>
+      <MentorMessage name={context.mentor} caption={roundFeedback(round.roundNo)}>
         {grade.summary}
       </MentorMessage>
       <RubricScore
@@ -148,7 +168,7 @@ function GradeView({
       />
       {gaps.size > 0 && (
         <section className="space-y-3">
-          <Heading level={4}>Gaps</Heading>
+          <Heading level={4}>{challengesCopy.gaps}</Heading>
           {[...gaps].map(([section, items]) => (
             <div key={section} className="space-y-1">
               <Text className="font-medium">{labels[section] ?? section}</Text>
@@ -163,7 +183,9 @@ function GradeView({
               </ul>
               {sections[section] !== undefined && (
                 <details className="text-sm">
-                  <summary className="cursor-pointer text-fg-muted">Your answer</summary>
+                  <summary className="cursor-pointer text-fg-muted">
+                    {challengesCopy.yourAnswer}
+                  </summary>
                   <p className="whitespace-pre-wrap pt-1">{sections[section]}</p>
                 </details>
               )}
@@ -191,11 +213,9 @@ function FollowUpForm({ context, submission }: { context: ArenaContext; submissi
   return (
     <section className="space-y-4" aria-labelledby={`${id}-title`}>
       <Heading level={3} id={`${id}-title`}>
-        Follow-up questions
+        {challengesCopy.followUpQuestions}
       </Heading>
-      <Text tone="muted">
-        Answer what you can. Round 2 looks again only at what round 1 missed.
-      </Text>
+      <Text tone="muted">{challengesCopy.answerWhatYouCanRound2}</Text>
       <form
         className="space-y-4"
         onSubmit={(event) => {
@@ -226,42 +246,40 @@ function FollowUpForm({ context, submission }: { context: ArenaContext; submissi
                 tone="muted"
                 className={value.length > MAX_FOLLOW_UP_ANSWER_CHARS ? "text-danger" : undefined}
               >
-                {value.length} / {MAX_FOLLOW_UP_ANSWER_CHARS} characters
+                {characterCount(value.length, MAX_FOLLOW_UP_ANSWER_CHARS)}
               </Text>
             </div>
           );
         })}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={filled.length === 0 || tooLong || send.isPending}>
-            Answer follow-ups
+            {challengesCopy.answerFollowUps}
           </Button>
           <Button type="button" variant="outline" onClick={() => setFinishing(true)}>
-            Finish without answering
+            {challengesCopy.finishWithoutAnswering}
           </Button>
         </div>
       </form>
       {error && (
         <Text size="sm" className="text-danger" role="status">
-          {error instanceof ApiError ? error.message : "The request failed."}
+          {error instanceof ApiError ? describeApiError(error) : challengesCopy.theRequestFailed}
         </Text>
       )}
       <Dialog open={finishing} onOpenChange={setFinishing}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Finish this attempt?</DialogTitle>
-            <DialogDescription>
-              Your round 1 score stands, and the reference will be shown.
-            </DialogDescription>
+            <DialogTitle>{challengesCopy.finishThisAttempt}</DialogTitle>
+            <DialogDescription>{challengesCopy.yourRound1ScoreStandsAnd}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Keep answering</Button>
+              <Button variant="outline">{challengesCopy.keepAnswering}</Button>
             </DialogClose>
             <Button
               disabled={finish.isPending}
               onClick={() => finish.mutate(submission.id, { onSettled: () => setFinishing(false) })}
             >
-              Finish
+              {challengesCopy.finish}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -288,25 +306,27 @@ function FinalResult({
   );
   return (
     <section className="space-y-4">
-      <Heading level={3}>Final result</Heading>
+      <Heading level={3}>{challengesCopy.finalResult}</Heading>
       {last?.grade && (
         <Text>
-          {last.grade.score} / {last.grade.maxScore} points ·{" "}
-          {last.grade.passed ? "Passed" : "Not passed"}
+          {points(last.grade.score, last.grade.maxScore)} ·{" "}
+          {last.grade.passed ? challengesCopy.passed : challengesCopy.notPassedYet}
         </Text>
       )}
       {submission.reference !== undefined && (
         <section className="space-y-2">
-          <Heading level={4}>One valid {context.noun}</Heading>
+          <Heading level={4}>
+            {challengesCopy.oneValid} {context.noun}
+          </Heading>
           <p className="whitespace-pre-wrap text-sm">{submission.reference}</p>
           <Text size="sm" tone="muted">
-            Other answers that meet the same properties score just as well.
+            {challengesCopy.exampleHint}
           </Text>
         </section>
       )}
       {rubric && last?.grade && (
         <section className="space-y-2">
-          <Heading level={4}>The full checklist</Heading>
+          <Heading level={4}>{challengesCopy.theFullChecklist}</Heading>
           <RubricScore
             dimensions={rubric.dimensions.map((dimension) => {
               const properties = dimension.properties.map((property) => ({
@@ -328,7 +348,7 @@ function FinalResult({
           />
         </section>
       )}
-      <Button onClick={onNewAttempt}>Try again</Button>
+      <Button onClick={onNewAttempt}>{challengesCopy.tryAgain}</Button>
     </section>
   );
 }
@@ -345,20 +365,20 @@ export function AttemptView({
 }) {
   const sections = sectionsOf(submission);
   return (
-    <section className="space-y-6" aria-label="Attempt">
+    <section className="space-y-6" aria-label={challengesCopy.attempt}>
       {!submission.current && (
         <Text role="note" className="rounded-md border border-border p-3">
-          This scenario has changed since this attempt.
+          {challengesCopy.olderAttempt}
         </Text>
       )}
       {submission.rounds.map((round) => {
         if (round.status === "pending" || round.status === "grading") {
           return (
             <div key={round.roundNo} role="status" className="space-y-1">
-              <Text>{context.mentor} is reviewing your answer…</Text>
+              <Text>{challengesCopy.checkingYourAnswer}</Text>
               {round.jobId && (
-                <Link className="text-accent underline" to={`/jobs/${round.jobId}`}>
-                  Watch the grading job
+                <Link className="text-accent underline" to={paths.activityTask(round.jobId)}>
+                  {challengesCopy.openTask}
                 </Link>
               )}
             </div>

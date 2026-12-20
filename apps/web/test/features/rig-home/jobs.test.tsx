@@ -32,8 +32,8 @@ it("starts approval, stores the job in the URL and cancels a running job", async
     if (url.pathname.includes("/api/jobs")) return Response.json(job);
     return Response.json(proposed);
   });
-  const { router } = renderShell(`/rigs/${rig.uuid}`);
-  fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+  const { router } = renderShell(`/courses/${rig.uuid}`);
+  fireEvent.click(await screen.findByRole("button", { name: "Approve outline" }));
   await waitFor(() => expect(router.state.location.search).toBe(`?job=${jobId}`));
   expect(
     fetcher.mock.calls.find(
@@ -55,7 +55,7 @@ it("resumes a failed job from the URL and shows the exit code", async () => {
           : detail,
     ),
   );
-  renderShell(`/rigs/${rig.uuid}?job=${jobId}`);
+  renderShell(`/courses/${rig.uuid}?job=${jobId}`);
   expect(await screen.findByText(/Exit code 3/)).toBeTruthy();
   expect(screen.getByText(`rig approve ${rig.id}`)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
@@ -71,9 +71,9 @@ it("validates and trims a revision note, and keeps it editable after a busy resp
     }
     return Response.json(proposed);
   });
-  renderShell(`/rigs/${rig.uuid}`);
-  fireEvent.click(await screen.findByRole("button", { name: "Revise…" }));
-  const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Request revision" });
+  renderShell(`/courses/${rig.uuid}`);
+  fireEvent.click(await screen.findByRole("button", { name: "Change outline" }));
+  const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Request changes" });
   expect(submit.disabled).toBe(true);
   fireEvent.change(screen.getByLabelText("What should change?"), {
     target: { value: "  Add a topic  " },

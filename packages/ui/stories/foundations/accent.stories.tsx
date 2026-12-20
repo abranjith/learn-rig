@@ -12,7 +12,7 @@ function AccentDemo({ accent }: { readonly accent: string }) {
     <AccentScope accent={accent} onResolved={setResult}>
       <div className="flex flex-col gap-3">
         <Text data-testid="accent-result">
-          Rig accent {accent}:{" "}
+          Course accent {accent}:{" "}
           {result === null ? "…" : result.applied ? "applied" : `not used (${result.reason})`}
         </Text>
         <div className="flex items-center gap-3">

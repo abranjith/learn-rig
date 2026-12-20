@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client.js";
 import { describeApiError } from "../../api/errors.js";
 import { useFinishRun, useRate } from "../../api/queries.js";
+import { cardNumber, cardsDone, reviewCopy, reviewTitle } from "../../copy/review.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
 import { ErrorView } from "../shell/error-view.js";
 import { ReviewCard } from "./review-card.js";
@@ -59,13 +60,13 @@ export function ReviewSession({ run, onDone }: { run: ReviewRun; onDone: () => v
   return (
     <section className="space-y-5" aria-labelledby="review-heading">
       <Heading id="review-heading" level={2} tabIndex={-1}>
-        {card ? `Review · ${card.nodeTitle}` : "Review complete"}
+        {card ? reviewTitle(card.nodeTitle) : reviewCopy.reviewComplete}
       </Heading>
       <div className="space-y-2">
         <Text tone="muted" aria-live="polite">
-          {card ? `Card ${index + 1} of ${total}` : `${total} of ${total} cards done`}
+          {card ? cardNumber(index + 1, total) : cardsDone(total)}
         </Text>
-        <Progress value={index} max={total} aria-label="Review progress" />
+        <Progress value={index} max={total} aria-label={reviewCopy.reviewProgress} />
       </div>
       {game && <ComboMeter multiplier={meter.combo} hits={meter.hits} />}
       {notice && <Text role="status">{notice}</Text>}
@@ -94,14 +95,14 @@ export function ReviewSession({ run, onDone }: { run: ReviewRun; onDone: () => v
             disabled={finish.isPending}
             onClick={() => finish.mutate(run.runId, { onSuccess: setSummary })}
           >
-            Finish
+            {reviewCopy.finish}
           </Button>
           {finish.error && <ErrorView error={finish.error} />}
         </div>
       )}
       {card && (
         <Button variant="ghost" onClick={onDone}>
-          Leave review
+          {reviewCopy.leaveReview}
         </Button>
       )}
     </section>

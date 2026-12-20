@@ -1,0 +1,25 @@
+export const messages = new Map([
+  ["not_found", "That item could not be found."],
+  ["rig_unavailable", "This course is unavailable. Open it from Home to see why."],
+  ["ambiguous_rig", "More than one course has that name. Open it from Home."],
+  ["layer_missing", "This depth isn't written yet."],
+  ["rig_busy", "This course already has a task running. Try again when it finishes."],
+  ["too_many_jobs", "Too many tasks are running. Try again when one finishes."],
+  ["not_a_repository", "The course folder is outside a Git repository."],
+  ["git_failed", "Git could not read this task's changes."],
+  ["invalid_request", "Check your input and try again."],
+  ["duplicate_uuid", "A course with this identity already exists."],
+  ["not_registered", "This course was discovered automatically and cannot be removed here."],
+  ["stale_content", "This content has changed. Reload it before reporting an issue."],
+  ["already_dismissed", "This issue has already been dismissed."],
+  ["question_flagged", "You reported this question, so it is set aside until the course changes."],
+  ["already_answered", "You already answered this question. Reset the questions to try again."],
+  ["nothing_to_replay", "This lesson needs at least two questions to practise again."],
+  ["replay_not_found", "This session expired. Start again."],
+  ["nothing_due", "Nothing is due for review right now."],
+  ["run_finished", "This review has ended. Start a new one from Review."],
+  ["already_rated", "You already rated this card in this session."],
+  ["internal", "The server could not complete the request. Try again."],
+]);
+
+export const fallback = "Something went wrong. Try again.";

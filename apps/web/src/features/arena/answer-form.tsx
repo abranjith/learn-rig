@@ -14,7 +14,14 @@ import {
 } from "@learn-rig/ui";
 import { useEffect, useId, useState } from "react";
 import { ApiError } from "../../api/client.js";
+import { describeApiError } from "../../api/errors.js";
 import { useSubmitAnswer } from "../../api/queries.js";
+import {
+  answerLimit,
+  challengesCopy,
+  characterCount,
+  totalCharacters,
+} from "../../copy/challenges.js";
 import { clearDraft, readDraft, writeDraft } from "../../lib/storage.js";
 
 const count = new Intl.NumberFormat("en");
@@ -67,7 +74,7 @@ export function AnswerForm({
   return (
     <form
       className="space-y-5"
-      aria-label="Your answer"
+      aria-label={challengesCopy.yourAnswer}
       onSubmit={(event) => {
         event.preventDefault();
         if (!allBlank && !tooLong) setConfirming(true);
@@ -98,52 +105,50 @@ export function AnswerForm({
               tone="muted"
               className={value.length > MAX_SECTION_CHARS ? "text-danger" : undefined}
             >
-              {count.format(value.length)} / {count.format(MAX_SECTION_CHARS)} characters
+              {characterCount(count.format(value.length), count.format(MAX_SECTION_CHARS))}
             </Text>
           </div>
         );
       })}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={allBlank || tooLong || submit.isPending}>
-          Submit answer
+          {challengesCopy.submitAnswer}
         </Button>
         <Text as="span" size="sm" tone="muted">
-          {count.format(total)} / {count.format(MAX_ANSWER_CHARS)} characters in all
+          {totalCharacters(count.format(total), count.format(MAX_ANSWER_CHARS))}
         </Text>
       </div>
       <div role="status">
         {tooLong && (
           <Text size="sm" className="text-danger">
-            The answer is too long. Keep each section under {count.format(MAX_SECTION_CHARS)}{" "}
-            characters and the whole answer under {count.format(MAX_ANSWER_CHARS)}.
+            {answerLimit(count.format(MAX_SECTION_CHARS), count.format(MAX_ANSWER_CHARS))}
           </Text>
         )}
         {submit.error && (
           <Text size="sm" className="text-danger">
-            {submit.error instanceof ApiError ? submit.error.message : "The answer was not sent."}
+            {submit.error instanceof ApiError
+              ? describeApiError(submit.error)
+              : challengesCopy.sendFailed}
           </Text>
         )}
       </div>
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Submit your answer?</DialogTitle>
-            <DialogDescription>
-              The mentor grades it against the scenario's checklist. Your draft is cleared once it
-              is sent.
-            </DialogDescription>
+            <DialogTitle>{challengesCopy.submitYourAnswer}</DialogTitle>
+            <DialogDescription>{challengesCopy.submitHint}</DialogDescription>
           </DialogHeader>
           {blank.length > 0 && (
             <Text size="sm">
-              Blank sections earn no points: {blank.map(({ label }) => label).join(", ")}.
+              {challengesCopy.blankSections} {blank.map(({ label }) => label).join(", ")}.
             </Text>
           )}
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Keep editing</Button>
+              <Button variant="outline">{challengesCopy.keepEditing}</Button>
             </DialogClose>
             <Button onClick={send} disabled={submit.isPending}>
-              Submit
+              {challengesCopy.submit}
             </Button>
           </DialogFooter>
         </DialogContent>

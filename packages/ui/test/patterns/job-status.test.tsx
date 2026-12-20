@@ -85,7 +85,7 @@ describe("JobStatus", () => {
 
   it("shows determinate progress while running", () => {
     render(<JobStatus op="x" status="running" progress={{ done: 3, total: 7 }} />);
-    const bar = screen.getByRole("progressbar", { name: "3 of 7 steps" });
+    const bar = screen.getByRole("progressbar", { name: "3 of 7 parts" });
     expect(bar.getAttribute("aria-valuenow")).toBe("3");
     expect(bar.getAttribute("aria-valuemax")).toBe("7");
   });
@@ -150,9 +150,9 @@ describe("JobStatus", () => {
   });
 
   it.each([
-    ["pending", "Changes pending: Keep or Revert"],
+    ["pending", "Review changes: Keep or Undo"],
     ["kept", "Changes kept"],
-    ["reverted", "Changes reverted"],
+    ["reverted", "Changes undone"],
   ] as const)("shows the %s decision", (decision, label) => {
     const { container } = render(<JobStatus op="x" status="succeeded" decision={decision} />);
     expect(screen.getByText(label)).toBeTruthy();

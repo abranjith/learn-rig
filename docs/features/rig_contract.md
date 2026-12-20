@@ -162,7 +162,7 @@ Unknown keys are errors. From `fixtures/rigs/aws-mini/rig.yaml` (shortened):
 contract: ^1.1.0
 uuid: 72b1b4b8-a232-4270-87ad-a64eb202e625
 id: aws-mini
-title: AWS architecture (paper rig)
+title: AWS architecture
 license: CC-BY-4.0
 citations: required
 kinds:

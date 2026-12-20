@@ -16,16 +16,29 @@ import {
   useReplayAnswer,
   useStartReplay,
 } from "../../api/queries.js";
+import {
+  bestScore,
+  correctScore,
+  newBest,
+  questionOf,
+  replayCount,
+  scoreOf,
+  sessionLimit,
+  terms,
+} from "../../copy/index.js";
+import { practiceCopy } from "../../copy/practice.js";
+import * as paths from "../../routes/paths.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
-import { readerPath } from "../rig-home/topic-list.js";
+
 import { ErrorView } from "../shell/error-view.js";
 
-const scoreText = (s: ReplayScore) => `${s.correct} of ${s.total}`;
+const scoreText = (s: ReplayScore) => scoreOf(s.correct, s.total);
 export function ReplayView() {
-  const { rig = "", node = "", level = "" } = useParams();
+  const { course: rig = "", topic: node = "", depth } = useParams();
+  const level = `L${depth}`;
   return (
     <section className="space-y-5">
-      <Replay key={readerPath(rig, node, level)} rig={rig} node={node} level={level} />
+      <Replay key={paths.lesson(rig, node, level)} rig={rig} node={node} level={level} />
     </section>
   );
 }
@@ -37,8 +50,8 @@ function Replay({ rig, node, level }: { rig: string; node: string; level: string
   const start = useStartReplay(rig, node, level);
   const [expired, setExpired] = useState(false);
   const back = (
-    <Link className="inline-block underline" to={readerPath(rig, node, level)}>
-      Back to the layer
+    <Link className="inline-block underline" to={paths.lesson(rig, node, level)}>
+      {practiceCopy.backToTheLesson}
     </Link>
   );
   if (start.data)
@@ -74,20 +87,20 @@ function Replay({ rig, node, level }: { rig: string; node: string; level: string
   const { personalBest: best, poolSize, flaggedCount, replayable } = questions.data;
   return (
     <>
-      <Heading level={1}>
-        {game ? "Replay" : "Practise"} all {poolSize - flaggedCount} questions of{" "}
-        {detail.data.title}
-      </Heading>
-      {game && best && <Text>Best: {scoreText(best)}</Text>}
-      {expired && (
-        <Text role="alert">
-          {game ? "This replay expired. Start again." : "This session expired. Start again."}
+      <Heading level={1}>{terms.replay}</Heading>
+      <Text>{replayCount(poolSize - flaggedCount, detail.data.title)}</Text>
+      {game && best && (
+        <Text>
+          {practiceCopy.best} {scoreText(best)}
         </Text>
+      )}
+      {expired && (
+        <Text role="alert">{game ? practiceCopy.practiceExpired : practiceCopy.expired}</Text>
       )}
       {start.error && <ErrorView error={start.error} />}
       <div className="flex flex-wrap items-center gap-4">
         {poolSize - flaggedCount > REPLAY_SIZE_MAX ? (
-          <Text>This session supports up to {REPLAY_SIZE_MAX} questions.</Text>
+          <Text>{sessionLimit(REPLAY_SIZE_MAX)}</Text>
         ) : replayable ? (
           <Button
             disabled={start.isPending}
@@ -96,10 +109,10 @@ function Replay({ rig, node, level }: { rig: string; node: string; level: string
               start.mutate();
             }}
           >
-            Start
+            {practiceCopy.start}
           </Button>
         ) : (
-          <Text>This layer needs at least two available questions.</Text>
+          <Text>{practiceCopy.tooFewQuestions}</Text>
         )}
         {back}
       </div>
@@ -110,13 +123,13 @@ function Replay({ rig, node, level }: { rig: string; node: string; level: string
 function comparison(answer: ReplayAnswerResult, best: ReplayScore | null) {
   switch (answer.result) {
     case "first":
-      return "First score recorded";
+      return practiceCopy.firstScoreRecorded;
     case "matched":
-      return "You matched your best";
+      return practiceCopy.youMatchedYourBest;
     case "new_best":
-      return best ? `New personal best! Previous best: ${scoreText(best)}` : "New personal best!";
+      return best ? newBest(scoreText(best)) : practiceCopy.newPersonalBest;
     case "below":
-      return best ? `Best: ${scoreText(best)}` : null;
+      return best ? bestScore(scoreText(best)) : null;
     default:
       return null;
   }
@@ -146,13 +159,11 @@ function Session({
     return (
       <>
         <Heading id="replay-heading" tabIndex={-1} level={1}>
-          {result?.score
-            ? `You answered ${scoreText(result.score)} correctly`
-            : "Session incomplete"}
+          {result?.score ? correctScore(scoreText(result.score)) : practiceCopy.sessionIncomplete}
         </Heading>
         {notice && <Text role="status">{notice}</Text>}
         {game && result?.score && <Text>{comparison(result, session.best)}</Text>}
-        <Button onClick={restart}>{game ? "Replay again" : "Practise again"}</Button>
+        <Button onClick={restart}>{terms.replay}</Button>
       </>
     );
   function next() {
@@ -162,9 +173,13 @@ function Session({
   return (
     <>
       <Heading level={1} id="replay-heading" tabIndex={-1} aria-live="polite">
-        Question {index + 1} of {total}
+        {questionOf(index + 1, total)}
       </Heading>
-      <Progress value={index + (result ? 1 : 0)} max={total} aria-label="Questions answered" />
+      <Progress
+        value={index + (result ? 1 : 0)}
+        max={total}
+        aria-label={practiceCopy.questionsAnswered}
+      />
       {notice && <Text role="status">{notice}</Text>}
       <fieldset disabled={answer.isPending}>
         <FollowUpQuestion
@@ -207,13 +222,13 @@ function Session({
           {game && (
             <Text>
               {item.lastTime === null
-                ? "New question"
+                ? practiceCopy.newQuestion
                 : item.lastTime === "correct"
-                  ? "Last time: correct"
-                  : "Last time: missed"}
+                  ? practiceCopy.lastTimeCorrect
+                  : practiceCopy.lastTimeMissed}
             </Text>
           )}
-          <Button onClick={next}>Next</Button>
+          <Button onClick={next}>{practiceCopy.next}</Button>
         </>
       )}
     </>

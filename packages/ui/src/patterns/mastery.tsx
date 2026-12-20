@@ -10,11 +10,11 @@ import type { CollectionTier, MasteryState } from "../tokens/registry.ts";
 // MasteryBadge
 
 export const DEFAULT_MASTERY_LABELS: Readonly<Record<MasteryState, string>> = {
-  unseen: "Unseen",
-  studied: "Studied",
-  checked: "Checked",
-  retained: "Retained",
-  applied: "Applied",
+  unseen: "New",
+  studied: "Read",
+  checked: "Answered",
+  retained: "Remembered",
+  applied: "Mastered",
 };
 
 const MASTERY_DOT: Readonly<Record<MasteryState, string>> = {
@@ -60,7 +60,7 @@ export interface CodexCardLabels {
 
 export const DEFAULT_CODEX_LABELS: CodexCardLabels = {
   tiers: { none: "No tier", bronze: "Bronze", silver: "Silver", gold: "Gold", foil: "Foil" },
-  undiscovered: "Not yet discovered",
+  undiscovered: "Hidden topic",
   upgraded: "New tier",
   mastery: DEFAULT_MASTERY_LABELS,
 };
@@ -150,7 +150,8 @@ export function CodexCard({
   ) : (
     <span className="flex items-center gap-2 text-fg-muted">
       <Icon name="locked" size="sm" />
-      {undiscovered}
+      <span>{undiscovered}</span>
+      <span>Explore to reveal</span>
     </span>
   );
   const data = {

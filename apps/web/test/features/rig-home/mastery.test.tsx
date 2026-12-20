@@ -20,10 +20,10 @@ function serve(nodes: Record<string, string>) {
 
 it("shows each topic's served mastery state", async () => {
   const fetcher = serve({ "first-topic": "checked" });
-  renderShell(`/rigs/${rig.uuid}`);
+  renderShell(`/courses/${rig.uuid}`);
   const link = await screen.findByRole("link", { name: "First topic" });
   const row = link.closest("li") as HTMLElement;
-  await waitFor(() => expect(within(row).getByText("Checked")).toBeTruthy());
+  await waitFor(() => expect(within(row).getByText("Answered")).toBeTruthy());
   expect(fetcher.mock.calls.some(([url]) => url.pathname === `/api/rigs/${rig.uuid}/mastery`)).toBe(
     true,
   );
@@ -31,8 +31,8 @@ it("shows each topic's served mastery state", async () => {
 
 it("shows unseen for a topic missing from the response", async () => {
   serve({});
-  renderShell(`/rigs/${rig.uuid}`);
+  renderShell(`/courses/${rig.uuid}`);
   const link = await screen.findByRole("link", { name: "First topic" });
   const row = link.closest("li") as HTMLElement;
-  expect(within(row).getByText("Unseen")).toBeTruthy();
+  expect(within(row).getByText("New")).toBeTruthy();
 });

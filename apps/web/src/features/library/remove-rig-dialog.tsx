@@ -16,9 +16,9 @@ import {
   Text,
 } from "@learn-rig/ui";
 import { useRef, useState } from "react";
-import { ApiError } from "../../api/client.js";
 import { describeApiError } from "../../api/errors.js";
 import { useUnregisterRig } from "../../api/queries.js";
+import { homeCopy } from "../../copy/home.js";
 
 export function RemoveRigDialog({ rig }: { rig: RigSummary }) {
   const [open, setOpen] = useState(false);
@@ -28,7 +28,7 @@ export function RemoveRigDialog({ rig }: { rig: RigSummary }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <IconButton icon="menu" ref={menuButton} label={`Options for ${rig.title}`} />
+          <IconButton icon="menu" ref={menuButton} label={homeCopy.options(rig.title)} />
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuItem
@@ -37,7 +37,7 @@ export function RemoveRigDialog({ rig }: { rig: RigSummary }) {
               setOpen(true);
             }}
           >
-            Remove from library
+            {homeCopy.removeCourse}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -54,22 +54,14 @@ export function RemoveRigDialog({ rig }: { rig: RigSummary }) {
           }}
         >
           <DialogHeader>
-            <DialogTitle>Remove {rig.title} from the library?</DialogTitle>
-            <DialogDescription>
-              The files stay where they are and your learner history is kept.
-            </DialogDescription>
+            <DialogTitle>{homeCopy.removeCourse}</DialogTitle>
+            <DialogDescription>{homeCopy.removeHint(rig.title)}</DialogDescription>
           </DialogHeader>
-          {removal.error && (
-            <Text role="alert">
-              {removal.error instanceof ApiError && removal.error.code === "not_registered"
-                ? removal.error.message
-                : describeApiError(removal.error)}
-            </Text>
-          )}
+          {removal.error && <Text role="alert">{describeApiError(removal.error)}</Text>}
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline" disabled={removal.isPending}>
-                Cancel
+                {homeCopy.cancel}
               </Button>
             </DialogClose>
             <Button
@@ -77,7 +69,7 @@ export function RemoveRigDialog({ rig }: { rig: RigSummary }) {
               disabled={removal.isPending}
               onClick={() => removal.mutate(rig.uuid, { onSuccess: () => setOpen(false) })}
             >
-              Remove from library
+              {homeCopy.removeCourse}
             </Button>
           </DialogFooter>
         </DialogContent>
