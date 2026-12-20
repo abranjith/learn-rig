@@ -1,3 +1,4 @@
+// @module-tag git
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseJobLog } from "@learn-rig/contract";

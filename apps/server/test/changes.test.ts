@@ -1,3 +1,4 @@
+// @module-tag git
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { jobChangesSchema } from "@learn-rig/contract";

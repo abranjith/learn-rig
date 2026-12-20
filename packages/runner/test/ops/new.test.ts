@@ -1,3 +1,4 @@
+// @module-tag git
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { KIND_REGISTRY, parseJobLog } from "@learn-rig/contract";

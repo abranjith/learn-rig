@@ -1,3 +1,4 @@
+// @module-tag git
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createScriptedAdapter, type ScriptedAdapter } from "@learn-rig/runner";

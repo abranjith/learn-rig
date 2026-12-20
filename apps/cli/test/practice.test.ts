@@ -1,3 +1,4 @@
+// @module-tag git
 import { expect, it } from "vitest";
 import { gitRig } from "./helpers/git-rig.js";
 import { rig } from "./helpers/io.js";

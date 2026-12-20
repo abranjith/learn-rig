@@ -11,6 +11,13 @@ export interface GitResult {
   readonly missing: boolean;
 }
 
+/**
+ * A job runs dozens of git commands, so they skip execa's default `windowsHide`: on Windows it
+ * gives every git its own hidden console, which costs ~30 ms a call. git shares the caller's
+ * console instead, which opens no window, since learn-rig never runs detached on Windows.
+ */
+const SHARE_CONSOLE = { windowsHide: false } as const;
+
 /** Runs git with an argument array and never throws; the caller reads the exit code. */
 export async function runGit(
   cwd: string,
@@ -22,6 +29,7 @@ export async function runGit(
     reject: false,
     encoding: "utf8",
     stripFinalNewline: false,
+    ...SHARE_CONSOLE,
     ...(options.env === undefined ? {} : { env: options.env }),
     ...(options.input === undefined ? {} : { input: options.input }),
   });
@@ -38,14 +46,16 @@ export async function runGit(
 export async function runGitBytes(
   cwd: string,
   args: readonly string[],
-  options: { readonly env?: GitEnv } = {},
+  options: { readonly env?: GitEnv; readonly input?: string } = {},
 ): Promise<{ readonly exitCode: number; readonly stdout: Uint8Array; readonly stderr: string }> {
   const result = await execa("git", args, {
     cwd,
     reject: false,
     encoding: "buffer",
     stripFinalNewline: false,
+    ...SHARE_CONSOLE,
     ...(options.env === undefined ? {} : { env: options.env }),
+    ...(options.input === undefined ? {} : { input: options.input }),
   });
   return {
     exitCode: typeof result.exitCode === "number" ? result.exitCode : -1,

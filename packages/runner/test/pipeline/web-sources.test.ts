@@ -1,3 +1,4 @@
+// @module-tag git
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { runJob } from "../../src/pipeline/job.js";

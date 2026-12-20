@@ -1,3 +1,4 @@
+// @module-tag git
 import { createScriptedAdapter } from "@learn-rig/runner";
 import { expect, it } from "vitest";
 import { gitRig } from "./helpers/git-rig.js";

@@ -11,6 +11,9 @@ is for contributors. The shell now opens the rig library and reader. [Architectu
 ## What It Does
 
 - **One verify command.** `pnpm verify` runs every step CI runs, in the same order.
+- **A fast check while you work.** `pnpm verify:lite` runs lint, typecheck, the repository
+  checks and the unit tests, leaving out the slower tests that run real git. Use it during
+  development, and `pnpm verify` before you finish.
 - **Repository checks.** `pnpm check` enforces dependency direction, keeps subject terms out of
   core code, requires UI tokens and subprocess argument arrays, flags personal home-folder
   paths, and verifies the [skills library](skills_library.md) catalogue and lock.
@@ -44,10 +47,12 @@ pnpm verify
 | Command                       | What it does                                                                                              |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `pnpm verify`                 | `lint` → `typecheck` → `test` → `check` → `build` → `validate:fixtures`. Stops at the first failing step. |
+| `pnpm verify:lite`            | `lint` → `typecheck` → `check` → `test:unit`. The quick check during development.                         |
 | `pnpm lint`                   | `biome ci .` (formatting, lint rules and restricted imports).                                             |
 | `pnpm format`                 | `biome format --write .` fixes formatting in place.                                                       |
 | `pnpm typecheck`              | Type-checks every package, then the `scripts/` folder.                                                    |
 | `pnpm test`                   | `vitest run` across all packages and `scripts/`. No build needed first.                                   |
+| `pnpm test:unit [filter…]`    | `pnpm test` without the test files tagged `git` (see below).                                              |
 | `pnpm build`                  | Builds `contract`, `runner`, `store`, `server` and `cli` to `dist/`, and the shell with Vite.             |
 | `pnpm check [--json] [name…]` | Runs the repository checks (see below).                                                                   |
 | `pnpm validate:fixtures`      | Validates the paper rigs with the built CLI. Run `pnpm build` first.                                      |
@@ -57,6 +62,21 @@ pnpm verify
 Tests, type-checks and the Vite dev server read sibling packages from source, so you only need
 `pnpm build` before running things with plain Node: `pnpm rig`, `pnpm validate:fixtures` and
 `pnpm e2e`.
+
+### Unit tests and git tests
+
+Tests that run real git in temporary repositories are slow, above all on Windows, where each
+git call costs about 50 ms. Their files start with a `// @module-tag git` comment.
+`pnpm test:unit` (and so `pnpm verify:lite`) leaves those files out by path, so Vitest never
+loads them. `pnpm test` and `pnpm verify` run everything.
+
+In `pnpm test:unit`, a guard (`scripts/test-support/unit-guard.ts`) fails any test that starts
+git, naming the command. If you write a test that needs git, put `// @module-tag git` on the
+first line of its file. To run one tagged file, call Vitest directly, for example
+`pnpm exec vitest run packages/runner/test/ops/revert.test.ts`.
+
+All Vitest projects share one worker pool. On Windows hosts with more than 4 cores it is capped
+at half the cores, from 4 to 8, because parallel git calls slow each other until tests time out.
 
 To see the shell while developing, run `pnpm --filter @learn-rig/web dev`. The dev server binds
 to `127.0.0.1` and proxies `/api` and `/ws` to port `7317`. The browser entry point

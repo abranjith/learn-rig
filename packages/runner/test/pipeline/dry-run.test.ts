@@ -1,3 +1,4 @@
+// @module-tag git
 import { existsSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createClaudeCodeAdapter } from "../../src/adapters/claude-code/adapter.js";

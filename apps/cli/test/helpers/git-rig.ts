@@ -35,8 +35,9 @@ export function looseRig(rig: "swimming-mini" | "aws-mini" = "swimming-mini"): G
   const env = { GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: "1" };
   const rigDir = join(root, rig);
   cpSync(join(FIXTURES, rig), rigDir, { recursive: true });
+  // No hidden console per call (execa's default): it costs ~30 ms a call on Windows.
   const git = async (...args: string[]) =>
-    (await execa("git", args, { cwd: rigDir, env, extendEnv: true })).stdout;
+    (await execa("git", args, { cwd: rigDir, env, extendEnv: true, windowsHide: false })).stdout;
   return { rigDir, env, git };
 }
 

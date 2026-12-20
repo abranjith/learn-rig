@@ -1,3 +1,4 @@
+// @module-tag git
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadRig, parseJobLog, validateRig } from "@learn-rig/contract";

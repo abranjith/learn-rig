@@ -117,7 +117,9 @@ Run `pnpm check vocabulary` to check shell copy, components and stories for bann
 After pulling changes to `skills/`, run `pnpm skills:sync` to refresh the local copies for Claude Code, Codex and Pi.
 
 `pnpm verify` runs the main CI checks in order, including lint, typecheck, test, check, build and
-validate:fixtures (which validates the three sample courses). The [Workspace foundation](docs/features/workspace_foundation.md) doc
+validate:fixtures (which validates the three sample courses). While you work, `pnpm verify:lite`
+runs lint, typecheck, check and the unit tests in a few minutes, leaving out the slower tests that
+run real git. The [Workspace foundation](docs/features/workspace_foundation.md) doc
 describes each script and every repository check; the [Rig Contract](docs/features/rig_contract.md)
 doc describes what `rig validate` checks. `pnpm test:live` runs opt-in tests against a real,
 logged-in Claude Code (never in CI); see [Agent adapter](docs/features/agent_adapter.md). No contribution guidelines have been

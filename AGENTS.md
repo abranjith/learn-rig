@@ -46,7 +46,7 @@ Suggested manual checkpoint after planning:
 Planning outputs are written to `.spec-lite/`; documentation uses the directory configured in `.spec-lite.json`.
 <!-- spec-lite:end -->
 
-Run `pnpm verify` after the final documentation edits and before marking a feature complete.
+Run `pnpm verify:lite` to check that nothing is broken during development. It skips the slow tests that run real git. Run `pnpm verify` after the final documentation edits and before marking a feature complete. Put `// @module-tag git` on the first line of any new test file that runs git.
 
 ## Skills library
 

@@ -1,3 +1,4 @@
+// @module-tag git
 import { cp, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type GradeResult, gradeOutcomeSchema } from "@learn-rig/contract";

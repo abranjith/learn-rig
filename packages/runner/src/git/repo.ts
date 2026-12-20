@@ -100,10 +100,12 @@ function parseGitVersion(text: string): string | undefined {
 /** Reads HEAD: the branch (null when detached) and the commit (null when unborn). */
 export async function readHead(repo: Pick<Repo, "repoRoot" | "env">): Promise<RepoHead> {
   const env = repo.env === undefined ? {} : { env: repo.env };
-  const symbolic = await runGit(repo.repoRoot, ["symbolic-ref", "-q", "HEAD"], env);
+  const [symbolic, commit] = await Promise.all([
+    runGit(repo.repoRoot, ["symbolic-ref", "-q", "HEAD"], env),
+    runGit(repo.repoRoot, ["rev-parse", "-q", "--verify", "HEAD^{commit}"], env),
+  ]);
   const branch =
     symbolic.exitCode === 0 ? symbolic.stdout.trim().replace(/^refs\/heads\//, "") : null;
-  const commit = await runGit(repo.repoRoot, ["rev-parse", "-q", "--verify", "HEAD^{commit}"], env);
   return { branch, commit: commit.exitCode === 0 ? commit.stdout.trim() : null };
 }
 
@@ -191,9 +193,11 @@ export async function inspectRepo(
     };
   }
   const repoRoot = await realpath(top.stdout.trim());
-  const common = await runGit(repoRoot, ["rev-parse", "--git-common-dir"], env);
+  const [common, rigPath] = await Promise.all([
+    runGit(repoRoot, ["rev-parse", "--git-common-dir"], env),
+    rigPathInRepo(repoRoot, rigDir),
+  ]);
   const gitCommonDir = resolve(repoRoot, common.stdout.trim());
-  const rigPath = await rigPathInRepo(repoRoot, rigDir);
   const repo: Repo = {
     repoRoot,
     gitCommonDir,
@@ -201,7 +205,22 @@ export async function inspectRepo(
     ...(options.env === undefined ? {} : { env: options.env }),
   };
 
-  const head = await readHead(repo);
+  // The remaining checks only read, so their git commands run side by side; the problems are
+  // still reported in this order.
+  const manifest = repoPath(repo, "rig.yaml");
+  const [head, markers, author, committer, ignored, dirty] = await Promise.all([
+    readHead(repo),
+    runGit(
+      repoRoot,
+      ["rev-parse", ...OPERATION_MARKERS.flatMap(([name]) => ["--git-path", name])],
+      env,
+    ),
+    runGit(repoRoot, ["var", "GIT_AUTHOR_IDENT"], env),
+    runGit(repoRoot, ["var", "GIT_COMMITTER_IDENT"], env),
+    // check-ignore takes path names, not pathspecs; "./" keeps a leading ":" from reading as magic.
+    runGit(repoRoot, ["check-ignore", "-q", "--", `./${manifest}`], env),
+    statusPaths(repo),
+  ]);
   if (head.branch === null) {
     problems.push({
       code: "detached_head",
@@ -209,11 +228,6 @@ export async function inspectRepo(
     });
   }
 
-  const markers = await runGit(
-    repoRoot,
-    ["rev-parse", ...OPERATION_MARKERS.flatMap(([name]) => ["--git-path", name])],
-    env,
-  );
   const markerPaths = markers.stdout.split(/\r?\n/).filter((line) => line !== "");
   for (const [index, [, label]] of OPERATION_MARKERS.entries()) {
     const marker = markerPaths[index];
@@ -226,8 +240,6 @@ export async function inspectRepo(
     }
   }
 
-  const author = await runGit(repoRoot, ["var", "GIT_AUTHOR_IDENT"], env);
-  const committer = await runGit(repoRoot, ["var", "GIT_COMMITTER_IDENT"], env);
   if (author.exitCode !== 0 || committer.exitCode !== 0) {
     problems.push({
       code: "no_identity",
@@ -236,9 +248,6 @@ export async function inspectRepo(
     });
   }
 
-  const manifest = repoPath(repo, "rig.yaml");
-  // check-ignore takes path names, not pathspecs; "./" keeps a leading ":" from reading as magic.
-  const ignored = await runGit(repoRoot, ["check-ignore", "-q", "--", `./${manifest}`], env);
   if (ignored.exitCode === 0) {
     problems.push({
       code: "rig_ignored",
@@ -246,7 +255,6 @@ export async function inspectRepo(
     });
   }
 
-  const dirty = await statusPaths(repo);
   if (dirty.length > 0) {
     const shown = dirty.slice(0, 10).map((path) => `  ${path}`);
     if (dirty.length > 10) {

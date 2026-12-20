@@ -1,3 +1,4 @@
+// @module-tag git
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +18,8 @@ const git = (cwd: string, ...args: string[]) =>
       "user.email=test@example.com",
       "-c",
       "commit.gpgsign=false",
+      "-c",
+      "core.autocrlf=false",
       ...args,
     ],
     {
@@ -95,6 +98,33 @@ describe("createGitRefReader", () => {
       commit,
     });
     expect((await reader.list()).files.map((f) => f.path)).toEqual(["nodes/n/L0.md", "rig.yaml"]);
+  });
+
+  it("reads every listed file exactly, from one batch", async () => {
+    const files = {
+      "rig.yaml": "id: a\n",
+      "nodes/n/L0.md": "\uFEFFbom and CRLF\r\nline two\r\n",
+      "nodes/n/L1.md": "ünïcödé — ✓\n",
+      "nodes/n/empty.md": "",
+      "nodes/m/same.md": "id: a\n",
+    };
+    const repo = await repoWith(files);
+    const commit = (await resolveCommit(repo, "HEAD")) ?? "";
+    const reader = createGitRefReader({ repoRoot: repo, rigPath: "", commit });
+    const listing = await reader.list();
+    expect(listing.files).toHaveLength(5);
+    for (const [path, text] of Object.entries(files)) {
+      expect(await reader.read(path)).toBe(text);
+    }
+    // A second read of a file is served from git again, not from a stale batch.
+    expect(await reader.read("nodes/n/L1.md")).toBe(files["nodes/n/L1.md"]);
+  });
+
+  it("reads a file it did not list on its own", async () => {
+    const repo = await repoWith({ "rig.yaml": "id: a\n", "notes.md": "x\n" });
+    const commit = (await resolveCommit(repo, "HEAD")) ?? "";
+    const reader = createGitRefReader({ repoRoot: repo, rigPath: "", commit });
+    expect(await reader.read("notes.md")).toBe("x\n");
   });
 
   it("refuses paths that escape the rig and fails clearly for missing files", async () => {
