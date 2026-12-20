@@ -1,7 +1,11 @@
-import { type BeatMode, isThemePreference, type ThemeAttributes } from "@learn-rig/ui";
+import type { LessonMode } from "@learn-rig/contract";
+import { isThemePreference, type ThemeAttributes } from "@learn-rig/ui";
 
 const APPEARANCE = "learn-rig.appearance";
-const READER_MODE = "learn-rig.reader-mode";
+/** The lesson mode last loaded from settings, so a lesson renders in it before settings load. */
+const LESSON_MODE = "learn-rig.lesson-mode";
+/** The old per-device Step/Scroll toggle (FEAT-009), read once to move the choice to settings. */
+const LEGACY_READER_MODE = "learn-rig.reader-mode";
 
 function read(key: string) {
   try {
@@ -39,12 +43,27 @@ export function writeAppearance(value: ThemeAttributes) {
   write(APPEARANCE, JSON.stringify(value));
 }
 
-export function readReaderMode(): BeatMode {
-  return read(READER_MODE) === "scroll" ? "scroll" : "step";
+export function readLessonMode(): LessonMode {
+  return read(LESSON_MODE) === "step" ? "step" : "scroll";
 }
 
-export function writeReaderMode(value: BeatMode) {
-  write(READER_MODE, value);
+export function writeLessonMode(value: LessonMode) {
+  write(LESSON_MODE, value);
+}
+
+/**
+ * Reads and removes the old toggle's choice. It holds "step" only if the learner picked Step,
+ * because the old default was never written.
+ */
+export function takeLegacyReaderMode(): LessonMode | undefined {
+  const value = read(LEGACY_READER_MODE);
+  if (value === null) return undefined;
+  try {
+    window.localStorage.removeItem(LEGACY_READER_MODE);
+  } catch {
+    // Nothing to clean up when browser storage is unavailable.
+  }
+  return value === "step" ? "step" : "scroll";
 }
 
 const DRAFT = "arena-draft";

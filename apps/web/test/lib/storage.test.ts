@@ -5,10 +5,11 @@ import {
   dismissHowItWorks,
   readAppearance,
   readHowItWorksDismissed,
-  readReaderMode,
+  readLessonMode,
   readRecentSearches,
+  takeLegacyReaderMode,
   writeAppearance,
-  writeReaderMode,
+  writeLessonMode,
 } from "../../src/lib/storage.js";
 
 it("handles missing, corrupt and unknown values", () => {
@@ -17,9 +18,40 @@ it("handles missing, corrupt and unknown values", () => {
   expect(readAppearance()).toEqual({ theme: "system", calm: false });
   localStorage.setItem("learn-rig.appearance", '{"theme":"new-theme","calm":true}');
   expect(readAppearance()).toEqual({ theme: "system", calm: true });
-  expect(readReaderMode()).toBe("step");
-  writeReaderMode("scroll");
-  expect(readReaderMode()).toBe("scroll");
+});
+
+describe("lesson mode cache", () => {
+  it("defaults to scroll and only reads step exactly", () => {
+    expect(readLessonMode()).toBe("scroll");
+    writeLessonMode("step");
+    expect(readLessonMode()).toBe("step");
+    for (const other of ["Step", "scroll", "", "steps"]) {
+      localStorage.setItem("learn-rig.lesson-mode", other);
+      expect(readLessonMode()).toBe("scroll");
+    }
+  });
+
+  it("takes the old toggle's choice once", () => {
+    expect(takeLegacyReaderMode()).toBeUndefined();
+    localStorage.setItem("learn-rig.reader-mode", "step");
+    expect(takeLegacyReaderMode()).toBe("step");
+    expect(localStorage.getItem("learn-rig.reader-mode")).toBeNull();
+    expect(takeLegacyReaderMode()).toBeUndefined();
+    localStorage.setItem("learn-rig.reader-mode", "scroll");
+    expect(takeLegacyReaderMode()).toBe("scroll");
+  });
+
+  it("survives blocked storage", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(readLessonMode()).toBe("scroll");
+    expect(() => writeLessonMode("step")).not.toThrow();
+    expect(takeLegacyReaderMode()).toBeUndefined();
+  });
 });
 
 it("survives blocked storage", () => {

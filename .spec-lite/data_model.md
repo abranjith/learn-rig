@@ -52,6 +52,7 @@ Shell-wide learner preferences: exactly one row, created by the first migration.
 | `id` | `INTEGER` | `PK`, `CHECK (id = 1)` | `1` | Singleton key. |
 | `theme` | `TEXT` | `NOT NULL`, `CHECK (length(theme) BETWEEN 1 AND 64)` | `'system'` | Theme id from `packages/ui` (`system`, `light`, `dark`, …). Validated by Zod against the theme registry, not a `CHECK` list, because themes are added in code. |
 | `is_calm_mode` | `INTEGER` | `NOT NULL`, boolean check | `0` | Calm mode: hides game chrome and motion. |
+| `lesson_mode` | `TEXT` | `NOT NULL`, `CHECK (lesson_mode IN ('scroll', 'step'))` | `'scroll'` | How lessons show their steps: all at once (`scroll`) or one at a time (`step`). Added by migration `0003_lesson_mode` (FEAT-019), an in-place `ALTER TABLE … ADD COLUMN`; schema version 4. |
 | `day_starts_at_hour` | `INTEGER` | `NOT NULL`, `CHECK (day_starts_at_hour BETWEEN 0 AND 23)` | `4` | Local hour when a learning day rolls over (user decision: 4 a.m., configurable). Applies to events written after a change; past events keep their recorded `local_day`. |
 | `updated_at` | `INTEGER` | `NOT NULL` | — | Last change. |
 

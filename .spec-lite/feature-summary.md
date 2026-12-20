@@ -122,6 +122,17 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 
 ## Learning Shell
 
+**FEAT-019 — Lesson reader refresh** *(updated: 2026-12-20 by implement)*
+Source spec: [spec.md](features/FEAT-019-lesson_reader/spec.md)
+
+- **Lesson page:** breadcrumb (Home › course › chapter), a lesson stepper (Quick guess → Learn · {n} steps → Check yourself → Next topic) that follows the reading position and jumps to each section, the title, and a depth switcher with the course's depth labels (unwritten depths say "Not written yet"). One depth per page; changing depth focuses the title except on Back.
+- **Steps** are numbered cards that rise into view (scroll-driven, progressive). Each has a source icon that opens a popover card (native `popover` with CSS anchor positioning, Radix fallback) and a flag icon "Report a problem with step {n}"; "[1]" markers and "unsourced" are gone. Top-level analogies move to Learn more.
+- **Learn more:** one exclusive `<details name>` group: Where this comes from (numbered like the step cards), Cheat sheet, Compare with (Explain with plus the active comparison), Think of it like… ("From step {n}") and Problems in this lesson, each only with content. `?panel=cheatsheet`, `#bridge` and `#sources` open their section once per navigation. The sources sheet and cheat-sheet panel are gone.
+- **Check yourself** shows "{n} of {m} answered" and a Beat your best link with the best score (Practise again with game elements off). "Check answer" is ink only in the focused question card. The hand-off is an ink Next topic card (or Back to the course map at the end), with Go deeper and Write {depth} as outline buttons.
+- **Lesson mode** (All at once, the default, or One at a time) is chosen in Settings or search and stored in `learner_setting.lesson_mode` (migration 0003, settings API `lessonMode`), cached locally; the old per-browser step choice is moved to the server once. Step mode shows Check yourself after the last step.
+- **Beat your best** (replay page): title "Beat your best · {topic}", a scoreboard (Your best, Last time, This round; a new best gets a mint pulse) and "New best: …"; with game elements off it stays "Practise again" with a plain score. Start/Next and Back to the lesson share one spaced row.
+- **View transitions** cross-fade between the course map, lessons and the next topic (the course and lesson titles morph), never with game elements off or reduced motion.
+
 **FEAT-018 — Course page and flow map** *(updated: 2026-12-20 by implement)*
 Source spec: [spec.md](features/FEAT-018-course_flow_map/spec.md)
 The course page shows its goal, coach, reading and challenge progress, and Explain with. Map and List share chapter order, visible titles and the first written depth. Up next matches Home. Select a topic for its depths and prerequisites, or activate it on a narrow screen to open a sheet. Course tools holds outline review, writing, problems, reports and tasks. Search opens course actions there for confirmation.
@@ -164,9 +175,9 @@ Source spec: [spec.md](features/FEAT-010-practice_progress/spec.md)
 **FEAT-009 — Learning shell** *(updated: 2026-12-16 by implement)*
 Source spec: [spec.md](features/FEAT-009-shell_reader/spec.md)
 - **Home** is described under FEAT-017. Learners can register a folder or remove a course while keeping its files and history. FEAT-018 covers course navigation and author tools.
-- **Reader** renders hunches, step or scroll beats, citations, source and cheat-sheet panels, analogies, strict Mermaid diagrams and the selected bridge. Written levels stack in place with a breadcrumb and Back restores the previous scroll position.
+- **Reader** renders hunches, steps, analogies, strict Mermaid diagrams and the selected comparison; FEAT-019 replaced stacked levels, citation markers and the source and cheat-sheet panels with one depth per page, source cards and Learn more. Back restores the previous scroll position.
 - **Issue reports** are append-only learner events tied to the displayed layer or overlay hash, on beats, bridge rows and follow-up questions. A question report lists the question's prompt as its subject. The shell shows open reports in the lesson and in Course tools and supports dismissal. Repeated reports for the same target, hash and reason share one event.
-- **Search and settings:** search is the FEAT-017 command centre and results page. Theme, game elements and per-course comparison preferences persist in the learner database. Cached appearance is applied before React renders, and the browser remembers the reading mode locally.
+- **Search and settings:** search is the FEAT-017 command centre and results page. Theme, game elements and per-course comparison preferences persist in the learner database. Cached appearance is applied before React renders. The lesson mode is a learner setting (FEAT-019).
 
 **FEAT-008 — Local server, catalog, search and jobs** *(updated: 2026-12-16 by implement)*
 Source spec: [spec.md](features/FEAT-008-store_server_jobs/spec.md)
@@ -179,6 +190,10 @@ The workspace builds, typechecks and tests the pnpm packages together. The shell
 ---
 
 ## Design System
+
+**FEAT-019 — Lesson patterns** *(updated: 2026-12-20 by implement)*
+Source spec: [spec.md](features/FEAT-019-lesson_reader/spec.md)
+New patterns `LessonStepper`, `DepthSwitcher`, `SourcePopover` (with `SourceList`), `NextTopicCard` and `Scoreboard`, each with stories and a `Themes` story. `BeatStepper` renders numbered step cards with an `actions` slot and shows its mode toggle only with `onModeChange`; `HunchPrompt` takes the highlighter look with "Show the answer"; `FollowUpQuestion` keeps "Check answer" outline until its card has focus and wraps its action row; `AppendixSection` accepts an `id`. Scroll reveals, popover anchoring and view transitions are CSS in `styles.css`, stopped by calm mode and reduced motion.
 
 **FEAT-018 — Course map and appendix** *(updated: 2026-12-20 by implement)*
 Source spec: [spec.md](features/FEAT-018-course_flow_map/spec.md)

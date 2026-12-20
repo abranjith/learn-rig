@@ -54,7 +54,7 @@ function serve(handler: Handler = () => undefined, options: { calm?: boolean } =
       const custom = handler(url, init);
       if (custom) return custom;
       if (url.pathname === "/api/settings")
-        return Response.json({ ...settings, calmMode: options.calm ?? false });
+        return Response.json({ ...settings, calmMode: options.calm ?? false, lessonMode: "step" });
       if (url.pathname.endsWith("/questions")) return Response.json(draw);
       const fallback = progressDefaults(url, init);
       if (fallback) return fallback;
@@ -303,12 +303,18 @@ it.each([true, false])("offers an explicit full-pool session, calm=%s", async (c
     { calm },
   );
   const region = await finishLayer();
+  expect(Boolean(within(region).queryByText("Best: 1 of 2"))).toBe(!calm);
   fireEvent.click(
     within(region).getByRole("link", {
-      name: "Practise again",
+      name: calm ? "Practise again" : "Beat your best",
     }),
   );
-  expect(await screen.findByRole("heading", { name: "Practise again" })).toBeTruthy();
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: `${calm ? "Practise again" : "Beat your best"} · First topic`,
+    }),
+  ).toBeTruthy();
   const start = await screen.findByRole("button", { name: "Start" });
   expect(start.parentElement?.className).toContain("gap-4");
   expect(screen.getByRole("link", { name: "Back to the lesson" }).parentElement).toBe(
@@ -325,7 +331,7 @@ it.each([true, false])("offers an explicit full-pool session, calm=%s", async (c
     fireEvent.click(next);
   }
   expect(await screen.findByText("You answered 2 of 2 correctly")).toBeTruthy();
-  expect(Boolean(screen.queryByText(/New personal best/))).toBe(!calm);
+  expect(Boolean(screen.queryByText("New best: 2 of 2"))).toBe(!calm);
 });
 it("restarts after an expired replay", async () => {
   serve((url) => {

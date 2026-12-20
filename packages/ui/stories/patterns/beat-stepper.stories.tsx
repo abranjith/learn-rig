@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { type Beat, type BeatMode, BeatStepper } from "../../src/index.ts";
+import { type Beat, type BeatMode, BeatStepper, IconButton } from "../../src/index.ts";
 import { themesStory } from "../support/themes-story.tsx";
 
 const BEATS: Beat[] = [
@@ -31,4 +31,20 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const ScrollMode: Story = { args: { initialMode: "scroll" } };
+/** The lesson page: mode chosen in Settings, so no toggle, and quiet icons on each card. */
+export const WithActions: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <BeatStepper
+        mode="scroll"
+        beats={BEATS.map((beat, index) => ({
+          ...beat,
+          actions: (
+            <IconButton icon="flag" size="sm" label={`Report a problem with step ${index + 1}`} />
+          ),
+        }))}
+      />
+    </div>
+  ),
+};
 export const Themes = themesStory(() => <Demo />);

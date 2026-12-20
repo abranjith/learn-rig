@@ -16,7 +16,7 @@ export interface HunchPromptLabels {
 export const DEFAULT_HUNCH_LABELS: HunchPromptLabels = {
   title: "Quick guess",
   guess: "Just for you, never graded",
-  reveal: "Reveal",
+  reveal: "Show the answer",
   yourHunch: "Your guess",
   whatHappens: "What happens",
 };
@@ -56,21 +56,23 @@ export function HunchPrompt({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-lg border bg-accent-subtle p-4 text-fg"
+      className="flex flex-col gap-3 rounded-xl bg-hl-yellow-soft p-6 text-fg"
       data-pattern="hunch-prompt"
     >
-      <h3 id={titleId} className="flex items-center gap-2 text-sm font-semibold">
+      <h3 id={titleId} className="flex items-center gap-2 text-sm font-bold text-hl-yellow-ink">
         <Icon name="hunch" size="sm" />
         {text.title}
       </h3>
-      <div>{prompt}</div>
+      <div className="font-display text-[22px] leading-snug font-semibold text-balance">
+        {prompt}
+      </div>
       {isRevealed ? (
-        <div aria-live="polite" className="grid gap-3 animate-fade-in sm:grid-cols-2">
-          <div className="flex flex-col gap-1 rounded-md bg-surface p-3">
+        <div aria-live="polite" className="grid gap-3 animate-pop sm:grid-cols-2">
+          <div className="flex flex-col gap-1 rounded-lg bg-surface p-4">
             <span className="text-sm font-medium text-fg-muted">{text.yourHunch}</span>
             <p className="whitespace-pre-wrap">{guess.trim() === "" ? "—" : guess}</p>
           </div>
-          <div className="flex flex-col gap-1 rounded-md bg-surface p-3">
+          <div className="flex flex-col gap-1 rounded-lg bg-surface p-4">
             <span className="text-sm font-medium text-fg-muted">{text.whatHappens}</span>
             <div>{reveal}</div>
           </div>
@@ -84,6 +86,7 @@ export function HunchPrompt({
             id={guessId}
             value={guess}
             onChange={(event) => setGuess(event.target.value)}
+            rows={2}
             className="bg-surface"
           />
           <Button

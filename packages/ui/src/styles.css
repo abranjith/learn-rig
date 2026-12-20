@@ -343,6 +343,45 @@ dialog[data-slot="modal-dialog"]:not([open])::backdrop {
 @utility animate-draw {
   animation: lr-draw var(--lr-duration-slow) var(--lr-ease-emphasized);
 }
+/*
+ * Lesson steps rise as they scroll into view (FEAT-019). Progressive: browsers without
+ * scroll-driven animations show the steps in place. Calm mode and reduced motion stop it by name.
+ */
+@keyframes lr-rise {
+  from {
+    opacity: 0;
+    translate: 0 1.5rem;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-calm="true"]) .lr-reveal {
+      animation: lr-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 25%;
+    }
+  }
+}
+/*
+ * Source cards (FEAT-019): a native popover placed under its icon with CSS anchor positioning.
+ * SourcePopover only takes this path where the browser supports anchoring; elsewhere the Radix
+ * popover positions the same card.
+ */
+.lr-source-trigger {
+  anchor-name: var(--lr-anchor);
+}
+.lr-source-card {
+  margin: 0;
+  inset: auto;
+}
+@supports (anchor-name: --a) {
+  .lr-source-card {
+    position-anchor: var(--lr-anchor);
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline;
+    margin-block-start: 0.25rem;
+  }
+}
 .lr-flow-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
@@ -385,5 +424,37 @@ dialog[data-slot="modal-dialog"]:not([open])::backdrop {
     @starting-style {
       translate: 0 100%;
     }
+  }
+}
+
+/*
+ * View transitions between the course map, lessons and the next topic (FEAT-019). The shell
+ * only starts one with game elements on and without reduced motion; these rules also stop any
+ * that start anyway. The course title and the lesson title morph into each other.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-calm="true"]) .lr-vt-title {
+    view-transition-name: lesson-title;
+  }
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--lr-duration-base);
+  animation-timing-function: var(--lr-ease-standard);
+}
+::view-transition-group(lesson-title) {
+  animation-duration: var(--lr-duration-slow);
+  animation-timing-function: var(--lr-ease-emphasized);
+}
+:root[data-calm="true"]::view-transition-group(*),
+:root[data-calm="true"]::view-transition-old(*),
+:root[data-calm="true"]::view-transition-new(*) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
   }
 }

@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { type ActionContext, runAction } from "../../../src/features/search/actions.js";
 import type { ActionId } from "../../../src/features/search/registry.js";
 
-function context(calmMode = false) {
+function context(calmMode = false, lessonMode: "scroll" | "step" = "scroll") {
   const ctx = {
     patchSettings: vi.fn(),
     navigate: vi.fn(),
     showToast: vi.fn(),
-    settings: { theme: "system", calmMode },
+    settings: { theme: "system", calmMode, lessonMode },
   } satisfies ActionContext;
   return ctx;
 }
@@ -19,6 +19,8 @@ describe("runAction", () => {
     ["theme-system", "patchSettings", { theme: "system" }],
     ["game-off", "patchSettings", { calmMode: true }],
     ["game-on", "patchSettings", { calmMode: false }],
+    ["lesson-step", "patchSettings", { lessonMode: "step" }],
+    ["lesson-scroll", "patchSettings", { lessonMode: "scroll" }],
     ["review-start", "navigate", "/review?start=1"],
     ["course-add", "navigate", "/?add=course"],
   ])("%s calls %s with %o", (id, fn, value) => {
@@ -54,6 +56,19 @@ describe("runAction", () => {
     expect(toast.message).toBe("Game elements on");
     toast.action.onClick();
     expect(ctx.patchSettings.mock.calls).toEqual([[{ calmMode: false }], [{ calmMode: true }]]);
+  });
+
+  it.each([
+    ["lesson-step", "scroll", "Lessons show one step at a time", "step"],
+    ["lesson-scroll", "step", "Lessons show all steps at once", "scroll"],
+  ] as const)("%s from %s shows a toast whose Undo restores it", (id, from, message, to) => {
+    const ctx = context(false, from);
+    runAction(id, ctx);
+    const toast = ctx.showToast.mock.calls[0]?.[0];
+    expect(toast.message).toBe(message);
+    expect(toast.action.label).toBe("Undo");
+    toast.action.onClick();
+    expect(ctx.patchSettings.mock.calls).toEqual([[{ lessonMode: to }], [{ lessonMode: from }]]);
   });
 
   it("only accepts allowlisted ids", () => {

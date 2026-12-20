@@ -3,8 +3,9 @@ import { expect, type Page, test } from "@playwright/test";
 import startSmokeServer from "./serve-setup.js";
 
 /**
- * Screenshots of Home (first run and returning), the open search dialog and `/search?q=review`
- * in Paper, Graphite and with game elements off. Baselines are Linux-only; a screenshot without
+ * Screenshots of Home (first run and returning), the open search dialog, `/search?q=review`,
+ * the course, a lesson (top, Check yourself and Learn more › Sources) and Beat your best in
+ * Paper, Graphite and with game elements off. Baselines are Linux-only; a screenshot without
  * a committed baseline for this platform is skipped rather than written, so other hosts and a
  * first CI run stay green. Each case runs on its own server so the first run is deterministic.
  */
@@ -73,6 +74,20 @@ for (const theme of THEMES) {
       await page.getByRole("link", { name: "Course tools", exact: true }).click();
       await expect(page.getByRole("region", { name: "Write and improve" })).toBeVisible();
       await snap(page, `course-tools-${theme.name}.png`);
+
+      // The lesson (FEAT-019): top, Check yourself, Learn more › Sources, and Beat your best.
+      const course = page.url().replace(/\/tools$/, "");
+      await page.goto(`${course}/topics/vpc-basics/0`);
+      await expect(page.getByRole("navigation", { name: "Lesson progress" })).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await snap(page, `lesson-top-${theme.name}.png`);
+      await page.getByRole("region", { name: "Check yourself" }).scrollIntoViewIfNeeded();
+      await snap(page, `lesson-check-${theme.name}.png`);
+      await page.locator("details#sources > summary").click();
+      await snap(page, `lesson-sources-${theme.name}.png`);
+      await page.goto(`${course}/topics/vpc-basics/0/replay`);
+      await page.getByRole("button", { name: "Start" }).click();
+      await snap(page, `replay-${theme.name}.png`);
     } finally {
       await stop();
     }

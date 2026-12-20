@@ -20,7 +20,6 @@ function setup({
   fail?: boolean;
 } = {}) {
   let authored = false;
-  localStorage.setItem("learn-rig.reader-mode", "scroll");
   const fetcher = fakeApi((url, init) => {
     if (url.pathname === "/api/settings") return Response.json(settings);
     if (url.pathname === "/api/jobs" && init.method === "POST") {
@@ -73,7 +72,9 @@ it("starts author for the next declared level and opens it after success", async
     op: "author",
     args: { level: "L1", node: node.id },
   });
-  expect(await screen.findByRole("heading", { name: "Explore" })).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.getByRole("link", { name: "Explore" }).getAttribute("aria-current")).toBe("page"),
+  );
 });
 
 it("keeps the reader open and shows the failed job's command and link", async () => {
@@ -97,6 +98,6 @@ it.each([
   setup(options);
   expect(await screen.findByRole("heading", { level: 1, name: node.title })).toBeTruthy();
   if (!("role" in options && options.role === "boss"))
-    await screen.findByRole("heading", { name: "Start" });
+    await screen.findByRole("heading", { name: "Learn" });
   expect(screen.queryByRole("button", { name: /Write Explore/ })).toBeNull();
 });

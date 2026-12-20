@@ -8,8 +8,8 @@ export interface Beat {
   readonly id: string;
   /** The beat's content, already rendered. */
   readonly content: ReactNode;
-  /** Citation markers for the beat (FEAT-009 passes CitationMarker elements). */
-  readonly citations?: ReactNode;
+  /** Quiet per-step actions shown at the card's end (source and report icon buttons). */
+  readonly actions?: ReactNode;
 }
 
 export type BeatMode = "step" | "scroll";
@@ -39,12 +39,16 @@ export const DEFAULT_BEAT_STEPPER_LABELS: BeatStepperLabels = {
 export interface BeatStepperProps {
   readonly beats: readonly Beat[];
   readonly mode: BeatMode;
-  readonly onModeChange: (mode: BeatMode) => void;
+  /** Shows the Step/Scroll toggle. Leave out when the mode is a setting chosen elsewhere. */
+  readonly onModeChange?: ((mode: BeatMode) => void) | undefined;
   readonly index?: number;
   readonly defaultIndex?: number;
   readonly onIndexChange?: (index: number) => void;
-  /** The learner reached the end: hand off to the follow-up questions. */
-  readonly onComplete: () => void;
+  /**
+   * The learner reached the end: hand off to the follow-up questions. In scroll mode the finish
+   * button only renders when this is given.
+   */
+  readonly onComplete?: (() => void) | undefined;
   readonly labels?: Partial<BeatStepperLabels>;
 }
 
@@ -57,8 +61,44 @@ function isTextEntry(target: EventTarget): boolean {
   );
 }
 
+function StepCard({
+  number,
+  actions,
+  children,
+  className,
+  ...rest
+}: {
+  number: number;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  "aria-label"?: string;
+  "data-beat"?: string;
+}) {
+  return (
+    <article
+      className={`flex flex-col gap-2 rounded-xl bg-surface px-5 pt-5 pb-3 ${className ?? ""}`}
+      {...rest}
+    >
+      <div className="flex items-start gap-4">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-primary font-display font-extrabold text-primary-fg"
+        >
+          {number}
+        </span>
+        <div className="min-w-0 flex-1 text-lg leading-relaxed text-pretty">{children}</div>
+      </div>
+      {actions === undefined ? null : (
+        <div className="flex min-h-9 flex-wrap items-center justify-end gap-1">{actions}</div>
+      )}
+    </article>
+  );
+}
+
 /**
- * Shows a layer's beats one at a time (step mode, the default) or all at once (scroll mode).
+ * Shows a lesson's steps one at a time (step mode) or all at once (scroll mode), each as a
+ * numbered card.
  * Left and Right arrow keys move between beats; moving focuses the new beat's heading so screen
  * readers read it.
  */
@@ -96,7 +136,7 @@ export function BeatStepper({
   };
   const advance = () => {
     if (current >= last) {
-      onComplete();
+      onComplete?.();
     } else {
       go(current + 1);
     }
@@ -118,20 +158,22 @@ export function BeatStepper({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: arrow keys are a shortcut; every action also has a button
     <div className="flex flex-col gap-4" data-pattern="beat-stepper" onKeyDown={onKeyDown}>
-      <ToggleGroup
-        type="single"
-        value={mode}
-        onValueChange={(value) => {
-          if (value === "step" || value === "scroll") {
-            onModeChange(value);
-          }
-        }}
-        aria-label={text.mode}
-        className="self-end"
-      >
-        <ToggleGroupItem value="step">{text.step}</ToggleGroupItem>
-        <ToggleGroupItem value="scroll">{text.scroll}</ToggleGroupItem>
-      </ToggleGroup>
+      {onModeChange && (
+        <ToggleGroup
+          type="single"
+          value={mode}
+          onValueChange={(value) => {
+            if (value === "step" || value === "scroll") {
+              onModeChange(value);
+            }
+          }}
+          aria-label={text.mode}
+          className="self-end"
+        >
+          <ToggleGroupItem value="step">{text.step}</ToggleGroupItem>
+          <ToggleGroupItem value="scroll">{text.scroll}</ToggleGroupItem>
+        </ToggleGroup>
+      )}
 
       {mode === "step" ? (
         beat === undefined ? null : (
@@ -145,10 +187,15 @@ export function BeatStepper({
               <Icon name="beat" size="sm" />
               {text.beatOf(current + 1, beats.length)}
             </h3>
-            <div key={beat.id} className="flex flex-col gap-2 animate-fade-in" data-beat={beat.id}>
+            <StepCard
+              key={beat.id}
+              number={current + 1}
+              actions={beat.actions}
+              className="animate-fade-in"
+              data-beat={beat.id}
+            >
               {beat.content}
-              {beat.citations === undefined ? null : <div>{beat.citations}</div>}
-            </div>
+            </StepCard>
             <div className="flex items-center justify-between gap-2">
               <Button variant="outline" onClick={() => go(current - 1)} disabled={current === 0}>
                 <Icon name="chevron-left" size="sm" />
@@ -162,22 +209,25 @@ export function BeatStepper({
           </section>
         )
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
           {beats.map((item, position) => (
-            <section
+            <StepCard
               key={item.id}
+              number={position + 1}
+              actions={item.actions}
               aria-label={text.beatOf(position + 1, beats.length)}
-              className="flex flex-col gap-2"
+              className="lr-reveal"
               data-beat={item.id}
             >
               {item.content}
-              {item.citations === undefined ? null : <div>{item.citations}</div>}
-            </section>
+            </StepCard>
           ))}
-          <Button className="self-end" onClick={onComplete}>
-            {text.continue}
-            <Icon name="chevron-right" size="sm" />
-          </Button>
+          {onComplete && (
+            <Button className="self-end" onClick={onComplete}>
+              {text.continue}
+              <Icon name="chevron-right" size="sm" />
+            </Button>
+          )}
         </div>
       )}
     </div>

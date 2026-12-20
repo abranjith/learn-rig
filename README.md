@@ -115,6 +115,7 @@ its first lessons and add practice. [Usage](docs/usage.md) covers all commands.
 | [Plain-language vocabulary](docs/features/plain_vocabulary.md)                  | The glossary in Settings, course links and redirects from old bookmarks.                   |
 | [Search-first shell and Home](docs/features/search_first_shell.md)              | The header, Home, the search dialog, the `/search` page and the first-run How it works.    |
 | [Course page and flow map](docs/features/course_flow_map.md)                    | Map and List views, keyboard navigation, comparisons and Course tools.                     |
+| [Lesson reader](docs/features/lesson_reader.md)                                 | Steps, depths, source cards, Learn more, Check yourself, Next topic and Beat your best.    |
 
 ## Development
 

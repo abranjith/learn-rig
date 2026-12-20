@@ -6,7 +6,7 @@ import SQLite from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { openDatabase } from "../../src/db/open.js";
+import { openDatabase, SCHEMA_VERSION } from "../../src/db/open.js";
 
 const MIGRATIONS = fileURLToPath(new URL("../../migrations/", import.meta.url));
 const uuid = "6a1c5601-2a1d-4ae8-b461-18b502ac55e0";
@@ -57,7 +57,7 @@ it("adds finished_at and failure to a version-2 database without losing rows", (
   versionTwoDatabase();
   const db = openDatabase(home);
   try {
-    expect(db.sqlite.pragma("user_version", { simple: true })).toBe(3);
+    expect(db.sqlite.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
     expect(db.sqlite.prepare("SELECT id, finished_at FROM scenario_submission").all()).toEqual([
       { id: 1, finished_at: null },
     ]);

@@ -155,6 +155,12 @@ export {
   type BeatStepperProps,
   DEFAULT_BEAT_STEPPER_LABELS,
 } from "./patterns/beat-stepper.tsx";
+export {
+  DepthSwitcher,
+  type DepthSwitcherLinkProps,
+  type DepthSwitcherOption,
+  type DepthSwitcherProps,
+} from "./patterns/depth-switcher.tsx";
 export { type DiffFile, DiffView } from "./patterns/diff-view.tsx";
 export * from "./patterns/flow-map.tsx";
 export {
@@ -203,6 +209,11 @@ export {
   type JobStatusProps,
 } from "./patterns/job-status.tsx";
 export {
+  LessonStepper,
+  type LessonStepperProps,
+  type LessonStepperStage,
+} from "./patterns/lesson-stepper.tsx";
+export {
   Analogy,
   type AnalogyProps,
   Bridge,
@@ -227,6 +238,7 @@ export {
   type MasteryBadgeProps,
 } from "./patterns/mastery.tsx";
 export { MentorMessage, type MentorMessageProps } from "./patterns/mentor-message.tsx";
+export { NextTopicCard, type NextTopicCardProps } from "./patterns/next-topic-card.tsx";
 export {
   type ReportFeedback,
   ReportIssueDialog,
@@ -242,8 +254,23 @@ export {
   type RubricScoreLabels,
   type RubricScoreProps,
 } from "./patterns/rubric-score.tsx";
+export {
+  Scoreboard,
+  type ScoreboardItem,
+  type ScoreboardProps,
+} from "./patterns/scoreboard.tsx";
 export { SearchRow, type SearchRowProps } from "./patterns/search-row.tsx";
 export { Snippet, type SnippetProps } from "./patterns/snippet.tsx";
+export {
+  DEFAULT_SOURCE_POPOVER_LABELS,
+  type NumberedSourceEntry,
+  SourceList,
+  type SourceListLabels,
+  SourcePopover,
+  type SourcePopoverLabels,
+  type SourcePopoverProps,
+  supportsAnchoredPopover,
+} from "./patterns/source-popover.tsx";
 export {
   CitationMarker,
   type CitationMarkerLabels,

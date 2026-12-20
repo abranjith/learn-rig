@@ -13,15 +13,18 @@ export const ACTION_IDS = [
   "theme-system",
   "game-on",
   "game-off",
+  "lesson-step",
+  "lesson-scroll",
   "review-start",
   "course-add",
 ] as const;
 export type ActionId = (typeof ACTION_IDS)[number];
 
-/** What `when` sees: the theme preference and whether game elements are off. */
+/** What `when` sees: the theme preference, whether game elements are off and the lesson mode. */
 export interface RegistryState {
   readonly theme: string;
   readonly calm: boolean;
+  readonly lessonMode?: "scroll" | "step";
 }
 
 /** Text a client entry is matched on. */
@@ -110,6 +113,13 @@ export const REGISTRY: readonly RegistryEntry[] = [
   action("action-theme-system", entries.themeSystem, "theme-system", (s) => s.theme !== "system"),
   action("action-game-off", entries.gameOff, "game-off", (s) => !s.calm),
   action("action-game-on", entries.gameOn, "game-on", (s) => s.calm),
+  action("action-lesson-step", entries.lessonStep, "lesson-step", (s) => s.lessonMode !== "step"),
+  action(
+    "action-lesson-scroll",
+    entries.lessonScroll,
+    "lesson-scroll",
+    (s) => s.lessonMode === "step",
+  ),
 ];
 
 /** The registry entries that apply in this state. */

@@ -1,10 +1,17 @@
 import type { DrawnQuestion } from "@learn-rig/contract";
-import { Button, FollowUpQuestion, Heading, Skeleton, Text } from "@learn-rig/ui";
+import { Button, FollowUpQuestion, Heading, Icon, Skeleton, Text } from "@learn-rig/ui";
 import { useState } from "react";
 import { Link } from "react-router";
 import { describeApiError } from "../../api/errors.js";
 import { useAnswer, useQuestions, useResetQuestions } from "../../api/queries.js";
-import { answered, practiceBest, practiceHint, questionReport, terms } from "../../copy/index.js";
+import {
+  answered,
+  bestScore,
+  practiceHint,
+  questionReport,
+  scoreOf,
+  terms,
+} from "../../copy/index.js";
 import { practiceCopy } from "../../copy/practice.js";
 import * as paths from "../../routes/paths.js";
 import type { AvailableRig } from "../course/types.js";
@@ -28,11 +35,14 @@ function statusOf(item: DrawnQuestion) {
 
 /** The follow-up questions after a layer: the hand-off's question slot (FEAT-010). */
 export function FollowUps({
+  id,
   rig,
   node,
   level,
   levelNumber,
 }: {
+  /** The section's anchor, for the lesson stepper. */
+  id?: string | undefined;
   rig: AvailableRig;
   node: string;
   level: string;
@@ -51,15 +61,16 @@ export function FollowUps({
   if (query.isError) return <ErrorView error={query.error} retry={() => void query.refetch()} />;
   const draw = query.data;
   return (
-    <section className="space-y-4" aria-labelledby={`questions-${level}`}>
-      <Heading id={`questions-${level}`} level={3}>
-        {practiceCopy.checkYourself}
-      </Heading>
-      {draw.poolSize === 0 ? (
-        <Text>{practiceCopy.noQuestions}</Text>
-      ) : (
-        <Text tone="muted">{answered(draw.answeredCount, draw.poolSize)}</Text>
-      )}
+    <section id={id} className="scroll-mt-20 space-y-4" aria-labelledby={`questions-${level}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <Heading id={`questions-${level}`} level={2}>
+          {practiceCopy.checkYourself}
+        </Heading>
+        {draw.poolSize > 0 && (
+          <Text tone="muted">{answered(draw.answeredCount, draw.poolSize)}</Text>
+        )}
+      </div>
+      {draw.poolSize === 0 && <Text>{practiceCopy.noQuestions}</Text>}
       {draw.items.map((item) => {
         const status = statusOf(item);
         const result = earned[item.itemId];
@@ -117,12 +128,17 @@ export function FollowUps({
         );
       })}
       {draw.replayable && (
-        <div className="flex flex-wrap gap-3">
-          <Link className="underline" to={paths.replay(rig.uuid, node, Number(level.slice(1)))}>
-            {terms.replay}
-          </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" asChild>
+            <Link to={paths.replay(rig.uuid, node, Number(level.slice(1)))}>
+              <Icon name={game ? "trophy" : "reset"} size="sm" />
+              {game ? terms.beatYourBest : terms.practiseAgain}
+            </Link>
+          </Button>
           {game && draw.personalBest && (
-            <Text>{practiceBest(draw.personalBest.correct, draw.personalBest.total)}</Text>
+            <Text tone="muted">
+              {bestScore(scoreOf(draw.personalBest.correct, draw.personalBest.total))}
+            </Text>
           )}
         </div>
       )}

@@ -47,18 +47,23 @@ Use the Icon registry for Lucide glyphs. Give IconButton an explicit aria-label 
 - `flow-map.tsx` — Explore connected topics by chapter with the keyboard.
 
 - `beat-stepper.tsx` — Move through lesson steps.
+- `depth-switcher.tsx` — Switch a topic between its written depths.
 - `diff-view.tsx` — Compare edits.
 - `follow-up-question.tsx` — Ask a related question.
 - `game.tsx` — Display progress rewards.
 - `hunch-prompt.tsx` — Invite a prediction.
 - `job-status.tsx` — Report background progress.
+- `lesson-stepper.tsx` — Show where the learner is in a lesson.
 - `mapping-callout.tsx` — Highlight a mapping or caveat.
 - `mastery.tsx` — Show learning state.
 - `mentor-message.tsx` — Present guidance.
+- `next-topic-card.tsx` — Hand off to what comes next.
 - `report-issue-dialog.tsx` — Collect feedback.
 - `rubric-score.tsx` — Break down a score.
+- `scoreboard.tsx` — Compare your best, last time and this round.
 - `search-row.tsx` — Show one search result.
 - `snippet.tsx` — Highlight matching text.
+- `source-popover.tsx` — Show a step's sources from its icon.
 - `sources-panel.tsx` — Expose source details.
 - `task-list.tsx` — Show task completion.
 - `toast.tsx` — Confirm an action, with an optional Undo.

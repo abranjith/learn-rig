@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { rigQuery, useMastery } from "../../api/queries.js";
 import { homeCopy } from "../../copy/home.js";
 import * as paths from "../../routes/paths.js";
+import { useViewTransitions } from "../shell/use-view-transitions.js";
 import { type ContinueModel, type CourseTint, continueModel, type Segment } from "./models.js";
 import { TintDot } from "./tint.js";
 
@@ -35,6 +36,7 @@ export function UpToDateCard({ link }: { link: UpToDateLink }) {
 }
 
 function ContinueView({ model, tint }: { model: ContinueModel; tint: CourseTint }) {
+  const viewTransition = useViewTransitions();
   return (
     <Card
       className="gap-4 border border-border px-6 shadow-sm motion-base transition-transform motion-safe:hover:-translate-y-0.5 calm:hover:translate-y-0"
@@ -69,7 +71,7 @@ function ContinueView({ model, tint }: { model: ContinueModel; tint: CourseTint 
       </div>
       <div className="flex flex-wrap gap-2">
         <Button asChild>
-          <Link to={model.target}>
+          <Link to={model.target} viewTransition={viewTransition}>
             {homeCopy.continue}
             <Icon name="arrow-right" size="sm" />
           </Link>

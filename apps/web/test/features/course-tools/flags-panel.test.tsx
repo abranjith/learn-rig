@@ -57,8 +57,9 @@ it("marks the reported beat only in the reader", async () => {
   });
   renderShell(`/courses/${rig.uuid}/topics/${node.id}/0`);
   expect(await screen.findByText("Reported")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
-  expect(screen.queryByText("Reported")).toBeNull();
+  expect(screen.getAllByText("Reported")).toHaveLength(1);
+  expect(document.querySelector('[data-beat="opening"]')?.textContent).toContain("Reported");
+  expect(document.querySelector('[data-beat="closing"]')?.textContent).not.toContain("Reported");
 });
 
 it("shows a question flag's subject", async () => {

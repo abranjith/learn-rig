@@ -4,30 +4,18 @@ import {
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
-  BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@learn-rig/ui";
-import { Fragment } from "react";
 import { Link } from "react-router";
-import { depthLabel } from "../../copy/depth.js";
 import { lessonCopy } from "../../copy/lesson.js";
 import * as paths from "../../routes/paths.js";
 import type { AvailableRig } from "../course/types.js";
+import { useViewTransitions } from "../shell/use-view-transitions.js";
 
-export function ReaderBreadcrumb({
-  rig,
-  node,
-  levels,
-  current,
-  onLevel,
-}: {
-  rig: AvailableRig;
-  node: NodeDetail;
-  levels: readonly string[];
-  current: string;
-  onLevel: (level: string) => void;
-}) {
-  const home = paths.course(rig.uuid);
+/** Home › Course › Chapter. The topic itself is the page title, and depths have their switcher. */
+export function ReaderBreadcrumb({ rig, node }: { rig: AvailableRig; node: NodeDetail }) {
+  const course = paths.course(rig.uuid);
+  const viewTransition = useViewTransitions();
   return (
     <Breadcrumb>
       <BreadcrumbList>
@@ -39,30 +27,19 @@ export function ReaderBreadcrumb({
         <BreadcrumbSeparator />
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
-            <Link to={home}>{rig.title}</Link>
+            <Link to={course} viewTransition={viewTransition}>
+              {rig.title}
+            </Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem>
-          {!levels.length ? <BreadcrumbPage>{node.title}</BreadcrumbPage> : node.title}
+          <BreadcrumbLink asChild>
+            <Link to={course} viewTransition={viewTransition}>
+              {node.track.title}
+            </Link>
+          </BreadcrumbLink>
         </BreadcrumbItem>
-        {levels.map((level) => (
-          <Fragment key={level}>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink
-                href={`#heading-${level}`}
-                aria-current={level === current ? "page" : undefined}
-                onClick={(event) => {
-                  event.preventDefault();
-                  onLevel(level);
-                }}
-              >
-                {depthLabel(rig.manifest.levels, Number(level.slice(1)))}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-          </Fragment>
-        ))}
       </BreadcrumbList>
     </Breadcrumb>
   );

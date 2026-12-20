@@ -52,7 +52,6 @@ const reads = (fetcher: ReturnType<typeof fakeApi>) =>
 
 it("records a scroll-mode read when the end of the layer comes into view, once", async () => {
   vi.stubGlobal("IntersectionObserver", FakeObserver);
-  localStorage.setItem("learn-rig.reader-mode", "scroll");
   const fetcher = serve(() => Response.json({ recorded: true }));
   renderShell(readerPath(rig.uuid, node.id));
   await screen.findByText("The closing beat");
@@ -67,7 +66,6 @@ it("records a scroll-mode read when the end of the layer comes into view, once",
 
 it("retries a failed read once and never shows an error to the reader", async () => {
   vi.stubGlobal("IntersectionObserver", FakeObserver);
-  localStorage.setItem("learn-rig.reader-mode", "scroll");
   const fetcher = serve(() =>
     Response.json({ error: { code: "internal", message: "x" } }, { status: 500 }),
   );

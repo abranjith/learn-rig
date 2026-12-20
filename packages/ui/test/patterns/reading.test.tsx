@@ -29,19 +29,19 @@ describe("HunchPrompt", () => {
     );
     expect(screen.queryByText("It falls.")).toBeNull();
     await user.type(screen.getByLabelText(/Just for you/), "It floats");
-    await user.click(screen.getByRole("button", { name: "Reveal" }));
+    await user.click(screen.getByRole("button", { name: "Show the answer" }));
     expect(onGuess).toHaveBeenCalledWith("It floats");
     expect(onRevealedChange).toHaveBeenCalledWith(true);
     expect(screen.getByText("It falls.")).toBeTruthy();
     expect(screen.getByText("It floats")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Reveal" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show the answer" })).toBeNull();
   });
 
   it("shows a dash when there was no guess, and never shows XP", async () => {
     const user = userEvent.setup();
     const onGuess = vi.fn();
     const { container } = render(<HunchPrompt prompt="Q?" reveal="A." onGuess={onGuess} />);
-    await user.click(screen.getByRole("button", { name: "Reveal" }));
+    await user.click(screen.getByRole("button", { name: "Show the answer" }));
     expect(onGuess).toHaveBeenCalledWith("");
     expect(screen.getByText("—")).toBeTruthy();
     expect(container.textContent).not.toMatch(/XP/);
@@ -63,7 +63,7 @@ describe("HunchPrompt", () => {
 });
 
 const BEATS: Beat[] = [
-  { id: "b1", content: <p>First beat</p>, citations: <span>[1]</span> },
+  { id: "b1", content: <p>First beat</p>, actions: <span>[1]</span> },
   { id: "b2", content: <p>Second beat</p> },
   { id: "b3", content: <p>Third beat</p> },
 ];
@@ -152,7 +152,7 @@ describe("BeatStepper", () => {
     for (const text of ["First beat", "Second beat", "Third beat"]) {
       expect(screen.getByText(text)).toBeTruthy();
     }
-    expect(screen.getByRole("region", { name: "Step 2 of 3" })).toBeTruthy();
+    expect(screen.getByRole("article", { name: "Step 2 of 3" })).toBeTruthy();
     await user.click(screen.getByRole("radio", { name: "Step" }));
     expect(screen.getByText("Second beat")).toBeTruthy();
     expect(screen.queryByText("First beat")).toBeNull();
@@ -166,6 +166,37 @@ describe("BeatStepper", () => {
     );
     await user.click(screen.getByRole("button", { name: "Continue to questions" }));
     expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no mode toggle without onModeChange and numbers each card", () => {
+    const { container } = render(<BeatStepper beats={BEATS} mode="scroll" />);
+    expect(screen.queryByRole("group", { name: "Reading mode" })).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    const cards = container.querySelectorAll("[data-beat]");
+    expect([...cards].map((card) => card.className.includes("lr-reveal"))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect([...cards].map((card) => card.querySelector("[aria-hidden]")?.textContent)).toEqual([
+      "1",
+      "2",
+      "3",
+    ]);
+    expect(screen.getByText("[1]")).toBeTruthy();
+  });
+
+  it("has no finish button in scroll mode without onComplete", () => {
+    render(<BeatStepper beats={BEATS} mode="scroll" />);
+    expect(screen.queryByRole("button", { name: "Continue to questions" })).toBeNull();
+  });
+
+  it("finishes step mode without onComplete without throwing", async () => {
+    const user = userEvent.setup();
+    render(<BeatStepper beats={BEATS} mode="step" defaultIndex={2} />);
+    await user.click(screen.getByRole("button", { name: "Continue to questions" }));
+    expect(screen.getByText("Third beat")).toBeTruthy();
+    expect(screen.getByText("3")).toBeTruthy();
   });
 
   it("renders nothing for an empty beat list in step mode", () => {
@@ -195,6 +226,16 @@ function question(props: Partial<FollowUpQuestionProps> = {}) {
 }
 
 describe("FollowUpQuestion", () => {
+  it("keeps Check answer outline until the learner works in the card", () => {
+    render(question());
+    const submit = screen.getByRole("button", { name: "Check answer" });
+    expect(submit.className).toContain("border-border-strong");
+    expect(submit.className).not.toMatch(/(^| )bg-primary( |$)/);
+    expect(submit.className).toContain("group-focus-within/question:bg-primary");
+    expect(submit.closest('[data-pattern="follow-up-question"]')?.className).toContain(
+      "group/question",
+    );
+  });
   it("enables Submit only after a choice and submits it", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();

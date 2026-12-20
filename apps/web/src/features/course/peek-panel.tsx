@@ -1,6 +1,7 @@
 import { Badge, Button, IconButton } from "@learn-rig/ui";
 import { Link } from "react-router";
 import { mapCopy as copy } from "../../copy/map.js";
+import { useViewTransitions } from "../shell/use-view-transitions.js";
 import type { peekModel } from "./peek.js";
 export function PeekPanel({
   model: m,
@@ -11,6 +12,7 @@ export function PeekPanel({
   secondary?: boolean;
   close?: (() => void) | undefined;
 }) {
+  const viewTransition = useViewTransitions();
   return (
     <div className="space-y-4 overflow-y-auto p-5">
       <div className="flex items-center justify-between text-sm text-fg-muted">
@@ -29,7 +31,7 @@ export function PeekPanel({
             {m.depths.map((d) => (
               <li key={d.label}>
                 {d.target ? (
-                  <Link to={d.target} className="underline">
+                  <Link to={d.target} viewTransition={viewTransition} className="underline">
                     {d.label}
                   </Link>
                 ) : (
@@ -48,7 +50,7 @@ export function PeekPanel({
       )}
       {m.cta ? (
         <Button asChild variant={secondary ? "outline" : "primary"} className="w-full">
-          <Link id="peek-action" to={m.cta.target}>
+          <Link id="peek-action" to={m.cta.target} viewTransition={viewTransition}>
             {m.cta.label}
           </Link>
         </Button>

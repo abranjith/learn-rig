@@ -78,6 +78,23 @@ describe("REGISTRY", () => {
   );
 });
 
+describe("lesson mode actions", () => {
+  it.each([
+    [undefined, "action-lesson-step"],
+    ["scroll" as const, "action-lesson-step"],
+    ["step" as const, "action-lesson-scroll"],
+  ])("with lessons in %s mode offers %s only", (lessonMode, shown) => {
+    const ids = visibleEntries({
+      theme: "system",
+      calm: false,
+      ...(lessonMode ? { lessonMode } : {}),
+    })
+      .map((entry) => entry.id)
+      .filter((id) => id.startsWith("action-lesson"));
+    expect(ids).toEqual([shown]);
+  });
+});
+
 describe("course and word entries", () => {
   it("builds course entries sorted by title with chapters or availability", () => {
     const entries = courseEntries([

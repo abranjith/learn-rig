@@ -34,10 +34,13 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     const cards = page.locator('[data-pattern="follow-up-question"]');
     const overview = map.getByRole("button", { name: /Networking at a glance,/ });
     const concept = map.getByRole("button", { name: /Virtual private clouds,/ });
+    // Lessons show every step at once: scrolling past the last step records the read.
     async function handoff() {
-      const finish = button("Continue to questions");
-      while (!(await finish.isVisible())) await button("Next").click();
-      await finish.click();
+      const recorded = page.waitForResponse(
+        (response) => response.url().endsWith("/read") && response.request().method() === "POST",
+      );
+      await page.locator("[data-beat]").last().scrollIntoViewIfNeeded();
+      await recorded;
       await expect(cards).toHaveCount(2);
     }
     async function read() {
@@ -92,16 +95,25 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     const collection = page.url();
     await page.getByRole("button", { name: /Virtual private clouds/ }).click();
     await handoff();
-    await page.getByRole("link", { name: "Practise again" }).click();
+    await page
+      .getByRole("region", { name: "Check yourself" })
+      .getByRole("link", { name: "Beat your best" })
+      .click();
+    await expect(page.getByRole("heading", { level: 1, name: /^Beat your best · / })).toBeVisible();
     await button("Start").click();
     for (const first of [true, false]) {
       await check(cards, first);
       await button("Next").click();
       await check(cards);
       await button("Next").click();
-      if (first) await button("Practise again").click();
+      if (first) {
+        await expect(page.getByRole("region", { name: "Scores" })).toBeVisible();
+        await button("Beat your best").click();
+      }
     }
-    await expect(page.getByText(/New personal best/)).toBeVisible();
+    const round = page.getByRole("region", { name: "Scores" }).locator('[data-score="round"]');
+    await expect(round).toHaveAttribute("data-emphasis", "new-best");
+    await expect(page.getByText(/^New best: /)).toBeVisible();
     await banner.getByRole("button", { name: "Settings and more" }).click();
     await page.getByRole("menuitem", { name: "Settings" }).click();
     await page.getByRole("switch", { name: "Game elements" }).click();

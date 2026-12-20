@@ -23,6 +23,11 @@ export const glossary: readonly GlossaryEntry[] = [
   { id: "add-practice", term: terms.addPractice, meaning: "Create more questions for a lesson." },
   { id: "checked", term: mastery.checked, meaning: "You have answered a question." },
   {
+    id: "beat-your-best",
+    term: terms.beatYourBest,
+    meaning: "Answer a lesson's questions again to top your best score.",
+  },
+  {
     id: "challenge",
     term: terms.challenge,
     meaning: "A chance to use what you learned to solve a problem.",
@@ -68,7 +73,12 @@ export const glossary: readonly GlossaryEntry[] = [
     cli: cli.tools,
   },
   { id: "courses", term: terms.courses, meaning: "All the courses you can open." },
-  { id: "depth", term: terms.depth, meaning: "How much detail a lesson covers.", cli: cli.depth },
+  {
+    id: "depth",
+    term: terms.depth,
+    meaning: "How much detail a lesson covers. Switch depth at the top of a lesson.",
+    cli: cli.depth,
+  },
   {
     id: "explain-with",
     term: terms.explainWith,
@@ -106,7 +116,11 @@ export const glossary: readonly GlossaryEntry[] = [
   },
   { id: "part", term: terms.part, meaning: "One piece of work in a task." },
   { id: "plain-words", term: terms.plainWords, meaning: "Read without comparisons." },
-  { id: "replay", term: terms.replay, meaning: "Try questions from one lesson again." },
+  {
+    id: "practise-again",
+    term: terms.practiseAgain,
+    meaning: "Try questions from one lesson again. With game elements on, it's Beat your best.",
+  },
   {
     id: "preview",
     term: terms.preview,
@@ -138,7 +152,12 @@ export const glossary: readonly GlossaryEntry[] = [
   },
   { id: "sample-course", term: terms.sampleCourse, meaning: "A short course you can try." },
   { id: "sources", term: terms.sources, meaning: "Where the information in a lesson comes from." },
-  { id: "step", term: terms.step, meaning: "One part of a lesson." },
+  {
+    id: "step",
+    term: terms.step,
+    meaning:
+      "One part of a lesson. Lessons show all their steps at once, or one at a time if you choose that in Settings.",
+  },
   {
     id: "sticker-book",
     term: terms.stickerBook,

@@ -33,10 +33,14 @@ export function useSearchItems(
   const settings = useSettingsValue(useSettings().data);
   const theme = settings?.theme ?? "system";
   const calm = settings?.calmMode ?? false;
+  const lessonMode = settings?.lessonMode ?? "scroll";
   const courses = useMemo(() => courseEntries(rigs.data?.rigs ?? []), [rigs.data]);
   const pages = useMemo(
-    () => [...visibleEntries({ theme, calm }), ...courseToolEntries(rigs.data?.rigs ?? [])],
-    [theme, calm, rigs.data],
+    () => [
+      ...visibleEntries({ theme, calm, lessonMode }),
+      ...courseToolEntries(rigs.data?.rigs ?? []),
+    ],
+    [theme, calm, lessonMode, rigs.data],
   );
   const hits = apiQuery && search.data ? search.data : NO_HITS;
   const groups = useMemo(

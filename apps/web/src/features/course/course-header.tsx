@@ -18,7 +18,7 @@ export function CourseHeader({
   return (
     <header className="flex flex-wrap justify-between gap-5">
       <div className="min-w-0 flex-[1_1_30rem] space-y-3">
-        <Heading level={1} className="text-balance wrap-anywhere">
+        <Heading level={1} className="lr-vt-title text-balance wrap-anywhere">
           <Highlight>{rig.title}</Highlight>
         </Heading>
         {goal && (

@@ -13,7 +13,20 @@ export interface ActionContext {
   readonly navigate: (to: string) => void;
   readonly showToast: (toast: ToastRequest) => void;
   /** The settings as they are before the action runs, for Undo. */
-  readonly settings: { readonly theme: string; readonly calmMode: boolean };
+  readonly settings: {
+    readonly theme: string;
+    readonly calmMode: boolean;
+    readonly lessonMode: "scroll" | "step";
+  };
+}
+
+function setLessonMode(lessonMode: "scroll" | "step", ctx: ActionContext) {
+  const previous = ctx.settings.lessonMode;
+  ctx.patchSettings({ lessonMode });
+  ctx.showToast({
+    message: lessonMode === "step" ? searchCopy.stepsOneAtATime : searchCopy.stepsAllAtOnce,
+    action: { label: searchCopy.undo, onClick: () => ctx.patchSettings({ lessonMode: previous }) },
+  });
 }
 
 function setGame(calmMode: boolean, ctx: ActionContext) {
@@ -45,6 +58,12 @@ export function runAction(id: ActionId, ctx: ActionContext): void {
       return;
     case "game-on":
       setGame(false, ctx);
+      return;
+    case "lesson-step":
+      setLessonMode("step", ctx);
+      return;
+    case "lesson-scroll":
+      setLessonMode("scroll", ctx);
       return;
     case "review-start":
       ctx.navigate(paths.reviewStart());

@@ -130,5 +130,9 @@ test("opens a lesson by name from Home", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Virtual private clouds", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Depth" })
+      .getByRole("link", { name: "Overview", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
 });

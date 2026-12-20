@@ -14,14 +14,15 @@ export function useRunAction() {
   const { mutate } = patch;
   const theme = settings?.theme ?? "system";
   const calmMode = settings?.calmMode ?? false;
+  const lessonMode = settings?.lessonMode ?? "scroll";
   return useCallback(
     (id: ActionId) =>
       runAction(id, {
         patchSettings: (value) => mutate(value),
         navigate: (to) => void navigate(to),
         showToast,
-        settings: { theme, calmMode },
+        settings: { theme, calmMode, lessonMode },
       }),
-    [mutate, navigate, showToast, theme, calmMode],
+    [mutate, navigate, showToast, theme, calmMode, lessonMode],
   );
 }

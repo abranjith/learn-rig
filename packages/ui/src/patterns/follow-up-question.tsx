@@ -132,7 +132,7 @@ export function FollowUpQuestion({
   return (
     <section
       aria-labelledby={promptId}
-      className="flex flex-col gap-3 rounded-lg border bg-surface p-4 text-fg"
+      className="group/question flex flex-col gap-3 rounded-lg border bg-surface p-4 text-fg"
       data-pattern="follow-up-question"
       data-question={id}
       data-status={status}
@@ -207,11 +207,17 @@ export function FollowUpQuestion({
         ) : null}
       </div>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {answered ? (
           <span />
         ) : (
-          <Button disabled={choice.length === 0} onClick={() => onSubmit(ordered(choice))}>
+          // Outline until the learner works in this card, so a screen keeps one ink button.
+          <Button
+            variant="outline"
+            className="group-focus-within/question:border-transparent group-focus-within/question:bg-primary group-focus-within/question:text-primary-fg"
+            disabled={choice.length === 0}
+            onClick={() => onSubmit(ordered(choice))}
+          >
             {text.submit}
           </Button>
         )}

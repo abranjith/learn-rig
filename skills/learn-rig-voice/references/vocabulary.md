@@ -37,7 +37,8 @@ Use the course’s own depth labels. Show mastery in order as New, Read, Answere
 | Report an issue, flags                                                 | **Report a problem** (flag icon)                                                    |                                                                  |
 | Changes: Keep / Revert                                                 | **Review changes:** Keep / Undo                                                     |                                                                  |
 | Task progress                                                          | **{done} of {total} parts**                                                         | Save “step” for lessons                                          |
-| Replay                                                                 | **Practise again**                                                                  |                                                                  |
+| Replay                                                                 | **Practise again**; **Beat your best** with game elements on                        | Its scoreboard: Your best, Last time, This round                 |
+| Reader mode (step / scroll)                                            | **Show steps:** All at once / One at a time                                         | A setting in Settings, not a toggle on each lesson               |
 
 ## Banned in shell copy
 

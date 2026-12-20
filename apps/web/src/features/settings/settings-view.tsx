@@ -4,6 +4,7 @@ import {
   Label,
   RadioGroup,
   RadioGroupItem,
+  SegmentedControl,
   Skeleton,
   Switch,
   Text,
@@ -84,6 +85,23 @@ export function SettingsView() {
                 </div>
               ))}
             </RadioGroup>
+          </section>
+          <section className="space-y-3" aria-labelledby="lessons-heading">
+            <Heading id="lessons-heading" level={2}>
+              {settingsCopy.lessons}
+            </Heading>
+            <SegmentedControl
+              label={settingsCopy.showSteps}
+              value={current.lessonMode}
+              onValueChange={(lessonMode) => {
+                if (lessonMode === "scroll" || lessonMode === "step") patch.mutate({ lessonMode });
+              }}
+              options={[
+                { value: "scroll", label: settingsCopy.allAtOnce },
+                { value: "step", label: settingsCopy.oneAtATime },
+              ]}
+            />
+            <Text tone="muted">{settingsCopy.lessonsHint}</Text>
           </section>
           <section className="space-y-2">
             <div className="flex items-center gap-3">

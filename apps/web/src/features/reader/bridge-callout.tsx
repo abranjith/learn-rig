@@ -1,46 +1,31 @@
 import type { LayerResponse } from "@learn-rig/contract";
-import { Badge, Bridge, CitationMarker, Text } from "@learn-rig/ui";
-import { useEffect, useRef } from "react";
-import { useLocation } from "react-router";
-import { lessonCopy } from "../../copy/lesson.js";
+import { Badge, Bridge, SourcePopover, Text } from "@learn-rig/ui";
+import { lessonCopy, sourceLabels, sourcesFor } from "../../copy/lesson.js";
 import type { AvailableRig } from "../course/types.js";
+import { stepSources } from "./lesson-model.js";
 import type { ReportTarget } from "./report-issue.js";
 
+/** The active comparison, with each row's sources and report button; a hint without one. */
 export function BridgeCallout({
   bridge,
   rig,
-  current,
-  onCite,
+  sources,
+  onShowAllSources,
   onReport,
   reported = [],
 }: {
   bridge: LayerResponse["bridge"];
   rig: AvailableRig;
-  current: boolean;
-  onCite: (ids: readonly string[]) => void;
+  sources: LayerResponse["sources"];
+  onShowAllSources?: () => void;
   onReport?: (report: ReportTarget) => void;
   reported?: readonly string[];
 }) {
-  const { hash } = useLocation();
-  const anchor = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Reposition if a selected bridge replaces the placeholder.
-  useEffect(() => {
-    if (current && hash === "#bridge")
-      anchor.current?.scrollIntoView({ behavior: "auto", block: "start" });
-  }, [current, hash, bridge?.id]);
-  if (!bridge) {
-    return current && hash === "#bridge" ? (
-      <div ref={anchor} id="bridge">
-        <Text>
-          {rig.manifest.bridges.length ? lessonCopy.chooseComparison : lessonCopy.noComparison}
-        </Text>
-      </div>
-    ) : null;
-  }
+  if (!bridge) return <Text tone="muted">{lessonCopy.chooseComparison}</Text>;
   const declaration = rig.manifest.bridges.find(({ id }) => id === bridge.id);
   const rows = bridge.mappings.flatMap(({ rows }) => rows);
   return (
-    <div ref={anchor} id={current ? "bridge" : undefined}>
+    <div>
       <Bridge
         bridgeLabel={declaration?.label ?? declaration?.familiar ?? lessonCopy.comparison}
         conceptLabel={rig.title}
@@ -62,7 +47,15 @@ export function BridgeCallout({
             </>
           ),
           citations: row.cite.length ? (
-            <CitationMarker index={index + 1} sourceIds={row.cite} onActivate={onCite} />
+            <SourcePopover
+              stepNumber={index + 1}
+              sources={stepSources(row.cite, sources)}
+              labels={{
+                ...sourceLabels,
+                sourcesForStep: () => sourcesFor(row.from ?? lessonCopy.comparison),
+              }}
+              onShowAll={onShowAllSources}
+            />
           ) : undefined,
           reportable: Boolean(row.id),
         }))}

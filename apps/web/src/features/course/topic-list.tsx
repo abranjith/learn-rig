@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router";
 import { challengeTitle } from "../../copy/course.js";
 import { mapCopy, topicLabel } from "../../copy/map.js";
 import { ErrorView } from "../shell/error-view.js";
+import { useViewTransitions } from "../shell/use-view-transitions.js";
 import { blockProps, useCourseLayout } from "./flow-map-view.js";
 import { blockAction } from "./peek.js";
 import type { AvailableRig } from "./types.js";
@@ -18,6 +19,7 @@ const inks = {
 export function TopicList({ rig }: { rig: AvailableRig }) {
   const { layout, progress } = useCourseLayout(rig);
   const { hash } = useLocation();
+  const viewTransition = useViewTransitions();
   useEffect(() => {
     if (!progress.isPending && /^#(track|chapter)-/.test(hash))
       document.getElementById(hash.slice(1).replace(/^track-/, "chapter-"))?.scrollIntoView?.();
@@ -57,6 +59,7 @@ export function TopicList({ rig }: { rig: AvailableRig }) {
                       className={`${row} hover:bg-surface-sunken`}
                       aria-label={topicLabel(title, props.stateLabel.toLowerCase())}
                       to={cta.target}
+                      viewTransition={viewTransition}
                     >
                       {content}
                     </Link>

@@ -1,13 +1,22 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, it } from "vitest";
 import { lesson as readerPath } from "../../../src/routes/paths.js";
 import { detail, fakeApi, layer, node, rig, settings } from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 
+const deeperLayer = {
+  ...layer,
+  body: {
+    ...layer.body,
+    hunches: [],
+    beats: [{ id: "deep", blocks: layer.body.beats[0]?.blocks ?? [], cite: [] }],
+  },
+};
+
 function configure() {
-  localStorage.setItem("learn-rig.reader-mode", "scroll");
   fakeApi((url) => {
     if (url.pathname === "/api/settings") return Response.json({ ...settings, calmMode: true });
+    if (url.pathname.endsWith("/layers/L1")) return Response.json(deeperLayer);
     if (url.pathname.includes("/layers/")) return Response.json(layer);
     return Response.json(
       url.pathname.includes("/nodes/")
@@ -17,25 +26,40 @@ function configure() {
   });
 }
 
-it("pushes a deeper level, focuses its heading and keeps the shallower section collapsed", async () => {
+const current = (name: string) =>
+  screen.getByRole("link", { name }).getAttribute("aria-current") === "page";
+
+it("opens the deeper depth on its own page, focuses the title and leaves Back alone", async () => {
   configure();
-  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
   const { router } = renderShell(readerPath(rig.uuid, node.id, "L0"));
   fireEvent.click(await screen.findByRole("link", { name: "Go deeper · Explore" }));
-  const deeper = await screen.findByRole("heading", { name: "Explore" });
-  await waitFor(() => expect(document.activeElement).toBe(deeper));
-  expect(scroll).toHaveBeenCalledWith({ behavior: "auto", block: "start" });
-  expect(screen.getByRole("button", { name: /Start/ }).getAttribute("aria-expanded")).toBe("false");
-  expect(screen.getByRole("link", { name: "Explore" }).getAttribute("aria-current")).toBe("page");
-  expect(router.state.location.pathname).toBe(readerPath(rig.uuid, node.id, "L1"));
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(readerPath(rig.uuid, node.id, "L1")),
+  );
+  const title = screen.getByRole("heading", { level: 1, name: node.title });
+  await waitFor(() => expect(document.activeElement).toBe(title));
+  expect(current("Explore")).toBe(true);
+  expect(await screen.findByText("Learn · 1 step")).toBeTruthy();
+  expect(screen.queryByText("What happens next?")).toBeNull();
+  title.blur();
   await act(() => router.navigate(-1));
-  expect(await screen.findByRole("heading", { name: "Start" })).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Explore" })).toBeNull();
+  expect(await screen.findByText("What happens next?")).toBeTruthy();
+  expect(current("Start")).toBe(true);
+  expect(document.activeElement).not.toBe(screen.getByRole("heading", { level: 1 }));
 });
 
-it("stacks levels on a direct deep link", async () => {
+it("switches depth with the depth switcher", async () => {
   configure();
-  renderShell(readerPath(rig.uuid, node.id, "L1"));
-  expect(await screen.findByRole("button", { name: /Start/ })).toBeTruthy();
-  expect(await screen.findByRole("heading", { name: "Explore" })).toBeTruthy();
+  const { router } = renderShell(readerPath(rig.uuid, node.id, "L1"));
+  expect(await screen.findByText("Learn · 1 step")).toBeTruthy();
+  expect(screen.queryByText("What happens next?")).toBeNull();
+  const nav = within(screen.getByRole("navigation", { name: "Depth" }));
+  fireEvent.click(nav.getByRole("link", { name: "Start" }));
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(readerPath(rig.uuid, node.id, "L0")),
+  );
+  expect(await screen.findByText("What happens next?")).toBeTruthy();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })),
+  );
 });

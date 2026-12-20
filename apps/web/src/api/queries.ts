@@ -153,6 +153,7 @@ export function useSettingsValue(data: Settings | undefined) {
         theme: patch.theme ?? current.theme,
         calmMode: patch.calmMode ?? current.calmMode,
         dayStartsAtHour: patch.dayStartsAtHour ?? current.dayStartsAtHour,
+        lessonMode: patch.lessonMode ?? current.lessonMode,
         rigs: { ...current.rigs, ...patch.rigs },
       },
     data,

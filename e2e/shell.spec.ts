@@ -34,6 +34,15 @@ async function openMenuItem(page: Page, name: string) {
 /** The XP total on Review, which replaced the header's XP text. */
 const reviewXp = (page: Page) => page.getByRole("main").locator('[data-pattern="xp-counter"]');
 
+/** Scrolls past a lesson's last step, which records the read, and waits for the server. */
+async function readLesson(page: Page) {
+  const recorded = page.waitForResponse(
+    (response) => response.url().endsWith("/read") && response.request().method() === "POST",
+  );
+  await page.locator("[data-beat]").last().scrollIntoViewIfNeeded();
+  await recorded;
+}
+
 function browserErrors(page: Page) {
   const errors: string[] = [];
   page.on("console", (message) => {
@@ -43,9 +52,7 @@ function browserErrors(page: Page) {
   return errors;
 }
 
-test("reads from the map, checks sources and diagrams, and restores reading position", async ({
-  page,
-}) => {
+test("reads from the map, checks sources and diagrams, and switches depth", async ({ page }) => {
   const errors = browserErrors(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(shellUrl());
@@ -61,19 +68,30 @@ test("reads from the map, checks sources and diagrams, and restores reading posi
   await expect(
     page.getByRole("heading", { level: 1, name: "Subnets and route tables" }),
   ).toBeVisible();
+  const stepper = page.getByRole("navigation", { name: "Lesson progress" });
+  await expect(stepper.locator('[aria-current="step"]')).toHaveText("Quick guess");
   await expect(page.getByText(/Can a server in it download updates/)).toBeVisible();
-  await page.getByRole("button", { name: "Reveal" }).click();
+  await page.getByRole("button", { name: "Show the answer" }).click();
   await expect(page.getByText(/Not directly/)).toBeVisible();
-  await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByRole("img", { name: "flowchart LR" }).locator("svg")).toBeVisible();
-  await page.keyboard.press("ArrowLeft");
   await expect(page.getByText(/Servers are always launched/)).toBeVisible();
-  await page
-    .getByRole("region", { name: /Step 1 of/ })
-    .getByRole("button", { name: "Source 1" })
-    .click();
-  await expect(page.getByRole("dialog", { name: "Sources" }).getByText("cited here")).toBeVisible();
+  await expect(page.getByRole("img", { name: "flowchart LR" }).locator("svg")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Scroll" })).toHaveCount(0);
+  await expect(page.getByText(/\[1\]|unsourced/)).toHaveCount(0);
+
+  // A step's source card: Escape returns focus; See all sources opens Learn more.
+  const source = page
+    .locator("[data-beat]")
+    .first()
+    .getByRole("button", { name: /^Source 1:/ });
+  await source.click();
+  const card = page.getByRole("dialog", { name: /^Source 1:/ });
+  await expect(card).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+  await expect(source).toBeFocused();
+  await source.click();
+  await card.getByRole("button", { name: "See all sources" }).click();
+  await expect(page.locator("details#sources")).toHaveAttribute("open", "");
 
   await page
     .getByRole("navigation", { name: "Breadcrumb" })
@@ -81,24 +99,32 @@ test("reads from the map, checks sources and diagrams, and restores reading posi
     .click();
   await map.locator('[data-topic="vpc-basics"]').click();
   await page.locator("#peek-action").click();
-  await page.getByRole("button", { name: "Cheat sheet" }).click();
+  await page.locator("details#cheatsheet > summary").click();
   await expect(
-    page.getByRole("dialog", { name: "Cheat sheet" }).getByText("CIDR block"),
+    page.locator("details#cheatsheet").getByText("CIDR block", { exact: true }),
   ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.getByRole("radio", { name: "Scroll" }).click();
-  const go = page.getByRole("link", { name: "Go deeper" });
+
+  await page.locator("details#cheatsheet > summary").click();
+  await expect(page.locator("details#cheatsheet")).not.toHaveAttribute("open", "");
+
+  // Go deeper opens the next depth on its own page; Back returns to the first depth.
+  const go = page.getByRole("link", { name: /^Go deeper/ });
   await go.scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => scrollY);
   expect(before).toBeGreaterThan(0);
   await go.click();
   await expect(page).toHaveURL(/\/1$/);
-  await expect(page.getByRole("heading", { name: "Working knowledge" })).toBeFocused();
-  await expect(page.getByRole("button", { name: /Overview/ })).toHaveAttribute(
-    "aria-expanded",
-    "false",
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  const depth = page.getByRole("navigation", { name: "Depth" });
+  await expect(depth.getByRole("link", { name: "Working knowledge" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.getByText(/Can a server in it download updates/)).toHaveCount(0);
+  await depth.getByRole("link", { name: "Overview" }).click();
+  await expect(page).toHaveURL(/\/0$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/1$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/0$/);
   await expect
@@ -118,15 +144,17 @@ test("shows active bridges and versioned issue reports, then finds another rig v
     const map = page.getByRole("region", { name: "Course map" });
     await map.locator('[data-topic="vpc-basics"]').click();
     await page.locator("#peek-action").click();
+    await page.locator("details#bridge > summary").click();
     const bridge = page.getByRole("combobox", { name: "Explain with" });
     await bridge.click();
     await page.getByRole("option", { name: "Compare with Azure" }).click();
     await expect(page.locator("#bridge").getByRole("table")).toBeVisible();
     await expect(page.locator("#bridge").getByText("Where this breaks")).toBeVisible();
+    await expect(page.locator("details#bridge > summary")).toContainText("Compare with Azure");
     await page
       .locator("[data-beat]")
       .first()
-      .getByRole("button", { name: "Report a problem" })
+      .getByRole("button", { name: "Report a problem with step 1" })
       .click();
     const report = page.getByRole("dialog", { name: "Report a problem" });
     await report.getByRole("radio", { name: "Unclear" }).click();
@@ -277,9 +305,7 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     await page.locator("#peek-action").click();
 
     // Read and answer.
-    const finish = page.getByRole("button", { name: "Continue to questions" });
-    while (!(await finish.isVisible())) await page.getByRole("button", { name: "Next" }).click();
-    await finish.click();
+    await readLesson(page);
     const questions = page.getByRole("region", { name: "Check yourself" });
     const cards = questions.locator("[data-pattern='follow-up-question']");
     await expect(cards).toHaveCount(2);
@@ -346,8 +372,7 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
     await map.locator('[data-topic="vpc-basics"]').click();
     await page.locator("#peek-action").click();
-    while (!(await finish.isVisible())) await page.getByRole("button", { name: "Next" }).click();
-    await finish.click();
+    await readLesson(page);
     await questions.getByRole("button", { name: "Reset questions" }).click();
     await expect(cards).toHaveCount(1);
     await cards
@@ -427,6 +452,10 @@ test("shell pages use plain words", async ({ page }) => {
     [`${course}?view=list`, rigTitle],
     [`${course}/tools`, "Course tools"],
     [`${course}/topics/vpc-basics/0`, "Virtual private clouds"],
+    [
+      `${course}/topics/vpc-basics/0/replay`,
+      /^(Beat your best|Practise again) · Virtual private clouds$/,
+    ],
     ["/review", "Review"],
     [`${course}/challenges`, "Challenges"],
     [`${course}/stickers`, "Sticker book"],
@@ -447,8 +476,17 @@ test("shell pages use plain words", async ({ page }) => {
       page.getByRole("heading", { level: 1, name: title, exact: typeof title === "string" }),
     ).toBeVisible();
 
-    if (path.includes("/topics/"))
+    if (path.endsWith("/topics/vpc-basics/0")) {
       await expect(page.getByText("Quick guess").first()).toBeVisible();
+      // Learn more, every section open at once.
+      await expect(page.locator("details#sources")).toHaveCount(1);
+      await page.locator("details").evaluateAll((sections) => {
+        for (const section of sections as HTMLDetailsElement[]) {
+          section.removeAttribute("name");
+          section.open = true;
+        }
+      });
+    }
     await expect(page.locator("main [aria-label^=Loading]")).toHaveCount(0);
     const text = await visibleText();
     expect.soft(findBannedTerms(text, banned), `${path}\n${text}`).toEqual([]);
@@ -491,9 +529,7 @@ test("a first lesson from How it works, then Continue on Home", async ({ page })
     await expect(page.getByTestId("continue-card")).toHaveCount(0);
     await panel.getByRole("link", { name: "Start your first lesson" }).click();
     await expect(page).toHaveURL(/\/topics\//);
-    const finish = page.getByRole("button", { name: "Continue to questions" });
-    while (!(await finish.isVisible())) await page.getByRole("button", { name: "Next" }).click();
-    await finish.click();
+    await readLesson(page);
     await page
       .getByRole("navigation", { name: "Main navigation" })
       .getByRole("link", { name: "Home" })

@@ -11,7 +11,12 @@ const tiles = {
   sky: "bg-hl-sky-soft",
   lilac: "bg-hl-lilac-soft",
 };
+/**
+ * One section of a page's appendix: a `<details>` with an icon tile, title and one-line hint.
+ * Sections sharing a `name` open one at a time. `id` lets deep links find and open it.
+ */
 export function AppendixSection({
+  id,
   icon,
   tone,
   title,
@@ -20,6 +25,7 @@ export function AppendixSection({
   children,
   defaultOpen = false,
 }: {
+  id?: string;
   icon: IconName;
   tone: HighlightTone | "neutral";
   title: string;
@@ -31,6 +37,7 @@ export function AppendixSection({
   const [open, setOpen] = useState(defaultOpen);
   return (
     <details
+      id={id}
       className="lr-appendix group rounded-xl border border-border bg-surface p-4"
       name={name}
       open={open}

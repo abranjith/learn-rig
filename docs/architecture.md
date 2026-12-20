@@ -487,8 +487,8 @@ duration at debug level. [App routes](../apps/server/src/app.ts)
 The shell uses the React Router data router for Home, courses, Course tools, reader, search and
 settings. The index route is Home (`features/home/`): continue, review and goals cards, the
 course grid and a "how it works" walkthrough framed from `/visuals/how-it-works/{light,dark}.html`
-in a sandboxed iframe. Course links use rig UUIDs. The reader canonicalizes former node IDs, keeps written levels
-stacked on deeper routes, and uses location-keyed scroll restoration for browser Back. TanStack
+in a sandboxed iframe. Course links use rig UUIDs. The reader canonicalizes former node IDs, shows one depth per
+route with a depth switcher, and uses location-keyed scroll restoration for browser Back. TanStack
 Query backs the shared API queries and mutations. The shell header (`features/shell/layout.tsx`)
 holds navigation, a search trigger with its keyboard shortcut, the journey chip and the settings
 menu, inside a `ToastProvider`. The search dialog is lazy-loaded and preloaded when the browser
@@ -496,8 +496,10 @@ is idle; `/search` is the full-page form. Both use `useSearchItems`, which ranks
 (courses, glossary words and actions from `registry.ts`) at once and adds the API's lesson hits
 after a 150 ms debounce, cancelling superseded requests. Actions are a fixed allowlist
 (`ACTION_IDS`), and `runAction` (`actions.ts`) is the only code that runs one. A 401 replaces the shell with the session-expired view. Appearance is applied from
-the browser's cache before the first render and refreshed from learner settings. Reader mode is
-local to the browser. [Shell routes](../apps/web/src/router.tsx) · [API queries](../apps/web/src/api/queries.ts)
+the browser's cache before the first render and refreshed from learner settings. The lesson mode
+(`scroll` or `step`) is a learner setting: `useLessonMode` returns the loaded setting, else the
+last value cached in `localStorage`, and `SettingsProvider` moves the old per-browser
+`learn-rig.reader-mode` choice into the setting once, then deletes the key. [Shell routes](../apps/web/src/router.tsx) · [API queries](../apps/web/src/api/queries.ts)
 
 The [course page](../apps/web/src/features/course/course-view.tsx) at `/courses/:course`
 defaults to Map. The query `?view=list`, a chapter or legacy track anchor, or a proposed
@@ -530,8 +532,30 @@ which depths have written lessons. Mastery is tracked per topic.
 diagnostics and recent jobs. The router redirects course links with `?job=` to this page
 and preserves the job ID for tracking.
 
-The [reader](../apps/web/src/features/reader/level-section.tsx) converts the server's Markdown
-tree to React elements through an allowlist. It loads Mermaid on demand with strict security
+The [lesson body](../apps/web/src/features/reader/lesson-body.tsx) (FEAT-019) lays out one
+depth as stages: Quick guess, the steps (all at once in scroll mode, one at a time in step mode),
+Check yourself and the hand-off to the next depth or topic. The pure
+[lesson model](../apps/web/src/features/reader/lesson-model.ts) derives the stages, depth
+options, numbered sources, lifted analogies and the next topic. `useLessonStage` follows the
+current stage with an `IntersectionObserver` for the `LessonStepper` pattern. `LearnMore` holds
+sources, cheat sheet, comparison, analogies and problems as an exclusive `<details name>` group,
+so only one section is open at a time.
+
+```mermaid
+flowchart TD
+  View["ReaderView"] --> Mode["useLessonMode"]
+  View --> Body["LessonBody"]
+  Body --> Model["lesson-model.ts (pure)"]
+  Body --> Stage["useLessonStage"]
+  Stage --> Stepper["LessonStepper"]
+  Body --> Steps["BeatStepper and blocks/"]
+  Body --> More["LearnMore"]
+  Body --> Hand["HandOff"]
+  Hand --> Next["NextTopicCard"]
+```
+
+The reader's [blocks](../apps/web/src/features/reader/blocks/markdown.tsx) convert the server's
+Markdown tree to React elements through an allowlist. It loads Mermaid on demand with strict security
 and SVG labels. A pnpm override excludes an optional layout dependency. The
 [Mermaid patch](../patches/mermaid@12.4.1.patch) removes the corresponding loader
 registrations so diagrams that request those layouts use the built-in Dagre fallback.
@@ -1194,7 +1218,19 @@ The shell is styled only through `@learn-rig/ui` (details in
 - `src/components/` holds owned shadcn/ui components rewritten to tokens, plus `ModalDialog`
   (native `<dialog>` with `showModal`, falling back to the Radix dialog), `SearchField` and
   `FilterChips`; `src/patterns/` holds
-  the learning patterns built from them; `src/icons/` maps icon names to lucide.
+  the learning patterns built from them (FEAT-019 added `LessonStepper`, `DepthSwitcher`,
+  `NextTopicCard`, `SourcePopover` and `Scoreboard`); `src/icons/` maps icon names to lucide.
+- FEAT-019 uses platform features in `src/styles.css`, each with a fallback:
+  - `SourcePopover` opens a native `popover` placed with CSS anchor positioning where
+    `anchor-name` is supported, and the Radix popover elsewhere;
+  - `.lr-reveal` uses the scroll-driven `animation-timeline: view()` inside
+    `@supports`;
+  - the Learn more appendix animates `::details-content` where `interpolate-size` is supported;
+  - lesson links cross-fade with React Router's `viewTransition`. `useViewTransitions`
+    (`apps/web/src/features/shell/`) turns it off in calm mode and under reduced motion, and the
+    CSS also stops any transition that starts. Browsers without the API navigate instantly.
+
+  Scroll reveals and the appendix animation do not run in calm mode or under reduced motion.
 - `apps/web/src/main.tsx` applies the cached appearance before the first render.
   `apps/web/src/styles.css` contains only `@import "@learn-rig/ui/styles.css";`.
 
@@ -1880,7 +1916,7 @@ erDiagram
 connection and applies the packaged migrations. `rig status` opens an existing database
 read-only. Connections enable foreign keys, a 5-second busy timeout and `synchronous = NORMAL`.
 The writer enables WAL and records the applied migration count in `PRAGMA user_version`
-(currently 3). It refuses a newer database and requires FTS5. The read-only opener rejects a
+(currently 4). It refuses a newer database and requires FTS5. The read-only opener rejects a
 missing, unmigrated or newer database.
 
 The durable tables store catalog identity, learner preferences, the append-only progress
@@ -1892,7 +1928,10 @@ the schema, create the FTS5 index and ledger update trigger, and seed the single
 The third (`0002_scenario_attempts`, FEAT-012) adds `scenario_submission.finished_at` (set when
 the learner finishes after round 1) and `scenario_round.failure` (`{code, message, resetsAt?}`,
 only on a failed round) in place with `ALTER TABLE`, because rebuilding `scenario_submission`
-with foreign keys on would cascade into `scenario_round`.
+with foreign keys on would cascade into `scenario_round`. The fourth (`0003_lesson_mode`,
+FEAT-019) adds `learner_setting.lesson_mode` (`scroll` or `step`, default `scroll`, named
+`CHECK`) with `ALTER TABLE`; the existing settings row takes the default. The settings API
+exposes it as `lessonMode`.
 
 For layer reads, practice answers, review ratings and review run completion, the server calls
 [`withGameSettlement`](../packages/store/src/game/settle.ts) through
@@ -1977,6 +2016,12 @@ layer or bridge index. [Flag routes](../apps/server/src/routes/flags.ts) · [Led
 - **Motion only through duration tokens.** Every transition and animation reads
   `--lr-duration-*`, so calm mode and `prefers-reduced-motion` stop all motion by setting three
   variables to `0ms`. `raw-style` rejects raw durations and easings to keep it that way.
+- **Platform features before JavaScript widgets (plan_ux_redesign, FEAT-019).** Source cards,
+  scroll reveals, the one-open-at-a-time appendix and page cross-fades use `popover`, CSS anchor
+  positioning, `animation-timeline: view()`, `<details name>` and the View Transitions API
+  rather than positioning or animation libraries.
+  - **Tradeoff:** browser support varies, so each feature sits behind `@supports` or a runtime
+    check, and older browsers get the Radix popover, static content or instant navigation.
 - **Owned components, not a dependency.** shadcn/ui components are copied into
   `src/components/` and rewritten to tokens (recipe in `src/components/README.md`), so their look
   cannot drift with upstream releases.

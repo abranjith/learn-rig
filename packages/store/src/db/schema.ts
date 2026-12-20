@@ -39,12 +39,17 @@ export const learnerSetting = sqliteTable(
     isCalmMode: integer({ mode: "boolean" }).notNull().default(false),
     dayStartsAtHour: integer().notNull().default(4),
     updatedAt: integer({ mode: "timestamp_ms" }).notNull(),
+    /** How a lesson shows its steps (FEAT-019): all at once or one at a time. */
+    lessonMode: text({ enum: ["scroll", "step"] })
+      .notNull()
+      .default("scroll"),
   },
   () => [
     check("learner_setting_id_check", sql`id = 1`),
     check("learner_setting_theme_check", sql`length(theme) BETWEEN 1 AND 64`),
     check("learner_setting_is_calm_mode_check", sql`is_calm_mode IN (0, 1)`),
     check("learner_setting_day_starts_at_hour_check", sql`day_starts_at_hour BETWEEN 0 AND 23`),
+    check("learner_setting_lesson_mode_check", sql`lesson_mode IN ('scroll', 'step')`),
   ],
 );
 

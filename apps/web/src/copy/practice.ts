@@ -1,13 +1,13 @@
 import { terms } from "./terms.js";
 export const questionReport = "Report a problem with this question";
 export const practiceHint = " Questions you already got right earn no XP.";
-export const practiceBest = (done: number, total: number) => `Best ${done} of ${total}`;
 export const answered = (done: number, total: number) => `${done} of ${total} answered`;
 export const scoreOf = (done: number, total: number) => `${done} of ${total}`;
 export const questionOf = (n: number, total: number) => `Question ${n} of ${total}`;
 export const replayCount = (count: number, title: string) => `${count} questions · ${title}`;
 export const sessionLimit = (count: number) => `This session supports up to ${count} questions.`;
-export const newBest = (score: string) => `New personal best! Previous best: ${score}`;
+export const newBest = (score: string) => `New best: ${score}`;
+export const replayTitle = (name: string, topic: string) => `${name} · ${topic}`;
 export const bestScore = (score: string) => `Best: ${score}`;
 export const correctScore = (score: string) => `You answered ${score} correctly`;
 export const practiceCopy = {
@@ -34,4 +34,9 @@ export const practiceCopy = {
   lastTimeCorrect: "Last time: correct",
   lastTimeMissed: "Last time: missed",
   next: "Next",
+  scores: "Scores",
+  yourBest: "Your best",
+  lastTime: "Last time",
+  thisRound: "This round",
+  noneYet: "None yet",
 };

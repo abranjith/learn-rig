@@ -48,6 +48,7 @@ export const terms = {
   refresh: "Check sources again",
   addComparison: "Add a comparison",
   part: "Part",
-  replay: "Practise again",
+  practiseAgain: "Practise again",
+  beatYourBest: "Beat your best",
   level: "Level",
 };

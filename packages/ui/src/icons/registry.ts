@@ -72,6 +72,7 @@ export const ICON_NAMES = [
   "source",
   "cheatsheet",
   "flag",
+  "depth",
   // game
   "xp",
   "streak",
@@ -148,6 +149,7 @@ export const DEFAULT_ICON_SET: IconSet = {
   source: BookOpen,
   cheatsheet: ScrollText,
   flag: Flag,
+  depth: Layers,
   xp: Zap,
   streak: Flame,
   freeze: Snowflake,

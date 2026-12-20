@@ -25,6 +25,7 @@ export function readSettings(database: LearnerDatabase): Settings {
     theme: settings.theme,
     calmMode: settings.isCalmMode,
     dayStartsAtHour: settings.dayStartsAtHour,
+    lessonMode: settings.lessonMode,
     rigs: Object.fromEntries(
       [...activeBridges(database)].map(([uuid, activeBridge]) => [uuid, { activeBridge }]),
     ),
@@ -57,6 +58,7 @@ export function patchSettings(
         theme: patch.theme,
         isCalmMode: patch.calmMode,
         dayStartsAtHour: patch.dayStartsAtHour,
+        lessonMode: patch.lessonMode,
         updatedAt: now,
       })
       .where(eq(learnerSetting.id, 1))

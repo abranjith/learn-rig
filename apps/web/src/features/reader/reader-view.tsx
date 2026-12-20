@@ -1,21 +1,21 @@
 import type { NodeDetail } from "@learn-rig/contract";
-import { AccentScope, Heading, Skeleton, Text, useTheme } from "@learn-rig/ui";
+import { AccentScope, DepthSwitcher, Heading, Skeleton, Text } from "@learn-rig/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Link, Navigate, useLocation, useNavigationType, useParams } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { rigQuery, useArena, useFlags, useNode } from "../../api/queries.js";
 import { challengeCount } from "../../copy/challenges.js";
 import { depthLabel, lessonTitle } from "../../copy/index.js";
 import { lessonCopy } from "../../copy/lesson.js";
-import { readReaderMode, writeReaderMode } from "../../lib/storage.js";
 import * as paths from "../../routes/paths.js";
 
-import { ExplainWith } from "../course/explain-with.js";
 import type { AvailableRig } from "../course/types.js";
 import { ErrorView } from "../shell/error-view.js";
-import { focusLevel } from "./focus-level.js";
-import { LevelSection } from "./level-section.js";
+import { useLessonMode } from "../shell/use-lesson-mode.js";
+import { useViewTransitions } from "../shell/use-view-transitions.js";
+import { LessonBody } from "./lesson-body.js";
+import { depthOptions } from "./lesson-model.js";
 import { ReaderBreadcrumb } from "./reader-breadcrumb.js";
 
 /** A boss node's scenarios, each linking to its page in the Arena. */
@@ -52,8 +52,8 @@ function NodeSummary({ rig, node }: { rig: AvailableRig; node: NodeDetail }) {
     ),
   );
   const links = [
-    { label: lessonCopy.prerequisites, ids: node.prerequisites },
-    { label: lessonCopy.unlocks, ids: node.unlocks },
+    { label: lessonCopy.buildsOn, ids: node.prerequisites },
+    { label: lessonCopy.leadsTo, ids: node.unlocks },
   ];
   return (
     <div className="space-y-3">
@@ -89,25 +89,15 @@ function ReaderContent({
   node: NodeDetail;
   requestedLevel: string | undefined;
 }) {
-  const [mode, setMode] = useState(readReaderMode);
+  const mode = useLessonMode();
+  const viewTransition = useViewTransitions();
   const flags = useFlags(rig.uuid);
   const location = useLocation();
   const navigation = useNavigationType();
-  const { calm } = useTheme();
   const level = requestedLevel ?? node.layers[0]?.levelId ?? "L0";
   const summary = node.role === "boss" || node.layers.length === 0;
   const label = depthLabel(rig.manifest.levels, Number(level.slice(1)));
-  const index = rig.manifest.levels.findIndex(({ id }) => id === level);
-  const stack = summary
-    ? []
-    : [
-        ...rig.manifest.levels
-          .slice(0, Math.max(index, 0))
-          .filter(({ id }) => node.layers.some(({ levelId }) => levelId === id))
-          .map(({ id }) => id),
-        level,
-      ];
-  const focus = stack.length > 1 && (navigation !== "POP" || location.key === "default");
+  const shown = useRef(level);
   useEffect(() => {
     const original = document.title;
     document.title = lessonTitle(node.title, summary ? undefined : label);
@@ -115,6 +105,12 @@ function ReaderContent({
       document.title = original;
     };
   }, [node.title, label, summary]);
+  // Moving to another depth of this topic focuses the title, except on Back and Forward.
+  useEffect(() => {
+    if (shown.current === level) return;
+    shown.current = level;
+    if (navigation !== "POP") document.getElementById("lesson-title")?.focus();
+  }, [level, navigation]);
   if (node.canonicalId !== node.requestedId) {
     return (
       <Navigate
@@ -127,41 +123,50 @@ function ReaderContent({
       />
     );
   }
+  const header = (
+    <div className="space-y-3">
+      <Heading
+        id="lesson-title"
+        tabIndex={-1}
+        level={1}
+        className="lr-vt-title font-display text-balance outline-none"
+      >
+        {node.title}
+      </Heading>
+      <DepthSwitcher
+        label={lessonCopy.depthSwitcher}
+        options={depthOptions(rig.manifest.levels, node, level)}
+        unwrittenHint={lessonCopy.notWrittenYet}
+        renderLink={(option, props) => (
+          <Link
+            to={paths.lesson(rig.uuid, node.canonicalId, option.id)}
+            viewTransition={viewTransition}
+            {...props}
+          />
+        )}
+      />
+      {node.retired && <Text role="status">{lessonCopy.removedFromTheCourse}</Text>}
+    </div>
+  );
   return (
     <AccentScope accent={rig.accent}>
       <article className="mx-auto max-w-measure space-y-6">
-        <div className="space-y-2">
-          <ReaderBreadcrumb
+        <ReaderBreadcrumb rig={rig} node={node} />
+        {summary ? (
+          <>
+            {header}
+            <NodeSummary rig={rig} node={node} />
+          </>
+        ) : (
+          <LessonBody
+            key={level}
             rig={rig}
             node={node}
-            levels={stack}
-            current={level}
-            onLevel={(target) => focusLevel(target, calm)}
+            level={level}
+            mode={mode}
+            header={header}
+            flags={flags.data?.filter(({ nodeId }) => nodeId === node.canonicalId)}
           />
-          <Heading level={1}>{node.title}</Heading>
-          <Text tone="muted">{node.track.title}</Text>
-          {node.retired && <Text role="status">{lessonCopy.removedFromTheCourse}</Text>}
-          <ExplainWith compact rig={rig.uuid} bridges={rig.manifest.bridges} />
-        </div>
-        {summary ? (
-          <NodeSummary rig={rig} node={node} />
-        ) : (
-          stack.map((id) => (
-            <LevelSection
-              key={id}
-              rig={rig}
-              node={node}
-              level={id}
-              mode={mode}
-              current={id === level}
-              flags={flags.data?.filter(({ nodeId }) => nodeId === node.canonicalId)}
-              focusKey={focus && id === level ? location.key : undefined}
-              onModeChange={(value) => {
-                setMode(value);
-                writeReaderMode(value);
-              }}
-            />
-          ))
         )}
       </article>
     </AccentScope>

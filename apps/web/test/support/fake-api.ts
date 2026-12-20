@@ -30,6 +30,7 @@ export const settings: Settings = {
   calmMode: false,
   rigs: {},
   dayStartsAtHour: 4,
+  lessonMode: "scroll",
 };
 
 const levels = [

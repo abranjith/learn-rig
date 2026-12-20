@@ -22,6 +22,13 @@
       "when": 1797569930471,
       "tag": "0002_scenario_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797797642304,
+      "tag": "0003_lesson_mode",
+      "breakpoints": true
     }
   ]
 }

@@ -36,7 +36,8 @@ function serve() {
   fakeApi(
     (url, init) => {
       const p = url.pathname;
-      if (p === "/api/settings") return Response.json({ ...settings, calmMode: true });
+      if (p === "/api/settings")
+        return Response.json({ ...settings, calmMode: true, lessonMode: "step" });
       if (p.endsWith("/mastery"))
         return Response.json({ ...mastery, revealed: { "first-topic": false } });
       if (p === "/api/today")

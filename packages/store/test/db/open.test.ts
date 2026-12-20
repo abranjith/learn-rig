@@ -78,7 +78,14 @@ describe("learner database", () => {
       readMigrationFiles({ migrationsFolder: join(import.meta.dirname, "../../migrations") }),
     ).toHaveLength(SCHEMA_VERSION);
     expect(sqlite.prepare("SELECT * FROM learner_setting").all()).toEqual([
-      { id: 1, theme: "system", is_calm_mode: 0, day_starts_at_hour: 4, updated_at: 0 },
+      {
+        id: 1,
+        theme: "system",
+        is_calm_mode: 0,
+        day_starts_at_hour: 4,
+        updated_at: 0,
+        lesson_mode: "scroll",
+      },
     ]);
   });
 

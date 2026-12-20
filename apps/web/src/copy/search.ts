@@ -55,6 +55,8 @@ export const searchCopy = {
   chapters: (n: number) => `${n} ${n === 1 ? "chapter" : "chapters"}`,
   gameOff: "Game elements off",
   gameOn: "Game elements on",
+  stepsOneAtATime: "Lessons show one step at a time",
+  stepsAllAtOnce: "Lessons show all steps at once",
   undo: terms.undo,
   entries: {
     home: entry(terms.home, "Continue learning and see your courses.", ["Start", "Courses"]),
@@ -100,6 +102,16 @@ export const searchCopy = {
       "Quiet",
       "Motion",
       "Focus",
+    ]),
+    lessonStep: entry("Show lesson steps one at a time", "Read a lesson step by step.", [
+      "Lesson",
+      "Step",
+      "Reading",
+    ]),
+    lessonScroll: entry("Show lesson steps all at once", "Scroll through a whole lesson.", [
+      "Lesson",
+      "Scroll",
+      "Reading",
     ]),
     gameOn: entry("Turn on game elements", "Show XP, streaks and goals.", [
       "Game",

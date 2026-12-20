@@ -1256,10 +1256,14 @@ walkthrough of the same three steps. [Search-first shell and Home](features/sear
 
 1. On **Home**, select a title under **Your courses**. To add a course from another folder, select **Add a course**, paste the full path to the folder containing `rig.yaml` and select **Add course**. To remove it later, open its card menu and choose **Remove course**. Your files and progress stay in place.
 2. On the **Map**, select **Up next** or another topic. Choose **Start lesson**, **Read again** or a written depth. To open the first available lesson directly, switch to **List** and select the topic.
-3. Try the **Quick guess** and choose **Reveal**. Move through the steps with **Next** or the arrow keys. Select a numbered source to open **Sources** for that step. Open **Cheat sheet** when available, or **Show source** to see how a diagram was drawn.
-4. In Step mode, select **Continue to questions** or **Finish lesson** if there are no questions. In Scroll mode, read to the end. **Go deeper** opens the next available depth below the current lesson. Use the breadcrumbs to switch depths or Back to return to your previous position.
-5. Under **Explain with**, choose a comparison such as **Compare with Azure** when available. Choose **Plain words** to turn it off.
-6. Select **Report a problem** on a step or comparison. Choose a reason, add a note if needed and select **Send report**. To close a report, open **Course tools**, find it under **Reports** and select **Dismiss**.
+3. The breadcrumb leads back to **Home**, the course or the chapter. The progress strip shows **Quick guess**, **Learn**, **Check yourself** and **Next topic**. Select a stage to jump to it. Under the title, **Depth** switches to another written depth.
+4. Type a guess under **Quick guess** and select **Show the answer**. Your guess isn't graded.
+5. Read the numbered steps. Select a step's source icon to see its sources, and press Escape to close them. **See all sources** opens **Where this comes from**. Select **Show source** to see how a diagram was drawn.
+6. Under **Learn more**, open **Where this comes from**, **Cheat sheet**, **Compare with**, **Think of it like…** or **Problems in this lesson**. Each appears only when the lesson has something for it. Under **Compare with**, choose a comparison such as **Compare with Azure** in **Explain with**, or **Plain words** to turn it off. A link ending in `?panel=cheatsheet`, `#bridge` or `#sources` opens the matching section.
+7. Select the **Next topic** card to go on. On the last topic, it reads **End of the course** and takes you **Back to the course map**. **Go deeper** opens the next written depth of this topic. Your browser's Back button returns you to your previous place.
+8. To report a step, select its flag icon (**Report a problem with step {n}**). You can also report a comparison with **Report a problem**. Choose a reason, add a note if needed and select **Send report**. To close a report, open **Course tools**, find it under **Reports** and select **Dismiss**.
+
+Lessons show all steps at once. To read one step at a time, open **Settings** and, under **Lessons**, set **Show steps** to **One at a time**. Move with **Next** and **Back** or the arrow keys, then select **Continue to questions**, or **Finish lesson** if there are no questions. The choice is saved with your progress, so it applies in every browser. [Lesson reader](features/lesson_reader.md)
 
 ### Explore the course map
 
@@ -1298,7 +1302,7 @@ opens `/courses/aws-mini/topics/vpc-basics/1`. The number at the end selects the
 
 ### Answer questions and review
 
-1. To finish a lesson, select **Continue to questions** in Step mode, or scroll to the end in Scroll mode. Answer the questions under **Check yourself** and select **Check answer**. A first correct answer earns **+10 XP**. You can see your XP on **Review** and **Your journey**.
+1. To finish a lesson, scroll to **Check yourself**, or select **Continue to questions** when steps show one at a time. Answer each question and select **Check answer**. The heading counts your progress, such as "2 of 5 answered". A first correct answer earns **+10 XP**. You can see your XP on **Review** and **Your journey**.
 2. If a question looks wrong, select **Report a problem** on it. It turns to **Reported** and is set aside until you dismiss the report in **Course tools** or the lesson changes.
 3. Open **Review** to see your due cards and an estimate for the next run. **Today's goals** on Home lists your daily goals. Each completed goal earns 15 XP.
 4. Select **Start review** on Review or on Home's **Review** card. A run mixes cards across courses and aims for about ten minutes. Answer each question or select **Show answer** on a flashcard and rate it **Again**, **Hard**, **Good**, or **Easy** (keys 1 to 4). Select **Next** to continue.
@@ -1313,10 +1317,10 @@ The rules for XP, levels, streaks, mastery, and review scheduling are in [Progre
 ### Check your stickers and practise again
 
 1. Open **Sticker book** on the course page. As a topic moves from Read to Answered, Remembered and Mastered, its card advances from Bronze to Silver, Gold and Foil.
-2. Select a lesson card and go to **Check yourself**. Use **Reset questions** to retry the follow-ups. To try the whole set, choose **Practise again**, then **Start**. Replays require 2 to 50 available questions.
-3. Select **Check answer** and **Next** for each question. Only completed replays count toward your personal best. Select **Practise again** to compare each answer with your previous replay. Your first correct answer to a question earns 10 XP even during a replay. Repeating a correct answer earns no extra XP.
+2. Select a lesson card and go to **Check yourself**. Use **Reset questions** to retry the follow-ups. To try the whole set, choose **Beat your best** (**Practise again** with game elements off), then **Start**. It needs 2 to 50 available questions.
+3. Select **Check answer** and **Next** for each question. With game elements on, the **Scores** board shows **Your best**, **Last time** and **This round**, and a new best shows "New best: {score}". Only finished rounds count toward your best. Select **Beat your best** to try again and compare each answer with last time, or **Back to the lesson**. Your first correct answer to a question earns 10 XP even here. Repeating a correct answer earns no extra XP.
 
-See [Game layer](features/game_layer.md) for details on goals, streak savers and replay limits.
+See [Game layer](features/game_layer.md) for details on goals, streak savers and question limits for **Practise again**.
 
 ### Try a challenge
 
@@ -1343,7 +1347,9 @@ or **Match my computer** to follow your system preference. You can also choose c
 for individual courses. These preferences persist when you reload.
 
 Turn off **Game elements** in **Settings** to reveal all topic titles and hide XP, streaks, goals,
-combos, the sticker book and personal bests. It also turns off animations and smooth scrolling.
+combos, the sticker book and personal bests. It also turns off animations, smooth scrolling and
+the cross-fade between the course map, a lesson and the next topic. Reduced motion on your
+computer stops them too.
 Progress still counts. Use **Review** for review and **Practise again** for extra practice.
 Open **Settings** → **What words mean** to find definitions and matching command-line terms.
 [Learning shell guide](features/learning_shell.md)

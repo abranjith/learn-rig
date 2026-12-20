@@ -52,7 +52,7 @@
 - [ ] `rig show <rig>`: print a rig's topic-list outline and any pending change set at any time, not only after `rig new` / `revise` / `approve` (discovered during: FEAT-005 spec)
 - [ ] Image block kind: rig-local images only (no remote URLs, which act as tracking pixels), with alt text required; Contract v1 rejects images (discovered during: FEAT-002 spec)
 - [ ] Overlays that grow with each level: let deeper `rig author` levels append mapping rows to a bridge overlay without rewriting earlier rows (FEAT-006 writes an overlay once, D3) (discovered during: FEAT-006 spec)
-- [ ] Move the reader's step or scroll mode from `localStorage` into `learner_setting`, so it follows the learner across browsers (discovered during: FEAT-009 spec, D11)
+- [x] Move the reader's step or scroll mode from `localStorage` into `learner_setting`, so it follows the learner across browsers (discovered during: FEAT-009 spec, D11) — done in FEAT-019 TASK-007
 - [ ] Arrow-key navigation between concept-map nodes along prerequisite edges; the topic list is the accessible path in the MVP (discovered during: FEAT-009 spec)
 - [ ] "Report an issue" on a whole layer or a cheat-sheet row, not only on beats, mapping rows and questions (discovered during: FEAT-009 spec)
 - [ ] `rig read <rig> <node> [--level L]`: print a layer's hunch, beats and questions as plain text, for reading before the shell exists (discovered during: FEAT-006 spec)
@@ -75,6 +75,7 @@
 - [ ] "Continue" could resume a partly read lesson (last `layer_read` without answers) instead of always offering the next unseen topic; needs a small `/api/today` addition (discovered during: FEAT-017 spec, TASK-006)
 - [ ] Generate Linux baselines for the shell screenshots in `e2e/visual.spec.ts`: `scripts/ui-baselines.sh` installs only Storybook and Playwright, so it needs a variant that builds the CLI and server (native PTY) and runs `--project=chromium e2e/visual.spec.ts --update-snapshots`. Until then the spec skips each screenshot without a baseline (discovered during: FEAT-017 implement, TASK-008)
 - [ ] Show which depths of a topic the learner has read in the course map's peek panel ("Overview: read · Working knowledge: ready"), as the prototype does; `/api/rigs/:rig/mastery` returns one state per topic, so it needs a per-depth read flag from `layer_read` events (discovered during: FEAT-018 spec, TASK-003)
+- [ ] Mark read depths in the lesson's depth switcher (a check on each depth already read); needs the same per-depth read flag as the peek panel item above (discovered during: FEAT-019 spec, TASK-004)
 
 ## Security
 
