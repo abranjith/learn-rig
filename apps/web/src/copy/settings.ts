@@ -5,7 +5,7 @@ export const settingsCopy = {
   theme: "Theme",
   matchMyComputer: "Match my computer",
   calmMode: terms.gameElements,
-  gameHint: "Show XP, streaks, goals and stickers. Turning this off also stops motion.",
+  gameHint: "Show your plant, XP, streaks, goals and stickers. Turning this off also stops motion.",
   lessons: "Lessons",
   showSteps: "Show steps",
   allAtOnce: "All at once",

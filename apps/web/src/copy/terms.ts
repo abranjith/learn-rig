@@ -50,5 +50,6 @@ export const terms = {
   part: "Part",
   practiseAgain: "Practise again",
   beatYourBest: "Beat your best",
+  rank: "Rank",
   level: "Level",
 };

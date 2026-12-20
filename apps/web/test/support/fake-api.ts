@@ -203,7 +203,7 @@ export const today: Today = {
   unavailable: 0,
   suggestions: [],
 };
-export const profile: Profile = { summary, rigs: [] };
+export const profile: Profile = { summary, rigs: [], recentBests: [] };
 export const mastery: RigMastery = {
   revealed: {},
   tiers: {},

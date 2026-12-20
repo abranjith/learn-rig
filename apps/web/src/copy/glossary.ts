@@ -1,3 +1,4 @@
+import { PROGRESS_RULES } from "../lib/progress.js";
 import { cli } from "./cli.js";
 import { mastery } from "./mastery.js";
 import { terms } from "./terms.js";
@@ -96,7 +97,11 @@ export const glossary: readonly GlossaryEntry[] = [
   { id: "home", term: terms.home, meaning: "Where you find and add courses." },
   { id: "keep", term: terms.keep, meaning: "Accept the changes." },
   { id: "lesson", term: terms.lesson, meaning: "A topic at one depth.", cli: cli.lesson },
-  { id: "level", term: terms.level, meaning: "Your XP level. It grows as you earn XP." },
+  {
+    id: "level",
+    term: terms.level,
+    meaning: "Rises as you earn XP. Every few levels your plant grows.",
+  },
   { id: "applied", term: mastery.applied, meaning: "You used the idea in a challenge." },
   { id: "unseen", term: mastery.unseen, meaning: "You have yet to read this topic." },
   {
@@ -132,6 +137,11 @@ export const glossary: readonly GlossaryEntry[] = [
     term: terms.quickGuess,
     meaning: "A prediction just for you. It has no grade.",
   },
+  {
+    id: "rank",
+    term: terms.rank,
+    meaning: "Your plant's stage. It grows from Seed to Grove as your level rises.",
+  },
   { id: "studied", term: mastery.studied, meaning: "You have read a lesson." },
   { id: "retained", term: mastery.retained, meaning: "You recalled the idea during review." },
   {
@@ -161,12 +171,12 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     id: "sticker-book",
     term: terms.stickerBook,
-    meaning: "Where you can see stickers earned for each topic.",
+    meaning: "Your stickers for each topic, on Your journey.",
   },
   {
     id: "streak-saver",
     term: terms.streakSaver,
-    meaning: "Keeps your streak going when you miss a day.",
+    meaning: `Keeps your streak going when you miss a day. You earn one every ${PROGRESS_RULES.freezeEveryDays} days in a row.`,
   },
   { id: "streak-savers", term: terms.streakSavers, meaning: "Each one covers a missed day." },
   {
@@ -202,6 +212,6 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     id: "your-journey",
     term: terms.yourJourney,
-    meaning: "Where you can see your progress across courses.",
+    meaning: "Your rank, streak, goals, stickers and challenges in one place.",
   },
 ];

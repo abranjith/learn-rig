@@ -5,6 +5,7 @@ import {
   flagListSchema,
   layerReadResultSchema,
   layerResponseSchema,
+  profileSchema,
   questionDrawSchema,
   replayAnswerResultSchema,
   replayStartSchema,
@@ -361,6 +362,31 @@ it("grades a full pool, preserves previous results and improves the best", async
     score: { correct: 1, total: 2 },
   });
   expect((await submit(id, "q-vpc-range")).status).toBe(404);
+
+  const readProfile = async () => profileSchema.parse(await (await get("/api/profile")).json());
+  expect((await readProfile()).recentBests).toMatchObject([
+    { nodeTitle: "Virtual private clouds", depth: 0, nodeId: "vpc-basics" },
+  ]);
+  const rows = context.cache.rows;
+  const missing = vi
+    .spyOn(context.cache, "rows", "get")
+    .mockReturnValue(rows.map((r) => ({ ...r, availability: "missing" as const })));
+  const unavailable = await readProfile();
+  expect(unavailable.recentBests).toEqual([]);
+  expect(unavailable.rigs[0]?.challenges).toEqual({ total: 0, won: 0 });
+  missing.mockRestore();
+  const loaded = context.cache.get(rows[0]?.uuid ?? "");
+  if (!loaded) throw new Error("missing course");
+  const retired = {
+    ...loaded,
+    rig: { ...loaded.rig, curriculum: structuredClone(loaded.rig.curriculum) },
+  };
+  for (const track of retired.rig.curriculum?.tracks ?? [])
+    for (const topic of track.nodes)
+      if (topic.id === "vpc-basics") Object.assign(topic, { retired: true });
+  const cached = vi.spyOn(context.cache, "get").mockReturnValue(retired);
+  expect((await readProfile()).recentBests).toEqual([]);
+  cached.mockRestore();
   const second = await openReplay();
   expect(second.items.find((i) => i.itemId === "q-vpc-region")?.lastTime).toBe("incorrect");
   expect(await answerReplay(second.replayId, "q-vpc-region")).toMatchObject({ xpAwarded: 10 });

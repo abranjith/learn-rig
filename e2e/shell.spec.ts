@@ -386,9 +386,9 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
 
     // Profile, then calm mode.
     const banner = page.getByRole("banner");
-    await banner.getByRole("link", { name: /^Your journey: 1-day streak/ }).click();
+    await banner.getByRole("link", { name: /^Your journey: Seed, 1-day streak/ }).click();
     await expect(page.getByText("Level 1", { exact: true })).toBeVisible();
-    await expect(page.getByText("1-day streak").first()).toBeVisible();
+    await expect(page.getByText("1 day", { exact: true }).first()).toBeVisible();
     await openMenuItem(page, "Settings");
     await page.getByRole("switch", { name: "Game elements" }).click();
     await expect(banner.getByTestId("journey-streak")).toHaveCount(0);
@@ -458,8 +458,8 @@ test("shell pages use plain words", async ({ page }) => {
     ],
     ["/review", "Review"],
     [`${course}/challenges`, "Challenges"],
-    [`${course}/stickers`, "Sticker book"],
-    ["/journey", "Your journey"],
+    [`${course}/stickers`, /You\x27re a/],
+    ["/journey", /You\x27re a/],
     ["/activity", "Activity"],
     ["/settings", "Settings"],
   ] as const;

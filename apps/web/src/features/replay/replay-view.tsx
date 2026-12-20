@@ -37,6 +37,7 @@ import {
 } from "../../copy/index.js";
 import { practiceCopy } from "../../copy/practice.js";
 import * as paths from "../../routes/paths.js";
+import { useLevelUpHold } from "../game/level-up-hold.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
 
 import { ErrorView } from "../shell/error-view.js";
@@ -173,6 +174,7 @@ function Session({
   const [correct, setCorrect] = useState(0);
   const [notice, setNotice] = useState("");
   const item = session.items[index];
+  useLevelUpHold(Boolean(item));
   const result = answer.data;
   const total = session.items.length;
   const answeredCount = index + (result ? 1 : 0);

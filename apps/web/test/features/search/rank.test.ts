@@ -177,3 +177,11 @@ it("builds unique item keys", () => {
   ).map((r) => itemKey(r.item));
   expect(new Set(keys).size).toBe(keys.length);
 });
+
+it.each([
+  ["plant", "Your journey"],
+  ["rank", "Your journey"],
+  ["stickers", "Sticker book"],
+])("finds %s in the page index", (query, page) => {
+  expect(titles(rankItems(query, [], { ...none, pages: REGISTRY }))).toContain(page);
+});

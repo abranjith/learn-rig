@@ -9,6 +9,7 @@ import {
 import {
   type CatalogRow,
   type Clock,
+  createArenaRepository,
   estimateMinutes,
   type LearnerDatabase,
   learningDay,
@@ -19,12 +20,14 @@ import {
   progressSummary,
   questsForDay,
   readProgressEvents,
+  recentReplayBests,
   rigMastery,
   type SuggestRig,
   suggestNextNodes,
   todayQueue,
 } from "@learn-rig/store";
 import type { Hono } from "hono";
+import { challengeCounts } from "../arena/challenge-counts.js";
 import { validate } from "../errors.js";
 import type { RigCache } from "../rig-cache.js";
 
@@ -99,9 +102,30 @@ export function mountProgressRoutes(
     );
   });
 
-  app.get("/api/profile", (c) =>
-    c.json<Profile>({
-      summary: progressSummary(db, clock()),
+  const arena = createArenaRepository(db, clock);
+  app.get("/api/profile", (c) => {
+    const { events } = readProgressEvents(db);
+    const aliases = loadAliases(db);
+    return c.json<Profile>({
+      summary: progressSummary(db, clock(), events, aliases),
+      recentBests: recentReplayBests(db, 10, events, aliases)
+        .flatMap(({ level, ...best }) => {
+          const loaded = cache.get(best.rigUuid);
+          if (
+            !loaded ||
+            !cache.rows.some((r) => r.uuid === best.rigUuid && r.availability === "available")
+          )
+            return [];
+          const info = indexNodes(loaded.rig.curriculum).get(best.nodeId);
+          if (
+            !info ||
+            info.retired ||
+            !loaded.rig.content.get(best.nodeId)?.layers.some((l) => l.level === level)
+          )
+            return [];
+          return [{ ...best, nodeTitle: info.node.title, depth: level }];
+        })
+        .slice(0, 3),
       rigs: profileRigs(
         db,
         cache.rows.map((row) => ({
@@ -112,9 +136,16 @@ export function mountProgressRoutes(
           activeNodes: activeNodeIds(cache, row.uuid),
           tracks: nodeTracks(cache, row.uuid),
         })),
-      ),
-    }),
-  );
+      ).map((r) => ({
+        ...r,
+        challenges: challengeCounts(
+          db,
+          r.availability === "available" ? cache.get(r.uuid) : undefined,
+          arena,
+        ),
+      })),
+    });
+  });
 
   app.get("/api/today", (c) => {
     const now = clock();

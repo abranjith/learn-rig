@@ -98,6 +98,10 @@ export const REGISTRY: readonly RegistryEntry[] = [
   page("page-home", entries.home, paths.home()),
   page("page-review", entries.review, paths.review()),
   page("page-journey", entries.journey, paths.journey()),
+  {
+    ...page("page-stickers", entries.stickers, paths.journey({ section: "stickers" })),
+    when: ({ calm }) => !calm,
+  },
   page("page-activity", entries.activity, paths.activity()),
   page("page-settings", entries.settings, paths.settings()),
   page("setting-words", entries.words, paths.words(), "setting"),

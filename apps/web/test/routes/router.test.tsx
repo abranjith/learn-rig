@@ -8,7 +8,7 @@ it.each([
   ["/today", "/review"],
   ["/profile", "/journey"],
   ["/jobs/abc", "/activity/abc"],
-  ["/rigs/aws/collection", "/courses/aws/stickers"],
+  ["/rigs/aws/collection", "/journey?course=aws#stickers"],
 ])("replaces %s", async (path, next) => {
   fakeApi((url) =>
     Response.json(

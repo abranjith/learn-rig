@@ -239,6 +239,8 @@ export {
 } from "./patterns/mastery.tsx";
 export { MentorMessage, type MentorMessageProps } from "./patterns/mentor-message.tsx";
 export { NextTopicCard, type NextTopicCardProps } from "./patterns/next-topic-card.tsx";
+export * from "./patterns/rank-character.tsx";
+export * from "./patterns/rank-ladder.tsx";
 export {
   type ReportFeedback,
   ReportIssueDialog,
@@ -284,8 +286,10 @@ export {
   type SourcesPanelProps,
   safeHttpsUrl,
 } from "./patterns/sources-panel.tsx";
+export * from "./patterns/streak-week.tsx";
 export { TaskProgressList, type TaskProgressRow } from "./patterns/task-list.tsx";
 export { Toast, type ToastProps } from "./patterns/toast.tsx";
+export * from "./patterns/xp-ring.tsx";
 export { ACCENT_SUBTLE_MIX, type ResolvedAccent, resolveAccent } from "./theme/accent.ts";
 export { AccentScope, type AccentScopeProps } from "./theme/accent-scope.tsx";
 export {

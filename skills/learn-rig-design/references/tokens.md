@@ -143,3 +143,17 @@ Use Bricolage Grotesque for headings and Inter for body and controls. Target dis
 - `shadow-sm` — Small elevation.
 - `shadow-md` — Medium elevation.
 - `shadow-lg` — Large elevation.
+
+## Decorative illustration
+
+- `char-soil` — Plant detail.
+- `char-seed` — Plant detail.
+- `char-seed-light` — Plant detail.
+- `char-bark` — Plant detail.
+- `char-pot` — Plant detail.
+- `char-leaf` — Plant detail.
+- `char-leaf-light` — Plant detail.
+- `char-leaf-dark` — Plant detail.
+- `char-petal` — Plant detail.
+- `char-petal-light` — Plant detail.
+- `char-glow` — Plant detail.

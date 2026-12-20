@@ -66,6 +66,8 @@ export { buildOverlayBody, mapRowAttributesSchema } from "./markdown/overlay.js"
 export { type LinkRef, parseMarkdown, splitFrontMatter, textOf } from "./markdown/parse.js";
 export type * from "./model.js";
 export * from "./ops/args.js";
+export * from "./progress/level.js";
+export * from "./progress/rules.js";
 export * from "./reader.js";
 export * from "./report.js";
 export * from "./schemas/calibration.js";

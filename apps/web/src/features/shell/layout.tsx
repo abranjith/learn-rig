@@ -5,6 +5,8 @@ import { useToday } from "../../api/queries.js";
 import { searchCopy } from "../../copy/search.js";
 import { shellCopy } from "../../copy/shell.js";
 import * as paths from "../../routes/paths.js";
+import { LevelUpProvider } from "../game/level-up-hold.js";
+import { LevelUpWatcher } from "../game/level-up-watcher.js";
 import { shortcutLabel } from "../search/shortcut.js";
 import { useSearchShortcut } from "../search/use-search-shortcut.js";
 import { JourneyChip } from "./journey-chip.js";
@@ -61,46 +63,49 @@ export function Layout() {
   usePreloadSearch();
   return (
     <ToastProvider>
-      <div className="min-h-screen bg-bg text-fg">
-        <header className="@container border-b border-border bg-surface">
-          <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 @3xl:grid-cols-[1fr_minmax(0,560px)_1fr]">
-            <div className="flex min-w-0 items-center gap-4">
-              <Link
-                className="rounded-md font-display text-xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                to={paths.home()}
-              >
-                <Highlight>{shellCopy.learnRig}</Highlight>
-              </Link>
-              <nav aria-label={shellCopy.mainNavigation} className="flex items-center gap-1">
-                <NavLink to={paths.home()} end className={navLink}>
-                  {shellCopy.home}
-                </NavLink>
-                <ReviewLink />
-              </nav>
+      <LevelUpProvider>
+        <div className="min-h-screen bg-bg text-fg">
+          <header className="@container border-b border-border bg-surface">
+            <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 @3xl:grid-cols-[1fr_minmax(0,560px)_1fr]">
+              <div className="flex min-w-0 items-center gap-4">
+                <Link
+                  className="rounded-md font-display text-xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  to={paths.home()}
+                >
+                  <Highlight>{shellCopy.learnRig}</Highlight>
+                </Link>
+                <nav aria-label={shellCopy.mainNavigation} className="flex items-center gap-1">
+                  <NavLink to={paths.home()} end className={navLink}>
+                    {shellCopy.home}
+                  </NavLink>
+                  <ReviewLink />
+                </nav>
+              </div>
+              <div className="col-span-2 row-start-2 @3xl:col-span-1 @3xl:row-start-1">
+                <SearchField
+                  label={searchCopy.field}
+                  shortcut={shortcutLabel()}
+                  onOpen={() => setOpen(true)}
+                />
+              </div>
+              <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 @3xl:col-start-3">
+                <JourneyChip />
+                <SettingsMenu />
+              </div>
             </div>
-            <div className="col-span-2 row-start-2 @3xl:col-span-1 @3xl:row-start-1">
-              <SearchField
-                label={searchCopy.field}
-                shortcut={shortcutLabel()}
-                onOpen={() => setOpen(true)}
-              />
-            </div>
-            <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 @3xl:col-start-3">
-              <JourneyChip />
-              <SettingsMenu />
-            </div>
-          </div>
-        </header>
-        <main className="mx-auto max-w-6xl px-4 py-8">
-          <Outlet />
-        </main>
-        <ScrollRestoration getKey={(location) => location.key} />
-        {searchMounted && (
-          <Suspense fallback={null}>
-            <SearchDialog open={searchOpen} onOpenChange={setOpen} />
-          </Suspense>
-        )}
-      </div>
+          </header>
+          <main className="mx-auto max-w-6xl px-4 py-8">
+            <Outlet />
+          </main>
+          <ScrollRestoration getKey={(location) => location.key} />
+          {searchMounted && (
+            <Suspense fallback={null}>
+              <SearchDialog open={searchOpen} onOpenChange={setOpen} />
+            </Suspense>
+          )}
+        </div>
+        <LevelUpWatcher />
+      </LevelUpProvider>
     </ToastProvider>
   );
 }

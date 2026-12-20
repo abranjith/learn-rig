@@ -122,3 +122,15 @@ describe("first-run dismissal", () => {
     expect(readHowItWorksDismissed()).toBe(true);
   });
 });
+
+import { readSeenLevel, writeSeenLevel } from "../../src/lib/storage.js";
+
+it("accepts only positive whole levels", () => {
+  expect(readSeenLevel()).toBeUndefined();
+  for (const value of ["", "0", "-1", "1.2", " 3", "2e3", "NaN", "999999999999999999999"]) {
+    localStorage.setItem("learn-rig:seen-level", value);
+    expect(readSeenLevel()).toBeUndefined();
+  }
+  writeSeenLevel(4);
+  expect(readSeenLevel()).toBe(4);
+});

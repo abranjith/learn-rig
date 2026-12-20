@@ -6,15 +6,11 @@ import {
   type FollowUpAnswers,
   followUpRequestSchema,
   type GradeResult,
-  indexNodes,
-  type PracticeItem,
   rigParamsSchema,
   roundParamsSchema,
   type ScenarioDetail,
-  type ScenarioPayload,
   type Submission,
   scenarioParamsSchema,
-  scenarioPayloadSchema,
   submissionParamsSchema,
   submitAnswerRequestSchema,
 } from "@learn-rig/contract";
@@ -34,9 +30,16 @@ import {
   readProgressEvents,
   revealFor,
   rigMastery,
-  scenarioStatus,
 } from "@learn-rig/store";
 import type { Hono } from "hono";
+import {
+  challengeCounts,
+  dimensionMax,
+  type ScenarioEntry,
+  scenarioEntries,
+  scenarioIds,
+  scenarioMax,
+} from "../arena/challenge-counts.js";
 import type { ArenaGrading } from "../arena/grading.js";
 import { ApiError, jsonBody, validate } from "../errors.js";
 import type { RigCache } from "../rig-cache.js";
@@ -49,43 +52,6 @@ export interface ArenaRouteOptions {
   /** Starts grade jobs; without it the write routes answer 409 `not_running`. */
   grading?: ArenaGrading | undefined;
 }
-
-/** A scenario of the loaded rig, by its current id. */
-interface ScenarioEntry {
-  readonly item: PracticeItem;
-  readonly payload: ScenarioPayload;
-  readonly nodeId: string;
-  readonly trackId: string;
-  /** The item, its node or its track is retired. */
-  readonly retired: boolean;
-}
-
-function scenarioEntries(loaded: NonNullable<ReturnType<RigCache["get"]>>) {
-  const nodes = indexNodes(loaded.rig.curriculum);
-  const out = new Map<string, ScenarioEntry>();
-  for (const [nodeId, content] of loaded.rig.content) {
-    const info = nodes.get(nodeId);
-    if (info === undefined) continue;
-    for (const item of content.practice) {
-      if (item.kind !== "scenario" || out.has(item.id)) continue;
-      const parsed = scenarioPayloadSchema.safeParse(item.payload);
-      if (!parsed.success) continue;
-      out.set(item.id, {
-        item,
-        payload: parsed.data,
-        nodeId,
-        trackId: info.track.id,
-        retired: item.retired || info.retired,
-      });
-    }
-  }
-  return out;
-}
-
-const dimensionMax = (dimension: ScenarioPayload["rubric"]["dimensions"][number]) =>
-  dimension.properties.reduce((sum, property) => sum + property.points, 0);
-const scenarioMax = (payload: ScenarioPayload) =>
-  payload.rubric.dimensions.reduce((sum, dimension) => sum + dimensionMax(dimension), 0);
 
 /** The Arena (FEAT-012 TASK-008). Answer text is never logged. */
 export function mountArenaRoutes(app: Hono, { db, cache, clock, grading }: ArenaRouteOptions) {
@@ -100,17 +66,6 @@ export function mountArenaRoutes(app: Hono, { db, cache, clock, grading }: Arena
       throw new ApiError(409, "rig_unavailable", "Rig is unavailable");
     }
     return { row, loaded };
-  };
-
-  /** Every id an attempt at this scenario may be stored under: the current id and its aliases. */
-  const scenarioIds = (rigUuid: string, entry: ScenarioEntry) => {
-    const aliases = db.sqlite
-      .prepare<[string, string], { id: string }>(
-        "SELECT alias_id AS id FROM idx_id_alias WHERE rig_uuid = ? AND entity = 'item' AND canonical_id = ?",
-      )
-      .all(rigUuid, entry.item.id)
-      .map(({ id }) => id);
-    return [...new Set([entry.item.id, ...entry.item.formerly, ...aliases])];
   };
 
   const findScenario = (rigUuid: string, entries: Map<string, ScenarioEntry>, id: string) => {
@@ -159,7 +114,7 @@ export function mountArenaRoutes(app: Hono, { db, cache, clock, grading }: Arena
     const attempts =
       entry === undefined
         ? [submission]
-        : repo.listAttempts(submission.rigUuid, scenarioIds(submission.rigUuid, entry));
+        : repo.listAttempts(submission.rigUuid, scenarioIds(db, submission.rigUuid, entry));
     const revealed = revealFor(attempts);
     const passes = firstPasses(submission.rigUuid);
     return {
@@ -248,7 +203,6 @@ export function mountArenaRoutes(app: Hono, { db, cache, clock, grading }: Arena
   app.get("/api/rigs/:rig/arena", (c) => {
     const { rig } = validate(rigParamsSchema, c.req.param());
     const { row, loaded } = loadedRig(rig);
-    const entries = scenarioEntries(loaded);
     const mastery = rigMastery(
       db,
       row.uuid,
@@ -256,52 +210,18 @@ export function mountArenaRoutes(app: Hono, { db, cache, clock, grading }: Arena
       nodeTracks(cache, row.uuid),
     ).nodes;
     const tracks: ArenaTrack[] = [];
-    let passed = 0;
-    for (const track of loaded.rig.curriculum?.tracks ?? []) {
-      if (track.retired) continue;
-      const boss = track.nodes.find((node) => node.role === "boss" && !node.retired);
-      if (boss === undefined) continue;
-      let bossPassed = false;
-      const scenarios = [...entries.values()]
-        .filter((entry) => entry.nodeId === boss.id && !entry.retired)
-        .map((entry) => {
-          const attempts = repo.listAttempts(row.uuid, scenarioIds(row.uuid, entry));
-          const status = scenarioStatus(attempts);
-          if (attempts.some((a) => a.rounds.some((r) => r.status === "graded" && r.isPassed))) {
-            bossPassed = true;
-          }
-          const best = attempts
-            .flatMap((attempt) => attempt.rounds)
-            .filter((r) => r.status === "graded" && r.score !== null && r.maxScore !== null)
-            .sort(
-              (a, b) => (b.score ?? 0) / (b.maxScore ?? 1) - (a.score ?? 0) / (a.maxScore ?? 1),
-            )[0];
-          return {
-            id: entry.item.id,
-            title: entry.payload.title,
-            maxScore: scenarioMax(entry.payload),
-            passPoints: entry.payload.rubric.passPoints,
-            status,
-            ...(best?.score != null && best.maxScore != null
-              ? { best: { score: best.score, maxScore: best.maxScore } }
-              : {}),
-            attempts: attempts.length,
-          };
-        });
-      if (bossPassed) passed++;
+    const counts = challengeCounts(db, loaded, repo, (track) =>
       tracks.push({
-        trackId: track.id,
-        title: track.title,
-        boss: { nodeId: boss.id, title: boss.title, mastery: mastery[boss.id] ?? "unseen" },
-        scenarios,
-      });
-    }
+        ...track,
+        boss: { ...track.boss, mastery: mastery[track.boss.nodeId] ?? "unseen" },
+      }),
+    );
     const { mentor, boss } = loaded.rig.manifest;
     return c.json<Arena>({
       mentor: { name: mentor.name, voice: mentor.voice },
       boss: { flavor: boss.flavor, ...(boss.noun === undefined ? {} : { noun: boss.noun }) },
       tracks,
-      counts: { bosses: tracks.length, passed },
+      counts: { bosses: tracks.length, passed: counts.won },
     });
   });
 
@@ -310,7 +230,7 @@ export function mountArenaRoutes(app: Hono, { db, cache, clock, grading }: Arena
     const { row, loaded } = loadedRig(rig);
     const entry = findScenario(row.uuid, scenarioEntries(loaded), id);
     if (entry === undefined) throw new ApiError(404, "not_found", "Scenario not found");
-    const attempts = repo.listAttempts(row.uuid, scenarioIds(row.uuid, entry));
+    const attempts = repo.listAttempts(row.uuid, scenarioIds(db, row.uuid, entry));
     const revealed = revealFor(attempts);
     const { payload, item } = entry;
     return c.json<ScenarioDetail>({

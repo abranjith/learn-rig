@@ -1,7 +1,9 @@
 const encode = encodeURIComponent;
 export const home = () => "/";
 export const settings = () => "/settings";
-export const journey = () => "/journey";
+export function journey({ course, section }: { course?: string; section?: "stickers" } = {}) {
+  return "/journey" + (course ? "?course=" + encode(course) : "") + (section ? "#" + section : "");
+}
 export const review = () => "/review";
 export const course = (id: string, options?: { view?: "map" | "list" }) =>
   `/courses/${encode(id)}${options?.view === "list" ? "?view=list" : ""}`;
@@ -16,7 +18,7 @@ export const lesson = (id: string, name: string, level?: string) =>
   topic(id, name, level ? Number(level.slice(1)) : undefined);
 export const replay = (id: string, name: string, depth: number) =>
   `${topic(id, name, depth)}/replay`;
-export const stickers = (id: string) => `${course(id)}/stickers`;
+export const stickers = (id: string) => journey({ course: id, section: "stickers" });
 export const challenges = (id: string, boss?: string) =>
   `${course(id)}/challenges${boss ? `?boss=${encode(boss)}` : ""}`;
 export function challenge(id: string, name: string, query?: number | Record<string, string>) {

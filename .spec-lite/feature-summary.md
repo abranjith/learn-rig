@@ -122,6 +122,12 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 
 ## Learning Shell
 
+**FEAT-020 — Your journey** *(updated: 2026-12-20 by implement)*
+
+Source spec: [spec.md](features/FEAT-020-journey_rank_character/spec.md)
+
+The header plant and streak open `/journey`, with level progress, five ranks, a Monday-first streak week, streak savers, daily goals and a course switcher for stickers. Old sticker links open the selected course at #stickers. The profile API includes challenge wins per course and up to three recent replay bests. A level increase opens one celebration per browser after any active review or replay ends. With game elements off, only plain totals and course progress remain.
+
 **FEAT-019 — Lesson reader refresh** *(updated: 2026-12-20 by implement)*
 Source spec: [spec.md](features/FEAT-019-lesson_reader/spec.md)
 
@@ -140,7 +146,7 @@ The course page shows its goal, coach, reading and challenge progress, and Expla
 **FEAT-017 — Search-first shell and Home** *(updated: 2026-12-20 by implement)*
 Source spec: [spec.md](features/FEAT-017-search_first_shell/spec.md)
 
-- **Header:** the "Learn" logo, a main navigation with only Home and Review (with a due count), a search field in the centre, a journey chip, and a "Settings and more" menu. The journey chip shows the streak, or a plain "Your journey" link with game elements off. The menu holds Settings, Activity, What words mean and the theme (Paper, Graphite, Match my computer).
+- **Header:** the "Learn" logo, a main navigation with only Home and Review (with a due count), a search field in the centre, a journey chip, and a "Settings and more" menu. The journey chip shows the rank character and streak, or a plain "Your journey" link with game elements off. The menu holds Settings, Activity, What words mean and the theme (Paper, Graphite, Match my computer).
 - **Home** (`/`) merges the old Library and Review summary: a greeting, then Continue (the next suggested topic with its chapter progress, or "You're up to date"), a Review card that links to `/review?start=1` (which starts a run on arrival), Today's goals (hidden with game elements off), and Your courses (tinted cards, Add a course, `?add=course`). Each page has one ink button. On the first run, until "Got it", How it works replaces Continue. It has three static steps, Start your first lesson or Add a course, and a "Watch how it works" walkthrough. The walkthrough is a sandboxed frame that loads only when opened, in the theme on screen.
 - **Search:** `/` or Ctrl/⌘+K opens a native `<dialog>` command centre. It searches courses, pages and actions, lessons (from the server after 2 characters, debounced) and word meanings. Filter chips narrow the types, and up to 5 recent searches are kept in `localStorage`. Actions (theme, game elements with an Undo toast, Start review, Add a course) come from one allowlisted registry. A word opens its meaning in place. The top row stays selected as results arrive. "See all results" opens `/search?q=&type=`, a bookmarkable page driven only by the URL. The dialog's code preloads when the page is idle.
 - **Walkthrough files:** `apps/web/visuals/how-it-works/scene.mjs` renders to `apps/web/public/visuals/how-it-works/{light,dark}.html`. `pnpm visuals:render` maps them to the theme tokens, and `pnpm visuals:check` (part of `pnpm verify`) fails when they're stale.
@@ -190,6 +196,12 @@ The workspace builds, typechecks and tests the pnpm packages together. The shell
 ---
 
 ## Design System
+
+**FEAT-020 — Journey patterns** *(updated: 2026-12-20 by implement)*
+
+Source spec: [spec.md](features/FEAT-020-journey_rank_character/spec.md)
+
+RankCharacter shows Seed, Sprout, Sapling, Bloom and Grove at levels 1, 2, 4, 6 and 9. XpRing, RankLadder and StreakWeek expose progress, the current rank and daily states in text. Plant and foil animations rest within five seconds and stop with reduced motion or game elements off.
 
 **FEAT-019 — Lesson patterns** *(updated: 2026-12-20 by implement)*
 Source spec: [spec.md](features/FEAT-019-lesson_reader/spec.md)

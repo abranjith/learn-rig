@@ -204,7 +204,8 @@ explains the three steps. Choose **Got it** to hide it. Under **Your courses**, 
 Type a guess under **Quick guess**, then select **Show the answer**.
 
 Press `/` or Ctrl+K (⌘+K on a Mac) to search lessons, courses, pages and word meanings. Use
-**Review** in the header for questions due today, and the journey chip for your progress.
+**Review** in the header for questions due today. Select the plant beside your streak to open
+**Your journey** and see your progress.
 **Settings and more** opens **Settings**, **Activity** for tasks, **What words mean** and the
 theme. In **Settings**, turn off **Game elements** to hide scores and stop motion. Your
 progress still counts.

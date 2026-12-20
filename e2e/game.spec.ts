@@ -62,7 +62,9 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     await expect(goals).toHaveCount(3);
     await expect(goals.first()).toContainText(/Done|1\/2/);
     await expect(banner.getByTestId("journey-streak")).toHaveText("1");
-    await expect(banner.getByRole("link", { name: /^Your journey: 1-day streak/ })).toBeVisible();
+    await expect(
+      banner.getByRole("link", { name: /^Your journey: Seed, 1-day streak/ }),
+    ).toBeVisible();
     await page.goto(home);
     await expect(map.getByText("Hidden topic")).toHaveCount(1);
     await concept.click();
@@ -83,6 +85,10 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     await button("Show answer").click();
     await page.keyboard.press("3");
     await button("Finish").click();
+    // The final review reward crosses 100 XP. The hold releases on the summary.
+    const growth = page.getByRole("dialog", { name: "Your Seed became a Sprout" });
+    await expect(growth).toBeVisible();
+    await growth.getByRole("button", { name: "Keep going" }).click();
     await expect(page.getByText(/Best combo ×2/)).toBeVisible();
     await expect(page.getByText("Time taken")).toBeVisible();
     await expect(page.getByText(/5 rated · 5 recalled/)).toBeVisible();
@@ -114,6 +120,10 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     const round = page.getByRole("region", { name: "Scores" }).locator('[data-score="round"]');
     await expect(round).toHaveAttribute("data-emphasis", "new-best");
     await expect(page.getByText(/^New best: /)).toBeVisible();
+    await banner.getByTestId("journey-chip").click();
+    await page.getByRole("link", { name: /Virtual private clouds · Best: 2 of 2/ }).click();
+    await expect(page).toHaveURL(/replay$/);
+
     await banner.getByRole("button", { name: "Settings and more" }).click();
     await page.getByRole("menuitem", { name: "Settings" }).click();
     await page.getByRole("switch", { name: "Game elements" }).click();
@@ -131,7 +141,7 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     await expect(page.getByTestId("rig-card").first()).toBeVisible();
     await expect(page.locator("[data-quest]")).toHaveCount(0);
     await page.goto(collection);
-    await expect(page.getByText(/Turn on Game elements/)).toBeVisible();
+    await expect(page.getByText("Streak savers")).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     await stop();

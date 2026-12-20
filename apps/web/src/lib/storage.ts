@@ -143,3 +143,14 @@ export function readHowItWorksDismissed() {
 export function dismissHowItWorks() {
   write(HOW_IT_WORKS, "dismissed");
 }
+
+const SEEN_LEVEL = "learn-rig:seen-level";
+export function readSeenLevel() {
+  const raw = read(SEEN_LEVEL);
+  if (!raw || !/^\d+$/.test(raw)) return;
+  const value = Number(raw);
+  return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+}
+export function writeSeenLevel(level: number) {
+  if (Number.isSafeInteger(level) && level > 0) write(SEEN_LEVEL, String(level));
+}

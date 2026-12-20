@@ -48,6 +48,7 @@ describe("REGISTRY", () => {
       paths.home(),
       paths.review(),
       paths.journey(),
+      "/journey#stickers",
       paths.activity(),
       paths.settings(),
       "/settings#words",

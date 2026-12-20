@@ -9,7 +9,8 @@ const busy: Today = {
   ...today,
   summary: {
     ...today.summary,
-    xp: 30,
+    level: 4,
+    xp: 630,
     streak: { ...today.summary.streak, days: 4, atRisk: false },
   },
   due: { total: 3, newFlashcards: 0, byRig: [] },
@@ -25,7 +26,7 @@ function serve({ calm = false, value = busy }: { calm?: boolean; value?: Today }
       }
       if (url.pathname === "/api/today") return Response.json(value);
       if (url.pathname === "/api/profile")
-        return Response.json({ summary: value.summary, rigs: [] });
+        return Response.json({ summary: value.summary, rigs: [], recentBests: [] });
       return Response.json({ rigs: [rig], unreadable: [] });
     },
     { progress: false },
@@ -89,11 +90,12 @@ describe("header", () => {
     renderShell("/settings");
     await screen.findByRole("banner");
     const chip = await within(header()).findByRole("link", {
-      name: "Your journey: 4-day streak",
+      name: "Your journey: Sapling, 4-day streak",
     });
+    expect(chip.querySelector("[data-stage=sapling]")).toBeTruthy();
     expect(chip.getAttribute("href")).toBe("/journey");
     expect(within(header()).queryByText(/XP/)).toBeNull();
-    expect(header().querySelector(".animate-flicker")).not.toBeNull();
+    expect(header().querySelector("[data-stage=sapling]")).not.toBeNull();
   });
 
   it("warns when the streak is at risk", async () => {
@@ -106,7 +108,7 @@ describe("header", () => {
     renderShell("/settings");
     await screen.findByRole("banner");
     const chip = await within(header()).findByRole("link", {
-      name: "Your journey: 4-day streak. Read today to keep it",
+      name: "Your journey: Sapling, 4-day streak. Read today to keep it",
     });
     expect(within(chip).getByText("4").className).toContain("text-hl-coral-ink");
   });
@@ -119,7 +121,7 @@ describe("header", () => {
       expect(within(header()).getByRole("link", { name: "Your journey" })).toBeTruthy(),
     );
     expect(within(header()).queryByText("4")).toBeNull();
-    expect(header().querySelector(".animate-flicker")).toBeNull();
+    expect(header().querySelector("[data-stage=sapling]")).toBeNull();
   });
 
   it("lists Settings, Activity, What words mean and the themes, and switches theme", async () => {
@@ -168,4 +170,22 @@ describe("header", () => {
     const summary = await screen.findByText("What words mean", { selector: "summary" });
     expect((summary.parentElement as HTMLDetailsElement).open).toBe(false);
   });
+});
+
+it("keeps the header still on Journey", async () => {
+  serve();
+  renderShell("/journey");
+  const chip = await screen.findByRole("link", { name: /Your journey: Sapling/ });
+  expect(chip.querySelector("[data-motion=still]")).toBeTruthy();
+});
+it("shows a seed while waiting for today", async () => {
+  fakeApi(
+    (url) =>
+      url.pathname === "/api/today" ? new Promise<Response>(() => {}) : Response.json(settings),
+    { progress: false },
+  );
+  renderShell("/settings");
+  const chip = await screen.findByRole("link", { name: "Your journey" });
+  expect(chip.querySelector("[data-stage=seed]")).toBeTruthy();
+  expect(chip.textContent).toBe("");
 });

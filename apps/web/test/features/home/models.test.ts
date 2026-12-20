@@ -19,6 +19,7 @@ const profileRig = (mastery: Partial<typeof counts>, nodes = 4): Profile["rigs"]
   mastery: { ...counts, ...mastery },
   collection: { none: 0, bronze: 0, silver: 0, gold: 0, foil: 0 },
   reviewItems: 0,
+  challenges: { total: 0, won: 0 },
 });
 
 describe("greeting", () => {

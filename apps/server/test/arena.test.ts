@@ -95,6 +95,7 @@ const json = async (response: Response | Promise<Response>) => (await response).
 const errorCode = async (response: Response | Promise<Response>) =>
   apiErrorSchema.parse(await json(response)).error.code;
 
+const profile = async () => profileSchema.parse(await json(get("/api/profile")));
 const arena = async (rig = RIG) => arenaSchema.parse(await json(get(`${rig}/arena`)));
 const detail = async (id = SCENARIO) =>
   scenarioDetailSchema.parse(await json(get(`${RIG}/scenarios/${id}`)));
@@ -216,6 +217,14 @@ describe("the arena list", () => {
     ]);
     expect(result.tracks[0]?.boss.mastery).toBe("unseen");
     expect(result.counts).toEqual({ bosses: 2, passed: 0 });
+    expect((await profile()).rigs.find((r) => r.humanId === "aws-mini")?.challenges).toEqual({
+      total: 2,
+      won: 0,
+    });
+    expect((await profile()).rigs.find((r) => r.humanId === "swimming-mini")?.challenges).toEqual({
+      total: 1,
+      won: 0,
+    });
     const swim = await arena("/api/rigs/swimming-mini");
     expect(swim.tracks.map(({ boss }) => boss.nodeId)).toEqual(["breathing-boss"]);
   });
@@ -241,6 +250,10 @@ describe("the arena list", () => {
       attempts: 2,
     });
     expect(result.counts).toEqual({ bosses: 2, passed: 1 });
+    expect((await profile()).rigs.find((r) => r.humanId === "aws-mini")?.challenges).toEqual({
+      total: 2,
+      won: 1,
+    });
   });
 
   it("answers 404 for an unknown rig", async () => {

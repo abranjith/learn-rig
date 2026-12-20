@@ -25,8 +25,8 @@ export const shellCopy = {
   graphite: "Graphite",
   matchMyComputer: "Match my computer",
   yourJourney: terms.yourJourney,
-  journeyStreak: (days: number) =>
-    `${terms.yourJourney}: ${days === 1 ? "1-day streak" : `${days}-day streak`}`,
+  journeyStreak: (rank: string, days: number) =>
+    `${terms.yourJourney}: ${rank}, ${days === 1 ? "1-day streak" : `${days}-day streak`}`,
   readToday: "Read today to keep it",
   loadingPage: "Loading page",
   pageNotFound: "Page not found",

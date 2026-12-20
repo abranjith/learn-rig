@@ -35,6 +35,7 @@ const busy: Today = {
   ],
 };
 const reading: Profile = {
+  recentBests: [],
   summary,
   rigs: [
     {
@@ -46,6 +47,7 @@ const reading: Profile = {
       mastery: { unseen: 3, studied: 1, checked: 0, retained: 0, applied: 0 },
       collection: { none: 0, bronze: 0, silver: 0, gold: 0, foil: 0 },
       reviewItems: 0,
+      challenges: { total: 0, won: 0 },
     },
   ],
 };

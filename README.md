@@ -54,6 +54,9 @@ Early development. These features exist today:
 - **Course page and flow map** (FEAT-018) lets you see which topics build on others in **Map**
   or open lessons directly from **List**. Expand **About this course** and choose
   **Open course tools** to review the outline, write lessons or check reported problems.
+- **Your journey** (FEAT-020) shows your rank, streak and daily goals. Select the plant in the
+  header to open it. To jump straight to a course's stickers, choose **Sticker book** on the
+  course page. You can switch courses in the sticker book.
 
 The `rig` commands today are `validate`, `config`, `sources`, `new`, `revise`, `approve`,
 `bridge add`, `author`, `quiz`, `assess`, `grade`, `refresh`, `status`, `next`, `review`, `revert`,
@@ -109,7 +112,7 @@ its first lessons and add practice. [Usage](docs/usage.md) covers all commands.
 | [Progress and review](docs/features/progress_and_review.md)                     | Check yourself, Review, review sessions, XP, levels, streaks and mastery rules.            |
 | [Activity and tasks](docs/features/jobs_ui.md)                                  | Task forms, the terminal, history, reviewing changes, Keep and Undo.                       |
 | [Challenges and coach feedback](docs/features/scenario_arena.md)                | Answering challenges, coach feedback, follow-ups, `rig grade` and calibration.             |
-| [Game elements](docs/features/game_layer.md)                                    | Daily goals, review combos, streak savers, map discovery, Sticker book and personal bests. |
+| [Game elements](docs/features/game_layer.md)                                    | Your journey, ranks, daily goals, review combos, stickers and personal bests.              |
 | [Design system](docs/features/design_system.md)                                 | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests.  |
 | [Skills library](docs/features/skills_library.md)                               | How to sync, update and check agent skills for Claude Code, Codex and Pi.                  |
 | [Plain-language vocabulary](docs/features/plain_vocabulary.md)                  | The glossary in Settings, course links and redirects from old bookmarks.                   |

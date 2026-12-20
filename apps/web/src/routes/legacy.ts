@@ -1,18 +1,29 @@
 import { matchPath, type RouteObject, replace } from "react-router";
 
+import { stickers } from "./paths.js";
+
 const redirects = [
   ["/rigs/:course", "/courses/:course"],
   ["/rigs/:course/nodes/:topic/:depth?", "/courses/:course/topics/:topic/:depth?"],
   ["/rigs/:course/nodes/:topic/:depth/replay", "/courses/:course/topics/:topic/:depth/replay"],
   ["/rigs/:course/arena/:id?", "/courses/:course/challenges/:id?"],
-  ["/rigs/:course/collection", "/courses/:course/stickers"],
+  ["/rigs/:course/collection", "stickers"],
+  ["/courses/:course/stickers", "stickers"],
   ["/today", "/review"],
   ["/profile", "/journey"],
   ["/jobs/:id?", "/activity/:id?"],
 ] as const;
 export function legacyTarget(pathname: string, search = "", hash = "") {
   for (const [path, target] of redirects) {
-    if (!matchPath(path, pathname)) continue;
+    const match = matchPath(path, pathname);
+    if (!match) continue;
+    if (target === "stickers") {
+      try {
+        return stickers(decodeURIComponent(pathname.split("/")[2] ?? ""));
+      } catch {
+        return undefined;
+      }
+    }
     // Copy the original encoded segments, including escaped slashes.
     const parts = pathname.split("/");
     const segments = target.split("/").map((segment, index) => {

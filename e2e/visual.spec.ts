@@ -88,6 +88,24 @@ for (const theme of THEMES) {
       await page.goto(`${course}/topics/vpc-basics/0/replay`);
       await page.getByRole("button", { name: "Start" }).click();
       await snap(page, `replay-${theme.name}.png`);
+      await page.getByTestId("journey-chip").click();
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      if (!theme.calm)
+        await expect(page.locator("#stickers [data-pattern=codex-card]").first()).toBeVisible();
+      await snap(page, `journey-${theme.name}.png`);
+      if (!theme.calm) {
+        await page.locator("#stickers").scrollIntoViewIfNeeded();
+        await snap(page, `stickers-${theme.name}.png`);
+        await page.route("**/api/today", async (route) => {
+          const response = await route.fetch();
+          const data = await response.json();
+          Object.assign(data.summary, { level: 2, xp: 100, levelStartXp: 100, nextLevelXp: 300 });
+          await route.fulfill({ response, json: data });
+        });
+        await page.reload();
+        await expect(page.getByRole("dialog", { name: /became/ })).toBeVisible();
+        await snap(page, `level-up-${theme.name}.png`);
+      }
     } finally {
       await stop();
     }

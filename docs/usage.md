@@ -1234,7 +1234,7 @@ Press Ctrl+C in the terminal to stop the server.
 ### Find your way around
 
 The header shows the **Learn** logo, **Home**, **Review** (with how many cards are due), a search
-field, the journey chip for **Your journey**, and **Settings and more**. That menu holds
+field, a plant beside your streak for **Your journey**, and **Settings and more**. That menu holds
 **Settings**, **Activity**, **What words mean** and a **Theme** choice: **Paper**, **Graphite** or
 **Match my computer**.
 
@@ -1294,7 +1294,7 @@ opens `/courses/aws-mini/topics/vpc-basics/1`. The number at the end selects the
 | Course tools            | `/courses/aws-mini/tools`                      |
 | Practise again          | `/courses/aws-mini/topics/vpc-basics/1/replay` |
 | Challenges              | `/courses/aws-mini/challenges`                 |
-| Sticker book            | `/courses/aws-mini/stickers`                   |
+| Sticker book            | `/journey#stickers`                            |
 | Review                  | `/review`                                      |
 | Start a review          | `/review?start=1`                              |
 | Your journey            | `/journey`                                     |
@@ -1308,15 +1308,25 @@ opens `/courses/aws-mini/topics/vpc-basics/1`. The number at the end selects the
 4. Select **Start review** on Review or on Home's **Review** card. A run mixes cards across courses and aims for about ten minutes. Answer each question or select **Show answer** on a flashcard and rate it **Again**, **Hard**, **Good**, or **Easy** (keys 1 to 4). Select **Next** to continue.
 5. Select **Finish** to see your time, recalls by course and best combo. Four recalls in a row double recall XP, and seven triple it. **Again** resets the combo. The multiplier leaves review dates unchanged.
 
-Open **Your journey** for your level, XP, streaks and mastery per course. Every seven active days in a
-streak earns a streak saver. You can hold two. Streak savers apply automatically when they cover every
-missed day in a gap.
+### Track your progress in Your journey
+
+Select the plant in the header to open **Your journey**. The ring shows how close you are to
+the next level. Tap the plant to cheer it on. Under **How your plant grows**, see when your
+rank changes from Seed to Sprout (level 2), Sapling (4), Bloom (6) and Grove (9).
+When you reach a new level, choose **Keep going** or **See your journey**.
+
+Check **This week** to see which days you learned and when a streak saver helped.
+You earn one saver every seven active days in a streak and can hold two. Savers apply
+automatically when they cover every missed day in a gap.
+
+Check **Today's goals**, see how many challenges you've won and pick a recent lesson
+under **Beat your best** to try for a higher score.
 
 The rules for XP, levels, streaks, mastery, and review scheduling are in [Progress and review](features/progress_and_review.md).
 
 ### Check your stickers and practise again
 
-1. Open **Sticker book** on the course page. As a topic moves from Read to Answered, Remembered and Mastered, its card advances from Bronze to Silver, Gold and Foil.
+1. Open **Sticker book** on the course page to jump to that course in **Your journey**. You can switch courses there. As a topic moves from Read to Answered, Remembered and Mastered, its card advances from Bronze to Silver, Gold and Foil.
 2. Select a lesson card and go to **Check yourself**. Use **Reset questions** to retry the follow-ups. To try the whole set, choose **Beat your best** (**Practise again** with game elements off), then **Start**. It needs 2 to 50 available questions.
 3. Select **Check answer** and **Next** for each question. With game elements on, the **Scores** board shows **Your best**, **Last time** and **This round**, and a new best shows "New best: {score}". Only finished rounds count toward your best. Select **Beat your best** to try again and compare each answer with last time, or **Back to the lesson**. Your first correct answer to a question earns 10 XP even here. Repeating a correct answer earns no extra XP.
 
@@ -1350,7 +1360,8 @@ Turn off **Game elements** in **Settings** to reveal all topic titles and hide X
 combos, the sticker book and personal bests. It also turns off animations, smooth scrolling and
 the cross-fade between the course map, a lesson and the next topic. Reduced motion on your
 computer stops them too.
-Progress still counts. Use **Review** for review and **Practise again** for extra practice.
+Progress still counts. The **Your journey** link replaces the plant and opens your totals and
+progress by course. Use **Review** for review and **Practise again** for extra practice.
 Open **Settings** → **What words mean** to find definitions and matching command-line terms.
 [Learning shell guide](features/learning_shell.md)
 

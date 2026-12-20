@@ -36,13 +36,7 @@ export const routes: RouteObject[] = [
         }),
         ErrorBoundary: RouteError,
       },
-      {
-        path: "courses/:course/stickers",
-        lazy: async () => ({
-          Component: (await import("./features/collection/collection-view.js")).CollectionView,
-        }),
-        ErrorBoundary: RouteError,
-      },
+
       {
         path: "courses/:course/challenges",
         lazy: async () => ({
@@ -95,7 +89,7 @@ export const routes: RouteObject[] = [
       {
         path: "journey",
         lazy: async () => ({
-          Component: (await import("./features/profile/profile-view.js")).ProfileView,
+          Component: (await import("./features/journey/journey-view.js")).JourneyView,
         }),
         ErrorBoundary: RouteError,
       },

@@ -11,6 +11,7 @@
       "!**/dist",
       "!skills/visual-explainer",
       "!apps/web/public/visuals",
+      "!docs/visuals/level-up/storyboard.html",
       "!skills/skills.lock.json",
       "!coverage",
       "!apps/*/coverage",

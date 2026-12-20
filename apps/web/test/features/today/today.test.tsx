@@ -107,7 +107,7 @@ it("shows the due counts, the header badge, progress and suggestions", async () 
   expect(within(nav).getByRole("link", { name: "Review, 2 due" })).toBeTruthy();
   expect(screen.getByText(/A streak saver kept your streak going on Wednesday/)).toBeTruthy();
   expect(within(screen.getByRole("main")).getByText("30 XP")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Your journey: 2-day streak" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Your journey: Seed, 2-day streak" })).toBeTruthy();
   expect(screen.getByText(/waiting for an unavailable course/)).toBeTruthy();
   // Goals and "Read next" moved to Home.
   expect(screen.queryByRole("link", { name: "First topic" })).toBeNull();
@@ -291,4 +291,33 @@ it("ignores ?start=1 when nothing is due", async () => {
   expect(await screen.findByText("Nothing to review today. Continue your course.")).toBeTruthy();
   await waitFor(() => expect(router.state.location.search).toBe(""));
   expect(fetcher.mock.calls.some(([url]) => url.pathname === "/api/review-runs")).toBe(false);
+});
+
+it("waits until the learner leaves an active review", async () => {
+  const current = { ...due };
+  serve(
+    current,
+    reviewHandler({ runId, cards: [choice] }, () =>
+      Response.json({
+        rating: 3,
+        correct: true,
+        correctIds: ["a"],
+        explanation: "A holds.",
+        dueAt: 2,
+        combo: 1,
+        hits: 0,
+        xpAwarded: 1,
+      }),
+    ),
+  );
+  renderShell("/review");
+  fireEvent.click(await screen.findByRole("button", { name: "Start review" }));
+  fireEvent.click(await screen.findByRole("radio", { name: /Option A/ }));
+  current.summary = { ...current.summary, xp: 100, level: 2, levelStartXp: 100, nextLevelXp: 300 };
+  fireEvent.click(screen.getByRole("button", { name: "Check answer" }));
+  await screen.findByText("A holds.");
+  await screen.findByRole("link", { name: /Your journey: Sprout/ });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByRole("link", { name: /Your journey: Sprout/ }));
+  expect(await screen.findByRole("dialog", { name: "Your Seed became a Sprout" })).toBeTruthy();
 });

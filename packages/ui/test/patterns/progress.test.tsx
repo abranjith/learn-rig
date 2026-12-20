@@ -275,3 +275,9 @@ it("labels a tier increase", () => {
   render(<CodexCard title="Topic" tier="silver" revealed mastery="checked" upgraded />);
   expect(screen.getByText("New tier")).toBeTruthy();
 });
+
+import { readUiFile } from "../support/theme-css.ts";
+
+it("limits foil to two passes", () => {
+  expect(readUiFile("src/styles.css")).toMatch(/--animate-sheen:[^;]+ 2;/);
+});

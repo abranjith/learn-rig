@@ -61,7 +61,12 @@ export const searchCopy = {
   entries: {
     home: entry(terms.home, "Continue learning and see your courses.", ["Start", "Courses"]),
     review: entry(terms.review, "Questions that are due today.", ["Cards", "Practise", "Due"]),
-    journey: entry(terms.yourJourney, "XP, streak and stickers across your courses.", [
+    stickers: entry(terms.stickerBook, "Your stickers for each topic, on Your journey.", [
+      "Stickers",
+    ]),
+    journey: entry(terms.yourJourney, "Your plant, streak, goals and stickers across courses.", [
+      "Rank",
+      "Plant",
       "XP",
       "Streak",
       "Level",

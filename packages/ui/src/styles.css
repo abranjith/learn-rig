@@ -27,6 +27,17 @@
   --color-surface-raised: var(--lr-surface-raised);
   --color-surface-sunken: var(--lr-surface-sunken);
   --color-overlay: var(--lr-overlay);
+  --color-char-soil: var(--lr-char-soil);
+  --color-char-seed: var(--lr-char-seed);
+  --color-char-seed-light: var(--lr-char-seed-light);
+  --color-char-bark: var(--lr-char-bark);
+  --color-char-pot: var(--lr-char-pot);
+  --color-char-leaf: var(--lr-char-leaf);
+  --color-char-leaf-light: var(--lr-char-leaf-light);
+  --color-char-leaf-dark: var(--lr-char-leaf-dark);
+  --color-char-petal: var(--lr-char-petal);
+  --color-char-petal-light: var(--lr-char-petal-light);
+  --color-char-glow: var(--lr-char-glow);
   --color-fg: var(--lr-fg);
   --color-fg-muted: var(--lr-fg-muted);
   --color-border: var(--lr-border);
@@ -128,10 +139,8 @@
   --animate-fade-in: lr-fade-in var(--lr-duration-base) var(--lr-ease-standard);
   --animate-pop: lr-pop var(--lr-duration-slow) var(--lr-ease-emphasized);
   --animate-pulse-once: lr-pulse-once var(--lr-duration-slow) var(--lr-ease-standard);
-  --animate-sheen: lr-sheen calc(var(--lr-duration-slow) * 10) linear infinite;
+  --animate-sheen: lr-sheen calc(var(--lr-duration-slow) * 6) var(--lr-ease-standard) 2;
   --animate-spin-token: lr-spin calc(var(--lr-duration-slow) * 3) linear infinite;
-  /* The header flame: the only loop in the header (plan §8). */
-  --animate-flicker: lr-flicker calc(var(--lr-duration-slow) * 6) var(--lr-ease-standard) infinite;
 
   @keyframes lr-fade-in {
     from {
@@ -161,18 +170,7 @@
       background-position: 200% 50%;
     }
   }
-  @keyframes lr-flicker {
-    0%,
-    100% {
-      transform: scale(1) rotate(0deg);
-    }
-    30% {
-      transform: scale(1.08, 0.94) rotate(-4deg);
-    }
-    60% {
-      transform: scale(0.96, 1.06) rotate(3deg);
-    }
-  }
+
   @keyframes lr-spin {
     to {
       transform: rotate(360deg);
@@ -457,4 +455,142 @@ dialog[data-slot="modal-dialog"]:not([open])::backdrop {
   ::view-transition-new(*) {
     animation: none;
   }
+}
+
+@keyframes lr-wiggle {
+  25% {
+    transform: rotate(-12deg);
+  }
+  75% {
+    transform: rotate(12deg);
+  }
+}
+@keyframes lr-sway {
+  50% {
+    transform: rotate(10deg);
+  }
+}
+@keyframes lr-flutter {
+  50% {
+    transform: scaleY(0.72);
+  }
+}
+@keyframes lr-petal-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes lr-firefly {
+  50% {
+    transform: translate(-3px, -9px);
+    opacity: 0.25;
+  }
+}
+@keyframes lr-burst {
+  from {
+    transform: scale(0.5);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+@keyframes lr-grow {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+[data-move] {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+[data-move="wiggle"] {
+  --lr-move: lr-wiggle;
+}
+[data-move="sway"] {
+  --lr-move: lr-sway;
+}
+[data-move="flutter"] {
+  --lr-move: lr-flutter;
+}
+[data-move="petal-spin"] {
+  --lr-move: lr-petal-spin;
+  transform-origin: center;
+}
+[data-move="firefly"] {
+  --lr-move: lr-firefly;
+}
+:where(
+    [data-playing],
+    [data-character-host]:is(:hover, :focus-within) [data-motion]:not([data-motion="still"])
+  )
+  [data-move] {
+  animation: var(--lr-move) calc(var(--lr-duration-slow) * 4) var(--lr-ease-standard)
+    var(--lr-stagger, 0s) 3;
+}
+[data-move]:nth-last-child(2) {
+  --lr-stagger: var(--lr-duration-fast);
+}
+[data-move]:nth-last-child(3) {
+  --lr-stagger: var(--lr-duration-base);
+}
+
+@property --lr-xp-ring {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes lr-draw {
+  from {
+    --lr-xp-ring: 0;
+  }
+}
+.lr-ring {
+  stroke-dasharray: calc(var(--lr-xp-ring) * 100) 100;
+  animation: lr-draw calc(var(--lr-duration-slow) * 2) var(--lr-ease-standard);
+}
+
+.lr-sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  animation: lr-burst calc(var(--lr-duration-slow) * 2) var(--lr-ease-emphasized);
+}
+.lr-sparkles::before,
+.lr-sparkles::after {
+  content: "✦";
+  position: absolute;
+  font-size: 2rem;
+  left: 0;
+  top: 8%;
+  color: var(--lr-hl-yellow);
+  text-shadow: 1em 4em var(--lr-hl-yellow);
+}
+.lr-sparkles::after {
+  left: 90%;
+  top: 22%;
+  color: var(--lr-hl-coral);
+  text-shadow: none;
+}
+
+@keyframes lr-foil-hover {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 200% 50%;
+  }
+}
+[data-pattern="codex-card"]:is(:hover, :focus-visible) [data-part="sheen"] {
+  animation-name: lr-foil-hover;
+}
+.lr-after-growth {
+  animation-delay: calc(var(--lr-duration-slow) * 2);
 }

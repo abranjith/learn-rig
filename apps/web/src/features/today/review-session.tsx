@@ -5,6 +5,7 @@ import { ApiError } from "../../api/client.js";
 import { describeApiError } from "../../api/errors.js";
 import { useFinishRun, useRate } from "../../api/queries.js";
 import { cardNumber, cardsDone, reviewCopy, reviewTitle } from "../../copy/review.js";
+import { useLevelUpHold } from "../game/level-up-hold.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
 import { ErrorView } from "../shell/error-view.js";
 import { ReviewCard } from "./review-card.js";
@@ -21,6 +22,7 @@ export function ReviewSession({ run, onDone }: { run: ReviewRun; onDone: () => v
   const [result, setResult] = useState<RatingResult>();
   const [notice, setNotice] = useState<string>();
   const [summary, setSummary] = useState<Summary>();
+  useLevelUpHold(!summary);
   const rate = useRate(run.runId);
   const finish = useFinishRun();
   const total = run.cards.length;

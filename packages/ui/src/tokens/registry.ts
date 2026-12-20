@@ -22,6 +22,7 @@ export type ColorTokenGroup =
   | "mastery"
   | "tier"
   | "game"
+  | "illustration"
   | "terminal";
 
 export interface ColorTokenSpec {
@@ -113,6 +114,17 @@ export const COLOR_TOKEN_NAMES = [
   "streak",
   "freeze",
   "combo",
+  "char-soil",
+  "char-seed",
+  "char-seed-light",
+  "char-bark",
+  "char-pot",
+  "char-leaf",
+  "char-leaf-light",
+  "char-leaf-dark",
+  "char-petal",
+  "char-petal-light",
+  "char-glow",
   "term-bg",
   "term-fg",
   "term-cursor",
@@ -198,6 +210,17 @@ const DESCRIPTIONS: Readonly<Record<ColorTokenName, readonly [ColorTokenGroup, s
   streak: ["game", "Streak mark."],
   freeze: ["game", "Streak-freeze mark."],
   combo: ["game", "Combo meter mark."],
+  "char-soil": ["illustration", "Plant soil."],
+  "char-seed": ["illustration", "Plant seed."],
+  "char-seed-light": ["illustration", "Plant seed-light."],
+  "char-bark": ["illustration", "Plant bark."],
+  "char-pot": ["illustration", "Plant pot."],
+  "char-leaf": ["illustration", "Plant leaf."],
+  "char-leaf-light": ["illustration", "Plant leaf-light."],
+  "char-leaf-dark": ["illustration", "Plant leaf-dark."],
+  "char-petal": ["illustration", "Plant petal."],
+  "char-petal-light": ["illustration", "Plant petal-light."],
+  "char-glow": ["illustration", "Plant glow."],
   "term-bg": ["terminal", "Terminal background."],
   "term-fg": ["terminal", "Terminal text."],
   "term-cursor": ["terminal", "Terminal cursor."],
@@ -312,6 +335,7 @@ function buildPairs(): ContrastPair[] {
     }
   };
   add(["fg", "fg-muted"], SURFACES, TEXT_CONTRAST, "body text");
+  add(["fg"], ["border"], NON_TEXT_CONTRAST, "XP ring on its track");
   add(["accent"], SURFACES, TEXT_CONTRAST, "links and accent text");
   add(["primary-fg"], ["primary"], TEXT_CONTRAST, "primary action");
   add(["primary"], SURFACES, NON_TEXT_CONTRAST, "control boundary");

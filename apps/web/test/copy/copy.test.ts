@@ -26,6 +26,7 @@ it("labels depths", () => {
 });
 it("defines each term once in alphabetical order", () => {
   const names = copy.glossary.map((x) => x.term.toLowerCase());
+  expect(names).toEqual(expect.arrayContaining(["rank", "level", "sticker book", "your journey"]));
   expect(names).toEqual([...new Set(names)].sort((a, b) => a.localeCompare(b)));
   expect(new Set(copy.glossary.map((x) => x.id)).size).toBe(names.length);
   for (const name of Object.values(copy.terms))

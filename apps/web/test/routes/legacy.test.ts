@@ -8,7 +8,7 @@ it.each([
   ["/rigs/a/nodes/b/0/replay", "/courses/a/topics/b/0/replay"],
   ["/rigs/a/arena", "/courses/a/challenges"],
   ["/rigs/a/arena/x%2Fy", "/courses/a/challenges/x%2Fy"],
-  ["/rigs/a/collection", "/courses/a/stickers"],
+
   ["/jobs", "/activity"],
   ["/jobs/a", "/activity/a"],
   ["/today", "/review"],
@@ -21,3 +21,11 @@ it.each([
 it.each(["/rigs", "//evil", "/else"])("ignores %s", (path) =>
   expect(legacyTarget(path)).toBeUndefined(),
 );
+it.each(["/rigs/c1/collection", "/courses/c1/stickers"])("moves %s to Journey", (path) =>
+  expect(legacyTarget(path)).toBe("/journey?course=c1#stickers"),
+);
+
+it("preserves encoded identifiers and ignores malformed escapes", () => {
+  expect(legacyTarget("/courses/a%2Fb/stickers")).toBe("/journey?course=a%2Fb#stickers");
+  expect(legacyTarget("/courses/%XX/stickers")).toBeUndefined();
+});

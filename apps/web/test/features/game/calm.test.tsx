@@ -133,7 +133,7 @@ it.each([
   ["summary", "/review", "Under a minute"],
   ["home", home, rig.title],
   ["map", home, "First topic"],
-  ["collection", `${home}/stickers`, "Back to course"],
+  ["collection", `${home}/stickers`, "Streak savers"],
   ["profile", "/journey", "Streak savers"],
   ["handoff", path, "Practise again"],
   ["replay", `${path}/replay`, "You answered 2 of 2 correctly"],

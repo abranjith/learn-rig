@@ -27,6 +27,7 @@ const profile: Profile = {
       atRisk: false,
     },
   },
+  recentBests: [],
   rigs: [
     {
       uuid: rig.uuid,
@@ -34,6 +35,7 @@ const profile: Profile = {
       title: rig.title,
       availability: "available",
       nodes: 2,
+      challenges: { total: 0, won: 0 },
       mastery: { unseen: 1, studied: 0, checked: 1, retained: 0, applied: 0 },
       reviewItems: 3,
       collection: { none: 1, bronze: 0, silver: 1, gold: 0, foil: 0 },
@@ -52,16 +54,12 @@ function serve(calm = false) {
   );
 }
 
-it("shows the level progress, streaks and one row per rig", async () => {
-  serve();
+it("keeps course progress in calm mode", async () => {
+  serve(true);
   renderShell("/journey");
-  expect(await screen.findByText("Level 2")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Your journey" })).toBeTruthy();
-  const bar = screen.getByRole("progressbar", { name: "Level 2 progress" });
-  expect(bar.getAttribute("aria-valuenow")).toBe("50");
-  expect(bar.getAttribute("aria-valuemax")).toBe("200");
-  expect(screen.getByText("150 XP to level 3")).toBeTruthy();
-  expect(screen.getByText("Best streak: 4 days")).toBeTruthy();
+  await screen.findByText("Level 2");
+  expect(document.querySelector("[data-pattern=rank-character]")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Cheer/ })).toBeNull();
   expect(screen.getByRole("link", { name: rig.title }).getAttribute("href")).toBe(
     `/courses/${rig.uuid}`,
   );

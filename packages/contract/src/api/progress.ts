@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { contentHashSchema, contentIdSchema, rigUuidSchema, ulidSchema } from "../ids.js";
+import { replayScoreSchema } from "./practice.js";
 import { rigAvailabilitySchema } from "./rigs.js";
 
 /** Learner progress, Today and review runs (FEAT-010). Every value is derived from the ledger. */
@@ -176,7 +177,17 @@ export const runSummarySchema = z.object({
   xpAwarded: count,
 });
 
+export const recentBestSchema = z.object({
+  rigUuid: rigUuidSchema,
+  nodeId: contentIdSchema,
+  nodeTitle: z.string(),
+  depth: count,
+  best: replayScoreSchema,
+  last: replayScoreSchema,
+});
+export type RecentBest = z.infer<typeof recentBestSchema>;
 export const profileSchema = z.object({
+  recentBests: z.array(recentBestSchema).max(3),
   summary: progressSummarySchema,
   rigs: z.array(
     z.object({
@@ -188,6 +199,7 @@ export const profileSchema = z.object({
       mastery: masteryCountsSchema,
       collection: tierCountsSchema,
       reviewItems: count,
+      challenges: z.object({ total: count, won: count }).refine((c) => c.won <= c.total),
     }),
   ),
 });

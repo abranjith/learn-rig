@@ -501,6 +501,27 @@ the browser's cache before the first render and refreshed from learner settings.
 last value cached in `localStorage`, and `SettingsProvider` moves the old per-browser
 `learn-rig.reader-mode` choice into the setting once, then deletes the key. [Shell routes](../apps/web/src/router.tsx) · [API queries](../apps/web/src/api/queries.ts)
 
+[Journey](../apps/web/src/features/journey/journey-view.tsx) at `/journey` combines the profile
+and sticker book. Both `/courses/:course/stickers` and `/rigs/:course/collection` redirect to
+`/journey?course=:course#stickers`. With game elements off, Journey shows a simpler progress
+summary and course mastery. The page combines two existing queries.
+
+- [GET /api/profile](../apps/server/src/routes/progress.ts) adds per-rig `challenges`
+  (`total` and `won`) using the arena's `challengeCounts`. For `recentBests`, the store groups
+  replay answers by rig, resolved node and depth, then applies the replay page's scoring rules.
+  The server checks the ten most recently played groups against the rig cache and returns up
+  to three with an available rig, active topic and existing depth.
+- `GET /api/today` supplies the local learning day and goals. The shell's `LevelUpWatcher`
+  compares its summary with `learn-rig:seen-level` in local storage. First use, a lower level
+  and calm mode update the baseline silently. Review and replay can defer the dialog.
+  Dismissal records the new level, even when one dialog covers several levels.
+
+The [contract](../packages/contract/src/progress/level.ts) owns `PROGRESS_RULES`, `levelFor`
+and `levelStartXp`, which the store re-exports. Level L starts at `50 × L × (L − 1)` XP.
+The [web model](../apps/web/src/features/journey/journey-model.ts) maps levels 1, 2, 4, 6
+and 9 to Seed, Sprout, Sapling, Bloom and Grove respectively. Rank is derived on display
+and needs no database column.
+
 The [course page](../apps/web/src/features/course/course-view.tsx) at `/courses/:course`
 defaults to Map. The query `?view=list`, a chapter or legacy track anchor, or a proposed
 outline selects List. The header combines topic progress with challenge results from the arena.
@@ -1231,6 +1252,12 @@ The shell is styled only through `@learn-rig/ui` (details in
     CSS also stops any transition that starts. Browsers without the API navigate instantly.
 
   Scroll reveals and the appendix animation do not run in calm mode or under reduced motion.
+- Journey uses `RankCharacter`, `RankLadder`, `XpRing` and `StreakWeek` from the UI package.
+  CSS animates the inline SVG characters for at most five seconds at a time. The header
+  character stays still on Journey. Only the [level-up dialog](../apps/web/src/features/game/level-up-dialog.tsx)
+  uses the Web Animations API (WAAPI) to shrink the old rank and grow the new one. It cancels
+  both animations on cleanup and shows the final rank directly under reduced motion or when
+  `Element.animate` is unavailable.
 - `apps/web/src/main.tsx` applies the cached appearance before the first render.
   `apps/web/src/styles.css` contains only `@import "@learn-rig/ui/styles.css";`.
 
@@ -2013,9 +2040,9 @@ layer or bridge index. [Flag routes](../apps/server/src/routes/flags.ts) · [Led
   any pair below 4.5:1 (text) or 3:1 (marks).
   - **Tradeoff:** jsdom does not compute the cascade, so a real-browser Playwright test
     (`e2e/ui/theme-runtime.spec.ts`) confirms that `getThemeTokens()` sees the same values.
-- **Motion only through duration tokens.** Every transition and animation reads
-  `--lr-duration-*`, so calm mode and `prefers-reduced-motion` stop all motion by setting three
-  variables to `0ms`. `raw-style` rejects raw durations and easings to keep it that way.
+- **Motion follows user preferences.** Calm mode and `prefers-reduced-motion` zero the
+  duration tokens and disable character animations. The rank change also checks
+  `useViewTransitions` before reading the duration and easing tokens for WAAPI.
 - **Platform features before JavaScript widgets (plan_ux_redesign, FEAT-019).** Source cards,
   scroll reveals, the one-open-at-a-time appendix and page cross-fades use `popover`, CSS anchor
   positioning, `animation-timeline: view()`, `<details name>` and the View Transitions API

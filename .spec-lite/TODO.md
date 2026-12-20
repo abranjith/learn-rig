@@ -44,6 +44,8 @@
 
 ## User Experience
 
+- [ ] Save the last celebrated level in `learner_setting`, so the level-up moment shows once across browsers instead of once per browser (discovered during: FEAT-020 spec, D4)
+- [ ] Start Journey's streak week on the locale's first day of the week (`Intl.Locale` week info) instead of always Monday (discovered during: FEAT-020 spec, D5)
 - [ ] More themes once the token set settles: a high-contrast theme (AAA pairs) and a sepia reading theme; each is one CSS file plus the contrast test (discovered during: FEAT-014 spec)
 - [ ] Warn in `rig add <path>` when the folder is outside a Git repository (discovered during: FEAT-005 spec, git opt-in)
 - [ ] `rig serve --reindex-on-change`: optional file watcher that rebuilds a rig's index when its files change; the MVP rebuilds only at startup, after shell jobs and on demand (discovered during: FEAT-008 spec)

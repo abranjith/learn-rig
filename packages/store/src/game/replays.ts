@@ -1,6 +1,7 @@
 import type { ReplayScore } from "@learn-rig/contract";
-import type { LedgerEvent } from "../ledger/events.js";
-import type { Aliases } from "../progress/aliases.js";
+import type { LearnerDatabase } from "../db/open.js";
+import { type LedgerEvent, readProgressEvents } from "../ledger/events.js";
+import { type Aliases, loadAliases } from "../progress/aliases.js";
 export interface Attempt {
   runId: string;
   score: ReplayScore;
@@ -61,4 +62,45 @@ export function personalBest(attempts: readonly Attempt[]) {
 export function lastTimeFor(attempt: Attempt | undefined, itemId: string) {
   const correct = attempt?.answers.get(itemId);
   return correct === undefined ? null : correct ? "correct" : "incorrect";
+}
+
+/** Partition once before applying the same completeness and tie rules as the replay page. */
+export function recentReplayBests(
+  database: LearnerDatabase,
+  limit = 3,
+  events = readProgressEvents(database).events,
+  aliases = loadAliases(database),
+) {
+  const layers = new Map<
+    string,
+    { rigUuid: string; nodeId: string; level: number; events: LedgerEvent[] }
+  >();
+  for (const event of events) {
+    if (
+      event.type !== "question_answered" ||
+      event.data.context !== "replay" ||
+      !event.rigUuid ||
+      !event.nodeId ||
+      event.level === null
+    )
+      continue;
+    const { rigUuid, level } = event;
+    const nodeId = aliases.node(rigUuid, event.nodeId);
+    const key = JSON.stringify([rigUuid, nodeId, level]);
+    let layer = layers.get(key);
+    if (!layer) {
+      layer = { rigUuid, nodeId, level, events: [] };
+      layers.set(key, layer);
+    }
+    layer.events.push(event);
+  }
+  return [...layers.values()]
+    .flatMap(({ events, ...layer }) => {
+      const attempts = replayAttempts(events, aliases, layer);
+      const best = personalBest(attempts),
+        last = attempts.at(-1)?.score;
+      return best && last ? [{ ...layer, best, last }] : [];
+    })
+    .sort((a, b) => b.last.at - a.last.at)
+    .slice(0, Math.max(0, limit));
 }

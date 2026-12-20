@@ -6,6 +6,17 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
+  --lr-char-soil: #c49272;
+  --lr-char-seed: #90603a;
+  --lr-char-seed-light: #c68d5f;
+  --lr-char-bark: #845238;
+  --lr-char-pot: #985b42;
+  --lr-char-leaf: #35845e;
+  --lr-char-leaf-light: #589858;
+  --lr-char-leaf-dark: #236548;
+  --lr-char-petal: #bf5266;
+  --lr-char-petal-light: #df7775;
+  --lr-char-glow: #f5bf38;
   --lr-bg: #18181a;
   --lr-surface: #232326;
   --lr-surface-raised: #303034;
