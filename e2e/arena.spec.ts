@@ -35,12 +35,20 @@ function browserErrors(page: Page) {
   return errors;
 }
 
-async function xp(page: Page) {
-  const text = await page
-    .getByTestId("progress-chrome")
-    .getByText(/^\d+ XP$/)
-    .textContent();
-  return Number.parseInt(text ?? "", 10);
+/** The XP total, shown on Review since the header became search-first (FEAT-017). */
+async function xp(page: Page, url: string) {
+  await page.goto(new URL("/review", url).href);
+  const counter = page.getByRole("main").locator('[data-pattern="xp-counter"]');
+  await expect(counter).toHaveText(/^\d+ XP$/);
+  const value = Number.parseInt((await counter.textContent()) ?? "", 10);
+  await page.goBack();
+  return value;
+}
+
+/** Settings and Activity live in the header's "Settings and more" menu. */
+async function openMenuItem(page: Page, name: string) {
+  await page.getByRole("banner").getByRole("button", { name: "Settings and more" }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
 }
 
 test("answers a boss scenario, takes the follow-up round, and passes", async ({ page }) => {
@@ -49,10 +57,9 @@ test("answers a boss scenario, takes the follow-up round, and passes", async ({ 
     const errors = browserErrors(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(url);
-    await page.getByRole("link", { name: rigTitle }).click();
-    const header = page.getByRole("navigation", { name: "Main navigation" });
-    await expect(header.getByText(/^\d+ XP$/)).toBeVisible();
-    const before = await xp(page);
+    await expect(page.getByTestId("rig-card").first()).toBeVisible();
+    const before = await xp(page, url);
+    await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
 
     // 1. Course → Arena → the networking boss.
     await page.getByTestId("arena-card").getByRole("link", { name: "Challenges" }).click();
@@ -94,8 +101,8 @@ test("answers a boss scenario, takes the follow-up round, and passes", async ({ 
       page.getByText("Private tiers have a deliberate path for outbound updates.").first(),
     ).toBeVisible();
 
-    // 4. The header XP rose by 50; the map's boss node is applied.
-    await expect.poll(() => xp(page)).toBe(before + 50);
+    // 4. XP rose by 50; the map's boss node is applied.
+    expect(await xp(page, url)).toBe(before + 50);
     await page
       .getByRole("navigation", { name: "Breadcrumb" })
       .getByRole("link", { name: rigTitle })
@@ -106,14 +113,14 @@ test("answers a boss scenario, takes the follow-up round, and passes", async ({ 
     );
 
     // 5. The grade job's page: "Check answer", nothing to keep or revert.
-    await header.getByRole("link", { name: "Activity" }).click();
+    await openMenuItem(page, "Activity");
     await page.getByRole("link", { name: "Check answer" }).first().click();
     await expect(page.getByRole("heading", { level: 1, name: "Task: Check answer" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Keep|Revert/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open attempt" })).toBeVisible();
 
     // 6. Game elements hides the XP award.
-    await header.getByRole("link", { name: "Settings" }).click();
+    await openMenuItem(page, "Settings");
     await page.getByRole("switch", { name: "Game elements" }).click();
     await page.goBack();
     await page.getByRole("link", { name: "Open attempt" }).click();

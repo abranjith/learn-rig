@@ -1,7 +1,7 @@
 import type { ProgressSummary, ReviewRun } from "@learn-rig/contract";
-import { Button, Heading, QuestList, Skeleton, StreakBadge, Text, XpCounter } from "@learn-rig/ui";
-import { useState } from "react";
-import { Link } from "react-router";
+import { Button, Heading, Skeleton, StreakBadge, Text, XpCounter } from "@learn-rig/ui";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useStartReviewRun, useToday } from "../../api/queries.js";
 import {
   courseDue,
@@ -11,7 +11,6 @@ import {
   unavailableCards,
 } from "../../copy/review.js";
 import * as paths from "../../routes/paths.js";
-import { questTitle } from "../game/quest-titles.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
 
 import { ErrorView } from "../shell/error-view.js";
@@ -44,12 +43,33 @@ export function ProgressLine({ summary }: { summary: ProgressSummary }) {
   );
 }
 
-/** Today: what is due across rigs, a Start review button and what to read next. */
+/**
+ * Review: what is due across courses and a Start review button. `?start=1` (Home's Start
+ * review) starts one run on arrival when cards are due, then leaves the URL.
+ */
 export function TodayView() {
   const query = useToday();
   const start = useStartReviewRun();
   const game = useGameChrome();
   const [run, setRun] = useState<ReviewRun>();
+  const [params, setParams] = useSearchParams();
+  const autoStarted = useRef(false);
+  const wantsStart = params.get("start") === "1";
+  const dueTotal = query.data?.due.total;
+  const { mutate } = start;
+  useEffect(() => {
+    if (!wantsStart || dueTotal === undefined || autoStarted.current) return;
+    autoStarted.current = true;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("start");
+        return next;
+      },
+      { replace: true },
+    );
+    if (dueTotal > 0) mutate({}, { onSuccess: setRun });
+  }, [wantsStart, dueTotal, mutate, setParams]);
   if (run)
     return (
       <ReviewSession
@@ -63,23 +83,14 @@ export function TodayView() {
     );
   if (query.isPending) return <Skeleton className="h-60" aria-label={reviewCopy.loadingReview} />;
   if (query.isError) return <ErrorView error={query.error} retry={() => void query.refetch()} />;
-  const { run: estimate, due, summary, suggestions, unavailable } = query.data;
+  const { run: estimate, due, summary, unavailable } = query.data;
   return (
     <div className="space-y-8">
       <section className="space-y-3" aria-labelledby="today-heading">
         <Heading id="today-heading" level={1}>
           {reviewCopy.review}
         </Heading>
-        {game && (
-          <>
-            <ProgressLine summary={summary} />
-            {
-              <QuestList
-                quests={query.data.quests.map((q) => ({ ...q, id: q.key, title: questTitle(q) }))}
-              />
-            }
-          </>
-        )}
+        {game && <ProgressLine summary={summary} />}
       </section>
       <section className="space-y-3" aria-labelledby="review-due-heading">
         <Heading id="review-due-heading" level={2}>
@@ -115,29 +126,6 @@ export function TodayView() {
         )}
         {unavailable > 0 && <Text tone="muted">{unavailableCards(unavailable)}</Text>}
       </section>
-      {suggestions.length > 0 && (
-        <section className="space-y-3" aria-labelledby="suggestions-heading">
-          <Heading id="suggestions-heading" level={2}>
-            {reviewCopy.readNext}
-          </Heading>
-          <ul className="space-y-1">
-            {suggestions.map((suggestion) => (
-              <li key={`${suggestion.rigUuid}:${suggestion.nodeId}`}>
-                <Link
-                  className="underline"
-                  to={paths.lesson(suggestion.rigUuid, suggestion.nodeId, suggestion.level)}
-                >
-                  {suggestion.nodeTitle}
-                </Link>
-                <Text as="span" tone="muted">
-                  {" "}
-                  · {suggestion.rigTitle}
-                </Text>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }

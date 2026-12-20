@@ -1223,14 +1223,34 @@ pnpm rig serve
 ```
 
 The server listens on `127.0.0.1` and opens the printed session URL in your default browser.
-**Home** lists **Your courses**. Press Ctrl+C in the terminal to
-stop the server.
+Press Ctrl+C in the terminal to stop the server.
 
 | Option       | Behavior                                                                                 |
 | ------------ | ---------------------------------------------------------------------------------------- |
 | `--port <n>` | Use port `n`. The default is `7317`. Use `--port 0` to choose a free port automatically. |
 | `--no-open`  | Print the URL so you can open it yourself.                                               |
 | `--json`     | Emit one JSON line with `url` and `port`. Combine with `--no-open` for scripts.          |
+
+### Find your way around
+
+The header shows the **Learn** logo, **Home**, **Review** (with how many cards are due), a search
+field, the journey chip for **Your journey**, and **Settings and more**. That menu holds
+**Settings**, **Activity**, **What words mean** and a **Theme** choice: **Paper**, **Graphite** or
+**Match my computer**.
+
+**Home** (`/`) greets you, then shows what to do next:
+
+- **Continue** opens your next suggested topic. **See the course map** opens its course. With
+  nothing suggested, the card reads "You're up to date".
+- The **Review** card shows how many cards are due. **Start review** opens Review and starts a
+  review straight away.
+- **Today's goals** lists your daily goals. It's hidden with game elements off.
+- **Your courses** lists your courses, with **Add a course**.
+
+On your first run, the heading reads "Welcome. Let's start learning." and **How it works** takes
+Continue's place. Choose **Start your first lesson**, or **Add a course** when there's nothing to
+suggest. **Got it** hides the panel in this browser. **Watch how it works** plays a short
+walkthrough of the same three steps. [Search-first shell and Home](features/search_first_shell.md)
 
 ### Open and read a course
 
@@ -1252,20 +1272,23 @@ opens `/courses/aws-mini/topics/vpc-basics/1`. The number at the end selects the
 
 | Page                    | Current path                                   |
 | ----------------------- | ---------------------------------------------- |
+| Home                    | `/`                                            |
+| Search results          | `/search?q=review&type=all`                    |
 | Course                  | `/courses/aws-mini`                            |
 | Practise again          | `/courses/aws-mini/topics/vpc-basics/1/replay` |
 | Challenges              | `/courses/aws-mini/challenges`                 |
 | Sticker book            | `/courses/aws-mini/stickers`                   |
 | Review                  | `/review`                                      |
+| Start a review          | `/review?start=1`                              |
 | Your journey            | `/journey`                                     |
 | Activity for one course | `/activity?course=aws-mini`                    |
 
 ### Answer questions and review
 
-1. To finish a lesson, select **Continue to questions** in Step mode, or scroll to the end in Scroll mode. Answer the questions under **Check yourself** and select **Check answer**. A first correct answer earns **+10 XP**, and the header XP goes up.
+1. To finish a lesson, select **Continue to questions** in Step mode, or scroll to the end in Scroll mode. Answer the questions under **Check yourself** and select **Check answer**. A first correct answer earns **+10 XP**. You can see your XP on **Review** and **Your journey**.
 2. If a question looks wrong, select **Report a problem** on it. It turns to **Reported** and is set aside until you dismiss the report on the course page or the lesson changes.
-3. Open **Review** to see **Today's goals**, your due cards and an estimate for the next run. Each completed goal earns 15 XP.
-4. Select **Start review**. A run mixes cards across courses and aims for about ten minutes. Answer each question or select **Show answer** on a flashcard and rate it **Again**, **Hard**, **Good**, or **Easy** (keys 1 to 4). Select **Next** to continue.
+3. Open **Review** to see your due cards and an estimate for the next run. **Today's goals** on Home lists your daily goals. Each completed goal earns 15 XP.
+4. Select **Start review** on Review or on Home's **Review** card. A run mixes cards across courses and aims for about ten minutes. Answer each question or select **Show answer** on a flashcard and rate it **Again**, **Hard**, **Good**, or **Easy** (keys 1 to 4). Select **Next** to continue.
 5. Select **Finish** to see your time, recalls by course and best combo. Four recalls in a row double recall XP, and seven triple it. **Again** resets the combo. The multiplier leaves review dates unchanged.
 
 Open **Your journey** for your level, XP, streaks and mastery per course. Every seven active days in a
@@ -1293,9 +1316,16 @@ The first passing grade of each challenge earns 50 XP. Grading needs `rig serve`
 
 ### Search and personalize
 
-Press Ctrl+K, Cmd+K, or `/` outside a text field, or select **Search** in the header. Type at least two characters. Results show highlighted matches across courses. Use the arrow keys and Enter to open a topic, lesson, cheat sheet, or comparison.
+Press `/` outside a text field or Ctrl+K (⌘+K on a Mac), or select the search field in the header. **Search everything** opens.
 
-In **Settings**, under **Theme**, choose **Paper** for light mode, **Graphite** for dark mode,
+1. Type in "Search lessons, topics, pages and words". Courses, pages, actions and word meanings show as you type. Lessons appear once you've typed two characters.
+2. Choose a filter to narrow the results: **All**, **Lessons**, **Courses**, **Pages and actions** or **Words**.
+3. Use the arrow keys and Enter to open a result. A word shows its meaning in the window. An action runs at once: **Switch to Paper**, **Switch to Graphite**, **Match my computer**, **Turn off game elements**, **Turn on game elements**, **Start review** or **Add a course**. Turning game elements off or on offers **Undo**.
+4. Choose **See all results** to open `/search?q=…`, a page you can bookmark.
+
+With the box empty, search shows your **Recent searches** and a "Try one of these" list.
+
+In **Settings**, or from **Theme** in **Settings and more**, choose **Paper** for light mode, **Graphite** for dark mode,
 or **Match my computer** to follow your system preference. You can also choose comparisons
 for individual courses. These preferences persist when you reload.
 
@@ -1322,7 +1352,7 @@ A task runs a `rig` command. Open **Operations** on the course page.
 2. Follow **Progress** to see how many parts have finished. If the task asks a question, click the terminal and type your answer. Use **Show as text** to read or copy output. **Stop task** preserves completed commits.
 3. Open **Review changes** and expand a file to see what changed. **Keep** records your decision. **Undo**, followed by **Confirm undo**, runs `rig revert` to restore the files in a new commit. Undo is unavailable if a commit is missing or off the current branch. Later edits to the same files can also prevent undo. [When rig revert refuses](#when-rig-revert-refuses)
 
-Open **Activity** for tasks started in the app or from the command line. Filter by **Course**
+Open **Activity** from **Settings and more** for tasks started in the app or from the command line. Filter by **Course**
 or select **Load more** for older tasks. **Recent tasks** on a course page shows the last five.
 [Activity and tasks](features/jobs_ui.md)
 

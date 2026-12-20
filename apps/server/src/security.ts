@@ -13,6 +13,28 @@ export function apiPath(path: string): boolean {
   return path === "/api" || path.startsWith("/api/");
 }
 
+/** Static visual-explainer pages the shell frames; they get their own, stricter policy. */
+export function visualsPath(path: string): boolean {
+  return path.startsWith("/visuals/");
+}
+
+/**
+ * A visual is a self-contained page with inline script and style and no network access. It may be
+ * framed only by the shell, and runs sandboxed even when opened directly (plan §8).
+ */
+export const VISUALS_CSP = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  "img-src data:",
+  "font-src data:",
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'self'",
+  "sandbox allow-scripts",
+].join("; ");
+
 export type LocalPort = number | (() => number);
 export function currentPort(port: LocalPort): number {
   return typeof port === "number" ? port : port();
@@ -77,7 +99,11 @@ export function responseHeaders(port: LocalPort): MiddlewareHandler {
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
     if (apiPath(c.req.path)) c.header("Cache-Control", "no-store");
-    if (c.res.headers.get("content-type")?.startsWith("text/html")) {
+    if (!c.res.headers.get("content-type")?.startsWith("text/html")) {
+      // Not a page: no policy needed.
+    } else if (visualsPath(c.req.path)) {
+      c.header("Content-Security-Policy", VISUALS_CSP);
+    } else {
       const actual = currentPort(port);
       c.header(
         "Content-Security-Policy",

@@ -2,7 +2,7 @@ import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Hono } from "hono";
-import { apiPath } from "./security.js";
+import { apiPath, visualsPath } from "./security.js";
 
 async function confinedFile(root: string, pathname: string): Promise<string | undefined> {
   if (
@@ -34,7 +34,10 @@ export function mountStatic(app: Hono, staticDir: string): void {
     } catch {
       return next();
     }
-    const file = (await confinedFile(root, decoded)) ?? (await confinedFile(root, "index.html"));
+    // A missing visual is a 404, never the shell: the shell's policy would refuse to be framed.
+    const file =
+      (await confinedFile(root, decoded)) ??
+      (visualsPath(path) ? undefined : await confinedFile(root, "index.html"));
     if (!file) return next();
     return serveStatic({ root, path: file })(c, next);
   });

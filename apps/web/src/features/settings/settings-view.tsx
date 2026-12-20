@@ -11,6 +11,8 @@ import {
   THEMES,
 } from "@learn-rig/ui";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useLocation } from "react-router";
 import {
   rigQuery,
   usePatchSettings,
@@ -31,7 +33,21 @@ function RigBridge({ rig }: { rig: RigSummary }) {
   return <BridgeSelect rig={rig.uuid} bridges={detail.data.manifest.bridges} label={rig.title} />;
 }
 
+/** Opens and scrolls to "What words mean" when the hash is #words, on load and on change. */
+function useWordsHash() {
+  const { hash } = useLocation();
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const words = ref.current;
+    if (hash !== "#words" || !words) return;
+    words.open = true;
+    words.scrollIntoView({ block: "start" });
+  }, [hash]);
+  return ref;
+}
+
 export function SettingsView() {
+  const words = useWordsHash();
   const rigs = useRigs();
   const settings = useSettings();
   const current = useSettingsValue(settings.data);
@@ -91,7 +107,7 @@ export function SettingsView() {
             <RigBridge key={rig.uuid} rig={rig} />
           ))}
       </section>
-      <details id="glossary">
+      <details id="words" ref={words}>
         <summary>{settingsCopy.words}</summary>
         <dl className="space-y-3">
           {glossary.map((entry) => (

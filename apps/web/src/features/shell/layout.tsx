@@ -1,66 +1,106 @@
-import { Button, Icon, Kbd } from "@learn-rig/ui";
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
+import { Highlight, SearchField } from "@learn-rig/ui";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
+import { useToday } from "../../api/queries.js";
+import { searchCopy } from "../../copy/search.js";
 import { shellCopy } from "../../copy/shell.js";
 import * as paths from "../../routes/paths.js";
+import { shortcutLabel } from "../search/shortcut.js";
 import { useSearchShortcut } from "../search/use-search-shortcut.js";
-import { ProgressHeader } from "./progress-header.js";
+import { JourneyChip } from "./journey-chip.js";
+import { SettingsMenu } from "./settings-menu.js";
+import { ToastProvider } from "./toast-provider.js";
 
-const SearchDialog = lazy(async () => ({
-  default: (await import("../search/search-dialog.js")).SearchDialog,
-}));
+const loadSearchDialog = () => import("../search/search-dialog.js");
+const SearchDialog = lazy(async () => ({ default: (await loadSearchDialog()).SearchDialog }));
 
+/**
+ * Fetches the search dialog's code once the page is idle, so the first shortcut opens it at once
+ * and no typed character is lost while it loads.
+ */
+function usePreloadSearch() {
+  useEffect(() => {
+    const preload = () => void loadSearchDialog();
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(preload, { timeout: 2000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(preload, 500);
+    return () => window.clearTimeout(timer);
+  }, []);
+}
+
+const navLink = ({ isActive }: { isActive: boolean }) =>
+  `inline-flex h-11 items-center gap-2 rounded-lg px-3 font-semibold outline-none motion-fast transition-colors hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring ${isActive ? "bg-surface-sunken text-fg" : "text-fg-muted"}`;
+
+function ReviewLink() {
+  const due = useToday().data?.due.total ?? 0;
+  return (
+    <NavLink
+      to={paths.review()}
+      className={navLink}
+      aria-label={due > 0 ? shellCopy.reviewDue(due) : undefined}
+    >
+      {shellCopy.review}
+      {due > 0 && (
+        <span className="rounded-full bg-hl-sky-soft px-2 text-[13px] text-fg">{due}</span>
+      )}
+    </NavLink>
+  );
+}
+
+/** The shell: a three-part header (navigation, search, journey and settings) and the page. */
 export function Layout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchMounted, setSearchMounted] = useState(false);
-  const trigger = useRef<HTMLElement | null>(null);
   const setOpen = useCallback((open: boolean) => {
-    if (open) {
-      trigger.current = document.activeElement as HTMLElement | null;
-      setSearchMounted(true);
-    }
+    if (open) setSearchMounted(true);
     setSearchOpen(open);
   }, []);
   useSearchShortcut(searchOpen, setOpen);
+  usePreloadSearch();
   return (
-    <div className="min-h-screen bg-bg text-fg">
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-          <Link className="font-display text-xl font-bold" to={paths.home()}>
-            {shellCopy.learnRig}
-          </Link>
-          <nav aria-label={shellCopy.mainNavigation} className="flex flex-wrap items-center gap-4">
-            <NavLink to={paths.home()} end>
-              {shellCopy.library}
-            </NavLink>
-            <ProgressHeader />
-            <NavLink to={paths.activity()} className="inline-flex items-center gap-1.5">
-              <Icon name="jobs" size="sm" /> {shellCopy.jobs}
-            </NavLink>
-            <NavLink to={paths.settings()}>{shellCopy.settings}</NavLink>
-            <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog">
-              <Icon name="search" size="sm" />
-              {shellCopy.search} <Kbd aria-hidden="true">{shellCopy.ctrlK}</Kbd>
-            </Button>
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">
-        <Outlet />
-      </main>
-      <ScrollRestoration getKey={(location) => location.key} />
-      {searchMounted && (
-        <Suspense fallback={null}>
-          <SearchDialog
-            open={searchOpen}
-            onOpenChange={setOpen}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              if (trigger.current?.isConnected) trigger.current.focus();
-            }}
-          />
-        </Suspense>
-      )}
-    </div>
+    <ToastProvider>
+      <div className="min-h-screen bg-bg text-fg">
+        <header className="@container border-b border-border bg-surface">
+          <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 @3xl:grid-cols-[1fr_minmax(0,560px)_1fr]">
+            <div className="flex min-w-0 items-center gap-4">
+              <Link
+                className="rounded-md font-display text-xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                to={paths.home()}
+              >
+                <Highlight>{shellCopy.learnRig}</Highlight>
+              </Link>
+              <nav aria-label={shellCopy.mainNavigation} className="flex items-center gap-1">
+                <NavLink to={paths.home()} end className={navLink}>
+                  {shellCopy.home}
+                </NavLink>
+                <ReviewLink />
+              </nav>
+            </div>
+            <div className="col-span-2 row-start-2 @3xl:col-span-1 @3xl:row-start-1">
+              <SearchField
+                label={searchCopy.field}
+                shortcut={shortcutLabel()}
+                onOpen={() => setOpen(true)}
+              />
+            </div>
+            <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 @3xl:col-start-3">
+              <JourneyChip />
+              <SettingsMenu />
+            </div>
+          </div>
+        </header>
+        <main className="mx-auto max-w-6xl px-4 py-8">
+          <Outlet />
+        </main>
+        <ScrollRestoration getKey={(location) => location.key} />
+        {searchMounted && (
+          <Suspense fallback={null}>
+            <SearchDialog open={searchOpen} onOpenChange={setOpen} />
+          </Suspense>
+        )}
+      </div>
+    </ToastProvider>
   );
 }

@@ -27,6 +27,8 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     });
     page.on("pageerror", (error) => errors.push(error.message));
     const header = page.getByRole("navigation", { name: "Main navigation" });
+    const banner = page.getByRole("banner");
+    const goals = page.getByTestId("goals-card").locator("[data-quest]");
     const map = page.getByRole("region", { name: "Concept map" });
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const cards = page.locator('[data-pattern="follow-up-question"]');
@@ -44,16 +46,19 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
       await check(cards.last());
     }
     await page.goto(url);
-    await page.getByRole("link", { name: "AWS architecture" }).click();
+    await page.getByTestId("rig-card").getByRole("link", { name: "AWS architecture" }).click();
     await expect(overview).toBeVisible();
     const home = page.url();
     await expect(map.getByText("Hidden topic")).toHaveCount(5);
     await expect(concept).toHaveCount(0);
     await overview.click();
     await read();
-    await header.getByRole("link", { name: /Review/ }).click();
-    await expect(page.locator("[data-quest]")).toHaveCount(3);
-    await expect(page.locator("[data-quest]").first()).toContainText(/Done|1\/2/);
+    // Today's goals moved from Review to Home; the streak lives in the header's journey chip.
+    await header.getByRole("link", { name: "Home", exact: true }).click();
+    await expect(goals).toHaveCount(3);
+    await expect(goals.first()).toContainText(/Done|1\/2/);
+    await expect(banner.getByTestId("journey-streak")).toHaveText("1");
+    await expect(banner.getByRole("link", { name: /^Your journey: 1-day streak/ })).toBeVisible();
     await page.goto(home);
     await expect(map.getByText("Hidden topic")).toHaveCount(2);
     await concept.click();
@@ -95,15 +100,19 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
       if (first) await button("Practise again").click();
     }
     await expect(page.getByText(/New personal best/)).toBeVisible();
-    await header.getByRole("link", { name: "Settings" }).click();
+    await banner.getByRole("button", { name: "Settings and more" }).click();
+    await page.getByRole("menuitem", { name: "Settings" }).click();
     await page.getByRole("switch", { name: "Game elements" }).click();
-    await expect(header.getByTestId("progress-chrome")).toHaveCount(0);
+    await expect(banner.getByTestId("journey-streak")).toHaveCount(0);
+    await expect(banner.getByRole("link", { name: "Your journey", exact: true })).toBeVisible();
     await page.goto(home);
     await expect(
       map.getByRole("button", { name: /, (New|Read|Answered|Remembered|Mastered)/ }),
     ).toHaveCount(7);
     await header.getByRole("link", { name: /Review/ }).click();
     await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
+    await header.getByRole("link", { name: "Home", exact: true }).click();
+    await expect(page.getByTestId("rig-card").first()).toBeVisible();
     await expect(page.locator("[data-quest]")).toHaveCount(0);
     await page.goto(collection);
     await expect(page.getByText(/Turn on Game elements/)).toBeVisible();

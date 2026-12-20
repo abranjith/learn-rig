@@ -76,3 +76,51 @@ export function clearDraft(rig: string, scenario: string) {
     // Nothing to clear when storage is unavailable.
   }
 }
+
+const RECENT_SEARCHES = "learn-rig.recent-searches";
+const RECENT_LIMIT = 5;
+
+/** Recent searches, newest first, kept in this browser only and never sent anywhere. */
+export function readRecentSearches(): string[] {
+  try {
+    const value: unknown = JSON.parse(read(RECENT_SEARCHES) ?? "[]");
+    if (!Array.isArray(value)) return [];
+    return value
+      .filter((item): item is string => typeof item === "string" && item.trim() !== "")
+      .map((item) => item.trim())
+      .slice(0, RECENT_LIMIT);
+  } catch {
+    return [];
+  }
+}
+
+/** Puts a query first, drops case-insensitive duplicates and keeps the newest five. */
+export function addRecentSearch(query: string): string[] {
+  const trimmed = query.trim();
+  if (!trimmed) return readRecentSearches();
+  const next = [
+    trimmed,
+    ...readRecentSearches().filter((item) => item.toLowerCase() !== trimmed.toLowerCase()),
+  ].slice(0, RECENT_LIMIT);
+  write(RECENT_SEARCHES, JSON.stringify(next));
+  return next;
+}
+
+export function clearRecentSearches() {
+  try {
+    window.localStorage.removeItem(RECENT_SEARCHES);
+  } catch {
+    // Nothing to clear when storage is unavailable.
+  }
+}
+
+const HOW_IT_WORKS = "learn-rig.how-it-works";
+
+/** True once the learner has pressed "Got it" on the first-run explainer. */
+export function readHowItWorksDismissed() {
+  return read(HOW_IT_WORKS) === "dismissed";
+}
+
+export function dismissHowItWorks() {
+  write(HOW_IT_WORKS, "dismissed");
+}

@@ -63,10 +63,16 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./components/dropdown-menu.tsx";
+export { FilterChips, type FilterChipsProps } from "./components/filter-chips.tsx";
 export { IconButton, type IconButtonProps } from "./components/icon-button.tsx";
 export { Input } from "./components/input.tsx";
 export { Kbd, KbdGroup } from "./components/kbd.tsx";
 export { Label } from "./components/label.tsx";
+export {
+  ModalDialog,
+  type ModalDialogProps,
+  supportsModalDialog,
+} from "./components/modal-dialog.tsx";
 export {
   Popover,
   PopoverAnchor,
@@ -79,6 +85,7 @@ export {
 export { Progress } from "./components/progress.tsx";
 export { RadioGroup, RadioGroupItem } from "./components/radio-group.tsx";
 export { ScrollArea, ScrollBar } from "./components/scroll-area.tsx";
+export { SearchField, type SearchFieldProps } from "./components/search-field.tsx";
 export { SegmentedControl, type SegmentedControlProps } from "./components/segmented-control.tsx";
 export {
   Select,
@@ -233,6 +240,7 @@ export {
   type RubricScoreLabels,
   type RubricScoreProps,
 } from "./patterns/rubric-score.tsx";
+export { SearchRow, type SearchRowProps } from "./patterns/search-row.tsx";
 export { Snippet, type SnippetProps } from "./patterns/snippet.tsx";
 export {
   CitationMarker,
@@ -248,6 +256,7 @@ export {
   safeHttpsUrl,
 } from "./patterns/sources-panel.tsx";
 export { TaskProgressList, type TaskProgressRow } from "./patterns/task-list.tsx";
+export { Toast, type ToastProps } from "./patterns/toast.tsx";
 export { ACCENT_SUBTLE_MIX, type ResolvedAccent, resolveAccent } from "./theme/accent.ts";
 export { AccentScope, type AccentScopeProps } from "./theme/accent-scope.tsx";
 export {

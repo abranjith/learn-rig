@@ -16,14 +16,17 @@ Use the Icon registry for Lucide glyphs. Give IconButton an explicit aria-label 
 - `command.tsx` — Search and choose commands.
 - `dialog.tsx` — Request focused input.
 - `dropdown-menu.tsx` — Group secondary actions.
+- `filter-chips.tsx` — Narrow results to one type.
 - `icon-button.tsx` — Offer a compact named action.
 - `input.tsx` — Edit one line.
 - `kbd.tsx` — Display a shortcut.
 - `label.tsx` — Name a field.
+- `modal-dialog.tsx` — Open a native modal dialog.
 - `popover.tsx` — Show anchored detail.
 - `progress.tsx` — Show completion.
 - `radio-group.tsx` — Choose one listed option.
 - `scroll-area.tsx` — Constrain overflow.
+- `search-field.tsx` — Open search from the header.
 - `segmented-control.tsx` — Switch among short alternatives.
 - `select.tsx` — Choose from a long list.
 - `separator.tsx` — Divide adjacent groups.
@@ -50,6 +53,8 @@ Use the Icon registry for Lucide glyphs. Give IconButton an explicit aria-label 
 - `mentor-message.tsx` — Present guidance.
 - `report-issue-dialog.tsx` — Collect feedback.
 - `rubric-score.tsx` — Break down a score.
+- `search-row.tsx` — Show one search result.
 - `snippet.tsx` — Highlight matching text.
 - `sources-panel.tsx` — Expose source details.
 - `task-list.tsx` — Show task completion.
+- `toast.tsx` — Confirm an action, with an optional Undo.

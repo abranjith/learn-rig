@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  Icon,
   Input,
   Label,
   Text,
@@ -20,10 +21,23 @@ import { homeCopy } from "../../copy/home.js";
 
 export function AddRigDialog({
   onAdded,
+  open: controlledOpen,
+  onOpenChange,
+  primary = true,
 }: {
   onAdded: (rig: RigSummary & { insideGitRepository?: boolean | undefined }) => void;
+  /** Controlled open state, for example from `?add=course`. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** The trigger is the page's ink button only when it is the one next step. */
+  primary?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const [path, setPath] = useState("");
   const id = useId();
   const registration = useRegisterRig();
@@ -40,7 +54,10 @@ export function AddRigDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button>{homeCopy.addTitle}</Button>
+        <Button variant={primary ? "primary" : "outline"}>
+          <Icon name="add" size="sm" />
+          {homeCopy.addTitle}
+        </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

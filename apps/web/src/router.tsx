@@ -1,7 +1,7 @@
 import { Heading, Skeleton } from "@learn-rig/ui";
 import { createBrowserRouter, type RouteObject } from "react-router";
 import { shellCopy } from "./copy/shell.js";
-import { LibraryView } from "./features/library/library-view.js";
+import { HomeView } from "./features/home/home-view.js";
 import { RouteError } from "./features/shell/error-view.js";
 import { Layout } from "./features/shell/layout.js";
 import { legacyRoutes } from "./routes/legacy.js";
@@ -16,7 +16,7 @@ export const routes: RouteObject[] = [
       </main>
     ),
     children: [
-      { index: true, Component: LibraryView, ErrorBoundary: RouteError },
+      { index: true, Component: HomeView, ErrorBoundary: RouteError },
       {
         path: "courses/:course",
         lazy: async () => ({
@@ -84,6 +84,13 @@ export const routes: RouteObject[] = [
         path: "journey",
         lazy: async () => ({
           Component: (await import("./features/profile/profile-view.js")).ProfileView,
+        }),
+        ErrorBoundary: RouteError,
+      },
+      {
+        path: "search",
+        lazy: async () => ({
+          Component: (await import("./features/search/search-page.js")).SearchPage,
         }),
         ErrorBoundary: RouteError,
       },

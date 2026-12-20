@@ -26,3 +26,17 @@ export function activity(filter?: string | Record<string, string>) {
   return `/activity${search ? `?${search}` : ""}`;
 }
 export const activityTask = (id: string) => `${activity()}/${encode(id)}`;
+/** Search results; `type` is left out for the default "all". */
+export function search(q?: string, type?: string) {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (type && type !== "all") params.set("type", type);
+  const query = params.toString();
+  return `/search${query ? `?${query}` : ""}`;
+}
+/** Review, starting a run at once when cards are due. */
+export const reviewStart = () => `${review()}?start=1`;
+/** Home with the Add a course dialog open. */
+export const homeAddCourse = () => `${home()}?add=course`;
+/** The "What words mean" section of Settings. */
+export const words = () => `${settings()}#words`;

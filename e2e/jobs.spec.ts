@@ -79,10 +79,8 @@ test.describe("jobs from the shell", () => {
     const log = await execa("git", ["log", "-1", "--format=%B"], { cwd: repo, env });
     expect(log.stdout).toContain("Rig-Op: revert");
     // TASK-008: The global history and the rig home both link to the two jobs.
-    await page
-      .getByRole("navigation", { name: "Main navigation" })
-      .getByRole("link", { name: "Activity" })
-      .click();
+    await page.getByRole("banner").getByRole("button", { name: "Settings and more" }).click();
+    await page.getByRole("menuitem", { name: "Activity", exact: true }).click();
     const history = page.getByRole("table", { name: "Task history" });
     await expect(history.getByRole("link", { name: "Mark as checked" })).toBeVisible();
     await expect(history.getByRole("link", { name: "Undo", exact: true })).toBeVisible();

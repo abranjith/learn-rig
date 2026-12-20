@@ -1,0 +1,70 @@
+import { existsSync } from "node:fs";
+import { expect, type Page, test } from "@playwright/test";
+import startSmokeServer from "./serve-setup.js";
+
+/**
+ * Screenshots of Home (first run and returning), the open search dialog and `/search?q=review`
+ * in Paper, Graphite and with game elements off. Baselines are Linux-only; a screenshot without
+ * a committed baseline for this platform is skipped rather than written, so other hosts and a
+ * first CI run stay green. Each case runs on its own server so the first run is deterministic.
+ */
+const THEMES = [
+  { name: "paper", scheme: "light", calm: false },
+  { name: "graphite", scheme: "dark", calm: false },
+  { name: "calm", scheme: "light", calm: true },
+] as const;
+
+async function snap(page: Page, name: string) {
+  const baseline = test.info().snapshotPath(name);
+  if (!existsSync(baseline)) {
+    test.info().annotations.push({ type: "skipped", description: `No baseline: ${name}` });
+    return;
+  }
+  await expect(page).toHaveScreenshot(name, { fullPage: true });
+}
+
+/** Freezes what changes between runs: the greeting's hour and the date. */
+async function stable(page: Page) {
+  await page.clock.setFixedTime(new Date("2026-06-15T09:00:00Z"));
+}
+
+for (const theme of THEMES) {
+  test(`Home, search and results in ${theme.name}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    test.skip(process.platform !== "linux", "Screenshot baselines are Linux-only.");
+    const stop = await startSmokeServer();
+    try {
+      const url = process.env.LEARN_RIG_E2E_URL;
+      if (!url) throw new Error("Missing serve URL");
+      await stable(page);
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.emulateMedia({ colorScheme: theme.scheme, reducedMotion: "reduce" });
+      await page.goto(url);
+      await expect(page.getByTestId("rig-card").first()).toBeVisible();
+      if (theme.calm) {
+        await page.keyboard.press("Control+k");
+        await page.keyboard.type("turn off game");
+        await page.keyboard.press("Enter");
+        await page.getByRole("button", { name: "Undo" }).waitFor();
+        await page.keyboard.press("Escape");
+      }
+      await snap(page, `home-first-run-${theme.name}.png`);
+
+      await page.getByTestId("how-it-works").getByRole("button", { name: "Got it" }).click();
+      await expect(page.getByTestId("how-it-works")).toHaveCount(0);
+      await snap(page, `home-${theme.name}.png`);
+
+      await page.keyboard.press("Control+k");
+      await page.getByRole("combobox", { name: "Search" }).fill("review");
+      await expect(page.getByRole("option").first()).toBeVisible();
+      await snap(page, `search-dialog-${theme.name}.png`);
+      await page.keyboard.press("Escape");
+
+      await page.goto(new URL("/search?q=review", url).href);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await snap(page, `search-page-${theme.name}.png`);
+    } finally {
+      await stop();
+    }
+  });
+}

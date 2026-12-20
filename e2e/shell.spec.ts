@@ -25,6 +25,15 @@ async function withIsolatedServer(run: (url: string) => Promise<void>) {
   }
 }
 
+/** Settings, Activity and the theme live in the header's "Settings and more" menu. */
+async function openMenuItem(page: Page, name: string) {
+  await page.getByRole("banner").getByRole("button", { name: "Settings and more" }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
+/** The XP total on Review, which replaced the header's XP text. */
+const reviewXp = (page: Page) => page.getByRole("main").locator('[data-pattern="xp-counter"]');
+
 function browserErrors(page: Page) {
   const errors: string[] = [];
   page.on("console", (message) => {
@@ -41,7 +50,7 @@ test("reads from the map, checks sources and diagrams, and restores reading posi
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(shellUrl());
   await expect(page.getByTestId("rig-card")).toHaveCount(3);
-  await page.getByRole("link", { name: rigTitle }).click();
+  await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
   const map = page.getByRole("region", { name: "Concept map" });
   await expect(
     map.getByRole("button", { name: /, (New|Read|Answered|Remembered|Mastered)|Hidden topic/ }),
@@ -106,7 +115,7 @@ test("shows active bridges and versioned issue reports, then finds another rig v
   await withIsolatedServer(async (url) => {
     const errors = browserErrors(page);
     await page.goto(url);
-    await page.getByRole("link", { name: rigTitle }).click();
+    await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
     const map = page.getByRole("region", { name: "Concept map" });
     await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
     const bridge = page.getByRole("combobox", { name: "Explain with" });
@@ -139,7 +148,8 @@ test("shows active bridges and versioned issue reports, then finds another rig v
     await page.keyboard.press("Control+k");
     const search = page.getByRole("combobox", { name: "Search" });
     await search.fill("estar");
-    await expect(page.getByRole("option").first()).toBeVisible();
+    // Lessons arrive from the server after the typed text settles.
+    await expect(page.getByRole("option").first()).toContainText(/estar|ser/i);
     await search.press("Enter");
     await expect(page).toHaveURL(
       /\/topics\/(?:ser-estar-overview|estar-uses|ser-uses)(?:\/\d)?(?:\?|#|$)/,
@@ -157,7 +167,7 @@ test("persists dark and calm settings across reloads", async ({ page }) => {
   await withIsolatedServer(async (url) => {
     const errors = browserErrors(page);
     await page.goto(url);
-    await page.getByRole("link", { name: "Settings" }).click();
+    await openMenuItem(page, "Settings");
     await page.getByRole("radio", { name: "Graphite" }).click();
     await page.getByRole("switch", { name: "Game elements" }).click();
     await expect
@@ -263,7 +273,7 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     const errors = browserErrors(page);
     const header = page.getByRole("navigation", { name: "Main navigation" });
     await page.goto(url);
-    await page.getByRole("link", { name: rigTitle }).click();
+    await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
     const map = page.getByRole("region", { name: "Concept map" });
     await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
 
@@ -290,12 +300,6 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     await second.getByRole("radio", { name: new RegExp(wrong[wrongPrompt] ?? "") }).click();
     await second.getByRole("button", { name: "Check answer" }).click();
     await expect(second.getByText("Not quite")).toBeVisible();
-    // The read quest may require a second layer today.
-    await expect(header.getByText(/^(10|25) XP$/)).toBeVisible();
-    const beforeReview = Number.parseInt(
-      (await header.getByText(/^(10|25) XP$/).textContent()) ?? "",
-      10,
-    );
 
     // Report the wrong-answered question.
     await second.getByRole("button", { name: "Report a problem with this question" }).click();
@@ -315,9 +319,11 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
       map.getByRole("button", { name: /Virtual private clouds,/ }).getByText("Read"),
     ).toBeVisible();
 
-    // Today and a review run.
+    // Today and a review run. The read quest may require a second layer today.
     await header.getByRole("link", { name: /Review/ }).click();
     await expect(page.getByText("2 cards due, including 1 new")).toBeVisible();
+    await expect(reviewXp(page)).toHaveText(/^(10|25) XP$/);
+    const beforeReview = Number.parseInt((await reviewXp(page).textContent()) ?? "", 10);
     await page.getByRole("button", { name: "Start review" }).click();
     await expect(page.getByText("Card 1 of 2")).toBeVisible();
     await page.getByRole("radio", { name: new RegExp(right[rightPrompt] ?? "") }).click();
@@ -331,11 +337,12 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     await expect(
       page.getByRole("region", { name: "Review finished" }).getByText("+12 XP"),
     ).toBeVisible();
-    await expect(header.getByText(`${beforeReview + 12} XP`, { exact: true })).toBeVisible();
+    await page.goto(new URL("/review", url).href);
+    await expect(reviewXp(page)).toHaveText(`${beforeReview + 12} XP`);
 
     // Reset and practise: no XP the second time.
     await page.goto(url);
-    await page.getByRole("link", { name: rigTitle }).click();
+    await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
     await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
     while (!(await finish.isVisible())) await page.getByRole("button", { name: "Next" }).click();
     await finish.click();
@@ -347,23 +354,30 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
       .click();
     await cards.first().getByRole("button", { name: "Check answer" }).click();
     await expect(cards.first().getByText("Practice: no XP")).toBeVisible();
-    await expect(header.getByText(`${beforeReview + 12} XP`, { exact: true })).toBeVisible();
+    await header.getByRole("link", { name: /Review/ }).click();
+    await expect(reviewXp(page)).toHaveText(`${beforeReview + 12} XP`);
 
     // Profile, then calm mode.
-    await header.getByRole("link", { name: "Your journey" }).click();
+    const banner = page.getByRole("banner");
+    await banner.getByRole("link", { name: /^Your journey: 1-day streak/ }).click();
     await expect(page.getByText("Level 1", { exact: true })).toBeVisible();
     await expect(page.getByText("1-day streak").first()).toBeVisible();
-    await header.getByRole("link", { name: "Settings" }).click();
+    await openMenuItem(page, "Settings");
     await page.getByRole("switch", { name: "Game elements" }).click();
-    await expect(header.getByText(`${beforeReview + 12} XP`, { exact: true })).toBeHidden();
-    await expect(header.getByText("1-day streak")).toBeHidden();
+    await expect(banner.getByTestId("journey-streak")).toHaveCount(0);
+    await header.getByRole("link", { name: /Review/ }).click();
+    await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
+    await expect(reviewXp(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });
 
 test("Back skips a course bookmark", async ({ page }) => {
   await page.goto(shellUrl());
-  const href = await page.getByRole("link", { name: rigTitle }).getAttribute("href");
+  const href = await page
+    .getByTestId("rig-card")
+    .getByRole("link", { name: rigTitle })
+    .getAttribute("href");
   if (!href) throw new Error("Missing course link");
   await page.goto(new URL(href.replace("/courses/", "/rigs/"), shellUrl()).href);
   await expect(page).toHaveURL(new URL(href, shellUrl()).href);
@@ -377,7 +391,10 @@ test("bookmarks preserve the session, filters and depth", async ({ page }) => {
   await expect(page).toHaveURL(new URL("/review", printed).href);
   await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Home", exact: true }).click();
-  const course = await page.getByRole("link", { name: rigTitle }).getAttribute("href");
+  const course = await page
+    .getByTestId("rig-card")
+    .getByRole("link", { name: rigTitle })
+    .getAttribute("href");
   if (!course) throw new Error("Missing course link");
   const old = course.replace("/courses/", "/rigs/");
   for (const [from, to] of [
@@ -398,11 +415,12 @@ test("bookmarks preserve the session, filters and depth", async ({ page }) => {
 test("shell pages use plain words", async ({ page }) => {
   const { banned } = JSON.parse(await readFile("scripts/checks/config/vocabulary.json", "utf8"));
   await page.goto(shellUrl());
-  const link = page.getByRole("link", { name: rigTitle });
+  const link = page.getByTestId("rig-card").getByRole("link", { name: rigTitle });
   const course = await link.getAttribute("href");
   if (!course) throw new Error("Missing course link");
   const pages = [
-    ["/", "Your courses"],
+    ["/", /^(Welcome\. Let's start learning\.|Pick up where you left off)$/],
+    ["/search?q=review", 'Results for "review"'],
     [course, rigTitle],
     [`${course}/topics/vpc-basics/0`, "Virtual private clouds"],
     ["/review", "Review"],
@@ -412,19 +430,213 @@ test("shell pages use plain words", async ({ page }) => {
     ["/activity", "Activity"],
     ["/settings", "Settings"],
   ] as const;
-  for (const [path, title] of pages) {
-    await page.goto(new URL(path, shellUrl()).href);
-    await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
-    if (path === course) await page.getByRole("tab", { name: "Topics" }).click();
-    if (path.includes("/topics/"))
-      await expect(page.getByText("Quick guess").first()).toBeVisible();
-    await expect(page.locator("main [aria-label^=Loading]")).toHaveCount(0);
-    const text = await page.locator("body").evaluate((body) => {
+  const visibleText = () =>
+    page.locator("body").evaluate((body) => {
       const terminal = body.querySelector<HTMLElement>("[data-terminal]");
       if (terminal) terminal.hidden = true;
       // biome-ignore lint/performance/useDomNodeTextContent: Only visible text belongs in this check.
       return document.body.innerText;
     });
+  for (const [path, title] of pages) {
+    await page.goto(new URL(path, shellUrl()).href);
+    await expect(
+      page.getByRole("heading", { level: 1, name: title, exact: typeof title === "string" }),
+    ).toBeVisible();
+    if (path === course) await page.getByRole("tab", { name: "Topics" }).click();
+    if (path.includes("/topics/"))
+      await expect(page.getByText("Quick guess").first()).toBeVisible();
+    await expect(page.locator("main [aria-label^=Loading]")).toHaveCount(0);
+    const text = await visibleText();
     expect.soft(findBannedTerms(text, banned), `${path}\n${text}`).toEqual([]);
   }
+  // The open search dialog, with results from every group.
+  await page.goto(shellUrl());
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: "Search" }).fill("re");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Search everything" })).toBeVisible();
+  const text = await visibleText();
+  expect.soft(findBannedTerms(text, banned), `search dialog\n${text}`).toEqual([]);
 });
+
+test("the header has Home and Review, with the rest in Settings and more", async ({ page }) => {
+  const errors = browserErrors(page);
+  await page.goto(shellUrl());
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(nav.getByRole("link")).toHaveText(["Home", /Review/]);
+  await expect(page.getByRole("banner").getByRole("button", { name: /^Search/ })).toBeVisible();
+  await openMenuItem(page, "Activity");
+  await expect(page).toHaveURL(/\/activity$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
+  await openMenuItem(page, "What words mean");
+  await expect(page).toHaveURL(/\/settings#words$/);
+  await expect(page.locator("details#words")).toHaveAttribute("open", "");
+  expect(errors).toEqual([]);
+});
+
+test("a first lesson from How it works, then Continue on Home", async ({ page }) => {
+  test.setTimeout(60_000);
+  await withIsolatedServer(async (url) => {
+    const errors = browserErrors(page);
+    await page.goto(url);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Welcome. Let's start learning." }),
+    ).toBeVisible();
+    const panel = page.getByTestId("how-it-works");
+    await expect(panel.getByRole("listitem")).toHaveCount(3);
+    await expect(page.getByTestId("continue-card")).toHaveCount(0);
+    await panel.getByRole("link", { name: "Start your first lesson" }).click();
+    await expect(page).toHaveURL(/\/topics\//);
+    const finish = page.getByRole("button", { name: "Continue to questions" });
+    while (!(await finish.isVisible())) await page.getByRole("button", { name: "Next" }).click();
+    await finish.click();
+    await page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Home" })
+      .click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Pick up where you left off" }),
+    ).toBeVisible();
+    await expect(page.getByTestId("continue-card")).toBeVisible();
+    await expect(page.getByTestId("how-it-works")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
+test("the walkthrough plays in a sandboxed frame under its own policy", async ({ page }) => {
+  const errors = browserErrors(page);
+  const response = await page.request.get(
+    new URL("/visuals/how-it-works/light.html", shellUrl()).href,
+  );
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-security-policy"]).toContain("sandbox allow-scripts");
+  expect((await page.request.get(new URL("/visuals/missing.html", shellUrl()).href)).status()).toBe(
+    404,
+  );
+  await page.goto(shellUrl());
+  const panel = page.getByTestId("how-it-works");
+  test.skip((await panel.count()) === 0, "The shared server is past its first run.");
+  await panel.getByText("Watch how it works").click();
+  const frame = panel.locator("iframe");
+  await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+  await expect(frame.contentFrame().locator("body")).not.toBeEmpty();
+  expect(errors).toEqual([]);
+});
+
+test("search runs actions, explains words and opens all results by keyboard", async ({ page }) => {
+  test.setTimeout(60_000);
+  await withIsolatedServer(async (url) => {
+    const errors = browserErrors(page);
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(url);
+    const html = page.locator("html");
+    const dialog = page.getByRole("dialog", { name: "Search everything" });
+    const input = page.getByRole("combobox", { name: "Search" });
+    await expect(html).toHaveAttribute("data-theme", "light");
+
+    // An action: "/" opens search, Enter runs the top result.
+    await page.locator("body").press("/");
+    await expect(dialog).toBeVisible();
+    await expect(input).toBeFocused();
+    await page.keyboard.type("graphite");
+    await expect(page.getByRole("option").first()).toContainText("Switch to Graphite");
+    await page.keyboard.press("Enter");
+    await expect(html).toHaveAttribute("data-theme", "dark");
+    await expect(dialog).toBeHidden();
+
+    // A word: the definition opens in the dialog; Escape closes it, then the dialog.
+    await page.keyboard.press("Control+k");
+    await expect(input).toBeFocused();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("chapter");
+    await expect(page.getByRole("option").first()).toContainText("Chapter");
+    await page.keyboard.press("Enter");
+    const back = dialog.getByRole("button", { name: "Back" });
+    await expect(dialog.getByRole("heading", { level: 2, name: "Chapter" })).toBeVisible();
+    await expect(dialog.getByText("A group of related topics.")).toBeVisible();
+    await expect(back).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(back).toBeHidden();
+    await expect(input).toBeFocused();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    // Game elements off from search, then Undo from the toast.
+    await page.keyboard.press("Control+k");
+    await expect(input).toBeFocused();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("turn off game");
+    await expect(page.getByRole("option").first()).toContainText("Turn off game elements");
+    await page.keyboard.press("Enter");
+    await expect(html).toHaveAttribute("data-calm", "true");
+    const toast = page.getByRole("status").filter({ hasText: "Game elements off" });
+    await expect(toast).toBeVisible();
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect(html).not.toHaveAttribute("data-calm", "true");
+
+    // See all results: the last option (the list loops), then Back.
+    const home = page.url();
+    await page.keyboard.press("Control+k");
+    await expect(input).toBeFocused();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("review");
+    await expect(page.getByRole("option", { name: /See all results/ })).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("status")).toHaveCount(0);
+    await page.keyboard.press("ArrowUp");
+    await expect(page.getByRole("option", { selected: true })).toContainText("See all results");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/search\?q=review$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: 'Results for "review"' }),
+    ).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(home);
+    expect(errors).toEqual([]);
+  });
+});
+
+/** Elements whose animation is not `none`, and dialogs or toasts with a transition. */
+const moving = (page: Page) =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    for (const element of document.querySelectorAll("*")) {
+      const style = getComputedStyle(element);
+      const name = `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ""}`;
+      if (style.animationName !== "none") found.push(`${name}: ${style.animationName}`);
+      if (element.matches("dialog, [popover]")) {
+        const durations = style.transitionDuration
+          .split(",")
+          .map((value) => Number.parseFloat(value));
+        if (durations.some((value) => value > 0))
+          found.push(`${name}: ${style.transitionDuration}`);
+      }
+    }
+    return found;
+  });
+
+for (const mode of ["calm", "reduced motion"] as const) {
+  test(`nothing moves on Home, in the header or in search with ${mode}`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await withIsolatedServer(async (url) => {
+      if (mode === "reduced motion") await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(url);
+      await expect(page.getByTestId("rig-card").first()).toBeVisible();
+      if (mode === "calm") {
+        await page.keyboard.press("Control+k");
+        await expect(page.getByRole("combobox", { name: "Search" })).toBeFocused();
+        await page.keyboard.type("turn off game");
+        await page.keyboard.press("Enter");
+        await expect(page.locator("html")).toHaveAttribute("data-calm", "true");
+        await expect(
+          page.getByRole("status").filter({ hasText: "Game elements off" }),
+        ).toBeVisible();
+      }
+      expect(await moving(page)).toEqual([]);
+      await page.keyboard.press("Control+k");
+      await page.getByRole("combobox", { name: "Search" }).fill("re");
+      await expect(page.getByRole("option").first()).toBeVisible();
+      expect(await moving(page)).toEqual([]);
+    });
+  });
+}

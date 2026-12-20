@@ -12,7 +12,7 @@
 
 **FEAT-021 — Embedded skills library** *(updated: 2026-12-19 by implement)*
 Source spec: [spec.md](features/FEAT-021-skills_library/spec.md)
-The project catalogue supplies learn-rig-design, learn-rig-voice and a pinned visual-explainer to Claude Code, Codex and Pi. A fresh install syncs managed copies. Use `pnpm skills:sync` after edits, `pnpm skills:update visual-explainer <commit>` to replace the snapshot and `pnpm check skills` to detect drift.
+The project catalogue supplies learn-rig-design, learn-rig-voice and a pinned visual-explainer to Claude Code, Codex and Pi. A fresh install syncs managed copies. Use `pnpm skills:sync` after edits, `pnpm skills:update visual-explainer <commit>` to replace the snapshot and `pnpm check skills` to detect drift. The first shell visual, Home's How it works walkthrough, is rendered with the pinned visual-explainer by `pnpm visuals:render` (FEAT-017).
 
 **FEAT-001 — Workspace foundation** *(updated: 2026-12-11 by implement)*
 Source spec: [spec.md](features/FEAT-001-workspace_foundation/spec.md)
@@ -122,6 +122,14 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 
 ## Learning Shell
 
+**FEAT-017 — Search-first shell and Home** *(updated: 2026-12-20 by implement)*
+Source spec: [spec.md](features/FEAT-017-search_first_shell/spec.md)
+
+- **Header:** the "Learn" logo, a main navigation with only Home and Review (with a due count), a search field in the centre, a journey chip, and a "Settings and more" menu. The journey chip shows the streak, or a plain "Your journey" link with game elements off. The menu holds Settings, Activity, What words mean and the theme (Paper, Graphite, Match my computer).
+- **Home** (`/`) merges the old Library and Review summary: a greeting, then Continue (the next suggested topic with its chapter progress, or "You're up to date"), a Review card that links to `/review?start=1` (which starts a run on arrival), Today's goals (hidden with game elements off), and Your courses (tinted cards, Add a course, `?add=course`). Each page has one ink button. On the first run, until "Got it", How it works replaces Continue. It has three static steps, Start your first lesson or Add a course, and a "Watch how it works" walkthrough. The walkthrough is a sandboxed frame that loads only when opened, in the theme on screen.
+- **Search:** `/` or Ctrl/⌘+K opens a native `<dialog>` command centre. It searches courses, pages and actions, lessons (from the server after 2 characters, debounced) and word meanings. Filter chips narrow the types, and up to 5 recent searches are kept in `localStorage`. Actions (theme, game elements with an Undo toast, Start review, Add a course) come from one allowlisted registry. A word opens its meaning in place. The top row stays selected as results arrive. "See all results" opens `/search?q=&type=`, a bookmarkable page driven only by the URL. The dialog's code preloads when the page is idle.
+- **Walkthrough files:** `apps/web/visuals/how-it-works/scene.mjs` renders to `apps/web/public/visuals/how-it-works/{light,dark}.html`. `pnpm visuals:render` maps them to the theme tokens, and `pnpm visuals:check` (part of `pnpm verify`) fails when they're stale.
+
 **FEAT-016 — Plain-language vocabulary** *(updated: 2026-12-20 by implement)*
 Source spec: [spec.md](features/FEAT-016-plain_vocabulary/spec.md)
 
@@ -130,7 +138,7 @@ Shell labels, accessible names and error messages come from `apps/web/src/copy/`
 **FEAT-013 — Game layer** *(updated: 2026-12-18 by implement)*
 Source spec: [spec.md](features/FEAT-013-game_layer/spec.md)
 
-Review offers three daily goals worth 15 XP each and estimates a roughly ten-minute review across rigs. Recall XP doubles on the fourth consecutive recall and triples on the seventh, with no effect on scheduling. Seven active streak days earn one streak saver, up to two held, spent only when they cover a whole gap. Studying an overview reveals its track on the map, undiscovered tiles still open, and Sticker book cards upgrade from bronze through foil with mastery. Complete layer replays compare accuracy with the learner’s best, and calm mode keeps study, review, plain scores and Your journey totals while hiding game cues and motion.
+Home shows three daily goals worth 15 XP each (FEAT-017), and Review estimates a roughly ten-minute review across rigs. Recall XP doubles on the fourth consecutive recall and triples on the seventh, with no effect on scheduling. Seven active streak days earn one streak saver, up to two held, spent only when they cover a whole gap. Studying an overview reveals its track on the map, undiscovered tiles still open, and Sticker book cards upgrade from bronze through foil with mastery. Complete layer replays compare accuracy with the learner’s best, and calm mode keeps study, review, plain scores and Your journey totals while hiding game cues and motion.
 
 **FEAT-012 — Scenario arena: mentor and bosses** *(updated: 2026-12-18 by implement)*
 Source spec: [spec.md](features/FEAT-012-scenario_arena/spec.md)
@@ -147,18 +155,18 @@ Activity shows paged history for shell and CLI tasks, with course and decision f
 Source spec: [spec.md](features/FEAT-010-practice_progress/spec.md)
 - **Follow-up questions:** reading a layer (stepper finished, or the end scrolled into view) appends one `layer_read` per layer, hash and learning day. The hand-off then shows two drawn questions under "Check yourself", unanswered first, in a seeded order that reshuffles on each reset. Grading happens on the server, and answers and explanations are sent only after answering. The first correct answer earns 10 XP once per question, aliases included. Every answered question, right or wrong, creates an FSRS "new" review card that is due at once. "Reset questions" appends `layer_questions_reset`. Reported questions leave the draw and review, and answers to them return `409 question_flagged`. "Generate new questions" starts a `quiz` job when every question is answered.
 - **Review** at `/review` shows the due cards across available rigs, plus up to 20 new flashcards a day for read nodes, counts due cards of unavailable rigs, and suggests up to 3 unseen nodes whose prerequisites are met. A review run (ULID) serves cards one at a time. Choice cards are auto-rated: Good when right, Again when wrong. Flashcards are rated 1–4, with keys. `review_item_state` is updated with ts-fsrs (no fuzz) in the rating's transaction, and `rebuildReviewItemStates` replays the ledger. Recalled ratings earn 1–3 XP according to the combo, Again earns zero, and a finished run with a rating earns 10.
-- **Progress:** XP, level (level L starts at 50·L·(L−1) XP), streaks (read and answer on one layer, or a finished run, per learning day) and mastery (studied; checked = 2 distinct correct answers at a level that was read; retained = 2 mature cards) are pure derivations of the `progress_event` ledger. They appear in the header (XP and streak, plus a Today due badge), on the map and topic list, and on `/profile`. Calm mode hides XP and streak chrome.
+- **Progress:** XP, level (level L starts at 50·L·(L−1) XP), streaks (read and answer on one layer, or a finished run, per learning day) and mastery (studied; checked = 2 distinct correct answers at a level that was read; retained = 2 mature cards) are pure derivations of the `progress_event` ledger. XP, level and streak appear on Review, the streak in the header's journey chip, the due count on the header's Review link (FEAT-017), mastery on the map and topic list, and everything on `/journey`. Calm mode hides XP and streak chrome.
 
 **FEAT-009 — Learning shell** *(updated: 2026-12-16 by implement)*
 Source spec: [spec.md](features/FEAT-009-shell_reader/spec.md)
-- **Home and course pages** show availability, coverage, an ELK concept map, a Topics alternative, phase progress and file diagnostics. Users can register a folder, unregister it while retaining its files and history, or approve and revise a curriculum and follow the task from the course page. Map and topic-list nodes show each node's mastery state (FEAT-010).
+- **Home** is described under FEAT-017. **Course pages** show availability, coverage, an ELK concept map, a Topics alternative, phase progress and file diagnostics. Users can register a folder, unregister it while retaining its files and history, or approve and revise a curriculum and follow the task from the course page. Map and topic-list nodes show each node's mastery state (FEAT-010).
 - **Reader** renders hunches, step or scroll beats, citations, source and cheat-sheet panels, analogies, strict Mermaid diagrams and the selected bridge. Written levels stack in place with a breadcrumb and Back restores the previous scroll position.
 - **Issue reports** are append-only learner events tied to the displayed layer or overlay hash, on beats, bridge rows and follow-up questions. A question report lists the question's prompt as its subject. The shell shows open reports on the lesson and course pages and supports dismissal. Repeated reports for the same target, hash and reason share one event.
-- **Search and settings** offer keyboard access to ranked, highlighted results across rigs. Theme, game elements and per-course comparison preferences persist in the learner database. Cached appearance is applied before React renders, and the browser remembers the reading mode locally.
+- **Search and settings:** search is the FEAT-017 command centre and results page. Theme, game elements and per-course comparison preferences persist in the learner database. Cached appearance is applied before React renders, and the browser remembers the reading mode locally.
 
 **FEAT-008 — Local server, catalog, search and jobs** *(updated: 2026-12-16 by implement)*
 Source spec: [spec.md](features/FEAT-008-store_server_jobs/spec.md)
-`rig serve` starts a loopback-only server, creates or migrates the learner database, and prints a per-launch session URL. The token-protected API serves the catalog, node and layer content, learner settings, and accent-insensitive search with prefixes, aliases, and active bridges. Catalog records and learner history survive missing or unregistered folders. Shell jobs run allowlisted CLI operations with a WebSocket stream, cancellation, Keep, and Revert, and the server imports CLI jobs from their logs.
+`rig serve` starts a loopback-only server, creates or migrates the learner database, and prints a per-launch session URL. The token-protected API serves the catalog, node and layer content, learner settings, and accent-insensitive search with prefixes, aliases, and active bridges. Catalog records and learner history survive missing or unregistered folders. Shell jobs run allowlisted CLI operations with a WebSocket stream, cancellation, Keep, and Revert, and the server imports CLI jobs from their logs. Pages under `/visuals/` get their own policy (no network, `sandbox allow-scripts`, framed only by the shell) and never fall back to the shell (FEAT-017).
 
 **FEAT-001 — Workspace foundation** *(updated: 2026-12-16 by implement)*
 Source spec: [spec.md](features/FEAT-001-workspace_foundation/spec.md)
@@ -167,6 +175,10 @@ The workspace builds, typechecks and tests the pnpm packages together. The shell
 ---
 
 ## Design System
+
+**FEAT-017 — Search and dialog primitives** *(updated: 2026-12-20 by implement)*
+Source spec: [spec.md](features/FEAT-017-search_first_shell/spec.md)
+`ModalDialog` (native `<dialog>` with a Radix fallback, focus return, backdrop close and a `@starting-style` entrance), `SearchField` (a button styled as a field, with a shortcut hint), `FilterChips` (real radios in a fieldset), the `SearchRow` pattern and a `Toast` pattern (`popover="manual"` with an optional action). Each has stories with a `Themes` story. A page under an open modal doesn't scroll. Calm mode and reduced motion stop every animation, the dialog backdrop included.
 
 **FEAT-013 — Quest and card feedback** *(updated: 2026-12-18 by implement)*
 Source spec: [spec.md](features/FEAT-013-game_layer/spec.md)
@@ -218,4 +230,4 @@ Source spec: [spec.md](features/FEAT-015-visual_language/spec.md)
 
 - Paper (`light`), Graphite (`dark`) and Match my computer (`system`) preserve stored preferences. Bricolage Grotesque headings, Inter reading text, primary actions and the five `HIGHLIGHT_TONES` use local fonts and theme tokens.
 - `Highlight` marks a word. `ChoiceCard` wraps a checkbox or radio and shows grading feedback with text and an icon. `SegmentedControl` keeps a single value selected. `IconButton` requires a label and defaults to a tooltip.
-- Library cards show one exceptional status chip, with availability taking priority. The rig header retains the mentor and shows pending or proposed changes. Answer rows, switches, tabs, replay actions and long source links use the shared control and spacing rules.
+- Home's course cards show one exceptional status chip, with availability taking priority. The rig header retains the mentor and shows pending or proposed changes. Answer rows, switches, tabs, replay actions and long source links use the shared control and spacing rules.

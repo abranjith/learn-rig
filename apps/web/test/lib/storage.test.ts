@@ -1,7 +1,12 @@
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  addRecentSearch,
+  clearRecentSearches,
+  dismissHowItWorks,
   readAppearance,
+  readHowItWorksDismissed,
   readReaderMode,
+  readRecentSearches,
   writeAppearance,
   writeReaderMode,
 } from "../../src/lib/storage.js";
@@ -26,4 +31,62 @@ it("survives blocked storage", () => {
   });
   expect(readAppearance()).toEqual({ theme: "system", calm: false });
   expect(() => writeAppearance({ theme: "dark", calm: true })).not.toThrow();
+});
+
+describe("recent searches", () => {
+  const KEY = "learn-rig.recent-searches";
+
+  it("reads an empty list by default and for bad values", () => {
+    expect(readRecentSearches()).toEqual([]);
+    for (const bad of ["not json", "{}", '"text"', "null", "42"]) {
+      localStorage.setItem(KEY, bad);
+      expect(readRecentSearches()).toEqual([]);
+    }
+  });
+
+  it("drops non-strings and blanks, trims and keeps five", () => {
+    localStorage.setItem(KEY, JSON.stringify([" a ", 1, "", "  ", "b", "c", "d", "e", "f", null]));
+    expect(readRecentSearches()).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  it("adds newest first, removes case-insensitive duplicates and caps at five", () => {
+    for (const query of ["one", "two", "three", "four", "five"]) addRecentSearch(query);
+    expect(addRecentSearch("  TWO ")).toEqual(["TWO", "five", "four", "three", "one"]);
+    expect(addRecentSearch("six")).toEqual(["six", "TWO", "five", "four", "three"]);
+    expect(JSON.parse(localStorage.getItem(KEY) ?? "[]")).toHaveLength(5);
+  });
+
+  it("ignores a blank query and clears the key", () => {
+    addRecentSearch("kept");
+    expect(addRecentSearch("   ")).toEqual(["kept"]);
+    clearRecentSearches();
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(readRecentSearches()).toEqual([]);
+  });
+
+  it("survives unavailable storage", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(readRecentSearches()).toEqual([]);
+    expect(addRecentSearch("x")).toEqual(["x"]);
+    expect(() => clearRecentSearches()).not.toThrow();
+  });
+});
+
+describe("first-run dismissal", () => {
+  it("is false until dismissed and only accepts the exact value", () => {
+    expect(readHowItWorksDismissed()).toBe(false);
+    localStorage.setItem("learn-rig.how-it-works", "yes");
+    expect(readHowItWorksDismissed()).toBe(false);
+    dismissHowItWorks();
+    expect(localStorage.getItem("learn-rig.how-it-works")).toBe("dismissed");
+    expect(readHowItWorksDismissed()).toBe(true);
+  });
 });

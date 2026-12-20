@@ -44,5 +44,4 @@ export const reviewCopy = {
   reviewCards: "Review cards",
   empty: "Nothing to review today. Continue your course.",
   startReview: "Start review",
-  readNext: "Read next",
 };

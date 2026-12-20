@@ -43,8 +43,8 @@ local server for the browser shell.
       `rig revert <job-id>` are deterministic.
 - **The local server** (`apps/server`) owns the SQLite writer, serves the built shell, provides a
   JSON API and streams job output over WebSockets.
-- **The shell** (`apps/web`) is a React single-page app for browsing the rig library, viewing
-  curricula, reading lessons, searching content, reporting issues, answering boss scenarios in
+- **The shell** (`apps/web`) is a React single-page app with a Home page of courses, viewing
+  curricula, reading lessons, searching content and running allowlisted actions from search, reporting issues, answering boss scenarios in
   the arena, and changing learner settings.
 
 A **rig** is a folder of YAML and Markdown files with a `rig.yaml` manifest. A command names it by
@@ -469,8 +469,11 @@ upgrades require an allowed `Origin`, and cross-origin GETs are rejected. The AP
 per-launch 256-bit bearer token and limits request bodies to 64 KiB. API responses carry
 `Cache-Control: no-store`. Responses carry `nosniff` and `no-referrer`, and the server sends no CORS headers. HTML
 gets a Content Security Policy that allows scripts and fonts from the local origin and
-connections to the local API and WebSocket. Both rig reads and static file reads use real-path
-confinement. The API returns reader content as data, strips Markdown AST source positions, and
+connections to the local API and WebSocket, and refuses framing (`frame-ancestors 'none'`). HTML
+under `/visuals/` gets a separate, stricter policy instead (`VISUALS_CSP`): inline script and
+style only, no network, `frame-ancestors 'self'` and `sandbox allow-scripts`. Static serving falls
+back to `index.html` for unknown paths except under `/visuals/`, where a missing file is a 404.
+Both rig reads and static file reads use real-path confinement. The API returns reader content as data, strips Markdown AST source positions, and
 returns search snippets as text plus highlight ranges.
 
 `RigCache` holds loaded rigs and diagnostics for the reader routes. A catalog refresh discovers
@@ -481,11 +484,18 @@ the learner's active bridge preference. The API also serves settings and exposes
 start, cancel, Changes, Keep and Revert. The server logs HTTP method, route pattern, status and
 duration at debug level. [App routes](../apps/server/src/app.ts)
 
-The shell uses the React Router data router for the library, rig home, reader, and settings.
-Library links use rig UUIDs. The reader canonicalizes former node IDs, keeps written levels
+The shell uses the React Router data router for Home, the rig home, reader, search and
+settings. The index route is Home (`features/home/`): continue, review and goals cards, the
+course grid and a "how it works" walkthrough framed from `/visuals/how-it-works/{light,dark}.html`
+in a sandboxed iframe. Course links use rig UUIDs. The reader canonicalizes former node IDs, keeps written levels
 stacked on deeper routes, and uses location-keyed scroll restoration for browser Back. TanStack
-Query backs the shared API queries and mutations. Search debounces input and cancels superseded
-requests. A 401 replaces the shell with the session-expired view. Appearance is applied from
+Query backs the shared API queries and mutations. The shell header (`features/shell/layout.tsx`)
+holds navigation, a search trigger with its keyboard shortcut, the journey chip and the settings
+menu, inside a `ToastProvider`. The search dialog is lazy-loaded and preloaded when the browser
+is idle; `/search` is the full-page form. Both use `useSearchItems`, which ranks client entries
+(courses, glossary words and actions from `registry.ts`) at once and adds the API's lesson hits
+after a 150 ms debounce, cancelling superseded requests. Actions are a fixed allowlist
+(`ACTION_IDS`), and `runAction` (`actions.ts`) is the only code that runs one. A 401 replaces the shell with the session-expired view. Appearance is applied from
 the browser's cache before the first render and refreshed from learner settings. Reader mode is
 local to the browser. [Shell routes](../apps/web/src/router.tsx) · [API queries](../apps/web/src/api/queries.ts)
 
@@ -496,7 +506,8 @@ loads on demand with strict security and SVG labels. An active bridge overlay ca
 content hash, and the content route includes its mapping citations in the shared source list.
 [Concept map](../apps/web/src/features/map/concept-map.tsx) · [Reader](../apps/web/src/features/reader/level-section.tsx)
 
-The arena (FEAT-012) adds the shell routes `/rigs/:rig/arena` and `/rigs/:rig/arena/:scenario`
+The arena (FEAT-012) adds the shell routes `/courses/:course/challenges` and
+`/courses/:course/challenges/:id`
 (`apps/web/src/features/arena/`). The server's arena routes list each track's boss scenarios,
 serve one scenario, and accept answers, follow-up answers, Finish and Retry. They store the
 attempt, then start grading through `createArenaGrading` (`apps/server/src/arena/grading.ts`).
@@ -1148,7 +1159,9 @@ The shell is styled only through `@learn-rig/ui` (details in
   `ThemeProvider` keeps them in step (following the OS while the preference is `system`), and
   `getThemeTokens`/`useThemeTokens` read resolved values for the Mermaid, xterm.js and React
   Flow adapters. `AccentScope` applies a rig accent only when it passes contrast.
-- `src/components/` holds owned shadcn/ui components rewritten to tokens; `src/patterns/` holds
+- `src/components/` holds owned shadcn/ui components rewritten to tokens, plus `ModalDialog`
+  (native `<dialog>` with `showModal`, falling back to the Radix dialog), `SearchField` and
+  `FilterChips`; `src/patterns/` holds
   the learning patterns built from them; `src/icons/` maps icon names to lucide.
 - `apps/web/src/main.tsx` applies the cached appearance before the first render.
   `apps/web/src/styles.css` contains only `@import "@learn-rig/ui/styles.css";`.
@@ -2174,7 +2187,8 @@ The runtime is configured through these environment variables:
 | `pnpm test`                                                                  | `vitest run` over the projects `packages/*`, `apps/*` and `scripts` (`node` environment, or `jsdom` for `ui` and `web`).                                                                                                                                                                                                                                                                     |
 | `pnpm test:unit`                                                             | `vitest run --config vitest.unit.config.ts`: `pnpm test` without the test files tagged `// @module-tag git`, which run real git. A setup file fails any other test that starts git.                                                                                                                                                                                                          |
 | `pnpm verify:lite`                                                           | `lint` → `typecheck` → `check` → `test:unit`: the quick check during development.                                                                                                                                                                                                                                                                                                            |
-| `pnpm verify`                                                                | `lint` → `typecheck` → `test` → `check` → `build` → `validate:fixtures`.                                                                                                                                                                                                                                                                                                                     |
+| `pnpm verify`                                                                | `lint` → `typecheck` → `test` → `check` → `build` → `validate:fixtures` → `visuals:check`.                                                                                                                                                                                                                                                                                                   |
+| `pnpm visuals:render` / `visuals:check`                                      | `scripts/visuals/cli.ts` renders `apps/web/visuals/<name>/scene.mjs` with the vendored visual-explainer skill, once per theme, into the committed `apps/web/public/visuals/<name>/{light,dark}.html`; `--check` re-renders and fails when the committed files differ.                                                                                                                        |
 | `pnpm e2e`                                                                   | Playwright runs the `chromium` shell smoke against `rig serve --no-open --port 0 --json` with three paper rigs registered in a temporary home. The `ui` project serves the static Storybook build on `127.0.0.1:6007`. Build the shell and CLI with `pnpm build`, and build Storybook with `pnpm --filter @learn-rig/ui build-storybook` for the UI project.                                 |
 | `pnpm rig`                                                                   | `node apps/cli/dist/bin.js`                                                                                                                                                                                                                                                                                                                                                                  |
 | `pnpm --filter @learn-rig/ui storybook` / `build-storybook` / `test:stories` | Storybook dev server; static build to `packages/ui/storybook-static`; every story in Chromium (Vitest browser mode) with axe, failing on WCAG 2.2 AA violations.                                                                                                                                                                                                                             |

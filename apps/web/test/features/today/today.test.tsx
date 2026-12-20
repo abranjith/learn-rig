@@ -94,7 +94,8 @@ it("shows the empty state", async () => {
   renderShell("/review");
   expect(await screen.findByText("Nothing to review today. Continue your course.")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Review" })).toBeTruthy();
-  expect(screen.getByText("Today's goals")).toBeTruthy();
+  expect(screen.queryByText("Today's goals")).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Read next" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Start review" })).toBeNull();
 });
 
@@ -103,14 +104,14 @@ it("shows the due counts, the header badge, progress and suggestions", async () 
   renderShell("/review");
   expect(await screen.findByText("2 cards due, including 1 new")).toBeTruthy();
   const nav = screen.getByRole("navigation", { name: "Main navigation" });
-  expect(within(nav).getByRole("link", { name: "Review 2" })).toBeTruthy();
+  expect(within(nav).getByRole("link", { name: "Review, 2 due" })).toBeTruthy();
   expect(screen.getByText(/A streak saver kept your streak going on Wednesday/)).toBeTruthy();
-  expect(within(nav).getByText("30 XP")).toBeTruthy();
-  expect(within(nav).getByText("2-day streak")).toBeTruthy();
+  expect(within(screen.getByRole("main")).getByText("30 XP")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Your journey: 2-day streak" })).toBeTruthy();
   expect(screen.getByText(/waiting for an unavailable course/)).toBeTruthy();
-  expect(screen.getByRole("link", { name: "First topic" }).getAttribute("href")).toBe(
-    readerPath(rig.uuid, "first-topic", "L0"),
-  );
+  // Goals and "Read next" moved to Home.
+  expect(screen.queryByRole("link", { name: "First topic" })).toBeNull();
+  expect(readerPath(rig.uuid, "first-topic", "L0")).toContain("first-topic");
 });
 
 it("hides XP and streak chrome in calm mode", async () => {
@@ -264,4 +265,30 @@ it("keeps the latest combo across card changes", async () => {
   }
   await screen.findByRole("button", { name: "Finish" });
   expect(document.querySelector('[data-multiplier="2"]')).toBeTruthy();
+});
+
+it("starts one run from ?start=1 when cards are due and clears the parameter", async () => {
+  const fetcher = serve(
+    due,
+    reviewHandler({ runId, cards: [choice, flashcard] }, () =>
+      Response.json({ rating: 3, dueAt: 2, combo: 1, hits: 0, xpAwarded: 1 }),
+    ),
+  );
+  const { router } = renderShell("/review?start=1");
+  expect(await screen.findByText("Card 1 of 2")).toBeTruthy();
+  await waitFor(() => expect(router.state.location.search).toBe(""));
+  expect(router.state.historyAction).toBe("REPLACE");
+  expect(
+    fetcher.mock.calls.filter(
+      ([url, init]) => url.pathname === "/api/review-runs" && init?.method === "POST",
+    ),
+  ).toHaveLength(1);
+});
+
+it("ignores ?start=1 when nothing is due", async () => {
+  const fetcher = serve(today);
+  const { router } = renderShell("/review?start=1");
+  expect(await screen.findByText("Nothing to review today. Continue your course.")).toBeTruthy();
+  await waitFor(() => expect(router.state.location.search).toBe(""));
+  expect(fetcher.mock.calls.some(([url]) => url.pathname === "/api/review-runs")).toBe(false);
 });

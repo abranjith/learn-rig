@@ -131,6 +131,60 @@ describe("local HTTP security", () => {
     }
   });
 
+  it("serves visuals with their own framed, sandboxed policy and no shell fallback", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "learn-rig-visuals-"));
+    try {
+      const staticDir = join(parent, "build");
+      await mkdir(join(staticDir, "visuals", "how-it-works"), { recursive: true });
+      await writeFile(join(staticDir, "index.html"), "<title>Shell</title>");
+      await writeFile(
+        join(staticDir, "visuals", "how-it-works", "light.html"),
+        "<title>Visual</title>",
+      );
+      await writeFile(join(staticDir, "visuals", "notes.txt"), "plain");
+      const { server } = app(staticDir);
+
+      const page = await server.request("/visuals/how-it-works/light.html", { headers: { host } });
+      expect(page.status).toBe(200);
+      expect(await page.text()).toBe("<title>Visual</title>");
+      const policy = page.headers.get("content-security-policy") ?? "";
+      for (const directive of [
+        "default-src 'none'",
+        "script-src 'unsafe-inline'",
+        "connect-src 'none'",
+        "form-action 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'self'",
+        "sandbox allow-scripts",
+      ])
+        expect(policy).toContain(directive);
+      expect(policy).not.toContain("'self' ws:");
+      expect(page.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(page.headers.get("referrer-policy")).toBe("no-referrer");
+
+      for (const uri of [
+        "/visuals/how-it-works/absent.html",
+        "/visuals/",
+        "/visuals/how-it-works/%5c..%5clight.html",
+      ]) {
+        const response = await server.request(uri, { headers: { host } });
+        expect(response.status, uri).toBe(404);
+        expect(await response.text()).not.toContain("Shell");
+      }
+
+      const text = await server.request("/visuals/notes.txt", { headers: { host } });
+      expect(await text.text()).toBe("plain");
+      expect(text.headers.get("content-security-policy")).toBeNull();
+
+      const shell = await server.request("/visuals", { headers: { host } });
+      expect(await shell.text()).toBe("<title>Shell</title>");
+      expect(shell.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+      expect(shell.headers.get("content-security-policy")).not.toContain("sandbox");
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
   it("keeps request credentials, query strings and error details out of responses and request logs", async () => {
     const { server, logger } = app();
     const response = await server.request("/api/unknown-error?q=private-search", { headers: auth });

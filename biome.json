@@ -10,6 +10,7 @@
       "**",
       "!**/dist",
       "!skills/visual-explainer",
+      "!apps/web/public/visuals",
       "!skills/skills.lock.json",
       "!coverage",
       "!apps/*/coverage",
@@ -227,7 +228,8 @@
         "**/*.config.ts",
         "**/vitest.shared.ts",
         "packages/ui/.storybook/**",
-        "packages/ui/stories/**"
+        "packages/ui/stories/**",
+        "apps/web/visuals/**"
       ],
       "linter": {
         "rules": {

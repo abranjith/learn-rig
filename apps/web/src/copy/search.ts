@@ -1,16 +1,109 @@
+import { settingsCopy } from "./settings.js";
 import { terms } from "./terms.js";
+
+/** Registry entry text: a title, a description and other words a learner might type. */
+const entry = (title: string, description: string, keywords: string[] = []) => ({
+  title,
+  description,
+  keywords,
+});
+
 export const searchCopy = {
   topic: terms.topic,
   lesson: terms.lesson,
   bridge: "Comparison",
   cheatSheet: "Cheat sheet",
-  title: "Search",
-  description: "Find topics, lessons, comparisons and cheat sheets.",
+  title: "Search everything",
   inputLabel: "Search",
-  placeholder: "Search lessons, topics and words",
+  placeholder: "Search lessons, topics, pages and words",
+  field: "Search lessons, topics and pages",
   searchResults: "Search results",
-  typeAtLeast2Characters: "Type at least 2 characters.",
   searching: "Searching",
-  noResults: "No results",
+  filterLegend: "Show",
+  filters: {
+    all: "All",
+    lessons: "Lessons",
+    courses: terms.courses,
+    pages: "Pages and actions",
+    words: "Words",
+  },
+  groups: {
+    lessons: "Lessons",
+    courses: terms.courses,
+    pages: "Pages and actions",
+    words: settingsCopy.words,
+  },
+  where: { page: "Page", action: "Action", word: "Word", course: terms.course },
+  recent: "Recent searches",
+  clearRecent: "Clear",
+  tryOne: "Try one of these",
+  /** Fixed suggestion chips; each runs as a query. */
+  suggestions: ["Review", "Dark", "Streak", "Depth"],
+  emptyHint: "Search lessons, courses, settings and what words mean.",
+  seeAll: "See all results",
+  back: "Back",
+  seeAllWords: "See all words",
+  command: settingsCopy.command,
+  keys: { move: "Move", open: "Open", fromAnywhere: "From anywhere" },
+  definition: (term: string) => `What ${term} means`,
+  resultCount: (n: number) => `${n} ${n === 1 ? "result" : "results"}`,
+  resultsFor: (q: string) => `Results for "${q}"`,
+  nothingMatches: (q: string) => `Nothing matches "${q}".`,
+  chapters: (n: number) => `${n} ${n === 1 ? "chapter" : "chapters"}`,
+  gameOff: "Game elements off",
+  gameOn: "Game elements on",
+  undo: terms.undo,
+  entries: {
+    home: entry(terms.home, "Continue learning and see your courses.", ["Start", "Courses"]),
+    review: entry(terms.review, "Questions that are due today.", ["Cards", "Practise", "Due"]),
+    journey: entry(terms.yourJourney, "XP, streak and stickers across your courses.", [
+      "XP",
+      "Streak",
+      "Level",
+      "Stickers",
+      "Progress",
+    ]),
+    activity: entry(terms.activity, "Tasks running for your courses and their results.", [
+      "Tasks",
+      "History",
+    ]),
+    settings: entry(settingsCopy.settings, "Theme, game elements and how to explain ideas.", [
+      "Preferences",
+      "Options",
+    ]),
+    words: entry(settingsCopy.words, "Plain meanings for the words used here.", [
+      "Glossary",
+      "Terms",
+      "Meaning",
+    ]),
+    reviewStart: entry("Start review", "Answer the questions that are due now.", [
+      "Cards",
+      "Practise",
+    ]),
+    courseAdd: entry("Add a course", "Add a course folder from your computer.", [
+      "New",
+      "Folder",
+      "Import",
+    ]),
+    themePaper: entry("Switch to Paper", "Use the light theme.", ["Light", "Day", "Theme"]),
+    themeGraphite: entry("Switch to Graphite", "Use the dark theme.", ["Dark", "Night", "Theme"]),
+    themeSystem: entry(
+      settingsCopy.matchMyComputer,
+      "Follow your computer's light or dark setting.",
+      ["System", "Auto", "Theme"],
+    ),
+    gameOff: entry("Turn off game elements", "Hide XP, streaks and goals, and stop motion.", [
+      "Calm",
+      "Quiet",
+      "Motion",
+      "Focus",
+    ]),
+    gameOn: entry("Turn on game elements", "Show XP, streaks and goals.", [
+      "Game",
+      "Streak",
+      "XP",
+      "Motion",
+    ]),
+  },
 };
 export const lessonLabel = (depth: string) => `Lesson · ${depth}`;

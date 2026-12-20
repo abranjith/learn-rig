@@ -197,12 +197,16 @@ browser. If you used `--no-open` or the browser
 didn't open automatically, open the exact URL printed in the terminal. Keep it private
 because it includes the token for this server session.
 
-On **Home**, find **AWS architecture** under **Your courses**. Open **Topics** and choose
-**Networking at a glance**. Try the **Quick guess**, then select **Reveal**.
+On your first visit, **Home** reads "Welcome. Let's start learning." and **How it works**
+explains the three steps. Choose **Got it** to hide it. Under **Your courses**, find
+**AWS architecture**. Open **Topics** and choose **Networking at a glance**. Try the
+**Quick guess**, then select **Reveal**.
 
-Use **Review** for questions due today, **Your journey** for progress and **Activity** for
-tasks. In **Settings**, turn off **Game elements** to hide scores and stop motion. Your
-progress still counts. Open **What words mean** there to look up a term.
+Press `/` or Ctrl+K (⌘+K on a Mac) to search lessons, courses, pages and word meanings. Use
+**Review** in the header for questions due today, and the journey chip for your progress.
+**Settings and more** opens **Settings**, **Activity** for tasks, **What words mean** and the
+theme. In **Settings**, turn off **Game elements** to hide scores and stop motion. Your
+progress still counts.
 
 Press Ctrl+C to stop the server. If you registered the sample course for this walkthrough, remove
 its registration when you're done. The folder and its files stay in place.

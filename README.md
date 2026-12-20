@@ -110,6 +110,7 @@ its first lessons and add practice. [Usage](docs/usage.md) covers all commands.
 | [Design system](docs/features/design_system.md)                                 | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests.  |
 | [Skills library](docs/features/skills_library.md)                               | How to sync, update and check agent skills for Claude Code, Codex and Pi.                  |
 | [Plain-language vocabulary](docs/features/plain_vocabulary.md)                  | The glossary in Settings, course links and redirects from old bookmarks.                   |
+| [Search-first shell and Home](docs/features/search_first_shell.md)              | The header, Home, the search dialog, the `/search` page and the first-run How it works.    |
 
 ## Development
 
