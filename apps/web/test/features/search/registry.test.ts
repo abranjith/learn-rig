@@ -5,6 +5,7 @@ import { glossary } from "../../../src/copy/glossary.js";
 import {
   ACTION_IDS,
   courseEntries,
+  courseToolEntries,
   REGISTRY,
   visibleEntries,
   wordEntries,
@@ -136,4 +137,16 @@ describe("search paths and types", () => {
   ])("parses %s as %s", (value, expected) => {
     expect(parseSearchType(value)).toBe(expected);
   });
+});
+
+it("offers navigation and six confirmation targets per available course", () => {
+  const entries = courseToolEntries([rig, { ...rig, availability: "missing" }]);
+  expect(entries).toHaveLength(7);
+  expect(entries.filter((e) => e.confirm)).toHaveLength(6);
+  for (const entry of entries) {
+    expect(entry.target).toMatch(/^\/courses\//);
+    expect(entry.action).toBeUndefined();
+    expect(entry.keywords).toContain(rig.id);
+    expect(findBannedTerms(entry.title, banned)).toEqual([]);
+  }
 });

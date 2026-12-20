@@ -6,6 +6,8 @@ Use the Icon registry for Lucide glyphs. Give IconButton an explicit aria-label 
 
 ## Components
 
+- `appendix-section.tsx` — Disclose supporting information under a short hint.
+
 - `badge.tsx` — Show one status.
 - `breadcrumb.tsx` — Link to ancestors.
 - `button.tsx` — Run an action.
@@ -41,6 +43,8 @@ Use the Icon registry for Lucide glyphs. Give IconButton an explicit aria-label 
 - `typography.tsx` — Set headings, body and reading text.
 
 ## Patterns
+
+- `flow-map.tsx` — Explore connected topics by chapter with the keyboard.
 
 - `beat-stepper.tsx` — Move through lesson steps.
 - `diff-view.tsx` — Compare edits.

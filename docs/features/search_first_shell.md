@@ -53,11 +53,11 @@ Open **Watch how it works** to play an animated walkthrough of the same three st
 3. To narrow the results, choose a filter: **All**, **Lessons**, **Courses**, **Pages and actions** or **Words**. With **All**, each group shows up to five results.
 4. Use the up and down arrow keys to move, and press Enter to open a result. The top result is always selected, even when lessons arrive later.
    - A lesson, course or page opens and the window closes.
-   - An action runs and the window closes.
+   - An action closes the window. Settings change right away. Course actions open **Course tools** for confirmation.
    - A word shows its meaning in the window, with "On the command line:" and the command when it has one. **See all words** opens the full list in Settings. Choose **Back** or press Escape to return to your results.
 5. Choose **See all results** to open the results page.
 
-Each result shows a two-letter label: **Le** for lessons and topics, **Co** for courses, **Go** for pages and actions, and **Aa** for words. It also shows where the result is: the course name, **Course**, **Page**, **Action** or **Word**. A lesson result names its type: **Topic**, "Lesson · {depth}", **Comparison** or **Cheat sheet**.
+Each result shows a two-letter label: **Le** for lessons and topics, **Co** for courses, **Go** for pages and actions, and **Aa** for words. It also shows where the result is: the course name, **Course**, **Page**, **Action**, **Course tools** or **Word**. A lesson result names its type: **Topic**, "Lesson · {depth}", **Comparison** or **Cheat sheet**.
 
 With the box empty, search shows your **Recent searches** (choose **Clear** to remove them) and a "Try one of these" list: **Review**, **Dark**, **Streak** and **Depth**. If nothing matches, it says "Nothing matches "{search}"." and shows the same list.
 
@@ -65,7 +65,7 @@ Search remembers your last search and filter until you leave or reload the page.
 
 ### Results page
 
-`/search?q=review&type=all` shows every result for "review", in groups, under the heading "Results for "review"". The browser tab shows the same title. Change the search and choose **Search**, or choose a filter, and the address updates. Back and Forward take you to your earlier searches. Actions run when you select them. Words open their meaning in place.
+`/search?q=review&type=all` shows every result for "review", in groups, under the heading "Results for "review"". The browser tab shows the same title. Change the search and choose **Search**, or choose a filter, and the address updates. Back and Forward take you to your earlier searches. Course actions link to **Course tools** for confirmation. Other actions run when you select them. Words open their meaning in place.
 
 With fewer than two characters, the page shows "Search lessons, courses, settings and what words mean." and the "Try one of these" list.
 
@@ -81,6 +81,12 @@ With fewer than two characters, the page shows "Search lessons, courses, setting
 
 You can also close search by clicking outside it. Focus then returns to where you were.
 
+### Open course tools from search
+
+1. Search for "Course tools" to see all the tools for a course, or search for a task such as "next part". Choose **Pages and actions** to narrow the results.
+2. Check the course title beside the result. For example, choose **Write the next part** for the course you want.
+3. Review the details in **Course tools**. Confirm to start the task or cancel to leave the course unchanged. If the task is unavailable, a message explains why.
+
 ### Change settings from search
 
 Type what you want, such as "dark", "calm" or "review", and choose the action:
@@ -95,7 +101,7 @@ Type what you want, such as "dark", "calm" or "review", and choose the action:
 | Start review           | Opens Review and starts a review when cards are due. |
 | Add a course           | Opens Home with the Add a course window.             |
 
-Search lists only the actions that would change something. For example, it doesn't offer your current theme. Theme changes apply at once. Turning game elements off or on shows "Game elements off" or "Game elements on" for six seconds, with **Undo** to switch back.
+Search hides settings that already match your choices. For example, it doesn't offer your current theme. Theme changes apply at once. Turning game elements off or on shows "Game elements off" or "Game elements on" for six seconds, with **Undo** to switch back.
 
 ### Calm mode and reduced motion
 
@@ -110,7 +116,7 @@ The walkthrough plays only when you open it, and it respects reduced motion.
 ### For contributors
 
 - **Re-render the walkthrough.** Its source is `apps/web/visuals/how-it-works/scene.mjs`. Run `pnpm visuals:render` to validate it, render it twice, compare the output and write `apps/web/public/visuals/how-it-works/light.html` and `dark.html`. The script (`scripts/visuals/cli.ts`) uses the pinned visual-explainer's own `validate.mjs` and `render.mjs`. It maps the page's colours to the `--lr-*` tokens in `packages/ui/src/themes/light.css` and `dark.css`. `pnpm visuals:check` re-renders and fails when the committed pages are out of date; `pnpm verify` runs it. Biome skips the rendered pages. Keep the scene's steps matched to `homeCopy.howItWorks` in `apps/web/src/copy/home.ts`. See [the skills library](skills_library.md).
-- **Add a search entry.** Pages, settings and actions live in `REGISTRY` (`apps/web/src/features/search/registry.ts`), with their text in `apps/web/src/copy/search.ts`. An action must be one of the `ActionId` values. `runAction` (`actions.ts`) runs it with a `switch` that has no default branch, so a new id doesn't type-check until it's handled. Nothing from the API or a course becomes an action or a link target. The `confirm` field is `false` on every entry. It's reserved for actions that change a course: search will open the page with their confirm dialog instead of running them.
+- **Add a search entry.** Pages, settings and actions live in `REGISTRY` (`apps/web/src/features/search/registry.ts`), with their text in `apps/web/src/copy/search.ts`. Immediate actions use an `ActionId` handled by `runAction` in `actions.ts`. For each available course, `courseToolEntries` adds a page link and six actions with `confirm: true`. Both search views follow the links built by `paths.courseTools`. Only Course tools can start the requested task.
 - **Shell copy.** Keep header, Home and search text in `apps/web/src/copy/` and run `pnpm check vocabulary` ([check shell copy](skills_library.md#check-shell-copy)).
 - **Tests.**
   - Unit tests: `apps/web/test/features/search/` (`rank`, `registry`, `actions`, `search-dialog`, `search-page`), `apps/web/test/features/home/` (`models`, `home-view`), `apps/web/test/features/shell/header.test.tsx`, `apps/web/test/lib/storage.test.ts` and `apps/server/test/security.test.ts`.
@@ -125,7 +131,7 @@ The walkthrough plays only when you open it, and it respects reduced motion.
 | ----------------- | --------------------------------------------------------------------------- | ------------------- |
 | Lessons           | The server's full-text search (`/api/search`), 150 ms after you stop typing | From two characters |
 | Courses           | Your course list, matched on title and short name                           | From one character  |
-| Pages and actions | The fixed list of pages, settings and actions                               | From one character  |
+| Pages and actions | Pages, settings, actions and tools for each available course                | From one character  |
 | Words             | The glossary in **What words mean**                                         | From one character  |
 
 Matching ignores case and accents, so "evaluer" finds "Évaluer". Results rank in this order:
@@ -138,19 +144,20 @@ Ties go to courses first, then pages and actions, lessons and words. Within a ty
 
 ### Addresses
 
-| Address              | What it opens                                                                                               |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `/search?q=…&type=…` | The results page. `type` is `all`, `lessons`, `courses`, `pages` or `words`. Anything else counts as `all`. |
-| `/review?start=1`    | Review, starting a review when cards are due. The `start` part then leaves the address.                     |
-| `/?add=course`       | Home with the **Add a course** window open. The `add` part then leaves the address.                         |
-| `/settings#words`    | Settings, with **What words mean** open and scrolled into view.                                             |
+| Address                          | What it opens                                                                                                                                             |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/search?q=…&type=…`             | The results page. `type` is `all`, `lessons`, `courses`, `pages` or `words`. Anything else counts as `all`.                                               |
+| `/review?start=1`                | Review, starting a review when cards are due. The `start` part then leaves the address.                                                                   |
+| `/?add=course`                   | Home with the **Add a course** window open. The `add` part then leaves the address.                                                                       |
+| `/settings#words`                | Settings, with **What words mean** open and scrolled into view.                                                                                           |
+| `/courses/:course/tools?op=next` | **Course tools** with **Write the next part** ready to review, or a message explaining why it's unavailable. The page then removes `op` from the address. |
 
 ### Saved in this browser
 
-| Key                         | Holds                                                                                                                                                         |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `learn-rig.recent-searches` | Your last five searches, newest first, without repeats. Saved when you open a lesson, course or page, or **See all results**. Not saved for actions or words. |
-| `learn-rig.how-it-works`    | `dismissed` after you choose **Got it**.                                                                                                                      |
+| Key                         | Holds                                                                                                                                                                                                      |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `learn-rig.recent-searches` | Your last five searches, newest first, without repeats. Saved when you open a lesson, course or page, or **See all results**. Course tools links count as pages. Immediate actions and words aren't saved. |
+| `learn-rig.how-it-works`    | `dismissed` after you choose **Got it**.                                                                                                                                                                   |
 
 These never leave your browser. An unreadable value counts as empty.
 
@@ -174,7 +181,7 @@ Home frames the page with `sandbox="allow-scripts"` and no same-origin access. T
 ## Limitations
 
 - The journey chip shows a placeholder flame rather than a character for your rank.
-- Search doesn't list actions that change a course.
+- Search only lists tools for courses you can open. It never starts a task that changes a course.
 - The search window keeps your last search only until you leave or reload the page. Recent searches stay in this browser only.
 - The results page needs at least two characters. The search window shows pages and words after one.
 - `e2e/visual.spec.ts` has no committed Linux baselines yet, so it skips every screenshot. `scripts/ui-baselines.sh` covers only the Storybook UI tests.

@@ -116,7 +116,7 @@ All of them are `private`, `"type": "module"` and MIT-licensed.
 | `@learn-rig/store`    | `packages/store`    | Home and library resolution, locked config writes, rig discovery and registration, SQLite migrations, catalog, derived content index, settings, job-log import, flag reads and the arena's scenario attempts and rounds (`src/arena/`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `@learn-rig/ui`       | `packages/ui`       | Design system: tokens and light/dark themes, theme runtime (`ThemeProvider`, `getThemeTokens`), per-rig accent, icon registry, owned shadcn/ui components, learning patterns, Storybook. See [Design system](features/design_system.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `@learn-rig/server`   | `apps/server`       | Hono HTTP API and static shell serving, loaded-rig cache, job runner with node-pty, authenticated WebSocket streams, and the arena routes and grade-job flow (`src/arena/grading.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@learn-rig/web`      | `apps/web`          | Vite 8, React 19 and Tailwind v4. The library, rig home, reader, search, arena and settings use the shared API schemas and session-token authentication.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@learn-rig/web`      | `apps/web`          | Vite 8, React 19 and Tailwind v4. Home, courses, Course tools, reader, search, arena and settings use the shared API schemas and session-token authentication.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `@learn-rig/cli`      | `apps/cli`          | The `rig` binary (`bin: ./dist/bin.js`): a commander program, `run()` with central error-to-exit-code mapping, the `UsageError` / `OpFailedError` / `PreconditionError` / `ValidationError` classes, rig resolution (`resolve-rig.ts` and store discovery), the shared op runner (`op-command.ts`, `progress.ts`), git consent (`git-consent.ts`), prompts (`prompts.ts`, on `@inquirer/prompts`), the `rig new` interview (`interview.ts`, `source-entry.ts`), curriculum printing (`curriculum-print.ts`, unified diffs with `diff`) and the commands in `src/commands/` (`validate`, `config`, `sources`, `add`, `remove`, `serve`, `new`, `review`, `revert`, `revise`, `approve`, `bridge`, `author`, `status`, `next`, `quiz`, `assess`, `refresh`, `grade`; `grade-print.ts` prints grade and calibration results).                                     |
 
 `apps/cli/src/main.ts` exports `run(argv, io, registrars)`. `io` (`CliIo`) injects stdout, stderr,
@@ -484,7 +484,7 @@ the learner's active bridge preference. The API also serves settings and exposes
 start, cancel, Changes, Keep and Revert. The server logs HTTP method, route pattern, status and
 duration at debug level. [App routes](../apps/server/src/app.ts)
 
-The shell uses the React Router data router for Home, the rig home, reader, search and
+The shell uses the React Router data router for Home, courses, Course tools, reader, search and
 settings. The index route is Home (`features/home/`): continue, review and goals cards, the
 course grid and a "how it works" walkthrough framed from `/visuals/how-it-works/{light,dark}.html`
 in a sandboxed iframe. Course links use rig UUIDs. The reader canonicalizes former node IDs, keeps written levels
@@ -499,12 +499,44 @@ after a 150 ms debounce, cancelling superseded requests. Actions are a fixed all
 the browser's cache before the first render and refreshed from learner settings. Reader mode is
 local to the browser. [Shell routes](../apps/web/src/router.tsx) · [API queries](../apps/web/src/api/queries.ts)
 
-The rig home groups active topics by track and computes their prerequisite layout with ELK.
-React Flow renders the concept map, and the topic list presents the same curriculum as links.
-The reader converts the server's Markdown tree to React elements through an allowlist. Mermaid
-loads on demand with strict security and SVG labels. An active bridge overlay carries a separate
-content hash, and the content route includes its mapping citations in the shared source list.
-[Concept map](../apps/web/src/features/map/concept-map.tsx) · [Reader](../apps/web/src/features/reader/level-section.tsx)
+The [course page](../apps/web/src/features/course/course-view.tsx) at `/courses/:course`
+defaults to Map. The query `?view=list`, a chapter or legacy track anchor, or a proposed
+outline selects List. The header combines topic progress with challenge results from the arena.
+For available courses, `GET /api/rigs/:rig` exposes the optional `learner.goal` as
+`manifest.goal`. Explain with sets the course's active bridge.
+
+The pure [laneLayout](../apps/web/src/features/course/layout.ts) function combines the curriculum,
+coverage, levels, mastery and reveal state in the browser. It skips retired tracks and topics.
+Up next is the first unseen topic in curriculum order with a written depth and all active
+prerequisites read. The layout adds no database state.
+
+```mermaid
+flowchart LR
+  Detail["Course detail"] --> Layout["laneLayout"]
+  Progress["Mastery and reveal state"] --> Layout
+  Layout --> Summary["Topics read"]
+  Layout --> Map["FlowMap"]
+  Map -->|Selection| Peek["Topic preview"]
+  Peek --> Reader["Lesson"]
+```
+
+[FlowMap](../packages/ui/src/patterns/flow-map.tsx) uses HTML buttons with a roving tab
+index and SVG paths for chapter order and prerequisites between chapters. When there are more
+than eight cross-chapter links, the layout marks them for display on focus. The preview shows
+which depths have written lessons. Mastery is tracked per topic.
+
+[Course tools](../apps/web/src/features/course-tools/course-tools-view.tsx) at
+`/courses/:course/tools` handles outline approval, operations, the phase plan, reports,
+diagnostics and recent jobs. The router redirects course links with `?job=` to this page
+and preserves the job ID for tracking.
+
+The [reader](../apps/web/src/features/reader/level-section.tsx) converts the server's Markdown
+tree to React elements through an allowlist. It loads Mermaid on demand with strict security
+and SVG labels. A pnpm override excludes an optional layout dependency. The
+[Mermaid patch](../patches/mermaid@12.4.1.patch) removes the corresponding loader
+registrations so diagrams that request those layouts use the built-in Dagre fallback.
+An active bridge overlay carries a separate content hash, and the content route includes its
+mapping citations in the shared source list.
 
 The arena (FEAT-012) adds the shell routes `/courses/:course/challenges` and
 `/courses/:course/challenges/:id`
@@ -1157,8 +1189,8 @@ The shell is styled only through `@learn-rig/ui` (details in
   `calm:` variant and the `motion-*` utilities, and maps `.prose` to tokens.
 - `src/theme/` is the runtime: `applyThemeAttributes` sets `data-theme`/`data-calm` on the root,
   `ThemeProvider` keeps them in step (following the OS while the preference is `system`), and
-  `getThemeTokens`/`useThemeTokens` read resolved values for the Mermaid, xterm.js and React
-  Flow adapters. `AccentScope` applies a rig accent only when it passes contrast.
+  `getThemeTokens`/`useThemeTokens` read resolved values for the Mermaid and xterm.js adapters.
+  `AccentScope` applies a rig accent only when it passes contrast.
 - `src/components/` holds owned shadcn/ui components rewritten to tokens, plus `ModalDialog`
   (native `<dialog>` with `showModal`, falling back to the Radix dialog), `SearchField` and
   `FilterChips`; `src/patterns/` holds

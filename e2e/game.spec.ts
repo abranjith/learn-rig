@@ -29,7 +29,7 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     const header = page.getByRole("navigation", { name: "Main navigation" });
     const banner = page.getByRole("banner");
     const goals = page.getByTestId("goals-card").locator("[data-quest]");
-    const map = page.getByRole("region", { name: "Concept map" });
+    const map = page.getByRole("region", { name: "Course map" });
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const cards = page.locator('[data-pattern="follow-up-question"]');
     const overview = map.getByRole("button", { name: /Networking at a glance,/ });
@@ -49,9 +49,10 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     await page.getByTestId("rig-card").getByRole("link", { name: "AWS architecture" }).click();
     await expect(overview).toBeVisible();
     const home = page.url();
-    await expect(map.getByText("Hidden topic")).toHaveCount(5);
+    await expect(map.getByText("Hidden topic")).toHaveCount(3);
     await expect(concept).toHaveCount(0);
     await overview.click();
+    await page.locator("#peek-action").click();
     await read();
     // Today's goals moved from Review to Home; the streak lives in the header's journey chip.
     await header.getByRole("link", { name: "Home", exact: true }).click();
@@ -60,8 +61,9 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     await expect(banner.getByTestId("journey-streak")).toHaveText("1");
     await expect(banner.getByRole("link", { name: /^Your journey: 1-day streak/ })).toBeVisible();
     await page.goto(home);
-    await expect(map.getByText("Hidden topic")).toHaveCount(2);
+    await expect(map.getByText("Hidden topic")).toHaveCount(1);
     await concept.click();
+    await page.locator("#peek-action").click();
     await read();
     await header.getByRole("link", { name: /Review/ }).click();
     await expect(page.getByText(/About .* min · 5 cards/)).toBeVisible();
@@ -107,7 +109,9 @@ test("reveals a region, builds a combo, collects cards and beats a previous scor
     await expect(banner.getByRole("link", { name: "Your journey", exact: true })).toBeVisible();
     await page.goto(home);
     await expect(
-      map.getByRole("button", { name: /, (New|Read|Answered|Remembered|Mastered)/ }),
+      map.getByRole("button", {
+        name: /, (new|read|answered|remembered|mastered|challenge|up next)/,
+      }),
     ).toHaveCount(7);
     await header.getByRole("link", { name: /Review/ }).click();
     await expect(page.getByRole("heading", { name: "Review", exact: true })).toBeVisible();

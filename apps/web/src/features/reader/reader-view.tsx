@@ -11,8 +11,8 @@ import { lessonCopy } from "../../copy/lesson.js";
 import { readReaderMode, writeReaderMode } from "../../lib/storage.js";
 import * as paths from "../../routes/paths.js";
 
-import { BridgeSelect } from "../rig-home/bridge-select.js";
-import type { AvailableRig } from "../rig-home/topic-list.js";
+import { ExplainWith } from "../course/explain-with.js";
+import type { AvailableRig } from "../course/types.js";
 import { ErrorView } from "../shell/error-view.js";
 import { focusLevel } from "./focus-level.js";
 import { LevelSection } from "./level-section.js";
@@ -141,7 +141,7 @@ function ReaderContent({
           <Heading level={1}>{node.title}</Heading>
           <Text tone="muted">{node.track.title}</Text>
           {node.retired && <Text role="status">{lessonCopy.removedFromTheCourse}</Text>}
-          <BridgeSelect rig={rig.uuid} bridges={rig.manifest.bridges} />
+          <ExplainWith compact rig={rig.uuid} bridges={rig.manifest.bridges} />
         </div>
         {summary ? (
           <NodeSummary rig={rig} node={node} />

@@ -3,6 +3,8 @@ import type { GlossaryEntry } from "../../copy/glossary.js";
 import { homeCopy } from "../../copy/home.js";
 import { searchCopy } from "../../copy/search.js";
 import * as paths from "../../routes/paths.js";
+import { opLabel } from "../jobs/describe.js";
+import { rigOperations } from "../jobs/ops.js";
 
 /** Every handler search can run. `runAction` is the only code that runs one (plan §6). */
 export const ACTION_IDS = [
@@ -33,7 +35,7 @@ export interface ClientEntry {
 interface EntryBase extends ClientEntry {
   /**
    * True when the entry changes a course: search then only navigates to the page that holds its
-   * confirm dialog, and never runs it. No FEAT-017 entry sets it (course tools come in FEAT-018).
+   * confirm dialog, and never runs it.
    */
   readonly confirm: boolean;
   /** Hides an entry that would do nothing in the current state. */
@@ -42,14 +44,22 @@ interface EntryBase extends ClientEntry {
 
 export type RegistryEntry =
   | (EntryBase & {
+      readonly confirm: false;
       readonly kind: "page" | "setting";
       readonly target: string;
       readonly action?: undefined;
     })
   | (EntryBase & {
       readonly kind: "action";
+      readonly confirm: false;
       readonly action: ActionId;
       readonly target?: undefined;
+    })
+  | (EntryBase & {
+      readonly kind: "action";
+      readonly confirm: true;
+      readonly target: string;
+      readonly action?: undefined;
     });
 
 const { entries } = searchCopy;
@@ -142,4 +152,34 @@ export function wordEntries(glossary: readonly GlossaryEntry[]): WordEntry[] {
     keywords: word.aliases ?? [],
     word,
   }));
+}
+
+/** Course changes always require confirmation on the destination page. */
+export function courseToolEntries(rigs: readonly RigSummary[]): RegistryEntry[] {
+  return rigs
+    .filter((rig) => rig.availability === "available")
+    .flatMap(({ id, uuid, title }) => {
+      const prefix = `tools-${uuid}`;
+      return [
+        page(
+          prefix,
+          { title: searchCopy.toolTitle(searchCopy.tools, title), description: "", keywords: [id] },
+          paths.courseTools(uuid),
+        ),
+        ...rigOperations.map(
+          (op): RegistryEntry => ({
+            id: `${prefix}-${op}`,
+            kind: "action",
+            confirm: true,
+            title: searchCopy.toolTitle(
+              op === "review" ? searchCopy.checkLessons : opLabel(op),
+              title,
+            ),
+            description: "",
+            keywords: [id, op],
+            target: paths.courseTools(uuid, { op }),
+          }),
+        ),
+      ];
+    });
 }

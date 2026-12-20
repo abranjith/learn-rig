@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyThemeAttributes,
   COLOR_TOKEN_NAMES,
-  flowTheme,
   getThemeTokens,
   isThemePreference,
   mermaidThemeVariables,
@@ -322,24 +321,9 @@ describe("widget adapters", () => {
     expect(Object.values(config.themeVariables)).not.toContain(undefined);
   });
 
-  it("gives React Flow its colors, including every mastery state", () => {
-    const theme = flowTheme(tokens());
-    expect(theme.colorMode).toBe("light");
-    expect(Object.keys(theme.mastery)).toEqual([
-      "unseen",
-      "studied",
-      "checked",
-      "retained",
-      "applied",
-    ]);
-    expect(JSON.stringify(theme)).not.toContain("undefined");
-    expect(theme.minimap.mask).toBe("#0b0d1280");
-  });
-
   it("is stable for a fixed theme (snapshot)", () => {
     expect({
       mermaid: mermaidThemeVariables(tokens()),
-      flow: flowTheme(tokens()),
     }).toMatchSnapshot();
   });
 });

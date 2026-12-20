@@ -6,9 +6,9 @@ import { jobPending, useJob } from "../../api/queries.js";
 import { deeperLink, depthLabel, writeDepth } from "../../copy/index.js";
 import { lessonCopy } from "../../copy/lesson.js";
 import * as paths from "../../routes/paths.js";
+import type { AvailableRig } from "../course/types.js";
+import { JobTracker } from "../course-tools/job-tracker.js";
 import { OpDialog } from "../jobs/op-dialog.js";
-import { JobTracker } from "../rig-home/job-tracker.js";
-import type { AvailableRig } from "../rig-home/topic-list.js";
 import { nextNode } from "./next-node.js";
 
 export function HandOff({

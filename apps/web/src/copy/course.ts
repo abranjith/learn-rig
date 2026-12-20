@@ -23,9 +23,36 @@ export const commandHint = "For details, run";
 export const unchanged = " The course is unchanged.";
 export const unknownCode = "Unknown";
 export const courseCopy = {
+  tools: "Course tools",
+  openTools: "Open course tools",
+  wrong: "See what's wrong",
+  changes: "Changes ready for your review",
+  review: "Review the outline",
+  reviewHint: "Check the topics before writing more lessons.",
+  view: "View",
+  list: "List",
+  more: "More in this course",
+  about: "About this course",
+  aboutHint: "Sources, versions and course tools",
+  required: "Every step links to where it came from.",
+  optional: "Lessons list their sources where they have them.",
+  topicsRead: (read: number, total: number) => `${read} of ${total} topics read`,
+  passed: (n: number, m: number) => `${n} of ${m} challenges passed`,
+  graded: (n: number, m: number, name: string) => `${n} of ${m} passed · graded by Coach ${name}`,
+  stickers: (n: number) => `${n} ${n === 1 ? "sticker" : "stickers"} collected`,
+  checked: (r: number, w: number) =>
+    `${r} ${r === 1 ? "lesson" : "lessons"} checked by a person, ${w - r} not checked yet.`,
+  depths: (labels: string) => `Depths in this course: ${labels}`,
+  version: (v: string) => `Course format version ${v}`,
+  issues: (n: number, m: number) =>
+    `${n} ${n === 1 ? "report" : "reports"} and ${m} ${m === 1 ? "problem" : "problems"} to look at`,
+  comparison: (label?: string) =>
+    label
+      ? `Lessons now add notes that compare each idea with ${label}.`
+      : "Lessons now use plain words only.",
   outlineReady: terms.outlineReady,
   reviewChanges: terms.reviewChanges,
-  approveHint: "Review the outline in Topics, then approve it or request changes.",
+  approveHint: "Review the outline below, then approve it or ask for changes.",
   approveOutline: "Approve outline",
   explainWith: terms.explainWith,
   plainWords: terms.plainWords,

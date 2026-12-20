@@ -125,8 +125,8 @@ test("self-hosted fonts load and nothing comes from a font CDN", async ({ page }
 test("opens a lesson by name from Home", async ({ page }) => {
   await page.goto(shellUrl());
   await page.getByTestId("rig-card").getByRole("link", { name: "AWS architecture" }).click();
-  await page.getByRole("tab", { name: "Topics" }).click();
-  await page.getByRole("link", { name: "Virtual private clouds", exact: true }).click();
+  await page.getByRole("radio", { name: "List" }).click();
+  await page.locator('a[href*="/topics/vpc-basics/"]').click();
   await expect(
     page.getByRole("heading", { name: "Virtual private clouds", level: 1 }),
   ).toBeVisible();

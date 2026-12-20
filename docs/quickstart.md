@@ -198,9 +198,10 @@ didn't open automatically, open the exact URL printed in the terminal. Keep it p
 because it includes the token for this server session.
 
 On your first visit, **Home** reads "Welcome. Let's start learning." and **How it works**
-explains the three steps. Choose **Got it** to hide it. Under **Your courses**, find
-**AWS architecture**. Open **Topics** and choose **Networking at a glance**. Try the
-**Quick guess**, then select **Reveal**.
+explains the three steps. Choose **Got it** to hide it. Under **Your courses**, open
+**AWS architecture**. On the **Map**, select **Networking at a glance** and choose
+**Start lesson**. You can also switch to **List** and open the lesson directly.
+Try the **Quick guess**, then select **Reveal**.
 
 Press `/` or Ctrl+K (⌘+K on a Mac) to search lessons, courses, pages and word meanings. Use
 **Review** in the header for questions due today, and the journey chip for your progress.

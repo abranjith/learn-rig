@@ -21,10 +21,10 @@ import { depthLabel, loadingDepth, missingDepth, stepTitle } from "../../copy/in
 import { lessonCopy } from "../../copy/lesson.js";
 import { terms } from "../../copy/terms.js";
 import * as paths from "../../routes/paths.js";
+import type { AvailableRig } from "../course/types.js";
 import { OpDialog } from "../jobs/op-dialog.js";
 import { FollowUps } from "../practice/follow-ups.js";
 import { useLayerRead } from "../practice/use-layer-read.js";
-import type { AvailableRig } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
 import type { Block } from "./blocks/render-blocks.js";
 import { renderBlocks } from "./blocks/render-blocks.js";

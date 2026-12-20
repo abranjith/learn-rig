@@ -28,7 +28,7 @@ import {
   undoneBy,
 } from "../../copy/activity.js";
 import * as paths from "../../routes/paths.js";
-import { JobTracker } from "../rig-home/job-tracker.js";
+import { JobTracker } from "../course-tools/job-tracker.js";
 import { ErrorView } from "../shell/error-view.js";
 
 const missing = activityCopy.missingCommit;

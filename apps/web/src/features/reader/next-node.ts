@@ -1,4 +1,4 @@
-import { type AvailableRig, writtenLevels } from "../rig-home/topic-list.js";
+import { type AvailableRig, writtenLevels } from "../course/types.js";
 
 export function nextNode(rig: AvailableRig, current: string) {
   const sequence = rig.curriculum.tracks.flatMap((track) =>

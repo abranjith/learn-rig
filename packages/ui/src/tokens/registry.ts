@@ -315,7 +315,9 @@ function buildPairs(): ContrastPair[] {
   add(["accent"], SURFACES, TEXT_CONTRAST, "links and accent text");
   add(["primary-fg"], ["primary"], TEXT_CONTRAST, "primary action");
   add(["primary"], SURFACES, NON_TEXT_CONTRAST, "control boundary");
+  add(["hl-yellow"], ["on-highlight"], TEXT_CONTRAST, "next topic");
   for (const tone of HIGHLIGHT_TONES) {
+    add(["border-strong"], [`hl-${tone}-soft`], NON_TEXT_CONTRAST, "map connectors");
     add(["on-highlight"], [`hl-${tone}`], TEXT_CONTRAST, "highlighter");
     add(["fg", "fg-muted"], [`hl-${tone}-soft`], TEXT_CONTRAST, "tint");
     add([`hl-${tone}-ink`], [`hl-${tone}-soft`, "surface", "bg"], TEXT_CONTRAST, "highlighter ink");

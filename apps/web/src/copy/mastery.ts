@@ -1,4 +1,4 @@
-import type { MasteryState } from "../features/map/map-model.js";
+import type { MasteryState } from "../features/course/types.js";
 export const mastery = {
   unseen: "New",
   studied: "Read",

@@ -2,32 +2,6 @@
 
 exports[`widget adapters > is stable for a fixed theme (snapshot) 1`] = `
 {
-  "flow": {
-    "background": "#ecebe7",
-    "colorMode": "light",
-    "dots": "#dcdad4",
-    "edge": "#7f7a6e",
-    "edgeActive": "#5636c2",
-    "fontFamily": ""Inter Variable", ui-sans-serif, system-ui, sans-serif",
-    "mastery": {
-      "applied": "#ad6b00",
-      "checked": "#16877a",
-      "retained": "#7550c8",
-      "studied": "#4a78cc",
-      "unseen": "#858a98",
-    },
-    "minimap": {
-      "background": "#ffffff",
-      "mask": "#0b0d1280",
-      "node": "#f6f5f1",
-    },
-    "node": {
-      "background": "#ffffff",
-      "border": "#7f7a6e",
-      "text": "#1d1d1b",
-    },
-    "selection": "#5636c2",
-  },
   "mermaid": {
     "theme": "base",
     "themeVariables": {

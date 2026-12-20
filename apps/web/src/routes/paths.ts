@@ -3,7 +3,12 @@ export const home = () => "/";
 export const settings = () => "/settings";
 export const journey = () => "/journey";
 export const review = () => "/review";
-export const course = (id: string) => `/courses/${encode(id)}`;
+export const course = (id: string, options?: { view?: "map" | "list" }) =>
+  `/courses/${encode(id)}${options?.view === "list" ? "?view=list" : ""}`;
+export function courseTools(id: string, options?: { job?: string; op?: string }) {
+  const search = new URLSearchParams(options).toString();
+  return `${course(id)}/tools${search ? `?${search}` : ""}`;
+}
 export const topic = (id: string, name: string, depth?: number) =>
   `${course(id)}/topics/${encode(name)}${depth === undefined ? "" : `/${depth}`}`;
 /** Contract level IDs stay at the API boundary. */

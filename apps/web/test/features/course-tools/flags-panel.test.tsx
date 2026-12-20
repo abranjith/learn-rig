@@ -32,7 +32,7 @@ it("links to the flagged level and removes dismissed reports", async () => {
     if (url.pathname.endsWith("/flags")) return Response.json(dismissed ? [] : [group]);
     return Response.json({ ...detail, curriculum: { ...detail.curriculum, status: "proposed" } });
   });
-  renderShell(`/courses/${rig.uuid}`);
+  renderShell(`/courses/${rig.uuid}/tools`);
   expect(await screen.findByRole("heading", { name: "Reports (1)" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "First topic · Start" }).getAttribute("href")).toContain(
     "/first-topic/0",
@@ -75,6 +75,6 @@ it("shows a question flag's subject", async () => {
     if (url.pathname.endsWith("/flags")) return Response.json([{ ...group, flags: [question] }]);
     return Response.json({ ...detail, curriculum: { ...detail.curriculum, status: "proposed" } });
   });
-  renderShell(`/courses/${rig.uuid}`);
+  renderShell(`/courses/${rig.uuid}/tools`);
   expect(await screen.findByText("Which statement is true?")).toBeTruthy();
 });

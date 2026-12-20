@@ -42,6 +42,7 @@ export const detail: Extract<RigDetail, { availability: "available" }> = {
   availability: "available",
   manifest: {
     title: rig.title,
+    goal: "Understand the basics.",
     levels,
     bridges: [],
     citations: "optional",

@@ -61,6 +61,12 @@ export const glossary: readonly GlossaryEntry[] = [
     meaning: "A set of lessons you can study together.",
     cli: cli.course,
   },
+  {
+    id: "course-tools",
+    term: "Course tools",
+    meaning: "Where you approve the outline, write more lessons and check reports.",
+    cli: cli.tools,
+  },
   { id: "courses", term: terms.courses, meaning: "All the courses you can open." },
   { id: "depth", term: terms.depth, meaning: "How much detail a lesson covers.", cli: cli.depth },
   {

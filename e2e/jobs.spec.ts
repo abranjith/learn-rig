@@ -18,13 +18,15 @@ async function openRig(page: Page, title: string) {
   await page.goto(setup().url);
   await page.getByRole("link", { name: title }).click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-  return new URL(page.url()).pathname;
+  const path = new URL(page.url()).pathname;
+  await page.getByRole("link", { name: "Course tools", exact: true }).click();
+  return path;
 }
 
 async function startReview(page: Page, node: string) {
   // TASK-007: The rig form starts the selected scope through the existing job route.
   await page
-    .getByRole("region", { name: "Operations" })
+    .getByRole("region", { name: "Write and improve" })
     .getByRole("button", { name: "Mark as checked" })
     .click();
   const dialog = page.getByRole("dialog", { name: "Mark as checked" });
@@ -87,7 +89,7 @@ test.describe("jobs from the shell", () => {
     await page.getByRole("combobox", { name: "Course", exact: true }).click();
     await page.getByRole("option", { name: awsTitle }).click();
     await expect(page).toHaveURL(new RegExp(`/activity\\?course=${rig.split("/").at(-1)}$`));
-    await page.goto(new URL(rig, page.url()).href);
+    await page.goto(new URL(`${rig}/tools`, page.url()).href);
     const recent = page.getByRole("region", { name: "Recent tasks" });
     await expect(recent.getByRole("link", { name: "Mark as checked" })).toBeVisible();
     await expect(recent.getByRole("link", { name: "Undo", exact: true })).toBeVisible();

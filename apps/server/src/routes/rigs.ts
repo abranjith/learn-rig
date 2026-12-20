@@ -76,6 +76,7 @@ function detail(options: RigRouteOptions, row: CatalogRow): RigDetail {
     problems,
     coverage,
     manifest: {
+      goal: rig.manifest.learner.goal,
       title,
       mentor,
       boss,

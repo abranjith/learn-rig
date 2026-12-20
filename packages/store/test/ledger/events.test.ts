@@ -75,6 +75,7 @@ it("rejects cross-rig events with a rig and rig events without one", () => {
   ).toThrow();
 });
 
+// Mirror these cases in apps/web/test/features/course/layout.test.ts.
 it("suggests the next unseen topic whose prerequisites were studied, recent rigs first", () => {
   const nodes = [
     { id: "intro", title: "Intro", role: "overview" as const, requires: [], firstLevel: "L0" },

@@ -2,7 +2,11 @@ packages:
   - "packages/*"
   - "apps/*"
 # GHSA-rj75-hqrm-r3gf. Remove once typography uses a patched parser (6.1.5+ or 7.1.6+).
+# Keep Mermaid's built-in Dagre fallback for optional large graph layouts.
+patchedDependencies:
+  "mermaid@12.4.1": patches/mermaid@12.4.1.patch
 overrides:
+  "mermaid@12.4.1>elkjs": "-"
   "@tailwindcss/typography>postcss-selector-parser": "6.1.6"
 minimumReleaseAgeExclude:
   - jsdom@31.2.0

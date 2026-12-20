@@ -1,6 +1,6 @@
 import { type Job, type JobRequest, jobRequestSchema, type RigDetail } from "@learn-rig/contract";
 import { activityCopy } from "../../copy/activity.js";
-import type { AvailableRig } from "../rig-home/topic-list.js";
+import type { AvailableRig } from "../course/types.js";
 
 export const rigOperations = [
   "next",

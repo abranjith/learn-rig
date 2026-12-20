@@ -134,7 +134,7 @@ export const activityCopy = {
   busy: "This course already has a task running",
   openTask: "Open task",
   atCapacity: "Four tasks are already running. Wait for one to finish.",
-  operations: "Operations",
+  operations: "Write and improve",
   unavailable: "This course is unavailable",
   needsApproval: "Approve the outline first",
   allPartsAreDone: "All parts are done",

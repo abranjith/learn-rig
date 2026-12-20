@@ -5,9 +5,8 @@ import { Link, useNavigate, useParams } from "react-router";
 import { rigQuery, useMastery } from "../../api/queries.js";
 import { gameCopy } from "../../copy/game.js";
 import * as paths from "../../routes/paths.js";
-
+import { type AvailableRig, writtenLevels } from "../course/types.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
-import { type AvailableRig, writtenLevels } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
 import { TierSummary } from "./collection-card.js";
 import { useSeenTiers } from "./seen-tiers.js";

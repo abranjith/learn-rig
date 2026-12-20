@@ -1,9 +1,9 @@
 /**
  * Token adapters for third-party widgets. Pure functions from {@link ThemeTokens} to the plain
  * objects each library expects. The output types are declared here structurally, so
- * `@learn-rig/ui` never depends on Mermaid, xterm or React Flow.
+ * `@learn-rig/ui` never depends on Mermaid or xterm.
  */
-import type { MasteryState } from "../tokens/registry.ts";
+
 import type { ThemeTokens } from "./runtime.ts";
 
 /** Mermaid `initialize({ theme, themeVariables })` input (the `base` theme is the only one Mermaid lets you recolor). */
@@ -98,41 +98,5 @@ export function xtermTheme(tokens: ThemeTokens): XtermTheme {
     brightMagenta: c["term-bright-magenta"],
     brightCyan: c["term-bright-cyan"],
     brightWhite: c["term-bright-white"],
-  };
-}
-
-/** Colors for a React Flow concept map (background, nodes, edges, minimap, mastery). */
-export interface FlowTheme {
-  readonly colorMode: "light" | "dark";
-  readonly background: string;
-  readonly dots: string;
-  readonly node: { readonly background: string; readonly border: string; readonly text: string };
-  readonly edge: string;
-  readonly edgeActive: string;
-  readonly selection: string;
-  readonly minimap: { readonly background: string; readonly mask: string; readonly node: string };
-  readonly mastery: Readonly<Record<MasteryState, string>>;
-  readonly fontFamily: string;
-}
-
-export function flowTheme(tokens: ThemeTokens): FlowTheme {
-  const c = tokens.colors;
-  return {
-    colorMode: tokens.colorScheme,
-    background: c.bg,
-    dots: c.border,
-    node: { background: c.surface, border: c["border-strong"], text: c.fg },
-    edge: c["border-strong"],
-    edgeActive: c.accent,
-    selection: c.ring,
-    minimap: { background: c.surface, mask: c.overlay, node: c["surface-sunken"] },
-    mastery: {
-      unseen: c["mastery-unseen"],
-      studied: c["mastery-studied"],
-      checked: c["mastery-checked"],
-      retained: c["mastery-retained"],
-      applied: c["mastery-applied"],
-    },
-    fontFamily: tokens.fonts.sans,
   };
 }

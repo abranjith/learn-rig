@@ -9,6 +9,9 @@ const entry = (title: string, description: string, keywords: string[] = []) => (
 });
 
 export const searchCopy = {
+  tools: "Course tools",
+  toolTitle: (name: string, title: string) => `${name} · ${title}`,
+  checkLessons: "Mark lessons as checked",
   topic: terms.topic,
   lesson: terms.lesson,
   bridge: "Comparison",

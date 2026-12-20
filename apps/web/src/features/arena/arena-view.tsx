@@ -18,8 +18,8 @@ import { ApiError } from "../../api/client.js";
 import { rigQuery, useArena } from "../../api/queries.js";
 import { attemptSummary, challengesCopy, courseFlavor, passCount } from "../../copy/challenges.js";
 import * as paths from "../../routes/paths.js";
+import type { AvailableRig } from "../course/types.js";
 import { OpDialog } from "../jobs/op-dialog.js";
-import type { AvailableRig } from "../rig-home/topic-list.js";
 import { ErrorView } from "../shell/error-view.js";
 
 import { ScenarioStatusBadge } from "./scenario-status.js";

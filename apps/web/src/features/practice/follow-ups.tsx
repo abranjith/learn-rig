@@ -7,9 +7,9 @@ import { useAnswer, useQuestions, useResetQuestions } from "../../api/queries.js
 import { answered, practiceBest, practiceHint, questionReport, terms } from "../../copy/index.js";
 import { practiceCopy } from "../../copy/practice.js";
 import * as paths from "../../routes/paths.js";
+import type { AvailableRig } from "../course/types.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
 import type { ReportTarget } from "../reader/report-issue.js";
-import type { AvailableRig } from "../rig-home/topic-list.js";
 
 import { ErrorView } from "../shell/error-view.js";
 import { GenerateQuestions } from "./generate-questions.js";

@@ -64,7 +64,11 @@ export function rowModel({ item, title, detail }: Ranked, context: RowContext): 
         tile: { text: "Go", tone: "mint" },
         title,
         detail,
-        where: item.entry.kind === "action" ? searchCopy.where.action : searchCopy.where.page,
+        where: item.entry.confirm
+          ? searchCopy.tools
+          : item.entry.kind === "action"
+            ? searchCopy.where.action
+            : searchCopy.where.page,
       };
     case "words":
       return { tile: { text: "Aa", tone: "lilac" }, title, detail, where: searchCopy.where.word };

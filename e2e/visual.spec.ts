@@ -63,6 +63,16 @@ for (const theme of THEMES) {
       await page.goto(new URL("/search?q=review", url).href);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await snap(page, `search-page-${theme.name}.png`);
+      await page.goto(url);
+      await page.getByTestId("rig-card").getByRole("link", { name: "AWS architecture" }).click();
+      await expect(page.locator("[data-topic]")).toHaveCount(7);
+      await snap(page, `course-map-${theme.name}.png`);
+      await page.getByRole("radio", { name: "List" }).click();
+      await expect(page.locator('section[id^="chapter-"]')).toHaveCount(2);
+      await snap(page, `course-list-${theme.name}.png`);
+      await page.getByRole("link", { name: "Course tools", exact: true }).click();
+      await expect(page.getByRole("region", { name: "Write and improve" })).toBeVisible();
+      await snap(page, `course-tools-${theme.name}.png`);
     } finally {
       await stop();
     }

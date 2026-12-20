@@ -5,8 +5,8 @@ import { useDismissFlag, useFlags } from "../../api/queries.js";
 import { courseCopy } from "../../copy/course.js";
 import { questionName, rowName, stepName, terms } from "../../copy/index.js";
 import * as paths from "../../routes/paths.js";
+import type { AvailableRig } from "../course/types.js";
 import { ErrorView } from "../shell/error-view.js";
-import type { AvailableRig } from "./topic-list.js";
 
 const reasonLabels = {
   incorrect: courseCopy.incorrect,

@@ -37,7 +37,7 @@ export const filterOptions = SEARCH_TYPES.map((value) => ({
   label: searchCopy.filters[value],
 }));
 
-/** Where a chosen navigation result goes. Actions and words have no target. */
+/** Where a chosen navigation result goes. Immediate actions and words have no target. */
 export function itemTarget(ranked: Ranked): string | undefined {
   const { item } = ranked;
   if (item.type === "lessons") return resultTarget(item.hit);
@@ -153,7 +153,7 @@ export function SearchDialog({
       requestAnimationFrame(() => back.current?.focus());
       return;
     }
-    if (item.type === "pages" && item.entry.action) {
+    if (item.type === "pages" && !item.entry.confirm && item.entry.action) {
       close();
       runAction(item.entry.action);
       return;

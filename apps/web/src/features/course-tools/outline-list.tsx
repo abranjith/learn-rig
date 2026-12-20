@@ -1,4 +1,3 @@
-import type { RigDetail } from "@learn-rig/contract";
 import { Heading, Label, MasteryBadge, Switch, Text } from "@learn-rig/ui";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
@@ -7,24 +6,13 @@ import { courseCopy } from "../../copy/course.js";
 import { challengeTitle, chapterTitle, depthLabel, depthState, terms } from "../../copy/index.js";
 import * as paths from "../../routes/paths.js";
 
-export type AvailableRig = Extract<RigDetail, { availability: "available" }>;
-export type Curriculum = AvailableRig["curriculum"];
-export type Coverage = AvailableRig["coverage"];
-
-type CoverageNode = Coverage["tracks"][number]["nodes"][number];
-
-export function writtenLevels(coverage: Coverage, node?: CoverageNode) {
-  return coverage.levels.filter(
-    ({ id }) => node?.levels[id] === "draft" || node?.levels[id] === "reviewed",
-  );
-}
-
-export function TopicList({ rig }: { rig: AvailableRig }) {
+import { type AvailableRig, writtenLevels } from "../course/types.js";
+export function OutlineList({ rig }: { rig: AvailableRig }) {
   const [showRetired, setShowRetired] = useState(false);
   const { hash } = useLocation();
   const { data: mastery } = useMastery(rig.uuid);
   useEffect(() => {
-    if (hash.startsWith("#track-")) document.getElementById(hash.slice(1))?.scrollIntoView();
+    if (hash.startsWith("#chapter-")) document.getElementById(hash.slice(1))?.scrollIntoView?.();
   }, [hash]);
   return (
     <div className="space-y-5">
@@ -37,8 +25,8 @@ export function TopicList({ rig }: { rig: AvailableRig }) {
         .map((track) => {
           const covered = rig.coverage.tracks.find(({ id }) => id === track.id)?.nodes;
           return (
-            <section key={track.id} id={`track-${track.id}`} className="space-y-2">
-              <Heading level={2}>{chapterTitle(track.title)}</Heading>
+            <section key={track.id} id={`chapter-${track.id}`} className="space-y-2">
+              <Heading level={3}>{chapterTitle(track.title)}</Heading>
               <ul className="divide-y divide-border">
                 {track.nodes
                   .filter((node) => showRetired || !node.retired)

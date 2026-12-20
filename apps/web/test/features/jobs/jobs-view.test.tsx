@@ -65,7 +65,7 @@ it("shows at most five recent tasks and links to that rig's history", async () =
     if (url.pathname.endsWith("/flags")) return Response.json([]);
     return Response.json(detail);
   });
-  renderShell(`/courses/${rig.uuid}#track-track-one`);
+  renderShell(`/courses/${rig.uuid}/tools`);
   const recent = within(await screen.findByRole("region", { name: "Recent tasks" }));
   expect(await recent.findAllByRole("listitem")).toHaveLength(5);
   expect(recent.getByRole("link", { name: "See all activity" }).getAttribute("href")).toBe(

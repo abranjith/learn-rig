@@ -74,6 +74,7 @@
 - [ ] Show "Coach {name}" on Home's course cards: add the manifest mentor name to the rig list summary (`rigSummarySchema`) so cards need no per-course detail request; the prototype shows it, FEAT-017 leaves it out to keep the API unchanged (discovered during: FEAT-017 spec, TASK-006)
 - [ ] "Continue" could resume a partly read lesson (last `layer_read` without answers) instead of always offering the next unseen topic; needs a small `/api/today` addition (discovered during: FEAT-017 spec, TASK-006)
 - [ ] Generate Linux baselines for the shell screenshots in `e2e/visual.spec.ts`: `scripts/ui-baselines.sh` installs only Storybook and Playwright, so it needs a variant that builds the CLI and server (native PTY) and runs `--project=chromium e2e/visual.spec.ts --update-snapshots`. Until then the spec skips each screenshot without a baseline (discovered during: FEAT-017 implement, TASK-008)
+- [ ] Show which depths of a topic the learner has read in the course map's peek panel ("Overview: read · Working knowledge: ready"), as the prototype does; `/api/rigs/:rig/mastery` returns one state per topic, so it needs a per-depth read flag from `layer_read` events (discovered during: FEAT-018 spec, TASK-003)
 
 ## Security
 

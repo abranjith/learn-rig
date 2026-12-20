@@ -1,6 +1,6 @@
 import { Badge, type BadgeTone, Heading, Progress, Text } from "@learn-rig/ui";
 import { courseCopy, partProgress, phaseState } from "../../copy/course.js";
-import type { AvailableRig } from "./topic-list.js";
+import type { AvailableRig } from "../course/types.js";
 
 const tones: Record<AvailableRig["phases"][number]["state"], BadgeTone> = {
   done: "success",

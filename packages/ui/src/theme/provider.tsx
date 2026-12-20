@@ -80,7 +80,7 @@ export function useTheme(): ThemeState {
 
 /**
  * Resolved token values at the document root, re-read when the theme, calm mode or the
- * reduced-motion preference changes. For Mermaid, xterm and React Flow (see adapters.ts).
+ * reduced-motion preference changes. For Mermaid and xterm (see adapters.ts).
  */
 export function useThemeTokens(): ThemeTokens {
   const cache = useRef<{ key: string; tokens: ThemeTokens } | null>(null);

@@ -32,7 +32,7 @@ it("starts approval, stores the job in the URL and cancels a running job", async
     if (url.pathname.includes("/api/jobs")) return Response.json(job);
     return Response.json(proposed);
   });
-  const { router } = renderShell(`/courses/${rig.uuid}`);
+  const { router } = renderShell(`/courses/${rig.uuid}/tools`);
   fireEvent.click(await screen.findByRole("button", { name: "Approve outline" }));
   await waitFor(() => expect(router.state.location.search).toBe(`?job=${jobId}`));
   expect(
@@ -71,7 +71,7 @@ it("validates and trims a revision note, and keeps it editable after a busy resp
     }
     return Response.json(proposed);
   });
-  renderShell(`/courses/${rig.uuid}`);
+  renderShell(`/courses/${rig.uuid}/tools`);
   fireEvent.click(await screen.findByRole("button", { name: "Change outline" }));
   const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Request changes" });
   expect(submit.disabled).toBe(true);

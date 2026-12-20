@@ -1,6 +1,7 @@
 import type { Job, RigDetail } from "@learn-rig/contract";
-import { Button, Heading, Icon, type IconName, Text } from "@learn-rig/ui";
-import { Link } from "react-router";
+import { Button, Heading, Icon, type IconName, Text, Toast } from "@learn-rig/ui";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { jobPending, useRecentJobs } from "../../api/queries.js";
 import { activityCopy } from "../../copy/activity.js";
 import * as paths from "../../routes/paths.js";
@@ -23,8 +24,31 @@ export function OpsPanel({ rig, tracked }: { rig: RigDetail; tracked?: Job | und
     tracked && jobPending(tracked.status)
       ? tracked
       : jobs.data?.find(({ origin, status }) => origin === "shell" && jobPending(status));
+  const [params, setParams] = useSearchParams();
+  const [operation, setOperation] = useState<RigOperation>();
+  const [reason, setReason] = useState<string>();
+  useEffect(() => {
+    const requested = rigOperations.find((op) => op === params.get("op"));
+    if (!requested || jobs.isPending) return;
+    const state = opAvailability(rig, requested, busy);
+    setOperation(state.enabled ? requested : undefined);
+    setReason(state.reason);
+    const next = new URLSearchParams(params);
+    next.delete("op");
+    setParams(next, { replace: true });
+  }, [jobs.isPending, rig, busy, params, setParams]);
   return (
     <section className="space-y-3" aria-label={activityCopy.operations}>
+      {reason && (
+        <Toast
+          open
+          message={reason}
+          onOpenChange={(open) => {
+            if (!open) setReason(undefined);
+          }}
+          duration={5000}
+        />
+      )}
       <Heading level={2}>{activityCopy.operations}</Heading>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rigOperations.map((op) => {
@@ -37,7 +61,13 @@ export function OpsPanel({ rig, tracked }: { rig: RigDetail; tracked?: Job | und
           return (
             <li key={op} className="space-y-1">
               {rig.availability === "available" ? (
-                <OpDialog rig={rig} op={op} trigger={trigger} />
+                <OpDialog
+                  open={operation === op}
+                  onOpenChange={(open) => setOperation(open ? op : undefined)}
+                  rig={rig}
+                  op={op}
+                  trigger={trigger}
+                />
               ) : (
                 trigger
               )}

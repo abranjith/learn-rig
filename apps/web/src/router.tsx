@@ -1,10 +1,11 @@
 import { Heading, Skeleton } from "@learn-rig/ui";
-import { createBrowserRouter, type RouteObject } from "react-router";
+import { createBrowserRouter, type RouteObject, replace } from "react-router";
 import { shellCopy } from "./copy/shell.js";
 import { HomeView } from "./features/home/home-view.js";
 import { RouteError } from "./features/shell/error-view.js";
 import { Layout } from "./features/shell/layout.js";
 import { legacyRoutes } from "./routes/legacy.js";
+import { courseTools } from "./routes/paths.js";
 
 export const routes: RouteObject[] = [
   ...legacyRoutes,
@@ -19,8 +20,19 @@ export const routes: RouteObject[] = [
       { index: true, Component: HomeView, ErrorBoundary: RouteError },
       {
         path: "courses/:course",
+        loader: ({ request, params }) => {
+          const job = new URL(request.url).searchParams.get("job");
+          return job ? replace(courseTools(params.course ?? "", { job })) : null;
+        },
         lazy: async () => ({
-          Component: (await import("./features/rig-home/rig-home-view.js")).RigHomeView,
+          Component: (await import("./features/course/course-view.js")).CourseView,
+        }),
+        ErrorBoundary: RouteError,
+      },
+      {
+        path: "courses/:course/tools",
+        lazy: async () => ({
+          Component: (await import("./features/course-tools/course-tools-view.js")).CourseToolsView,
         }),
         ErrorBoundary: RouteError,
       },

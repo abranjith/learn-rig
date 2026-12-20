@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRigs, useSearch, useSettings, useSettingsValue } from "../../api/queries.js";
 import { glossary } from "../../copy/glossary.js";
 import { groupItems, rankItems } from "./rank.js";
-import { courseEntries, visibleEntries, wordEntries } from "./registry.js";
+import { courseEntries, courseToolEntries, visibleEntries, wordEntries } from "./registry.js";
 import type { SearchType } from "./types.js";
 
 /** Below this many characters only client sources answer; the API needs at least two. */
@@ -34,7 +34,10 @@ export function useSearchItems(
   const theme = settings?.theme ?? "system";
   const calm = settings?.calmMode ?? false;
   const courses = useMemo(() => courseEntries(rigs.data?.rigs ?? []), [rigs.data]);
-  const pages = useMemo(() => visibleEntries({ theme, calm }), [theme, calm]);
+  const pages = useMemo(
+    () => [...visibleEntries({ theme, calm }), ...courseToolEntries(rigs.data?.rigs ?? [])],
+    [theme, calm, rigs.data],
+  );
   const hits = apiQuery && search.data ? search.data : NO_HITS;
   const groups = useMemo(
     () => groupItems(rankItems(trimmed, hits, { courses, pages, words }), type, perGroup),

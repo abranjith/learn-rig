@@ -3,7 +3,7 @@ import { Badge, Bridge, CitationMarker, Text } from "@learn-rig/ui";
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router";
 import { lessonCopy } from "../../copy/lesson.js";
-import type { AvailableRig } from "../rig-home/topic-list.js";
+import type { AvailableRig } from "../course/types.js";
 import type { ReportTarget } from "./report-issue.js";
 
 export function BridgeCallout({

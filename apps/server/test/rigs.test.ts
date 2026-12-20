@@ -53,7 +53,10 @@ it("returns manifest, coverage and phases and detects human-id ambiguity", async
   const detail = rigDetailSchema.parse(await response.json());
   expect(detail).toMatchObject({
     availability: "available",
-    manifest: { bridges: [expect.objectContaining({ id: "azure" })] },
+    manifest: {
+      goal: "Design sound AWS architectures for production workloads.",
+      bridges: [expect.objectContaining({ id: "azure" })],
+    },
     coverage: expect.any(Object),
     phases: expect.any(Array),
   });
@@ -62,9 +65,16 @@ it("returns manifest, coverage and phases and detects human-id ambiguity", async
   const manifest = join(other, "rig.yaml");
   await writeFile(
     manifest,
-    (await readFile(manifest, "utf8")).replace(detail.uuid, "650f350f-0986-4666-a9ed-1adcba192316"),
+    (await readFile(manifest, "utf8"))
+      .replace(/^ {2}goal:.*$/m, "")
+      .replace(detail.uuid, "650f350f-0986-4666-a9ed-1adcba192316"),
   );
   await context.cache.refresh();
+  const otherDetail = await context.app.request("/api/rigs/650f350f-0986-4666-a9ed-1adcba192316", {
+    headers,
+  });
+  expect(otherDetail.status).toBe(200);
+  expect(await otherDetail.json()).not.toHaveProperty("manifest.goal");
   expect((await context.app.request("/api/rigs/aws-mini", { headers })).status).toBe(409);
   expect((await context.app.request(`/api/rigs/${detail.uuid}`, { headers })).status).toBe(200);
 });

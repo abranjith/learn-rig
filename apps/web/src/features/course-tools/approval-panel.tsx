@@ -1,9 +1,9 @@
 import { Button, Card, CardContent, CardHeader, Heading, Text } from "@learn-rig/ui";
 import { useStartJob } from "../../api/queries.js";
 import { courseCopy } from "../../copy/course.js";
+import type { AvailableRig } from "../course/types.js";
 import { ErrorView } from "../shell/error-view.js";
 import { ReviseDialog } from "./revise-dialog.js";
-import type { AvailableRig } from "./topic-list.js";
 
 export function ApprovalPanel({
   rig,

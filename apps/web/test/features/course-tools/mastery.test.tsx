@@ -20,7 +20,7 @@ function serve(nodes: Record<string, string>) {
 
 it("shows each topic's served mastery state", async () => {
   const fetcher = serve({ "first-topic": "checked" });
-  renderShell(`/courses/${rig.uuid}`);
+  renderShell(`/courses/${rig.uuid}/tools`);
   const link = await screen.findByRole("link", { name: "First topic" });
   const row = link.closest("li") as HTMLElement;
   await waitFor(() => expect(within(row).getByText("Answered")).toBeTruthy());
@@ -31,7 +31,7 @@ it("shows each topic's served mastery state", async () => {
 
 it("shows unseen for a topic missing from the response", async () => {
   serve({});
-  renderShell(`/courses/${rig.uuid}`);
+  renderShell(`/courses/${rig.uuid}/tools`);
   const link = await screen.findByRole("link", { name: "First topic" });
   const row = link.closest("li") as HTMLElement;
   expect(within(row).getByText("New")).toBeTruthy();

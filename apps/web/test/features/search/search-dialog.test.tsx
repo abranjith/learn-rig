@@ -299,3 +299,20 @@ describe("isApplePlatform", () => {
     expect(isApplePlatform(nav as Navigator | undefined)).toBe(expected);
   });
 });
+
+it.each([
+  ["next part", "Write the next part", "next"],
+  ["author", "Go deeper", "author"],
+])("navigates to confirm %s without a mutation", async (query, label, op) => {
+  const fetcher = api({ results: [] });
+  const { router } = renderShell();
+  const visited: string[] = [];
+  router.subscribe((s) => visited.push(s.location.pathname + s.location.search));
+  fireEvent.change(await openSearch(), { target: { value: query } });
+  const result = await screen.findByRole("option", { name: new RegExp(`${label}.*Sample topics`) });
+  fireEvent.click(result);
+  await waitFor(() => expect(visited).toContain(`/courses/${rig.uuid}/tools?op=${op}`));
+  expect(
+    fetcher.mock.calls.some(([, init]) => ["POST", "PATCH"].includes(init.method ?? "GET")),
+  ).toBe(false);
+});

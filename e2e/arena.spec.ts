@@ -62,7 +62,7 @@ test("answers a boss scenario, takes the follow-up round, and passes", async ({ 
     await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
 
     // 1. Course → Arena → the networking boss.
-    await page.getByTestId("arena-card").getByRole("link", { name: "Challenges" }).click();
+    await page.getByTestId("arena-card").click();
     await expect(page.getByRole("heading", { level: 1, name: "Challenges" })).toBeVisible();
     const boss = page.getByRole("region", { name: "Networking review" });
     await expect(boss.locator("[data-status=new]")).toBeVisible();
@@ -107,9 +107,9 @@ test("answers a boss scenario, takes the follow-up round, and passes", async ({ 
       .getByRole("navigation", { name: "Breadcrumb" })
       .getByRole("link", { name: rigTitle })
       .click();
-    const map = page.getByRole("region", { name: "Concept map" });
-    await expect(map.getByRole("button", { name: /Challenge: Networking review/ })).toContainText(
-      "Mastered",
+    const map = page.getByRole("region", { name: "Course map" });
+    await expect(map.getByRole("button", { name: /Networking review, challenge/ })).toContainText(
+      "Challenge · Passed",
     );
 
     // 5. The grade job's page: "Check answer", nothing to keep or revert.

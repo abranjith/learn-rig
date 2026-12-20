@@ -10,7 +10,7 @@ import { COLOR_TOKEN_NAMES, type ColorTokenName, tokenVar } from "../tokens/regi
 export const PREFERS_DARK_QUERY = "(prefers-color-scheme: dark)";
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
-/** Resolved token values, for widgets that cannot read CSS variables (Mermaid, xterm, React Flow). */
+/** Resolved token values, for widgets that cannot read CSS variables (Mermaid and xterm). */
 export interface ThemeTokens {
   readonly themeId: ThemeId;
   readonly colorScheme: "light" | "dark";

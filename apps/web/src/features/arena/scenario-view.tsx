@@ -18,7 +18,7 @@ import { ApiError } from "../../api/client.js";
 import { invalidateArena, rigQuery, useScenario, useSubmission } from "../../api/queries.js";
 import { challengesCopy, coachChecklist, passMark } from "../../copy/challenges.js";
 import * as paths from "../../routes/paths.js";
-import type { AvailableRig } from "../rig-home/topic-list.js";
+import type { AvailableRig } from "../course/types.js";
 import { ErrorView } from "../shell/error-view.js";
 import { AnswerForm } from "./answer-form.js";
 import { type ArenaContext, AttemptView } from "./attempt-view.js";

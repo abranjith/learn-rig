@@ -88,16 +88,16 @@ You can fill in bridge materials for existing L0 lessons after declaring a new b
 rig author tea-brewing --level L0 --bridges-only --limit 3
 ```
 
-### Check lessons on the course page
+### Check lessons in Course tools
 
-Open a course (a _rig_ on the command line) and choose **Topics**. Find the chapter and
-topic you wrote. Each depth uses the course's own label. **Not written yet** means the
+Open a course (a _rig_ on the command line) and choose **Course tools**. Under **Outline**,
+find the chapter and topic you wrote. Each depth uses the course's own label. **Not written yet** means the
 lesson is missing. **Not checked yet** means it's a draft. **Checked by a person** means
 someone marked it as reviewed.
 
-If the course has comparisons, use **Explain with** to switch between **Plain words** and
-a **Compare with** option. If the course has a phase plan, **Next part** shows progress
-for each part.
+If the course has a plan, **Next part** shows progress for each part. To try a comparison,
+choose **Back to the course**. If comparisons are available, use **Explain with** to switch
+between **Plain words** and a **Compare with** option.
 
 ### Read the coverage report
 

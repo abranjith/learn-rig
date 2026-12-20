@@ -1255,15 +1255,26 @@ walkthrough of the same three steps. [Search-first shell and Home](features/sear
 ### Open and read a course
 
 1. On **Home**, select a title under **Your courses**. To add a course from another folder, select **Add a course**, paste the full path to the folder containing `rig.yaml` and select **Add course**. To remove it later, open its card menu and choose **Remove course**. Your files and progress stay in place.
-2. Use **Map** to follow prerequisites or **Topics** to scan the outline. Select a topic to open its first available lesson.
+2. On the **Map**, select **Up next** or another topic. Choose **Start lesson**, **Read again** or a written depth. To open the first available lesson directly, switch to **List** and select the topic.
 3. Try the **Quick guess** and choose **Reveal**. Move through the steps with **Next** or the arrow keys. Select a numbered source to open **Sources** for that step. Open **Cheat sheet** when available, or **Show source** to see how a diagram was drawn.
 4. In Step mode, select **Continue to questions** or **Finish lesson** if there are no questions. In Scroll mode, read to the end. **Go deeper** opens the next available depth below the current lesson. Use the breadcrumbs to switch depths or Back to return to your previous position.
 5. Under **Explain with**, choose a comparison such as **Compare with Azure** when available. Choose **Plain words** to turn it off.
-6. Select **Report a problem** on a step or comparison. Choose a reason, add a note if needed and select **Send report**. On the course page, open **Reports** and select **Dismiss** when you no longer need the report.
+6. Select **Report a problem** on a step or comparison. Choose a reason, add a note if needed and select **Send report**. To close a report, open **Course tools**, find it under **Reports** and select **Dismiss**.
 
-You can open a **Hidden topic** on the map. Read the chapter overview to reveal all its titles.
-**Topics** and **Search** always show titles. In **AWS architecture**, try **Networking at a glance**,
-then return to the map to find **Virtual private clouds**.
+### Explore the course map
+
+Each row groups topics by chapter. Follow the arrows or check **Builds on** in the topic panel
+to see which topics to read first. **Depth** shows which lessons are available. The course
+header tracks how many topics you've read and how many challenges you've passed.
+
+Press Tab to reach the map. Use Left and Right to move in course order, Up and Down to move
+between rows, and Home or End to reach the first or last block in a chapter. Press Enter or
+Space to move into the topic panel. Press Escape to return to the map.
+
+Both **Map** and **List** can show **Hidden topic**. On the map, choose **Open anyway** to
+read an available lesson. Read the chapter overview to reveal the titles, or turn off
+**Game elements** in **Settings** to see them all. In **AWS architecture**, try
+**Networking at a glance**, then return to the map to find **Virtual private clouds**.
 
 ### Find a saved page
 
@@ -1275,6 +1286,8 @@ opens `/courses/aws-mini/topics/vpc-basics/1`. The number at the end selects the
 | Home                    | `/`                                            |
 | Search results          | `/search?q=review&type=all`                    |
 | Course                  | `/courses/aws-mini`                            |
+| Course list view        | `/courses/aws-mini?view=list`                  |
+| Course tools            | `/courses/aws-mini/tools`                      |
 | Practise again          | `/courses/aws-mini/topics/vpc-basics/1/replay` |
 | Challenges              | `/courses/aws-mini/challenges`                 |
 | Sticker book            | `/courses/aws-mini/stickers`                   |
@@ -1286,7 +1299,7 @@ opens `/courses/aws-mini/topics/vpc-basics/1`. The number at the end selects the
 ### Answer questions and review
 
 1. To finish a lesson, select **Continue to questions** in Step mode, or scroll to the end in Scroll mode. Answer the questions under **Check yourself** and select **Check answer**. A first correct answer earns **+10 XP**. You can see your XP on **Review** and **Your journey**.
-2. If a question looks wrong, select **Report a problem** on it. It turns to **Reported** and is set aside until you dismiss the report on the course page or the lesson changes.
+2. If a question looks wrong, select **Report a problem** on it. It turns to **Reported** and is set aside until you dismiss the report in **Course tools** or the lesson changes.
 3. Open **Review** to see your due cards and an estimate for the next run. **Today's goals** on Home lists your daily goals. Each completed goal earns 15 XP.
 4. Select **Start review** on Review or on Home's **Review** card. A run mixes cards across courses and aims for about ten minutes. Answer each question or select **Show answer** on a flashcard and rate it **Again**, **Hard**, **Good**, or **Easy** (keys 1 to 4). Select **Next** to continue.
 5. Select **Finish** to see your time, recalls by course and best combo. Four recalls in a row double recall XP, and seven triple it. **Again** resets the combo. The multiplier leaves review dates unchanged.
@@ -1307,7 +1320,7 @@ See [Game layer](features/game_layer.md) for details on goals, streak savers and
 
 ### Try a challenge
 
-1. Select **Open challenges** on the course page when challenges are available. You can also select a challenge on **Map** or **Topics**.
+1. Under **More in this course**, select **Challenges** when available. You can also select a challenge on the **Map** and choose **Open challenge**, or open it directly from **List**.
 2. Each chapter lists its challenges with your best score and attempt count. Open one to read the prompt and see what your coach looks for.
 3. Fill in each section of the answer form and select **Submit answer**, then **Submit**. Drafts are kept in this browser. Your coach grades the answer, quoting your words as evidence for each property met.
 4. Answer any of the **Follow-up questions** and select **Answer follow-ups** for a second round, or select **Finish without answering**. The complete attempt shows the **Final result**, a reference answer and the full checklist. Select **Try again** for a new attempt.
@@ -1329,7 +1342,7 @@ In **Settings**, or from **Theme** in **Settings and more**, choose **Paper** fo
 or **Match my computer** to follow your system preference. You can also choose comparisons
 for individual courses. These preferences persist when you reload.
 
-Turn off **Game elements** in **Settings** to reveal all map titles and hide XP, streaks, goals,
+Turn off **Game elements** in **Settings** to reveal all topic titles and hide XP, streaks, goals,
 combos, the sticker book and personal bests. It also turns off animations and smooth scrolling.
 Progress still counts. Use **Review** for review and **Practise again** for extra practice.
 Open **Settings** → **What words mean** to find definitions and matching command-line terms.
@@ -1337,7 +1350,17 @@ Open **Settings** → **What words mean** to find definitions and matching comma
 
 ### Run operations from the shell
 
-A task runs a `rig` command. Open **Operations** on the course page.
+Expand **About this course** to see how lessons link to sources and how many a person has
+checked. Choose **Open course tools** there or **Course tools** in the course header.
+
+- If you see **Review the outline**, follow it to approve the proposal or request changes.
+  A proposed course opens in **List** until you approve it.
+- Under **Outline**, check each depth or choose **Show removed topics**. **Next part** shows
+  progress on the writing plan.
+- Look under **Reports** for learner feedback and **Problems** for errors and warnings.
+  If the course won't open, choose **See what's wrong** to reach the tools.
+
+Under **Write and improve**, choose a task to run its `rig` command.
 
 | Action              | Command          |
 | ------------------- | ---------------- |
@@ -1353,7 +1376,7 @@ A task runs a `rig` command. Open **Operations** on the course page.
 3. Open **Review changes** and expand a file to see what changed. **Keep** records your decision. **Undo**, followed by **Confirm undo**, runs `rig revert` to restore the files in a new commit. Undo is unavailable if a commit is missing or off the current branch. Later edits to the same files can also prevent undo. [When rig revert refuses](#when-rig-revert-refuses)
 
 Open **Activity** from **Settings and more** for tasks started in the app or from the command line. Filter by **Course**
-or select **Load more** for older tasks. **Recent tasks** on a course page shows the last five.
+or select **Load more** for older tasks. **Recent tasks** in **Course tools** shows the last five for that course.
 [Activity and tasks](features/jobs_ui.md)
 
 ### Session and startup help

@@ -51,15 +51,13 @@ test("reads from the map, checks sources and diagrams, and restores reading posi
   await page.goto(shellUrl());
   await expect(page.getByTestId("rig-card")).toHaveCount(3);
   await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
-  const map = page.getByRole("region", { name: "Concept map" });
-  await expect(
-    map.getByRole("button", { name: /, (New|Read|Answered|Remembered|Mastered)|Hidden topic/ }),
-  ).toHaveCount(7);
-  await expect(page.getByRole("heading", { name: "Next part" })).toBeVisible();
-  await page.getByRole("tab", { name: "Topics" }).click();
-  await expect(page.getByRole("tabpanel").getByRole("link")).toHaveCount(7);
-  await page.getByRole("tab", { name: "Map" }).click();
-  await map.locator('[data-id="subnets-and-routing"]').getByRole("button").click();
+  const map = page.getByRole("region", { name: "Course map" });
+  await expect(map.locator("[data-topic]")).toHaveCount(7);
+  await page.getByRole("radio", { name: "List", exact: true }).click();
+  await expect(page.locator('section[id^="chapter-"] li')).toHaveCount(7);
+  await page.getByRole("radio", { name: "Map", exact: true }).click();
+  await map.locator('[data-topic="subnets-and-routing"]').click();
+  await page.locator("#peek-action").click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Subnets and route tables" }),
   ).toBeVisible();
@@ -81,7 +79,8 @@ test("reads from the map, checks sources and diagrams, and restores reading posi
     .getByRole("navigation", { name: "Breadcrumb" })
     .getByRole("link", { name: rigTitle })
     .click();
-  await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
+  await map.locator('[data-topic="vpc-basics"]').click();
+  await page.locator("#peek-action").click();
   await page.getByRole("button", { name: "Cheat sheet" }).click();
   await expect(
     page.getByRole("dialog", { name: "Cheat sheet" }).getByText("CIDR block"),
@@ -116,8 +115,9 @@ test("shows active bridges and versioned issue reports, then finds another rig v
     const errors = browserErrors(page);
     await page.goto(url);
     await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
-    const map = page.getByRole("region", { name: "Concept map" });
-    await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
+    const map = page.getByRole("region", { name: "Course map" });
+    await map.locator('[data-topic="vpc-basics"]').click();
+    await page.locator("#peek-action").click();
     const bridge = page.getByRole("combobox", { name: "Explain with" });
     await bridge.click();
     await page.getByRole("option", { name: "Compare with Azure" }).click();
@@ -140,6 +140,7 @@ test("shows active bridges and versioned issue reports, then finds another rig v
       .getByRole("navigation", { name: "Breadcrumb" })
       .getByRole("link", { name: rigTitle })
       .click();
+    await page.getByRole("link", { name: "Course tools", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Reports (1)" })).toBeVisible();
     await expect(page.getByText("Please clarify the first example.")).toBeVisible();
     await page.getByRole("button", { name: "Dismiss" }).click();
@@ -228,10 +229,7 @@ test("registers a folder, approves its proposed topics, and keeps its files on r
       const card = page.getByTestId("rig-card").filter({ hasText: title });
       await expect(card.getByText("Added", { exact: true })).toBeVisible();
       await card.getByRole("link", { name: title }).click();
-      await expect(page.getByRole("tab", { name: "Topics" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
+      await page.getByRole("link", { name: "Review the outline" }).click();
       await page.getByRole("button", { name: "Approve outline", exact: true }).click();
       await expect(
         page.locator('[data-pattern="job-status"]').getByText("Succeeded", { exact: true }),
@@ -239,7 +237,7 @@ test("registers a folder, approves its proposed topics, and keeps its files on r
       await expect(
         page.getByRole("heading", { name: "Outline ready for your review" }),
       ).toBeHidden();
-      await expect(page.getByText("Outline approved", { exact: true })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Write and improve" })).toBeVisible();
       await page
         .getByRole("navigation", { name: "Main navigation" })
         .getByRole("link", { name: "Home" })
@@ -274,8 +272,9 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     const header = page.getByRole("navigation", { name: "Main navigation" });
     await page.goto(url);
     await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
-    const map = page.getByRole("region", { name: "Concept map" });
-    await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
+    const map = page.getByRole("region", { name: "Course map" });
+    await map.locator('[data-topic="vpc-basics"]').click();
+    await page.locator("#peek-action").click();
 
     // Read and answer.
     const finish = page.getByRole("button", { name: "Continue to questions" });
@@ -314,11 +313,13 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
       .getByRole("navigation", { name: "Breadcrumb" })
       .getByRole("link", { name: rigTitle })
       .click();
-    await expect(page.getByText(wrongPrompt)).toBeVisible();
+
     await expect(
       map.getByRole("button", { name: /Virtual private clouds,/ }).getByText("Read"),
     ).toBeVisible();
 
+    await page.getByRole("link", { name: "Course tools", exact: true }).click();
+    await expect(page.getByText(wrongPrompt)).toBeVisible();
     // Today and a review run. The read quest may require a second layer today.
     await header.getByRole("link", { name: /Review/ }).click();
     await expect(page.getByText("2 cards due, including 1 new")).toBeVisible();
@@ -343,7 +344,8 @@ test("answers follow-up questions, reports one, reviews, resets and tracks progr
     // Reset and practise: no XP the second time.
     await page.goto(url);
     await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
-    await map.locator('[data-id="vpc-basics"]').getByRole("button").click();
+    await map.locator('[data-topic="vpc-basics"]').click();
+    await page.locator("#peek-action").click();
     while (!(await finish.isVisible())) await page.getByRole("button", { name: "Next" }).click();
     await finish.click();
     await questions.getByRole("button", { name: "Reset questions" }).click();
@@ -422,6 +424,8 @@ test("shell pages use plain words", async ({ page }) => {
     ["/", /^(Welcome\. Let's start learning\.|Pick up where you left off)$/],
     ["/search?q=review", 'Results for "review"'],
     [course, rigTitle],
+    [`${course}?view=list`, rigTitle],
+    [`${course}/tools`, "Course tools"],
     [`${course}/topics/vpc-basics/0`, "Virtual private clouds"],
     ["/review", "Review"],
     [`${course}/challenges`, "Challenges"],
@@ -442,7 +446,7 @@ test("shell pages use plain words", async ({ page }) => {
     await expect(
       page.getByRole("heading", { level: 1, name: title, exact: typeof title === "string" }),
     ).toBeVisible();
-    if (path === course) await page.getByRole("tab", { name: "Topics" }).click();
+
     if (path.includes("/topics/"))
       await expect(page.getByText("Quick guess").first()).toBeVisible();
     await expect(page.locator("main [aria-label^=Loading]")).toHaveCount(0);
@@ -497,8 +501,14 @@ test("a first lesson from How it works, then Continue on Home", async ({ page })
     await expect(
       page.getByRole("heading", { level: 1, name: "Pick up where you left off" }),
     ).toBeVisible();
-    await expect(page.getByTestId("continue-card")).toBeVisible();
+    const card = page.getByTestId("continue-card");
+    await expect(card).toBeVisible();
     await expect(page.getByTestId("how-it-works")).toHaveCount(0);
+    const topic = await card.locator("h2").textContent();
+    await card.getByRole("link").first().click();
+    await expect(page.locator('[data-topic][aria-current="true"]')).toHaveAccessibleName(
+      `${topic}, up next`,
+    );
     expect(errors).toEqual([]);
   });
 });
@@ -640,3 +650,110 @@ for (const mode of ["calm", "reduced motion"] as const) {
     });
   });
 }
+
+async function openCourse(page: Page, url: string) {
+  await page.goto(url);
+  await page.getByTestId("rig-card").getByRole("link", { name: rigTitle }).click();
+  await expect(page.locator("[data-topic]")).toHaveCount(7);
+}
+test("keyboard through the map, Back and List reload", async ({ page }) => {
+  test.setTimeout(60000);
+  await withIsolatedServer(async (url) => {
+    await openCourse(page, url);
+    const current = page.locator("[data-topic][aria-current=true]");
+    await page.getByRole("radio", { name: "Map", exact: true }).focus();
+    await page.keyboard.press("Tab");
+    await expect(current).toBeFocused();
+    await expect(current).toHaveAccessibleName(/, up next$/);
+    await page.keyboard.press("ArrowRight");
+    await expect(current).toHaveAttribute("data-topic", "vpc-basics");
+    await page.keyboard.press("ArrowDown");
+    await expect(current).not.toHaveAttribute("data-topic", "vpc-basics");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Enter");
+    const action = page.getByRole("link", { name: "Start lesson" });
+    await expect(action).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/topics\//);
+    await page.goBack();
+    await expect(current).toBeVisible();
+    await page.getByRole("radio", { name: "List", exact: true }).click();
+    await expect(page).toHaveURL(/\?view=list$/);
+    await page.reload();
+    await expect(page.locator('section[id^="chapter-"]')).toHaveCount(2);
+    const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
+    await page.goto(new URL(`?job=${id}`, page.url()).href);
+    await expect(page).toHaveURL(new RegExp(`/tools\\?job=${id}$`));
+  });
+});
+test("a narrow preview returns focus on Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await openCourse(page, shellUrl());
+  const selected = page.locator("[data-topic][aria-current=true]");
+  await selected.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(selected).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+});
+test("searching for an operation opens confirmation and cancelling starts nothing", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await withIsolatedServer(async (url) => {
+    await openCourse(page, url);
+    const posts: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.url().endsWith("/api/jobs")) posts.push(r.url());
+    });
+    for (const [query, name] of [
+      ["next part", "Write the next part"],
+      ["check sources", "Check sources again"],
+    ] as const) {
+      await page.keyboard.press("Control+k");
+      const input = page.getByRole("combobox", { name: "Search" });
+      await input.fill(query);
+      const result = page.getByRole("option").filter({ hasText: `${name} · ${rigTitle}` });
+      await expect(result).toBeVisible();
+      await input.press("Enter");
+      const dialog = page.getByRole("dialog", { name });
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL(/\/tools$/);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("region", { name: "Recent tasks" })).toHaveCount(0);
+    }
+    expect(posts).toEqual([]);
+  });
+});
+for (const mode of ["calm", "reduce", "normal"] as const)
+  test(`course motion in ${mode}`, async ({ page }) => {
+    test.setTimeout(60000);
+    await withIsolatedServer(async (url) => {
+      await page.emulateMedia({ reducedMotion: mode === "reduce" ? "reduce" : "no-preference" });
+      if (mode === "calm") {
+        await page.goto(url);
+        await openMenuItem(page, "Settings");
+        await page.getByRole("switch", { name: "Game elements" }).click();
+        await expect(page.locator("html")).toHaveAttribute("data-calm", "true");
+      }
+      await openCourse(page, url);
+      await expect(page.locator("path[marker-end]").first()).toBeAttached();
+      if (mode === "calm")
+        await expect(page.getByRole("link", { name: /Sticker book/ })).toHaveCount(0);
+      if (mode !== "normal")
+        expect(
+          await page
+            .locator("main [data-topic],main path[marker-end],main details")
+            .evaluateAll((els) => els.every((el) => getComputedStyle(el).animationName === "none")),
+        ).toBe(true);
+      expect(
+        await page
+          .locator("main *")
+          .evaluateAll((els) =>
+            els.some((el) => getComputedStyle(el).animationIterationCount.includes("infinite")),
+          ),
+      ).toBe(false);
+    });
+  });

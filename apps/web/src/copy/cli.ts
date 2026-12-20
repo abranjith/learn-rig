@@ -1,5 +1,7 @@
 import { jobFlagsSchema } from "@learn-rig/contract";
 export const cli = {
+  tools: "rig status, rig next",
+  courseId: "On the command line this course is",
   grade: "rig grade --dry-run",
   init: "--git-init",
   serve: "rig serve",

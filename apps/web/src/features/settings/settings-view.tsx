@@ -23,14 +23,16 @@ import {
 import { glossary } from "../../copy/index.js";
 import { settingsCopy } from "../../copy/settings.js";
 import { appearance } from "../../lib/storage.js";
-import { BridgeSelect } from "../rig-home/bridge-select.js";
+import { ExplainWith } from "../course/explain-with.js";
 import { ErrorView } from "../shell/error-view.js";
 
 function RigBridge({ rig }: { rig: RigSummary }) {
   const detail = useQuery(rigQuery(rig.uuid));
   if (detail.isError) return <ErrorView error={detail.error} retry={() => void detail.refetch()} />;
   if (detail.data?.availability !== "available") return null;
-  return <BridgeSelect rig={rig.uuid} bridges={detail.data.manifest.bridges} label={rig.title} />;
+  return (
+    <ExplainWith compact rig={rig.uuid} bridges={detail.data.manifest.bridges} label={rig.title} />
+  );
 }
 
 /** Opens and scrolls to "What words mean" when the hash is #words, on load and on change. */

@@ -103,7 +103,7 @@ Source spec: [spec.md](features/FEAT-005-rig_designer/spec.md)
 
 **FEAT-011 — Shell operations and change review** *(updated: 2026-12-17 by implement)*
 Source spec: [spec.md](features/FEAT-011-jobs_ui/spec.md)
-The rig home opens validated forms for Generate next phase, Go deeper, Add practice, Refresh, Add bridge, and Mark reviewed. The authenticated Changes endpoint reads each recorded commit from Git and returns rig-relative file diffs, counts, and availability. Keep records the decision and Revert starts a separate job to restore the affected files.
+Course tools opens validated forms for writing lessons, adding practice or comparisons, checking sources and marking lessons as checked. The authenticated Changes endpoint reads each recorded commit from Git and returns rig-relative file diffs, counts, and availability. Keep records the decision and Revert starts a separate job to restore the affected files.
 
 **FEAT-008 — Rig registration and learner flags** *(updated: 2026-12-15 by implement)*
 Source spec: [spec.md](features/FEAT-008-store_server_jobs/spec.md)
@@ -121,6 +121,10 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 ---
 
 ## Learning Shell
+
+**FEAT-018 — Course page and flow map** *(updated: 2026-12-20 by implement)*
+Source spec: [spec.md](features/FEAT-018-course_flow_map/spec.md)
+The course page shows its goal, coach, reading and challenge progress, and Explain with. Map and List share chapter order, visible titles and the first written depth. Up next matches Home. Select a topic for its depths and prerequisites, or activate it on a narrow screen to open a sheet. Course tools holds outline review, writing, problems, reports and tasks. Search opens course actions there for confirmation.
 
 **FEAT-017 — Search-first shell and Home** *(updated: 2026-12-20 by implement)*
 Source spec: [spec.md](features/FEAT-017-search_first_shell/spec.md)
@@ -149,7 +153,7 @@ Source spec: [spec.md](features/FEAT-012-scenario_arena/spec.md)
 
 **FEAT-011 — Jobs UI** *(updated: 2026-12-17 by implement)*
 Source spec: [spec.md](features/FEAT-011-jobs_ui/spec.md)
-Activity shows paged history for shell and CLI tasks, with course and decision filters. Each course lists the five most recent tasks. A task page shows status, cost, completed parts, cancellation, and a live terminal with a plain-text view and Git consent input. From a concept's reader hand-off, learners can start writing the next declared level and open it when the job succeeds.
+Activity shows paged history for shell and CLI tasks, with course and decision filters. Course tools lists the five most recent tasks. A task page shows status, cost, completed parts, cancellation, and a live terminal with a plain-text view and Git consent input. From a concept's reader hand-off, learners can start writing the next declared level and open it when the job succeeds.
 
 **FEAT-010 — Practice and progress** *(updated: 2026-12-16 by implement)*
 Source spec: [spec.md](features/FEAT-010-practice_progress/spec.md)
@@ -159,9 +163,9 @@ Source spec: [spec.md](features/FEAT-010-practice_progress/spec.md)
 
 **FEAT-009 — Learning shell** *(updated: 2026-12-16 by implement)*
 Source spec: [spec.md](features/FEAT-009-shell_reader/spec.md)
-- **Home** is described under FEAT-017. **Course pages** show availability, coverage, an ELK concept map, a Topics alternative, phase progress and file diagnostics. Users can register a folder, unregister it while retaining its files and history, or approve and revise a curriculum and follow the task from the course page. Map and topic-list nodes show each node's mastery state (FEAT-010).
+- **Home** is described under FEAT-017. Learners can register a folder or remove a course while keeping its files and history. FEAT-018 covers course navigation and author tools.
 - **Reader** renders hunches, step or scroll beats, citations, source and cheat-sheet panels, analogies, strict Mermaid diagrams and the selected bridge. Written levels stack in place with a breadcrumb and Back restores the previous scroll position.
-- **Issue reports** are append-only learner events tied to the displayed layer or overlay hash, on beats, bridge rows and follow-up questions. A question report lists the question's prompt as its subject. The shell shows open reports on the lesson and course pages and supports dismissal. Repeated reports for the same target, hash and reason share one event.
+- **Issue reports** are append-only learner events tied to the displayed layer or overlay hash, on beats, bridge rows and follow-up questions. A question report lists the question's prompt as its subject. The shell shows open reports in the lesson and in Course tools and supports dismissal. Repeated reports for the same target, hash and reason share one event.
 - **Search and settings:** search is the FEAT-017 command centre and results page. Theme, game elements and per-course comparison preferences persist in the learner database. Cached appearance is applied before React renders, and the browser remembers the reading mode locally.
 
 **FEAT-008 — Local server, catalog, search and jobs** *(updated: 2026-12-16 by implement)*
@@ -175,6 +179,10 @@ The workspace builds, typechecks and tests the pnpm packages together. The shell
 ---
 
 ## Design System
+
+**FEAT-018 — Course map and appendix** *(updated: 2026-12-20 by implement)*
+Source spec: [spec.md](features/FEAT-018-course_flow_map/spec.md)
+FlowMap presents chapter lanes with one keyboard tab stop and shows dense prerequisites on focus, hover or selection. AppendixSection groups supporting details under a title and hint. Both respect calm mode and reduced motion.
 
 **FEAT-017 — Search and dialog primitives** *(updated: 2026-12-20 by implement)*
 Source spec: [spec.md](features/FEAT-017-search_first_shell/spec.md)
@@ -192,14 +200,14 @@ DiffView shows collapsible per-file changes with line numbers, explicit addition
 **FEAT-014 — Design system (`packages/ui`)** *(updated: 2026-12-13 by implement)*
 Source spec: [spec.md](features/FEAT-014-design_system/spec.md)
 `@learn-rig/ui` defines the whole look of the shell. It is source-only and imported as `@learn-rig/ui`, `@learn-rig/ui/styles.css` and `@learn-rig/ui/themes`. Docs: `docs/features/design_system.md`.
-- **Tokens and themes:** 81 color tokens and the scalar tokens (fonts, reading measure, radius, spacing, durations 120/200/320 ms, easings, shadows), named in `src/tokens/registry.ts` with values in `src/themes/{light,dark,foundation,motion}.css`. The themes are `light` (also the default when no `data-theme` is set) and `dark`. `styles.css` maps every token to a Tailwind utility, removes the default palette, and adds a `calm:` variant, the `motion-*` utilities, the token animations (`fade-in`, `pop`, `pulse-once`, `sheen`, `spin-token`) and token-mapped `.prose`. A unit test enforces 4.5:1 for text pairs and 3:1 for marks in both themes.
+- **Tokens and themes:** 81 color tokens and the scalar tokens (fonts, reading measure, radius, spacing, durations 120/200/320 ms, easings, shadows), named in `src/tokens/registry.ts` with values in `src/themes/{light,dark,foundation,motion}.css`. The themes are `light` (also the default when no `data-theme` is set) and `dark`. `styles.css` maps every token to a Tailwind utility, removes the default palette, and adds a `calm:` variant, the `motion-*` utilities, the token animations (`fade-in`, `pop`, `pulse-once`, `draw`, `sheen`, `spin-token`) and token-mapped `.prose`. A unit test enforces 4.5:1 for text pairs and 3:1 for marks in both themes.
 - **Calm and reduced motion:** `data-calm="true"` on the root or `prefers-reduced-motion` sets every duration to 0 ms. `pnpm check` (`raw-style`) rejects raw durations and easings, as well as raw colors, outside the themes.
 - **Runtime:**
   - `applyThemeAttributes(root, {theme, calm}, prefersDark)`.
   - `ThemeProvider({theme: system|light|dark, calm})`, which follows the OS live while the theme is `system`.
   - `useTheme()` returns the preference, the resolved theme and calm.
   - `useThemeTokens()` and `getThemeTokens(element?)` return resolved hex colors, fonts, radius in px and durations in ms; they throw `ThemeTokensError` listing missing tokens.
-  - Adapters: `mermaidThemeVariables`, `xtermTheme` and `flowTheme`.
+  - Adapters: `mermaidThemeVariables` and `xtermTheme`.
   - `AccentScope` / `resolveAccent` apply a rig `#rrggbb` accent only when every contrast check passes. Otherwise the result is `{applied:false, reason:"invalid-color"|"low-contrast", ratios, failing}`.
 - **Icons:** `<Icon name size label?>` from the fixed `ICON_NAMES`, backed by lucide and overridable with `IconSetProvider`. Icons are decorative (aria-hidden) unless `label` is given. Biome lets only `src/icons` import lucide and only `src/components` import Radix.
 - **Components:** 25 owned shadcn/ui components on tokens (Button variants primary|secondary|outline|ghost|danger|link; Badge tones neutral|accent|success|warning|danger|info and the five highlighter tones; Progress honors `max`), plus `Text`, `Heading` and `Prose`.

@@ -34,7 +34,7 @@ Early development. These features exist today:
   the affected lessons and overlays.
 - **Local server** (FEAT-008) discovers rigs in configured locations and accepts external folders
   through `rig add`. `rig serve` opens the browser shell and provides its authenticated local API.
-- **Learning shell** (FEAT-009) lets you open a course from Home, explore the topic map,
+- **Learning shell** (FEAT-009) lets you open a course from Home, explore the course map,
   read lessons with sources and comparisons, and search across courses.
 - **Practice and progress** (FEAT-010) brings spaced practice to **Review** with questions and flashcards.
   See your XP, level, streak and progress in **Your journey**.
@@ -51,6 +51,9 @@ Early development. These features exist today:
   questions, click anywhere on an answer card to select it.
 - **Plain-language vocabulary** (FEAT-016) adds a glossary under **Settings** > **What words mean**.
   Course links now start with `/courses/`. Old bookmarks still work.
+- **Course page and flow map** (FEAT-018) lets you see which topics build on others in **Map**
+  or open lessons directly from **List**. Expand **About this course** and choose
+  **Open course tools** to review the outline, write lessons or check reported problems.
 
 The `rig` commands today are `validate`, `config`, `sources`, `new`, `revise`, `approve`,
 `bridge add`, `author`, `quiz`, `assess`, `grade`, `refresh`, `status`, `next`, `review`, `revert`,
@@ -102,7 +105,7 @@ its first lessons and add practice. [Usage](docs/usage.md) covers all commands.
 | [Lesson authoring](docs/features/authoring.md)                                  | `rig author`, `rig status`, `rig next`, lesson coverage and phase progress.                |
 | [Practice generation and source refresh](docs/features/practice_and_refresh.md) | Quiz questions, flashcards, challenges and refreshing lessons from cited sources.          |
 | [Local server, rig catalog, and jobs](docs/features/local_server.md)            | Shell startup, rig discovery and search, session authentication, and streamed jobs.        |
-| [Learning shell](docs/features/learning_shell.md)                               | Home, topic map, lesson reader, issue reports, search, and settings.                       |
+| [Learning shell](docs/features/learning_shell.md)                               | Home, course map, lesson reader, issue reports, search, and settings.                      |
 | [Progress and review](docs/features/progress_and_review.md)                     | Check yourself, Review, review sessions, XP, levels, streaks and mastery rules.            |
 | [Activity and tasks](docs/features/jobs_ui.md)                                  | Task forms, the terminal, history, reviewing changes, Keep and Undo.                       |
 | [Challenges and coach feedback](docs/features/scenario_arena.md)                | Answering challenges, coach feedback, follow-ups, `rig grade` and calibration.             |
@@ -111,6 +114,7 @@ its first lessons and add practice. [Usage](docs/usage.md) covers all commands.
 | [Skills library](docs/features/skills_library.md)                               | How to sync, update and check agent skills for Claude Code, Codex and Pi.                  |
 | [Plain-language vocabulary](docs/features/plain_vocabulary.md)                  | The glossary in Settings, course links and redirects from old bookmarks.                   |
 | [Search-first shell and Home](docs/features/search_first_shell.md)              | The header, Home, the search dialog, the `/search` page and the first-run How it works.    |
+| [Course page and flow map](docs/features/course_flow_map.md)                    | Map and List views, keyboard navigation, comparisons and Course tools.                     |
 
 ## Development
 

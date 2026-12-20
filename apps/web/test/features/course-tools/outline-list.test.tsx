@@ -14,10 +14,8 @@ it("defaults to topics for a proposal and reveals retired nodes on request", asy
           },
     ),
   );
-  renderShell(`/courses/${rig.uuid}`);
-  expect((await screen.findByRole("tab", { name: "Topics" })).getAttribute("aria-selected")).toBe(
-    "true",
-  );
+  renderShell(`/courses/${rig.uuid}/tools`);
+  await screen.findByText("First topic");
   expect(screen.getByRole("link", { name: "First topic" }).getAttribute("href")).toContain(
     "/first-topic/0",
   );
@@ -60,36 +58,12 @@ it.each(["invalid", "missing", "incompatible", "unregistered"])(
             },
       ),
     );
-    renderShell(`/courses/${rig.uuid}`);
+    renderShell(`/courses/${rig.uuid}/tools`);
     expect(await screen.findByText(/Invalid title/)).toBeTruthy();
     expect(screen.getByText("rig.yaml:3")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Write the next part" }).hasAttribute("disabled"),
+    ).toBe(true);
     expect(screen.queryByRole("tab")).toBeNull();
   },
 );
-it("offers plain words and each course comparison", async () => {
-  fakeApi((url) =>
-    Response.json(
-      url.pathname === "/api/settings"
-        ? settings
-        : {
-            ...detail,
-            manifest: {
-              ...detail.manifest,
-              bridges: [
-                { id: "one", label: "One", familiar: "One" },
-                { id: "two", label: "Two", familiar: "Two" },
-              ],
-            },
-          },
-    ),
-  );
-  renderShell(`/courses/${rig.uuid}#track-track-one`);
-  fireEvent.keyDown(await screen.findByRole("combobox", { name: "Explain with" }), {
-    key: "ArrowDown",
-  });
-  expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([
-    "Plain words",
-    "Compare with One",
-    "Compare with Two",
-  ]);
-});

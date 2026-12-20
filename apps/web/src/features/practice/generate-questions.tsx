@@ -3,8 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { questionsKey, useGenerateQuestions, useJob } from "../../api/queries.js";
 import { practiceCopy } from "../../copy/practice.js";
-import { JobTracker } from "../rig-home/job-tracker.js";
-import type { AvailableRig } from "../rig-home/topic-list.js";
+import type { AvailableRig } from "../course/types.js";
+import { JobTracker } from "../course-tools/job-tracker.js";
 import { ErrorView } from "../shell/error-view.js";
 
 /** Starts a `quiz` job for one layer and refreshes its questions when the job succeeds. */

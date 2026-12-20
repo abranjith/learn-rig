@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import {
   detail,
   emptyDraw,
@@ -14,17 +14,6 @@ import {
 } from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 
-vi.mock("@xyflow/react", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@xyflow/react")>();
-  return {
-    ...actual,
-    ReactFlow: ({
-      nodes,
-    }: {
-      nodes: { data: { topic?: { title: string; revealed: boolean } } }[];
-    }) => <div>{nodes.map(({ data }) => (data.topic?.revealed ? data.topic.title : null))}</div>,
-  };
-});
 const home = `/courses/${rig.uuid}`;
 const path = `${home}/topics/${node.id}/0`;
 const best = { correct: 1, total: 2, at: 1 };

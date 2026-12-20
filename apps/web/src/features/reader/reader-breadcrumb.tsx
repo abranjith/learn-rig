@@ -12,7 +12,7 @@ import { Link } from "react-router";
 import { depthLabel } from "../../copy/depth.js";
 import { lessonCopy } from "../../copy/lesson.js";
 import * as paths from "../../routes/paths.js";
-import type { AvailableRig } from "../rig-home/topic-list.js";
+import type { AvailableRig } from "../course/types.js";
 
 export function ReaderBreadcrumb({
   rig,

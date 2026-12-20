@@ -66,7 +66,7 @@ export function SearchPage() {
           </div>
         </details>
       );
-    if (item.type === "pages" && item.entry.action) {
+    if (item.type === "pages" && !item.entry.confirm && item.entry.action) {
       const action = item.entry.action;
       return (
         <button

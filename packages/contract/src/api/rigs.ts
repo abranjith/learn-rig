@@ -84,7 +84,11 @@ const manifest = manifestSchema
     citations: true,
     startPages: true,
   })
-  .extend({ levels: z.array(levelSchema), bridges: z.array(bridgeSchema) });
+  .extend({
+    goal: z.string().optional(),
+    levels: z.array(levelSchema),
+    bridges: z.array(bridgeSchema),
+  });
 const curriculum = z.object({
   status: curriculumStatusSchema,
   tracks: z.array(

@@ -1,5 +1,6 @@
 // Tokens
 
+export { AppendixSection } from "./components/appendix-section.tsx";
 // Components
 export { Badge, type BadgeTone, badgeVariants } from "./components/badge.tsx";
 export {
@@ -155,6 +156,7 @@ export {
   DEFAULT_BEAT_STEPPER_LABELS,
 } from "./patterns/beat-stepper.tsx";
 export { type DiffFile, DiffView } from "./patterns/diff-view.tsx";
+export * from "./patterns/flow-map.tsx";
 export {
   DEFAULT_FOLLOW_UP_LABELS,
   type FollowUpOption,
@@ -260,8 +262,6 @@ export { Toast, type ToastProps } from "./patterns/toast.tsx";
 export { ACCENT_SUBTLE_MIX, type ResolvedAccent, resolveAccent } from "./theme/accent.ts";
 export { AccentScope, type AccentScopeProps } from "./theme/accent-scope.tsx";
 export {
-  type FlowTheme,
-  flowTheme,
   type MermaidThemeConfig,
   mermaidThemeVariables,
   type XtermTheme,

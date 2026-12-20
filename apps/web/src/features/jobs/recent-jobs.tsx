@@ -37,6 +37,7 @@ export function jobDecisionLabel(decision: Job["decision"]) {
 
 export function RecentJobs({ rig }: { rig: string }) {
   const query = useRecentJobs(rig);
+  if (query.isSuccess && !query.data.length) return null;
   return (
     <section className="space-y-3" aria-label={activityCopy.recentTasks}>
       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -34,7 +34,7 @@ import { jobPending, useRecentJobs, useStartJob } from "../../api/queries.js";
 import { activityCopy } from "../../copy/activity.js";
 import { choose, phaseState, terms, writeDepth } from "../../copy/index.js";
 import * as paths from "../../routes/paths.js";
-import type { AvailableRig } from "../rig-home/topic-list.js";
+import type { AvailableRig } from "../course/types.js";
 import { ErrorView } from "../shell/error-view.js";
 import { opLabel } from "./describe.js";
 import {
@@ -496,6 +496,8 @@ function OpForm({
 }
 
 export function OpDialog({
+  open: controlled,
+  onOpenChange,
   rig,
   op,
   trigger,
@@ -506,12 +508,16 @@ export function OpDialog({
   rig: AvailableRig;
   op: RigOperation;
   trigger: ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   fixed?: FixedAuthor;
   /** Initial form values, such as `{ what: "scenarios", tracks: [id] }` for assess. */
   preset?: Readonly<Record<string, unknown>>;
   onStarted?: OnStarted;
 }) {
-  const [open, setOpen] = useState(false);
+  const [local, setLocal] = useState(false);
+  const open = controlled ?? local;
+  const setOpen = onOpenChange ?? setLocal;
   const level = fixed && rig.manifest.levels.find(({ id }) => id === fixed.level);
   const node =
     fixed &&
