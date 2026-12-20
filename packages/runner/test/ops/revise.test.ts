@@ -374,7 +374,7 @@ describe("withPendingChangeSet", () => {
 
 describe("the revise skill", () => {
   it("loads at the op's version", async () => {
-    const skill = await loadSkill("revise", "1.0.0", SKILLS_DIR);
+    const skill = await loadSkill("revise", "1.1.0", SKILLS_DIR);
     expect(skill.instructions).toContain("change-set.yaml");
   });
 });

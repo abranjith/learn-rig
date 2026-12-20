@@ -9,6 +9,8 @@
     "includes": [
       "**",
       "!**/dist",
+      "!skills/visual-explainer",
+      "!skills/skills.lock.json",
       "!coverage",
       "!apps/*/coverage",
       "!packages/*/coverage",

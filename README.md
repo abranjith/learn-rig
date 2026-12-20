@@ -111,10 +111,13 @@ its first L0 lessons and add practice. [Usage](docs/usage.md) covers all command
 | [Scenario arena](docs/features/scenario_arena.md)                               | The Arena, answering boss scenarios, mentor grading, follow-ups, `rig grade` and calibration. |
 | [Game layer](docs/features/game_layer.md)                                       | Daily quests, review combos, streak freezes, map discovery, Collection and personal bests.    |
 | [Design system](docs/features/design_system.md)                                 | Tokens, themes, theme runtime, components, learning patterns, Storybook and visual tests.     |
+| [Skills library](docs/features/skills_library.md)                               | How to sync, update and check agent skills for Claude Code, Codex and Pi.                     |
 
 ## Development
 
-`pnpm verify` runs the same steps as CI: lint, typecheck, test, check, build and
+After pulling changes to `skills/`, run `pnpm skills:sync` to refresh the local copies for Claude Code, Codex and Pi.
+
+`pnpm verify` runs the main CI checks in order, including lint, typecheck, test, check, build and
 validate:fixtures (which validates the three paper rigs). The [Workspace foundation](docs/features/workspace_foundation.md) doc
 describes each script and every repository check; the [Rig Contract](docs/features/rig_contract.md)
 doc describes what `rig validate` checks. `pnpm test:live` runs opt-in tests against a real,

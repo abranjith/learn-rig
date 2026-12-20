@@ -41,3 +41,7 @@ Rules:
 The Designer uses `new` and `revise`. The `author` and `refresh` skills share
 lesson and practice output formats. The `quiz` and `assess` skills get their
 context in the prompt and return structured practice output without tools.
+
+## Learner voice
+
+Copy the [content rules](../../../skills/learn-rig-voice/references/content-voice.md) verbatim between the learn-rig-voice markers after the first heading in new, revise, author, quiz, assess, refresh and grade. Never edit a copy in place. When the source changes, update all seven blocks and bump each skill and its op definition together. Run `pnpm check skills` to check every copy.

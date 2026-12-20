@@ -378,7 +378,7 @@ function strandedRequires(before: Curriculum, after: Curriculum): Diagnostic[] {
 
 export const reviseOp: AgentOpDefinition<ReviseArgs> = {
   name: "revise",
-  version: "1.0.0",
+  version: "1.1.0",
   mode: "agent",
   argsSchema: reviseArgsSchema,
   requiresApproved: false,

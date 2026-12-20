@@ -11,9 +11,9 @@ is for contributors. The shell now opens the rig library and reader. [Architectu
 ## What It Does
 
 - **One verify command.** `pnpm verify` runs every step CI runs, in the same order.
-- **Repository checks.** `pnpm check` enforces five rules: package dependency direction, no
-  subject words in core code, styling only through `@learn-rig/ui` tokens, subprocesses only
-  through argument arrays, and no personal home-folder paths.
+- **Repository checks.** `pnpm check` enforces dependency direction, keeps subject terms out of
+  core code, requires UI tokens and subprocess argument arrays, flags personal home-folder
+  paths, and verifies the [skills library](skills_library.md) catalogue and lock.
 - **Lint rules.** Biome bans `child_process` imports everywhere, and `lucide-react`,
   `radix-ui` and `@radix-ui/*` imports in `apps/web`. It also bans `any`, `console` outside
   scripts and tests, and default exports outside config files.
@@ -69,7 +69,7 @@ Run all checks:
 
 ```text
 $ pnpm check
-All checks passed (dependencies, domain-terms, personal-paths, raw-style, subprocess).
+All checks passed (dependencies, domain-terms, personal-paths, raw-style, skills, subprocess).
 ```
 
 Run only some checks by naming them, for example `pnpm check raw-style subprocess`. Add
@@ -90,6 +90,7 @@ The message says how to fix it. Package-level violations have no line number.
 | `dependencies`   | A workspace dependency the rules don't allow (in `dependencies`, `devDependencies` or `peerDependencies`); a package with no rules entry; a rules entry for a package that doesn't exist. `server` → `runner` is always forbidden. | `packages/*/package.json`, `apps/*/package.json`                                                                | Remove the dependency, or change `scripts/checks/config/dependency-rules.json` in a reviewed change. A new package needs a rules entry.                                                                            |
 | `domain-terms`   | Subject words such as `aws`, `ec2`, `s3`, `spanish`, `swimming` or `piano`, including inside identifiers (`awsRegion`, `AWS_REGION`, `EC2Instance`). Words that only contain a term, such as `draws`, are fine.                    | `packages/*/src/**`, `apps/*/src/**`, excluding test files                                                      | Keep subject-specific words in rig content or configuration, not core code. The term list is in `scripts/checks/config/domain-terms.json`.                                                                         |
 | `raw-style`      | Tailwind palette utilities (`bg-blue-500`, `hover:text-red-600/50`, `text-white`, `bg-[#ff0000]`), hex colors and color functions (`rgb(`, `hsl(`, `oklch(` and similar). Link targets such as `href="#add"` are not flagged.      | `apps/web/src`, `apps/web/index.html`, `packages/ui/src`; theme files in `packages/ui/src/themes/**` are exempt | Use a semantic token class (`bg-surface`, `text-fg`), or define a new token in a theme file. A reviewed exception goes in the `allow` list of `scripts/checks/config/style-rules.json` as `{file, match, reason}`. |
+| `skills`         | Missing, stale or duplicate catalogue entries, invalid `SKILL.md` metadata or instructions, non-UTF-8 files, an invalid lock, or files that differ from the lock.                                                                  | `skills/README.md`, `skills/skills.lock.json` and skill folders under `skills/`                                 | Match each folder to one catalogue row and its `SKILL.md` name. Restore locked files from the pinned revision.                                                                                                     |
 | `subprocess`     | `shell: true` or a shell string option, `execaCommand` / `execaCommandSync`, template-literal execa (`` $`…` ``, `` execa`…` ``), and `require` or dynamic `import` of `child_process`. Comments are ignored.                      | `packages/*/src`, `apps/*/src`, `scripts/`, excluding test files                                                | Call execa with a program and an argument array, for example `execa("git", ["status"])`.                                                                                                                           |
 | `personal-paths` | Paths into a real user's home folder: `C:\Users\<name>`, `C:/Users/<name>`, `/Users/<name>`, `/home/<name>`. Placeholder names such as `<user>`, `user`, `you`, `me` or `example` are allowed. Binary files are skipped.           | Every tracked or untracked, non-ignored file                                                                    | Use a relative path, `~`, or a placeholder such as `<user>`.                                                                                                                                                       |
 
@@ -196,7 +197,7 @@ An unknown check name lists the valid ones:
 
 ```text
 $ pnpm check nope
-Unknown check: nope. Available: dependencies, domain-terms, personal-paths, raw-style, subprocess
+Unknown check: nope. Available: dependencies, domain-terms, personal-paths, raw-style, skills, subprocess
 ```
 
 With `--json`, each violation has these fields:

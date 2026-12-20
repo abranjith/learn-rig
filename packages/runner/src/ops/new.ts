@@ -127,7 +127,7 @@ async function rootFiles(
 
 export const newOp: AgentOpDefinition<NewArgs> = {
   name: "new",
-  version: "1.0.0",
+  version: "1.1.0",
   mode: "agent",
   argsSchema: newArgsSchema,
   requiresApproved: false,

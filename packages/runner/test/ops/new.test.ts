@@ -347,7 +347,7 @@ describe("the new op", { timeout: 60_000 }, () => {
   });
 
   it("the skill loads at the op's version", async () => {
-    const skill = await loadSkill("new", "1.0.0", SKILLS_DIR);
+    const skill = await loadSkill("new", "1.1.0", SKILLS_DIR);
     expect(skill.instructions).toContain("curriculum.yaml");
   });
 });

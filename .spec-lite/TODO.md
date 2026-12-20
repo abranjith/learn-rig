@@ -70,6 +70,7 @@
 - [ ] Quest eligibility that ignores retired, flagged and unavailable-rig review items, so a review quest is never impossible (discovered during: FEAT-013 spec, D7)
 - [ ] "Review ahead": let a review run take cards due soon when nothing is due, which would also keep review quests achievable (discovered during: FEAT-013 spec)
 - [ ] Persist open personal-best replays (or sign their ids) so a server restart doesn't expire them (discovered during: FEAT-013 spec, D11)
+- [ ] FEAT-016: read the `pnpm check vocabulary` banned-word list from one source shared with `skills/learn-rig-voice/references/vocabulary.md` (or test that they match), so the skill and the check cannot drift (discovered during: FEAT-021 spec, TASK-006)
 
 ## Security
 

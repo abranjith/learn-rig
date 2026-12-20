@@ -12,7 +12,7 @@ import { type AgentOpDefinition, NO_TOOL_CAPABILITIES } from "./types.js";
 
 export const assessOp: AgentOpDefinition<AssessArgs> = {
   name: "assess",
-  version: "1.0.0",
+  version: "1.1.0",
   mode: "agent",
   skill: "assess",
   argsSchema: assessArgsSchema,

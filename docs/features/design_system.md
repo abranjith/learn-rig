@@ -44,6 +44,10 @@ For how the package fits in the repository, see [Architecture](../architecture.m
 
 ## How to Use It
 
+When building a screen, use the [learn-rig-design skill](../../skills/learn-rig-design/SKILL.md)
+to choose controls, tokens and motion. Its [review checklist](../../skills/learn-rig-design/references/checklist.md)
+covers keyboard navigation, contrast in both themes, calm mode and reduced motion.
+
 ### Style with tokens, never raw values
 
 Use semantic Tailwind classes generated from the tokens: `bg-surface`, `text-fg`,

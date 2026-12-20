@@ -215,7 +215,7 @@ describe("author pipeline", { timeout: 60_000 }, () => {
     expect(result.notes).toContain("1 tasks, at most $2.00 at $2.00 per task");
     expect(result.notes.some((line) => line.includes("already written"))).toBe(true);
     expect(await snapshot(temp.rigDir)).toEqual(previous);
-    expect((await loadSkill("author", "1.0.0", AUTHOR_SKILLS)).meta.op).toBe("author");
+    expect((await loadSkill("author", "1.1.0", AUTHOR_SKILLS)).meta.op).toBe("author");
   });
 
   it("backfills a new bridge once, including one question per concept at this level", async () => {

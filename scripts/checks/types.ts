@@ -5,6 +5,7 @@ export const CHECK_NAMES = [
   "domain-terms",
   "personal-paths",
   "raw-style",
+  "skills",
   "subprocess",
 ] as const;
 

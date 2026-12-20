@@ -42,7 +42,7 @@ function outputCitations(writes: Readonly<Record<string, string | null>>): Map<s
 
 export const refreshOp: AgentOpDefinition<RefreshArgs> = {
   name: "refresh",
-  version: "1.0.0",
+  version: "1.1.0",
   mode: "agent",
   skill: "refresh",
   redactAgentContent: true,

@@ -1,0 +1,14 @@
+{
+  "name": "visual-explainer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Interactive, data-rich concept explainers rendered from scene-as-code modules into a single offline HTML file.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/run.mjs",
+    "examples": "node scripts/render.mjs examples/consistent-hashing/scene.mjs --out examples/consistent-hashing/consistent-hashing.html && node scripts/render.mjs examples/oauth2/scene.mjs --out examples/oauth2/oauth2.html && node scripts/render.mjs examples/http2/scene.mjs --out examples/http2/http2.html && node scripts/render.mjs examples/cdn-cache/scene.mjs --out examples/cdn-cache/cdn-cache.html && node scripts/render.mjs examples/udp/scene.mjs --out examples/udp/udp.html && node scripts/render.mjs examples/quicksort/scene.mjs --out examples/quicksort/quicksort.html && node scripts/render.mjs examples/car-drivetrain/scene.mjs --out examples/car-drivetrain/car-drivetrain.html"
+  }
+}

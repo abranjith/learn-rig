@@ -36,8 +36,14 @@ function fakeDeps(
   let out = "";
   let err = "";
   return {
+    listTree: async () => [],
+    readBytes: async () => Buffer.alloc(0),
     listFiles: async () => Object.keys(files),
-    readText: async (path) => files[path],
+    readText: async (path) =>
+      files[path] ??
+      (path === "skills/skills.lock.json"
+        ? JSON.stringify({ lockVersion: 1, skills: {} })
+        : undefined),
     loadConfig: async (name) => config(name),
     stdout: { write: (chunk: string) => (out += chunk) },
     stderr: { write: (chunk: string) => (err += chunk) },
@@ -142,6 +148,7 @@ describe("main", () => {
       "domain-terms",
       "personal-paths",
       "raw-style",
+      "skills",
       "subprocess",
     ]);
   });

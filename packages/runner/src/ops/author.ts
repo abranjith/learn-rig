@@ -7,7 +7,7 @@ import type { AgentOpDefinition } from "./types.js";
 
 export const authorOp: AgentOpDefinition<AuthorArgs> = {
   name: "author",
-  version: "1.0.0",
+  version: "1.1.0",
   mode: "agent",
   skill: "author",
   argsSchema: authorArgsSchema,

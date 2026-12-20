@@ -14,10 +14,10 @@ describe("trailers", () => {
         "Rig-Job": "01J",
         "Rig-Op": "author",
         "Rig-Scope": "node:a/L0",
-        "Rig-Op-Version": "1.0.0",
+        "Rig-Op-Version": "1.1.0",
       }),
     ).toBe(
-      "Rig-Op: author\nRig-Op-Version: 1.0.0\nRig-Job: 01J\nRig-Scope: node:a/L0\nRig-Model: agent-default",
+      "Rig-Op: author\nRig-Op-Version: 1.1.0\nRig-Job: 01J\nRig-Scope: node:a/L0\nRig-Model: agent-default",
     );
   });
 

@@ -17,7 +17,7 @@ export interface GradeOpDefinition {
 
 export const gradeOp: GradeOpDefinition = {
   name: "grade",
-  version: "1.0.0",
+  version: "1.1.0",
   mode: "agent",
   skill: "grade",
   capabilities: NO_TOOL_CAPABILITIES,

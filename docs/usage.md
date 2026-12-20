@@ -649,7 +649,7 @@ would create the rig tea-brewing with:
   sources: local [tea-notes], mcp [], web [], search off
 would add these sources to your source registry:
   tea-notes  local  <notes-folder>
-dry run: new 1.0.0 on <work>\tea-brewing (job 01M9SGT4V4TQYWK531VBJF5AV8)
+dry run: new 1.1.0 on <work>\tea-brewing (job 01M9SGT4V4TQYWK531VBJF5AV8)
 agent: claude-code 2.1.346
 settings: concurrency 2, budget $3.00 per task, model the agent's default
 gates: rig loader, contract gates, id stability against HEAD, citations against the sources recorded in the task, new gates
@@ -1344,6 +1344,24 @@ repository checks, the browser smoke test and CI.
 | `pnpm validate:fixtures`      | Runs `rig validate` on every paper rig in `fixtures/rigs/` and reports "3 paper rigs: 3 passed, 0 failed." Build first.                                                                                       |
 | `pnpm e2e`                    | Playwright: the shell smoke test and the design-system checks. Run `pnpm build` and `pnpm --filter @learn-rig/ui build-storybook` first, and install Chromium once (`pnpm exec playwright install chromium`). |
 | `pnpm rig …`                  | Runs the built `rig` CLI.                                                                                                                                                                                     |
+
+### Maintain project skills
+
+Edit project skills in [`skills/`](../skills/README.md). Keep the generated copies in
+`.claude/skills/`, `.agents/skills/` and `.pi/skills/` out of Git.
+
+- Run `pnpm skills:sync` after editing or pulling skills. A fresh install runs a quiet sync
+  through `prepare`, but an install with nothing to change can skip it. Use
+  `pnpm skills:sync --check` to preview differences without writing files.
+- Run `pnpm check skills` to check the catalogue, vendored file hashes, existing local
+  copies and the runner's shared voice rules. This check also runs as part of `pnpm check`.
+- Run `pnpm skills:update visual-explainer <commit>` with a reviewed, full 40-character
+  lowercase Git commit ID. The updater runs the upstream installer, updates the lock file
+  and syncs local copies. On Windows you need Git Bash. Append `--source ../skillhouse`
+  to use a clean checkout at that commit. Review the diff and update the catalogue before
+  running `pnpm check skills`.
+
+See the [skills library](features/skills_library.md) for sync conflicts and update details.
 
 ## Related docs
 

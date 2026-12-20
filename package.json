@@ -8,6 +8,9 @@
     "node": "^24.15.0 || >=26.15.0"
   },
   "scripts": {
+    "skills:sync": "node scripts/skills/cli.ts sync",
+    "prepare": "node scripts/skills/cli.ts sync --quiet",
+    "skills:update": "node scripts/skills/cli.ts update",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r --parallel typecheck && tsc -p scripts/tsconfig.json && tsc -p e2e/tsconfig.json",
     "lint": "biome ci .",
@@ -16,20 +19,21 @@
     "test:live": "pnpm --filter @learn-rig/runner test:live",
     "verify": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run check && pnpm run build && pnpm run validate:fixtures",
     "rig": "node apps/cli/dist/bin.js",
-    "check": "node scripts/checks/cli.ts",
+    "check": "node --conditions=@learn-rig/source --import ./scripts/test-support/register-ts.mjs scripts/checks/cli.ts",
     "validate:fixtures": "node scripts/checks/validate-fixtures-cli.ts",
     "e2e": "playwright test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@learn-rig/contract": "workspace:*",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "^5.1.2",
+    "execa": "^10.2.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2",
-    "zod": "^4.6.7",
-    "execa": "^10.2.1",
-    "@learn-rig/contract": "workspace:*",
-    "@playwright/test": "^1.66.0"
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   }
 }

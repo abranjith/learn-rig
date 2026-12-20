@@ -181,7 +181,7 @@ describe("round 1", () => {
     expect(grade).toMatchObject({ score: 6, maxScore: 6, passPoints: 4, passed: true, round: 1 });
     expect(grade.scenario).toEqual({ id: SCENARIO_ID, contentHash: await hashOf() });
     expect(grade.grader).toEqual({
-      opVersion: "1.0.0",
+      opVersion: "1.1.0",
       agent: "scripted",
       agentVersion: "0.0.0",
       model: "agent-default",

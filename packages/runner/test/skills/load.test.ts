@@ -71,3 +71,11 @@ describe("loadSkill", () => {
     expect(SKILLS_DIR.replace(/\\/g, "/")).toMatch(/packages\/runner\/skills\/$/);
   });
 });
+
+it.each(["new", "revise", "author", "quiz", "assess", "refresh", "grade"])(
+  "loads learner-facing %s at 1.1.0",
+  async (op) => {
+    const skill = await loadSkill(op, "1.1.0", SKILLS_DIR);
+    expect(skill.instructions).toContain("<!-- learn-rig-voice:start -->");
+  },
+);

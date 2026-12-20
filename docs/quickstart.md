@@ -27,7 +27,10 @@ cd learn-rig
 pnpm install
 ```
 
-No configuration is needed before the first run.
+On a fresh install, `prepare` quietly copies the [project skills](features/skills_library.md)
+to `.claude/skills/`, `.agents/skills/` and `.pi/skills/`. If you pull skill changes and
+`pnpm install` has nothing to install, it may skip this step. Run `pnpm skills:sync` to
+refresh the local copies.
 
 ## Check that everything works
 
@@ -71,7 +74,7 @@ would create the rig tea-brewing with:
   goal: brew a good pot of green tea
   compare with: making coffee
   sources: local [], mcp [], web [en.wikipedia.org], search off
-dry run: new 1.0.0 on <home>\rigs\tea-brewing (job 01M9SGWY4VWY6C8R0BCTFP22XF)
+dry run: new 1.1.0 on <home>\rigs\tea-brewing (job 01M9SGWY4VWY6C8R0BCTFP22XF)
 agent: claude-code 2.1.346
 settings: concurrency 2, budget $3.00 per task, model the agent's default
 gates: rig loader, contract gates, id stability against HEAD, citations against the sources recorded in the task, new gates

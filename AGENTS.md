@@ -47,3 +47,11 @@ Planning outputs are written to `.spec-lite/`; documentation uses the directory 
 <!-- spec-lite:end -->
 
 Run `pnpm verify` after the final documentation edits and before marking a feature complete.
+
+## Skills library
+
+Use the [project skills](skills/README.md) synced from `skills/` on install. Never edit copies in agent folders. Run `pnpm skills:sync` after changing a source.
+
+- Use `learn-rig-design` for all shell UI, including components, patterns and stories.
+- Use `learn-rig-voice` for all user-facing words, including accessible names and learner documentation.
+- Use `visual-explainer` for explainers and static shell visuals. Rig lessons must wait for FEAT-022.

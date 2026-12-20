@@ -8,11 +8,17 @@ import {
 import { checkDomainTerms, domainTermsConfigSchema } from "./domain-terms.ts";
 import { checkPersonalPaths } from "./personal-paths.ts";
 import { checkRawStyle, styleRulesSchema } from "./raw-style.ts";
+import { checkSkills, readSkills } from "./skills.ts";
 import { checkSubprocess } from "./subprocess.ts";
 import { type CheckName, type SourceFile, toPosixPath, type Violation } from "./types.ts";
 
 /** Everything the check runner reads from or writes to the outside world. */
 export interface CheckDeps {
+  listSkillFolders?(): Promise<string[]>;
+  readTargets?(): Promise<import("../skills/sync.ts").Target[]>;
+  /** All files below a directory including ignored copies, with POSIX paths. */
+  listTree(dir: string): Promise<string[]>;
+  readBytes(path: string): Promise<Uint8Array>;
   /** Repository-relative paths of tracked and untracked, non-ignored files. */
   listFiles(): Promise<readonly string[]>;
   /** File text, or undefined when the file no longer exists. */
@@ -29,6 +35,7 @@ export class CheckSetupError extends Error {
 }
 
 interface CheckContext {
+  deps: CheckDeps;
   readonly files: () => Promise<readonly SourceFile[]>;
   readonly config: <T>(name: string, schema: z.ZodType<T>) => Promise<T>;
 }
@@ -66,6 +73,7 @@ export const CHECKS: Readonly<Partial<Record<CheckName, CheckFn>>> = {
   "personal-paths": async ({ files }) => checkPersonalPaths(await files()),
   "raw-style": async ({ files, config }) =>
     checkRawStyle(await files(), await config("style-rules.json", styleRulesSchema)),
+  skills: async ({ deps }) => checkSkills(await readSkills(deps)),
   subprocess: async ({ files }) => checkSubprocess(await files()),
 };
 
@@ -108,6 +116,7 @@ export async function main(argv: readonly string[], deps: CheckDeps): Promise<nu
 
   let cachedFiles: Promise<readonly SourceFile[]> | undefined;
   const context: CheckContext = {
+    deps,
     files: () => {
       cachedFiles ??= readAll(deps);
       return cachedFiles;

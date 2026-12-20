@@ -7,7 +7,7 @@ import { type AgentOpDefinition, NO_TOOL_CAPABILITIES } from "./types.js";
 
 export const quizOp: AgentOpDefinition<QuizArgs> = {
   name: "quiz",
-  version: "1.0.0",
+  version: "1.1.0",
   mode: "agent",
   skill: "quiz",
   argsSchema: quizArgsSchema,

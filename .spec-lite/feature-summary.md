@@ -10,11 +10,15 @@
 
 ## Developer Tooling
 
+**FEAT-021 — Embedded skills library** *(updated: 2026-12-19 by implement)*
+Source spec: [spec.md](features/FEAT-021-skills_library/spec.md)
+The project catalogue supplies learn-rig-design, learn-rig-voice and a pinned visual-explainer to Claude Code, Codex and Pi. A fresh install syncs managed copies. Use `pnpm skills:sync` after edits, `pnpm skills:update visual-explainer <commit>` to replace the snapshot and `pnpm check skills` to detect drift.
+
 **FEAT-001 — Workspace foundation** *(updated: 2026-12-11 by implement)*
 Source spec: [spec.md](features/FEAT-001-workspace_foundation/spec.md)
 A pnpm workspace with seven strict-ESM TypeScript packages (`contract`, `runner`, `store`, `ui`, `server`, `web`, `cli`). Tests, type-checks and Vite read sibling packages from source through the `@learn-rig/source` export condition, so no build is needed during development.
 - **`pnpm verify`** runs lint (Biome), typecheck, tests (Vitest), repository checks, build and paper-rig validation. CI runs the same steps on Ubuntu (Node 26 and 24) and Windows (Node 26), plus a Playwright smoke job.
-- **`pnpm check [--json] [name…]`** enforces the plan's standing rules and exits 0 when clean, 1 on violations, 2 on bad config or usage. The checks are: `dependencies` (package dependency direction; the server may never depend on the runner), `domain-terms` (no subject words in core source), `raw-style` (no palette utilities, hex or color functions outside `packages/ui` themes), `subprocess` (no shell strings) and `personal-paths`. Biome additionally bans `child_process` everywhere, and `lucide-react` or Radix imports from `apps/web`.
+- **`pnpm check [--json] [name…]`** enforces the plan's standing rules and exits 0 when clean, 1 on violations, 2 on bad config or usage. The checks are: `dependencies` (package dependency direction; the server may never depend on the runner), `domain-terms` (no subject words in core source), `raw-style` (no palette utilities, hex or color functions outside `packages/ui` themes), `subprocess` (no shell strings), `personal-paths` and `skills`. Biome additionally bans `child_process` everywhere, and `lucide-react` or Radix imports from `apps/web`.
 - **`rig`** prints `--version` and `--help` and maps errors to exit codes 0/1/2/3 in one place. Its first command is `rig validate` (FEAT-002).
 - **`pnpm validate:fixtures`** runs `rig validate --json` on every paper rig in `fixtures/rigs/` and currently reports "3 paper rigs: 3 passed, 0 failed."
 
@@ -52,6 +56,10 @@ Source spec: [spec.md](features/FEAT-003-agent_adapter/spec.md)
 ---
 
 ## Op Pipeline
+
+**FEAT-021 — Embedded skills library** *(updated: 2026-12-19 by implement)*
+Source spec: [spec.md](features/FEAT-021-skills_library/spec.md)
+The new, revise, author, quiz, assess, refresh and grade ops include the learner voice rules in their 1.1.0 instructions. The skills check compares those blocks to the source while runner agents stay isolated from project and personal skills.
 
 **FEAT-004 — Runner op pipeline** *(updated: 2026-12-12 by implement)*
 Source spec: [spec.md](features/FEAT-004-runner_op_pipeline/spec.md)
