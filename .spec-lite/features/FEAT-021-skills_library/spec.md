@@ -116,7 +116,7 @@ Give every coding agent that works on learn-rig the same documented standard for
 
 ### TASK-001: `pnpm check skills`: catalogue and lock integrity
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `scripts/skills/lock.ts`:
     - the Zod lock schema (§2);
     - `hashBytes(bytes)` → lowercase hex SHA-256 (`node:crypto`);
@@ -135,7 +135,7 @@ Give every coding agent that works on learn-rig the same documented standard for
   - `scripts/checks/types.ts` and `run.ts`: register `skills`. `CheckDeps` gains `listTree(dir)` (repository-relative POSIX paths of every file under `dir`, ignored files included; `[]` when `dir` does not exist) and `readBytes(path)`. `cli.ts` implements both with `node:fs/promises` (`readdir` with `recursive: true`, no symlink following).
   - Create `skills/README.md` (the catalogue heading and an empty table) and `skills/skills.lock.json` (`{"lockVersion":1,"skills":{}}`), so the check passes on an empty library.
   - `biome.json`: add `!skills/visual-explainer` and `!skills/skills.lock.json` to `files.includes`.
-- [ ] **Unit Tests**: `scripts/skills/lock.test.ts`, `catalogue.test.ts` and `scripts/checks/skills.test.ts` (table-driven):
+- [x] **Unit Tests**: `scripts/skills/lock.test.ts`, `catalogue.test.ts` and `scripts/checks/skills.test.ts` (table-driven):
   - `serializeLock` is stable: shuffled input gives byte-identical output.
   - `hashBytes` of a known string gives its known digest.
   - The lock schema rejects a short commit, an http repository, a non-hex hash and `lockVersion: 2`.
@@ -144,12 +144,12 @@ Give every coding agent that works on learn-rig the same documented standard for
   - Lock comparison: one changed byte, a missing file, an extra file, and a lock entry with no folder each give exactly one violation with the right path. A clean vendored folder and an empty library pass.
   - Invalid UTF-8 bytes are reported.
   - `main(["skills"])` with fake deps returns 0 when clean and 1 with a violation. `--json` output matches `violationSchema`.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the skills library (new `docs/features/skills_library.md`: what the library is, the catalogue and lock, `pnpm check skills`) and for the repository checks list in `docs/features/workspace_foundation.md`.
+- [x] **Documentation Update**: Invoke **Document** update mode for the skills library (new `docs/features/skills_library.md`: what the library is, the catalogue and lock, `pnpm check skills`) and for the repository checks list in `docs/features/workspace_foundation.md`.
 - **Verify**: `pnpm check skills` exits 0 on the empty library. Changing one character in `skills/README.md`'s table to name a missing skill makes it exit 1 with the row's line. `pnpm lint` passes.
 
 ### TASK-002: `pnpm skills:update` and vendoring visual-explainer at the pinned commit
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `scripts/skills/update.ts`: `updateVendoredSkill({ name, commit, source? }, deps)`. Steps:
     1. Validate the arguments. The name matches the D5 pattern. The commit is 40 lowercase hex characters (a short SHA or branch name is exit 2, with a message saying a full commit is needed). The repository comes from the existing lock entry; for a new entry it is `--repository <url>`, which must be `https://github.com/<owner>/<repo>.git`.
     2. Get the source tree at the commit. By default: `git clone --no-checkout <repository>` into a new temporary folder outside the repository, then `git -C <tmp> checkout --detach <commit>`. With `--source <path>` (a local skillhouse checkout, for offline use): require that `git -C <path> rev-parse HEAD` equals the commit and that `git -C <path> status --porcelain` is empty.
@@ -161,7 +161,7 @@ Give every coding agent that works on learn-rig the same documented standard for
   - Every subprocess goes through `execa` with an argument array (`subprocess` check). Temporary folders are removed in `finally`.
   - `scripts/skills/cli.ts update <name> <commit> [--source <path>] [--repository <url>]`. Exit codes: 0 done; 1 operational failure (git, bash, network, installer); 2 usage. `package.json`: `"skills:update": "node scripts/skills/cli.ts update"`.
   - Run it: `pnpm skills:update visual-explainer 7d00201e76ad5a235a2cabf5a679bdd58a962508 --repository https://github.com/abranjith/skillhouse.git`. Commit `skills/visual-explainer/**` and the lock.
-- [ ] **Unit Tests**: `scripts/skills/update.test.ts`, with injected `git`, `bash` and file-system fakes:
+- [x] **Unit Tests**: `scripts/skills/update.test.ts`, with injected `git`, `bash` and file-system fakes:
   - Argument errors (short SHA, bad name, non-GitHub repository, missing repository for a new entry) are exit 2, and git is never called.
   - The happy path calls `git clone`, then `checkout --detach <commit>`, then `bash install.sh visual-explainer --dest <staging>`, in that order and with exact argument arrays. It writes the lock entry with sorted hashes and the version from `package.json`.
   - `--source` with a different HEAD, or with a dirty checkout, is refused before installing.
@@ -169,13 +169,13 @@ Give every coding agent that works on learn-rig the same documented standard for
   - A failure during the swap restores the old folder.
   - Bash resolution: `LEARN_RIG_BASH` wins; on win32 the path comes from `git --exec-path`; on linux it is `bash`.
   - Temporary folders are removed after success and after failure.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the skills library (updating a vendored skill, `--source`, the Git Bash requirement on Windows) and for the scripts list in `docs/usage.md`.
+- [x] **Documentation Update**: Invoke **Document** update mode for the skills library (updating a vendored skill, `--source`, the Git Bash requirement on Windows) and for the scripts list in `docs/usage.md`.
 - **Verify**: after the real run, `skills/visual-explainer/SKILL.md` exists and the lock names commit `7d00201…` and version `1.0.0`. Running the same command again leaves `git status` clean (deterministic). `pnpm check skills` passes. Editing any vendored file makes it fail with that file's path. `pnpm lint` ignores the vendored folder.
 - **Depends on**: TASK-001
 
 ### TASK-003: `pnpm skills:sync`, the install hook and the drift check
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `scripts/skills/sync.ts`:
     - `planSync(sourceSkills, target)` is pure. `target` holds the existing manifest, the folder names present and each managed folder's files. It returns per-target actions: `create`, `replace` (content differs), `remove` (listed in the manifest but no longer in `skills/`), `unchanged`, and `conflict`. A conflict is a folder with a library skill's name that the manifest doesn't list, for example one the user installed by hand. It is never overwritten; sync reports it and exits 1.
     - `applySync` performs the actions (copy into a sibling staging folder, then rename) and rewrites `.learn-rig-skills.json`.
@@ -186,13 +186,13 @@ Give every coding agent that works on learn-rig the same documented standard for
     - `"prepare": "node scripts/skills/cli.ts sync --quiet"`, so `pnpm install` keeps the local copies current (D1).
   - `update` (TASK-002) now calls sync after writing the lock.
   - Extend `checkSkills`: for each target folder that exists, every managed copy must equal its source file for file (manifest ignored). A library skill missing from an existing target is a violation that says "run `pnpm skills:sync`". A target folder that does not exist is skipped. The check never reads unmanaged folders.
-- [ ] **Unit Tests**: `scripts/skills/sync.test.ts` and new cases in `scripts/checks/skills.test.ts`:
+- [x] **Unit Tests**: `scripts/skills/sync.test.ts` and new cases in `scripts/checks/skills.test.ts`:
   - `planSync`: an empty target gives all `create`; an identical copy gives `unchanged`; one changed byte gives `replace`; a skill removed from `skills/` gives `remove`; a hand-installed folder with a library skill's name gives `conflict`.
   - `spec-feature` and other folders the manifest doesn't list are never in any action.
   - `applySync` on a temporary folder is idempotent: a second run reports all `unchanged`, and `--check` exits 0.
   - The note lists only names that exist in the fake home.
   - The check reports an extra file in a copy, a changed file, and a missing skill in an existing target. It skips a missing target and ignores the manifest file.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the skills library (where the copies go, why they are not committed, the `prepare` hook, conflicts, and the note on user-level skills) and for the setup steps in `docs/quickstart.md` (the hook runs on install).
+- [x] **Documentation Update**: Invoke **Document** update mode for the skills library (where the copies go, why they are not committed, the `prepare` hook, conflicts, and the note on user-level skills) and for the setup steps in `docs/quickstart.md` (the hook runs on install).
 - **Verify**:
   - `pnpm install` creates `.claude/skills/visual-explainer` and the two other copies, each with a `.learn-rig-skills.json`.
   - `ls .claude/skills` still lists every `spec-*` skill unchanged.
@@ -202,23 +202,23 @@ Give every coding agent that works on learn-rig the same documented standard for
 
 ### TASK-004: visual-explainer smoke test in CI
 
-- [ ] **Implementation**: `scripts/skills/visual-explainer.test.ts`, in the existing `scripts` Vitest project, which CI already runs through `pnpm test`, so CI needs no new step. Through `execa("node", [...])`, with the vendored folder as the working directory:
+- [x] **Implementation**: `scripts/skills/visual-explainer.test.ts`, in the existing `scripts` Vitest project, which CI already runs through `pnpm test`, so CI needs no new step. Through `execa("node", [...])`, with the vendored folder as the working directory:
   1. `scripts/validate.mjs examples/udp/scene.mjs --strict` exits 0.
   2. `scripts/render.mjs examples/udp/scene.mjs --out <tmp>/a.html` and again to `<tmp>/b.html`.
 
   The test gets a 60 s timeout. It does not run `smoke.mjs`, which needs Playwright browsers. That smoke run is the skill author's job, in skillhouse.
-- [ ] **Unit Tests**: the test file itself asserts:
+- [x] **Unit Tests**: the test file itself asserts:
   - validation exits 0;
   - both renders exit 0, and the two files are byte-identical (the skill's determinism rule);
   - the HTML loads nothing from the network: no `src="http`, `href="http` on `<link>` or `<script>`, `@import` or `url(http`. Plain `<a href>` links to cited sources are allowed;
   - the HTML contains the scene's title from `examples/udp/scene.mjs`.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the skills library (what CI checks for vendored skills).
+- [x] **Documentation Update**: Invoke **Document** update mode for the skills library (what CI checks for vendored skills).
 - **Verify**: `pnpm vitest run scripts/skills/visual-explainer.test.ts` passes on Windows locally and on the Ubuntu and Windows CI jobs.
 - **Depends on**: TASK-002
 
 ### TASK-005: `learn-rig-design` project skill
 
-- [ ] **Implementation**: write `skills/learn-rig-design/`. Read the real sources first: `packages/ui/src/tokens/registry.ts`, `packages/ui/src/themes/*.css`, `packages/ui/src/styles.css`, `packages/ui/src/components/`, `packages/ui/src/patterns/`, `docs/features/design_system.md`, the FEAT-015 spec, plan_ux_redesign §1 (design principles), §7 and §8, and the approved prototype (<https://claude.ai/artifact/SyHUyEqJW4YzDWgxgb7hRi>). The skill describes what exists and points to the source for values; it never copies hex values, which would drift.
+- [x] **Implementation**: write `skills/learn-rig-design/`. Read the real sources first: `packages/ui/src/tokens/registry.ts`, `packages/ui/src/themes/*.css`, `packages/ui/src/styles.css`, `packages/ui/src/components/`, `packages/ui/src/patterns/`, `docs/features/design_system.md`, the FEAT-015 spec, plan_ux_redesign §1 (design principles), §7 and §8, and the approved prototype (<https://claude.ai/artifact/SyHUyEqJW4YzDWgxgb7hRi>). The skill describes what exists and points to the source for values; it never copies hex values, which would drift.
   - `SKILL.md`:
     - front matter: `name: learn-rig-design`, and a description that triggers on building or restyling any learn-rig shell screen, component, pattern, story or visual;
     - the seven design principles;
@@ -241,18 +241,18 @@ Give every coding agent that works on learn-rig the same documented standard for
     - a `Themes` story that passes axe;
     - calm mode and reduced motion checked;
     - copy checked against `learn-rig-voice`.
-- [ ] **Unit Tests**: `scripts/skills/design-skill.test.ts` imports the registries from `packages/ui/src/tokens/registry.ts` and reads the skill files:
+- [x] **Unit Tests**: `scripts/skills/design-skill.test.ts` imports the registries from `packages/ui/src/tokens/registry.ts` and reads the skill files:
   - Every name in `COLOR_TOKEN_NAMES` and `SCALAR_TOKEN_NAMES` appears in `tokens.md`. Every backticked token-like name in `tokens.md` exists in a registry.
   - Every `.tsx` file in `src/components/` and `src/patterns/` is named in `components.md`, and every component named there exists.
   - No hex colour literal appears anywhere in the skill (values live in the themes).
   - Every relative link in the skill resolves to a file.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the skills library (the design skill, its references and its drift tests), and add a pointer to it in `docs/features/design_system.md`.
+- [x] **Documentation Update**: Invoke **Document** update mode for the skills library (the design skill, its references and its drift tests), and add a pointer to it in `docs/features/design_system.md`.
 - **Verify**: the tests pass, and `pnpm check skills` and `pnpm lint` pass (Biome formats the Markdown tables; memory: run `biome check --write` on edited docs). Manual: in a new Claude Code session, ask "add a settings card for notifications" and confirm that `learn-rig-design` loads and that the answer uses `Switch`, tokens and sentence case.
 - **Depends on**: TASK-003
 
 ### TASK-006: `learn-rig-voice` project skill
 
-- [ ] **Implementation**: write `skills/learn-rig-voice/`:
+- [x] **Implementation**: write `skills/learn-rig-voice/`:
   - `SKILL.md`:
     - front matter: `name: learn-rig-voice`, and a description that triggers on writing or reviewing any shell copy: labels, buttons, empty states, errors, toasts, `aria-label`s and docs for learners;
     - the rules: plain words, sentence case, one word per concept, the action first on buttons ("Write the next part", not "Next phase generation"), short sentences, no internal or contract terms, say what happened and what to do next in errors, never blame the learner;
@@ -263,29 +263,29 @@ Give every coding agent that works on learn-rig the same documented standard for
     - the mastery words, and the depth labels coming from the course's own level labels.
   - `references/examples.md`: before → after pairs taken from today's screens (the screenshots in `.spec-lite/reviews/UX/1-*.png`, for example "No freezes held", "L1 · n/a", "Generate next phase", "[1] Report an issue"), plus error and empty-state examples.
   - `references/content-voice.md`: the learner-facing content rules that runner ops need (D4). They are domain-neutral, never name agent tools or vendors, and stay short (at most 1,500 characters, so every op skill stays far below the 256 KiB limit). This file is the source of the voice block in TASK-007.
-- [ ] **Unit Tests**: `scripts/skills/voice-skill.test.ts`:
+- [x] **Unit Tests**: `scripts/skills/voice-skill.test.ts`:
   - The banned list in `vocabulary.md` equals the plan §8 list (kept as a constant in the test, with a comment pointing to FEAT-016, which will move it into the `copy` module's config).
   - Every banned word has a row in the vocabulary table.
   - No "after" example in `examples.md` contains a banned word.
   - `content-voice.md` is at most 1,500 characters, and the `domain-terms` check passes on it (run `checkDomainTerms` with the real config).
-- [ ] **Documentation Update**: Invoke **Document** update mode for the skills library (the voice skill and how it relates to the FEAT-016 vocabulary check).
+- [x] **Documentation Update**: Invoke **Document** update mode for the skills library (the voice skill and how it relates to the FEAT-016 vocabulary check).
 - **Verify**: the tests pass, and `pnpm check skills` and `pnpm lint` pass. Manual: ask an agent to "write the empty state for Review" and confirm that `learn-rig-voice` loads and the copy uses no banned word.
 - **Depends on**: TASK-003
 
 ### TASK-007: Voice rules in the runner's op skills
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `scripts/skills/voice-block.ts`:
     - `renderVoiceBlock(source)` → the marker lines around the trimmed source text;
     - `extractVoiceBlock(skillText)` → the block, `missing`, or `malformed` (unbalanced or duplicated markers).
   - Insert the rendered block into `packages/runner/skills/{new,revise,author,quiz,assess,refresh,grade}/SKILL.md`, after the first heading. Bump each skill's front matter `version`, and the matching op definition's `version` in `packages/runner/src/ops/*.ts`, from `1.0.0` to `1.1.0`. Update every runner test, snapshot and fixture that pins these versions (for example the `Rig-Op-Version` trailer tests and dry-run snapshots that show the prompt size).
   - Extend `checkSkills`: for each listed op skill, the extracted block must equal `renderVoiceBlock(content-voice.md)`. A difference, or a missing block, is a violation on the op skill file that says to copy the block from the source. Unlisted op skills are not scanned.
   - `packages/runner/skills/README.md`: add the rule. The voice block is copied from `skills/learn-rig-voice/references/content-voice.md`, never edited in place, and `pnpm check skills` keeps it in step. Changing the source means updating every block and bumping each op's version.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - `scripts/skills/voice-block.test.ts`: render, then extract, gives the source back. Detected: a missing end marker, two start markers, extra whitespace inside the block (counts as a difference) and CRLF in the op skill (normalised, so not a difference).
   - `scripts/checks/skills.test.ts`: an edited block, a missing block, and a block in an unlisted op skill (ignored).
   - Runner: `loadSkill` still loads all seven skills with version `1.1.0`, and the existing pipeline and trailer tests pass with the new versions.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the runner op pipeline (op skill rules and versions) and the skills library (voice rules in op skills).
+- [x] **Documentation Update**: Invoke **Document** update mode for the runner op pipeline (op skill rules and versions) and the skills library (voice rules in op skills).
 - **Verify**:
   - `pnpm check` passes, including `skills` and `domain-terms`.
   - `pnpm test` passes. Run the full suite alone; memory: overlapping Vitest runs stall.
@@ -296,7 +296,7 @@ Give every coding agent that works on learn-rig the same documented standard for
 
 ### TASK-008: Catalogue, "Skills library" sections and the finished library
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `skills/README.md`, complete:
     - the purpose;
     - the catalogue table with all three skills (columns from §2, visual-explainer's source as `abranjith/skillhouse@7d00201`, its version `1.0.0` and its format `anime-gen/3`);
@@ -308,8 +308,8 @@ Give every coding agent that works on learn-rig the same documented standard for
     - that `E:\ai\skills\_backup\anime-gen-0.1.0` is superseded, and that visual-explainer's `references/migrating.md` maps old content.
   - `CLAUDE.md` and `AGENTS.md`: a "Skills library" section, outside the spec-lite managed block in `AGENTS.md` and after the spec-lite sections in `CLAUDE.md`. It has one line per skill on when to use it: `learn-rig-design` for any shell UI work, `learn-rig-voice` for any user-facing words, and `visual-explainer` for explainers and shell visuals (rig lessons only after FEAT-022). It also says that the skills come from `skills/`, are synced on install, and must never be edited in the agent folders.
   - `README.md`: add the skills library doc to the Documentation table, and one line in Development about `pnpm skills:sync`.
-- [ ] **Unit Tests**: extend `scripts/checks/skills.test.ts`. The real `skills/README.md` (read from disk in one test) lists exactly the folders in `skills/`, and the version given for each vendored skill equals its lock entry's version.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the skills library feature doc (final pass) and the README documentation index.
+- [x] **Unit Tests**: extend `scripts/checks/skills.test.ts`. The real `skills/README.md` (read from disk in one test) lists exactly the folders in `skills/`, and the version given for each vendored skill equals its lock entry's version.
+- [x] **Documentation Update**: Invoke **Document** update mode for the skills library feature doc (final pass) and the README documentation index.
 - **Verify**:
   - `pnpm verify` passes.
   - Manual, in Claude Code, Codex and Pi sessions opened at the repository root: each lists `learn-rig-design`, `learn-rig-voice` and `visual-explainer` among its skills, next to the spec-lite skills.

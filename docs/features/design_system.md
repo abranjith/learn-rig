@@ -64,7 +64,8 @@ removed (`--color-*: initial`), so `bg-blue-500` does not exist.
 durations or easings (`duration-300`, `ease-in-out`, `transition: … 200ms`) anywhere outside
 `packages/ui/src/themes/**`. For motion use `motion-fast`, `motion-base`, `motion-slow` or the
 token animations (`animate-fade-in`, `animate-pop`, `animate-pulse-once`, `animate-sheen`,
-`animate-spin-token`), so calm mode can stop them.
+`animate-spin-token`), so calm mode can stop them. Every animation ends: the running-job
+spinner turns three times and then rests, and a test fails on any `infinite` in the package CSS.
 
 Use the eleven `char-*` illustration tokens only for decorative plant details.
 Each character animation stops within five seconds. Hover or focus on a
@@ -267,6 +268,8 @@ or hovered. The map measures buttons again after resizing and when fonts load.
 The `animate-draw` utility runs `lr-draw` once per new path with the slow duration and
 emphasized easing. Up next pulses once. Calm mode and reduced motion show the finished
 lines immediately and skip the pulse and hover lift.
+Keyframe names are unique across the package CSS, because a repeated name silently replaces
+the first everywhere; a test fails on a repeat. The Journey XP ring uses its own `lr-ring-fill`.
 
 ### Group optional details
 

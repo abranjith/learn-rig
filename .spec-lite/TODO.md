@@ -78,6 +78,8 @@
 - [ ] Generate Linux baselines for the shell screenshots in `e2e/visual.spec.ts`: `scripts/ui-baselines.sh` installs only Storybook and Playwright, so it needs a variant that builds the CLI and server (native PTY) and runs `--project=chromium e2e/visual.spec.ts --update-snapshots`. Until then the spec skips each screenshot without a baseline (discovered during: FEAT-017 implement, TASK-008)
 - [ ] Show which depths of a topic the learner has read in the course map's peek panel ("Overview: read · Working knowledge: ready"), as the prototype does; `/api/rigs/:rig/mastery` returns one state per topic, so it needs a per-depth read flag from `layer_read` events (discovered during: FEAT-018 spec, TASK-003)
 - [ ] Mark read depths in the lesson's depth switcher (a check on each depth already read); needs the same per-depth read flag as the peek panel item above (discovered during: FEAT-019 spec, TASK-004)
+- [ ] The How it works walkthrough pulses the current step with `animation: … infinite` while it plays (vendored visual-explainer CSS), against plan §8 ("nothing loops forever outside the rank character"); ask upstream for a finite pulse, or stop it in `themePage` post-processing (discovered during: fix ux-redesign-review, REV-012)
+- [ ] `e2e/journey.spec.ts` "celebrates a rank once … in dark" timed out waiting for the level-up dialog once in a full 8-worker run, then passed 8 of 8 alone; watch for load-related flakiness in the level-up hold (discovered during: fix ux-redesign-review)
 
 ## Security
 

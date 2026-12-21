@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { profileSchema, rigMasterySchema, todaySchema } from "@learn-rig/contract";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -65,6 +65,22 @@ describe("today", () => {
       streak: { days: 0, todayDone: false },
     });
     expect(result.suggestions).toEqual([
+      expect.objectContaining({ nodeId: "networking-overview", level: "L0" }),
+    ]);
+  });
+
+  it("treats a removed prerequisite as met, as the course map does", async () => {
+    const file = join(context.cache.resolve("aws-mini").path ?? "", "curriculum.yaml");
+    const text = await readFile(file, "utf8");
+    await writeFile(
+      file,
+      text.replace(
+        "        role: overview\n        summary: The pieces of an AWS network",
+        "        role: overview\n        requires: [nat-gateways]\n        summary: The pieces of an AWS network",
+      ),
+    );
+    await context.cache.refresh();
+    expect((await today()).suggestions).toEqual([
       expect.objectContaining({ nodeId: "networking-overview", level: "L0" }),
     ]);
   });

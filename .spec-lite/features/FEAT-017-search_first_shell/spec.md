@@ -187,7 +187,7 @@ Give the shell a calm header and a Home page that always shows the next step, an
 
 ### TASK-001: Native modal dialog, search field, filter chips, search row and toast in `packages/ui`
 
-- [ ] **Implementation** (platform-first, plan §7; no new dependency):
+- [x] **Implementation** (platform-first, plan §7; no new dependency):
   - **`ModalDialog({ open, onOpenChange, label, children, className })`:**
     - Renders `<dialog aria-label>`. It calls `showModal()` when `open` turns true and `close()` when it turns false.
     - The native `cancel` (Escape) and `close` events call `onOpenChange(false)`.
@@ -218,19 +218,19 @@ Give the shell a calm header and a Home page that always shows the next step, an
     - The entrance uses `@starting-style`, off in calm mode.
   - Export the bare `Command`, `CommandInput`, `CommandList`, `CommandGroup`, `CommandItem` and `CommandEmpty` (if they are not already exported).
   - Add the icons listed in §3.
-- [ ] **Unit Tests** (`packages/ui/test/`):
+- [x] **Unit Tests** (`packages/ui/test/`):
   - **`ModalDialog`:** opening calls `showModal`; Escape and a backdrop click call `onOpenChange(false)`; focus returns to the trigger; the fallback renders when `showModal` is missing. jsdom lacks `showModal`, so the test stubs `showModal` and `close` on the prototype.
   - **`FilterChips`:** one checked radio; a click calls `onValueChange`; the legend names the group.
   - **`SearchRow`:** highlight ranges render as `<mark>`; the tile is hidden from assistive technology.
   - **`Toast`:** the action calls the handler and closes; the timer closes it (fake timers); it has `role="status"`.
   - Each new part has a same-named story file with a `Themes` story that passes axe (`test:stories`).
   - The contrast test covers the chip's checked pair and the row's active pair in both themes.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/design_system.md`: the new components and pattern, the native-first dialog and popover rule, and their fallbacks.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/design_system.md`: the new components and pattern, the native-first dialog and popover rule, and their fallbacks.
 - **Verify**: `pnpm --filter @learn-rig/ui test` and `test:stories` pass. In Storybook, open `ModalDialog` and check that Escape closes it, focus returns, and Graphite and calm both look right.
 
 ### TASK-002: Search registry, actions and ranking (pure)
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `features/search/types.ts`: `SearchType` and `parseSearchType(value)`.
   - `features/search/registry.ts`:
     - `REGISTRY: readonly RegistryEntry[]` with the entries in §2. Every title, description and keyword comes from `copy/search.ts`, and every target from `routes/paths.ts`.
@@ -248,7 +248,7 @@ Give the shell a calm header and a Home page that always shows the next step, an
     - the group headings Lessons, Courses, Pages and actions, What words mean;
     - the `where` labels Page, Action, Word, Course;
     - the entry titles, descriptions and keywords.
-- [ ] **Unit Tests** (table-driven):
+- [x] **Unit Tests** (table-driven):
   - **`registry.test.ts`:** ids are unique; exactly one of `target` and `action` is set; targets start with `/`; every `action` is an `ActionId`; no entry has `confirm: true`; `when` hides the current theme and the game toggle that doesn't apply; every string passes `findBannedTerms`.
   - **`actions.test.ts`:** each `ActionId` calls the expected `ctx` function with the expected value; `game-off` then Undo patches `calmMode: true` and then `false`; TypeScript rejects an unknown id (`// @ts-expect-error` case).
   - **`rank.test.ts`:**
@@ -259,13 +259,13 @@ Give the shell a calm header and a Home page that always shows the next step, an
     - A query matching nothing is `[]`.
     - The `"all"` grouping limits each group to 5 and orders groups by their best item; one type gives one group with no limit.
     - `highlightRanges` finds accent-insensitive matches at the right offsets in the original text and merges overlapping ranges.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md`: what search finds, how it ranks, and which actions it can run.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md`: what search finds, how it ranks, and which actions it can run.
 - **Verify**: `pnpm vitest run apps/web/test/features/search` passes. `pnpm check vocabulary` exits 0.
 - **Depends on**: none (pure; can run in parallel with TASK-001).
 
 ### TASK-003: Search command centre dialog
 
-- [ ] **Implementation** (`features/search/search-dialog.tsx`, rewritten):
+- [x] **Implementation** (`features/search/search-dialog.tsx`, rewritten):
   - **Structure:** `ModalDialog` (label "Search everything") → `<search>` → the cmdk `Command` (`shouldFilter={false}`, `loop`) → the large `CommandInput` (display font, placeholder "Search lessons, topics, pages and words", `data-learn-rig-search`, `maxLength` 200) → `FilterChips` (the 5 types) → `CommandList` → a footer.
   - **The footer** shows the key hints (↑ ↓ move, Enter open, `/` or Ctrl K from anywhere) and the result count. It shows ⌘ K on Apple platforms: `isApplePlatform()` reads `navigator.userAgentData?.platform`, else `navigator.platform`.
   - **`use-search-items.ts`:**
@@ -288,7 +288,7 @@ Give the shell a calm header and a Home page that always shows the next step, an
   - **"See all results"** is the last item when the query has 2 or more characters. It opens `paths.search(q, type)`.
   - **Shortcuts:** `useSearchShortcut` keeps `/` (outside text fields) and Ctrl/Cmd+K (toggle). The dialog keeps the last query and filter while the page stays open, and selects the query text when it reopens.
   - Remove the Radix `CommandDialog` use and the old `label()` helper (its cases move into the row model).
-- [ ] **Unit Tests** (`search-dialog.test.tsx`, with the fake API from `test/support/fake-api.ts`):
+- [x] **Unit Tests** (`search-dialog.test.tsx`, with the fake API from `test/support/fake-api.ts`):
   - typing "grap" shows "Switch to Graphite" under Pages and actions, with "Grap" in a `<mark>`;
   - choosing it patches `theme: "graphite"`;
   - typing "chapter" and choosing the word shows its meaning and the `cli` code; Escape returns to the list, and a second Escape closes the dialog;
@@ -300,13 +300,13 @@ Give the shell a calm header and a Home page that always shows the next step, an
   - a 1-character query shows client matches and makes no API call;
   - `/` in a text field does not open the dialog, and Ctrl+K inside the search input closes it;
   - "See all results" navigates to `/search?q=…&type=…`.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md` and `docs/usage.md`: opening search, filters, recent searches (stored in this browser only), words and actions.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md` and `docs/usage.md`: opening search, filters, recent searches (stored in this browser only), words and actions.
 - **Verify**: the tests pass. In `rig serve`, press `/` on Home and type "dark": "Switch to Graphite" is the top match, and choosing it switches the theme. Type "topic": the word shows its meaning.
 - **Depends on**: TASK-001, TASK-002
 
 ### TASK-004: Search results page (`/search?q=&type=`)
 
-- [ ] **Implementation** (`features/search/search-page.tsx`, lazy route `search` in `router.tsx`):
+- [x] **Implementation** (`features/search/search-page.tsx`, lazy route `search` in `router.tsx`):
   - **Structure:** a `<search>` landmark around a form with a labelled `<input type="search" name="q">` and the `FilterChips`.
     - Submitting calls `event.preventDefault()` and then `navigate(paths.search(q, type), { replace: true })`. The server CSP has `form-action 'none'`, so native form submission is never used.
     - Changing a chip updates `type` in the URL at once.
@@ -316,20 +316,20 @@ Give the shell a calm header and a Home page that always shows the next step, an
   - **States:** fewer than 2 characters → the empty state from TASK-003. No matches → the no-results state. API error → the message plus the client results.
   - **Heading and title:** "Results for "{q}"". The document title reads the same.
   - The query and filter come only from the URL, so Back and Forward restore them. A bad `type` reads as `all`.
-- [ ] **Unit Tests** (`search-page.test.tsx`, memory router):
+- [x] **Unit Tests** (`search-page.test.tsx`, memory router):
   - `/search?q=review` renders the groups, with the Review page first;
   - `?type=words` shows only words;
   - `?type=bogus` behaves as `all`;
   - submitting the form replaces the URL;
   - changing a chip writes `type`;
   - an action button runs `runAction`.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/usage.md`: the results page and shareable `/search?q=` links.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/usage.md`: the results page and shareable `/search?q=` links.
 - **Verify**: the tests pass. Opening `/search?q=chapter&type=words` in `rig serve` shows the Chapter definition.
 - **Depends on**: TASK-003
 
 ### TASK-005: New header, journey chip and settings menu
 
-- [ ] **Implementation** (`features/shell/layout.tsx`, `journey-chip.tsx`, `settings-menu.tsx`):
+- [x] **Implementation** (`features/shell/layout.tsx`, `journey-chip.tsx`, `settings-menu.tsx`):
   - **Layout:** a three-part header in a grid (`1fr minmax(0, 560px) 1fr`) that wraps to two rows in a narrow container:
     - **Left:** the logo (`learn` + a `Highlight` on `rig`, linking Home) and a `nav` ("Main navigation") with Home and Review. Review shows the due count as a sky-tinted pill, and its accessible name is "Review, {n} due".
     - **Centre:** `SearchField` (label "Search", text "Search lessons, topics and pages", shortcut Ctrl K or ⌘ K). It opens the dialog from TASK-003.
@@ -352,7 +352,7 @@ Give the shell a calm header and a Home page that always shows the next step, an
     `DropdownMenu` is reused over a popover menu because it already gives roving focus, typeahead and radio items. A new widget would rebuild them (memory: reuse; plan §8 platform note).
   - **Remove** the Activity, Settings and "Search Ctrl K" header items and `progress-header.tsx`.
   - **Settings page:** the "What words mean" `<details>` gets `id="words"`. It opens and scrolls into view when the location hash is `#words`, on load and on hash change.
-- [ ] **Unit Tests** (`test/features/shell/header.test.tsx`, replacing the header cases in `calm.test.tsx`):
+- [x] **Unit Tests** (`test/features/shell/header.test.tsx`, replacing the header cases in `calm.test.tsx`):
   - the nav links are exactly Home and Review;
   - Review's name includes the due count;
   - the search field opens the dialog;
@@ -360,13 +360,13 @@ Give the shell a calm header and a Home page that always shows the next step, an
   - the settings menu lists Settings, Activity, What words mean and the three themes, and choosing Graphite patches `theme`;
   - `/settings#words` opens the section;
   - no header element shows XP.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md`, `docs/quickstart.md` and `docs/usage.md`: the header, where Activity and theme moved, and the journey chip.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md`, `docs/quickstart.md` and `docs/usage.md`: the header, where Activity and theme moved, and the journey chip.
 - **Verify**: the tests pass. In `rig serve`, the header matches the prototype in Paper and Graphite. At 375 px wide, the search shrinks to an icon and nothing overflows. With game elements off, nothing in the header moves.
 - **Depends on**: TASK-001, TASK-003
 
 ### TASK-006: Home: Continue, Review, Today's goals and Your courses
 
-- [ ] **Implementation** (`features/home/*`; the index route renders `HomeView`):
+- [x] **Implementation** (`features/home/*`; the index route renders `HomeView`):
   - **Models:** `features/home/models.ts` (§2): `greeting`, `isFirstRun`, `continueModel`, `courseProgress` and `courseTint`.
   - **Heading:**
     - A small greeting line, then an `h1` "Pick up where you **left off**" with the end wrapped in `Highlight`.
@@ -396,7 +396,7 @@ Give the shell a calm header and a Home page that always shows the next step, an
     - Keep the due list, the estimate, Start review and the progress line.
     - With `?start=1`, start a run once on mount when cards are due, then remove the parameter with `replace`.
   - Delete `library/library-view.tsx` and `library/rig-card.tsx`, and move their tests' cases to `home-view.test.tsx`.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - **`models.test.ts`:**
     - `greeting` at hours 4, 5, 11, 12, 17 and 18.
     - `isFirstRun` with no courses, with all New, and with one Read topic.
@@ -413,13 +413,13 @@ Give the shell a calm header and a Home page that always shows the next step, an
     - An unavailable course shows one chip.
     - The empty state.
   - **`today.test.tsx`:** `?start=1` with due cards starts one run and clears the parameter; goals and "Read next" are gone.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md`, `docs/features/progress_and_review.md` and `docs/quickstart.md`: Home sections, Continue, and the Review page's start link.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md`, `docs/features/progress_and_review.md` and `docs/quickstart.md`: Home sections, Continue, and the Review page's start link.
 - **Verify**: the tests pass. In `rig serve` with `aws-mini`: read one topic, and Home's Continue names the next topic with "{chapter}: 1 of N read". "Start review" begins a run. The page has one ink button.
 - **Depends on**: TASK-005
 
 ### TASK-007: First-run "How learn-rig works" with a visual-explainer walkthrough
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - **Static explainer** (`how-it-works.tsx`), which replaces Continue while `isFirstRun(profile)` is true and the learner hasn't dismissed it.
     - It is an `<ol>` of three steps, each with a quiet icon:
       1. "Pick a course": a course is a set of chapters, and each chapter is a set of topics.
@@ -451,7 +451,7 @@ Give the shell a calm header and a Home page that always shows the next step, an
     - The files are committed and reviewed (plan §6, "Vendored skills are files reviewed in pull requests"). No course content is ever served from this path.
     - The app policy keeps `frame-ancestors 'none'`. Its `default-src 'self'` already allows a same-origin frame.
     - The static handler serves only files that exist under `/visuals/`; it never falls back to `index.html` there.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - **`home-view.test.tsx`:**
     - The first run shows the three steps and hides Continue.
     - "Start your first lesson" goes to the suggestion; with no courses, the action is Add a course.
@@ -462,7 +462,7 @@ Give the shell a calm header and a Home page that always shows the next step, an
     - `/` keeps the app policy.
     - `/visuals/missing.html` is 404, not `index.html`.
   - **The render check:** a script `pnpm visuals:check` (added to `pnpm check` or `verify`) re-renders `how-it-works` and compares bytes with the committed output. It uses visual-explainer's own `validate.mjs` and `render.mjs` (plan §9 skills smoke run).
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md` (first run), `docs/features/local_server.md` (the `/visuals/` policy) and `docs/features/skills_library.md` (the first shell visual and how to re-render it).
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md` (first run), `docs/features/local_server.md` (the `/visuals/` policy) and `docs/features/skills_library.md` (the first shell visual and how to re-render it).
 - **Verify**:
   - The tests and `pnpm visuals:check` pass.
   - With a fresh `LEARN_RIG_HOME` and `aws-mini`, Home shows "How learn-rig works". The walkthrough plays in both themes, and the browser console shows no CSP violation.
@@ -472,7 +472,7 @@ Give the shell a calm header and a Home page that always shows the next step, an
 
 ### TASK-008: End-to-end flows, motion and visual checks
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - **`e2e/smoke.spec.ts` and `e2e/shell.spec.ts`** (plan §9):
     - First run → "Start your first lesson" → lesson → back Home → Continue shows the next topic.
     - The header has Home and Review, and Activity is reached through the settings menu.
@@ -485,8 +485,8 @@ Give the shell a calm header and a Home page that always shows the next step, an
   - **Motion** (`e2e/shell.spec.ts`): with game elements off, and separately with `reducedMotion: "reduce"`, Home, the open search dialog and the header compute `animation-name: none` on every element, and dialog and toast transitions are 0 s.
   - **Visual** (`e2e/visual.spec.ts`): screenshots of Home (first run and returning), the open search dialog with results, and `/search?q=review` in Paper, Graphite and with game elements off. The baselines are Linux-only through `sh scripts/ui-baselines.sh` in the pinned Playwright image, as for the existing UI baselines.
   - The page-text vocabulary sweep (FEAT-016) adds Home, the open search dialog and `/search`.
-- [ ] **Unit Tests**: none new. Run `pnpm e2e`, then the full `pnpm verify` alone (memory).
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md` (the test coverage note) and the README index if a section name changed.
+- [x] **Unit Tests**: none new. Run `pnpm e2e`, then the full `pnpm verify` alone (memory).
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/learning_shell.md` (the test coverage note) and the README index if a section name changed.
 - **Verify**: `pnpm e2e` and `sh scripts/ui-baselines.sh --check` pass. `pnpm verify` passes.
 - **Depends on**: TASK-004, TASK-006, TASK-007
 

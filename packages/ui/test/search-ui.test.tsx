@@ -106,9 +106,25 @@ describe("ModalDialog (native)", () => {
     const dialog = document.querySelector("dialog") as HTMLDialogElement;
     fireEvent.click(screen.getByRole("button", { name: "Inside", hidden: true }));
     expect(onChange).not.toHaveBeenCalled();
+    fireEvent.pointerDown(dialog);
     fireEvent.click(dialog);
     expect(onChange).toHaveBeenCalledWith(false);
     expect(dialog.hasAttribute("open")).toBe(false);
+  });
+
+  it("stays open when a press inside ends on the backdrop, as when selecting text", async () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    const dialog = document.querySelector("dialog") as HTMLDialogElement;
+    // The browser sends the click to the dialog, the nearest common ancestor.
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Inside", hidden: true }));
+    fireEvent.click(dialog);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(dialog.hasAttribute("open")).toBe(true);
+    // A click without a press (from a script) does not count as a backdrop press either.
+    fireEvent.click(dialog);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("does not show again while already open, and closes when `open` turns false", () => {
@@ -261,7 +277,42 @@ describe("SearchRow", () => {
 describe("Toast", () => {
   afterEach(() => vi.useRealTimers());
 
-  it("has role status, runs its action and closes", async () => {
+  const toast = (element: Element) => element.closest<HTMLElement>("[data-slot=toast]");
+
+  it("announces the message and its keyboard hint in a live region that was empty first", () => {
+    vi.useFakeTimers();
+    render(
+      <Toast
+        open
+        onOpenChange={() => {}}
+        duration={5000}
+        message="Game elements off"
+        actionHint="Press F8 to undo."
+        action={{ label: "Undo", onClick: () => {} }}
+      />,
+    );
+    const status = screen.getByRole("status");
+    expect(status.textContent).toBe("");
+    act(() => vi.advanceTimersByTime(100));
+    expect(status.textContent).toBe("Game elements off Press F8 to undo.");
+  });
+
+  it("announces only the message when there is no action", () => {
+    vi.useFakeTimers();
+    render(
+      <Toast
+        open
+        onOpenChange={() => {}}
+        duration={5000}
+        message="Saved"
+        actionHint="Press F8 to undo."
+      />,
+    );
+    act(() => vi.advanceTimersByTime(100));
+    expect(screen.getByRole("status").textContent).toBe("Saved");
+  });
+
+  it("runs its action and closes", async () => {
     const onClick = vi.fn();
     const onOpenChange = vi.fn();
     render(
@@ -273,7 +324,6 @@ describe("Toast", () => {
         action={{ label: "Undo", onClick }}
       />,
     );
-    expect(screen.getByRole("status").textContent).toContain("Game elements off");
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(onClick).toHaveBeenCalledOnce();
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -289,9 +339,10 @@ describe("Toast", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("closes on Escape from inside and renders nothing when closed", async () => {
+  it("pauses its timer while hovered or focused and restarts it after", () => {
+    vi.useFakeTimers();
     const onOpenChange = vi.fn();
-    const { rerender } = render(
+    render(
       <Toast
         open
         onOpenChange={onOpenChange}
@@ -300,10 +351,140 @@ describe("Toast", () => {
         action={{ label: "Undo", onClick: () => {} }}
       />,
     );
+    const button = screen.getByRole("button", { name: "Undo" });
+    const box = toast(button) as HTMLElement;
+    fireEvent.pointerEnter(box);
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(box.dataset.paused).toBe("true");
+    fireEvent.pointerLeave(box);
+    act(() => button.focus());
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    act(() => button.blur());
+    act(() => vi.advanceTimersByTime(3999));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("moves focus to the action on F8 and returns it on Escape", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <>
+        <button type="button">Search</button>
+        <Toast
+          open
+          onOpenChange={onOpenChange}
+          duration={4000}
+          message="Game elements off"
+          action={{ label: "Undo", onClick: () => {} }}
+        />
+      </>,
+    );
+    const search = screen.getByRole("button", { name: "Search" });
+    act(() => search.focus());
+    fireEvent.keyDown(document.body, { key: "F8" });
+    const undo = screen.getByRole("button", { name: "Undo" });
+    expect(document.activeElement).toBe(undo);
+    fireEvent.keyDown(undo, { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("returns focus after the action is chosen from the keyboard", () => {
+    const onClick = vi.fn();
+    render(
+      <>
+        <button type="button">Search</button>
+        <Toast
+          open
+          onOpenChange={() => {}}
+          duration={4000}
+          message="Game elements off"
+          action={{ label: "Undo", onClick }}
+        />
+      </>,
+    );
+    const search = screen.getByRole("button", { name: "Search" });
+    act(() => search.focus());
+    fireEvent.keyDown(document, { key: "F8" });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("ignores F8 without an action or when closed", () => {
+    const { rerender } = render(
+      <>
+        <button type="button">Search</button>
+        <Toast open onOpenChange={() => {}} duration={4000} message="Saved" />
+      </>,
+    );
+    const search = screen.getByRole("button", { name: "Search" });
+    act(() => search.focus());
+    fireEvent.keyDown(document, { key: "F8" });
+    expect(document.activeElement).toBe(search);
+    rerender(
+      <>
+        <button type="button">Search</button>
+        <Toast
+          open={false}
+          onOpenChange={() => {}}
+          duration={4000}
+          message="Saved"
+          action={{ label: "Undo", onClick: () => {} }}
+        />
+      </>,
+    );
+    fireEvent.keyDown(document, { key: "F8" });
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("closes on Escape from inside, then shows no toast and an empty live region", () => {
+    vi.useFakeTimers();
+    const onOpenChange = vi.fn();
+    const { rerender, container } = render(
+      <Toast
+        open
+        onOpenChange={onOpenChange}
+        duration={4000}
+        message="Saved"
+        action={{ label: "Undo", onClick: () => {} }}
+      />,
+    );
+    act(() => vi.advanceTimersByTime(100));
     fireEvent.keyDown(screen.getByRole("button", { name: "Undo" }), { key: "Escape" });
     expect(onOpenChange).toHaveBeenCalledWith(false);
     rerender(<Toast open={false} onOpenChange={onOpenChange} duration={4000} message="Saved" />);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(container.querySelector("[data-slot=toast]")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("announces the same message again when a new action replaces the old one", () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      <Toast
+        open
+        onOpenChange={() => {}}
+        duration={4000}
+        message="Saved"
+        action={{ label: "Undo", onClick: () => {} }}
+      />,
+    );
+    act(() => vi.advanceTimersByTime(100));
+    rerender(
+      <Toast
+        open
+        onOpenChange={() => {}}
+        duration={4000}
+        message="Saved"
+        action={{ label: "Undo", onClick: () => {} }}
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toBe("");
+    act(() => vi.advanceTimersByTime(100));
+    expect(screen.getByRole("status").textContent).toBe("Saved");
   });
 
   it("uses the top layer where popover is supported", () => {
@@ -322,7 +503,7 @@ describe("Toast", () => {
       const { unmount } = render(
         <Toast open onOpenChange={() => {}} duration={4000} message="Saved" />,
       );
-      expect(screen.getByRole("status", { hidden: true }).getAttribute("popover")).toBe("manual");
+      expect(document.querySelector("[data-slot=toast]")?.getAttribute("popover")).toBe("manual");
       expect(showPopover).toHaveBeenCalledOnce();
       unmount();
     } finally {

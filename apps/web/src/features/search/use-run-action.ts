@@ -11,18 +11,18 @@ export function useRunAction() {
   const navigate = useNavigate();
   const showToast = useShowToast();
   const settings = useSettingsValue(useSettings().data);
-  const { mutate } = patch;
+  const { mutateAsync } = patch;
   const theme = settings?.theme ?? "system";
   const calmMode = settings?.calmMode ?? false;
   const lessonMode = settings?.lessonMode ?? "scroll";
   return useCallback(
     (id: ActionId) =>
       runAction(id, {
-        patchSettings: (value) => mutate(value),
+        patchSettings: (value) => mutateAsync(value),
         navigate: (to) => void navigate(to),
         showToast,
         settings: { theme, calmMode, lessonMode },
       }),
-    [mutate, navigate, showToast, theme, calmMode, lessonMode],
+    [mutateAsync, navigate, showToast, theme, calmMode, lessonMode],
   );
 }

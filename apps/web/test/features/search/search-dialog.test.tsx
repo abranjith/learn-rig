@@ -132,8 +132,13 @@ describe("search dialog", () => {
     const input = await openSearch();
     await userEvent.type(input, "turn off");
     await userEvent.click(await screen.findByRole("option", { name: /Turn off game elements/ }));
-    const message = await screen.findByText("Game elements off");
-    expect(message.closest("[role=status]")).not.toBeNull();
+    const message = await screen.findByText("Game elements off", { selector: "span" });
+    expect(message.closest("[data-slot=toast]")).not.toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector("[data-slot=toast-status]")?.textContent).toBe(
+        "Game elements off Press F8 to undo.",
+      ),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() =>
       expect(patches(fetcher)).toEqual([{ calmMode: true }, { calmMode: false }]),

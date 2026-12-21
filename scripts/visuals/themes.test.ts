@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { readTokens, themePage, VARIABLE_TOKENS } from "./themes.ts";
+import { plainLinks, readTokens, themePage, VARIABLE_TOKENS } from "./themes.ts";
 
 const page =
   '<!doctype html>\n<html lang="en"><head><style>:root{--bg:#fff}</style></head><body></body></html>';
@@ -40,5 +40,27 @@ describe("visual theming", () => {
       "utf8",
     );
     expect(() => themePage(page, theme, readTokens(css))).not.toThrow();
+  });
+
+  it("turns new-tab links in the markup into plain text, since the sandboxed frame can't open them", () => {
+    const html =
+      '<main><li><a href="https://en.wikipedia.org/wiki/Testing_effect" target="_blank" rel="noopener noreferrer">Testing effect</a></li>' +
+      '<a href="#term-topic">topic</a></main>' +
+      '<script>a.target=\'_blank\';const x=\'<a href="https://e.org" target="_blank" rel="noopener noreferrer">x</a>\';</script>';
+    const plain = plainLinks(html);
+    expect(plain).toContain("<li>Testing effect (en.wikipedia.org/wiki/Testing_effect)</li>");
+    expect(plain).toContain('<a href="#term-topic">topic</a>');
+    expect(plain).toContain("<script>a.target='_blank';const x='<a href=\"https://e.org\"");
+    expect(plainLinks("<p>no links</p>")).toBe("<p>no links</p>");
+  });
+
+  it("leaves no new-tab link in the committed walkthrough markup", async () => {
+    for (const theme of ["light", "dark"]) {
+      const html = await readFile(
+        new URL(`../../apps/web/public/visuals/how-it-works/${theme}.html`, import.meta.url),
+        "utf8",
+      );
+      expect(html.slice(0, html.indexOf("<script"))).not.toContain('target="_blank"');
+    }
   });
 });

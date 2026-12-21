@@ -58,6 +58,8 @@ export const searchCopy = {
   stepsOneAtATime: "Lessons show one step at a time",
   stepsAllAtOnce: "Lessons show all steps at once",
   undo: terms.undo,
+  undoHint: (key: string) => `Press ${key} to undo.`,
+  settingFailed: "Could not change that setting. Try again.",
   entries: {
     home: entry(terms.home, "Continue learning and see your courses.", ["Start", "Courses"]),
     review: entry(terms.review, "Questions that are due today.", ["Cards", "Practise", "Due"]),

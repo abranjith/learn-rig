@@ -5,28 +5,26 @@ import type { ToastRequest } from "../search/actions.js";
 const TOAST_DURATION = 6000;
 const ShowToast = createContext<(toast: ToastRequest) => void>(() => {});
 
-/** One shell-wide toast, so a message outlives the dialog or page that showed it. */
+/**
+ * One shell-wide toast, so a message outlives the dialog or page that showed it. It stays mounted
+ * so its live region is already in the page when a message arrives.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toast, setToast] = useState<(ToastRequest & { id: number }) | undefined>();
-  const show = useCallback(
-    (request: ToastRequest) => setToast((current) => ({ ...request, id: (current?.id ?? 0) + 1 })),
-    [],
-  );
+  const [toast, setToast] = useState<ToastRequest>();
+  const show = useCallback((request: ToastRequest) => setToast({ ...request }), []);
   return (
     <ShowToast.Provider value={show}>
       {children}
-      {toast && (
-        <Toast
-          key={toast.id}
-          open
-          onOpenChange={(open) => {
-            if (!open) setToast(undefined);
-          }}
-          duration={TOAST_DURATION}
-          message={toast.message}
-          action={toast.action}
-        />
-      )}
+      <Toast
+        open={toast !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setToast(undefined);
+        }}
+        duration={TOAST_DURATION}
+        message={toast?.message ?? ""}
+        action={toast?.action}
+        actionHint={toast?.actionHint}
+      />
     </ShowToast.Provider>
   );
 }

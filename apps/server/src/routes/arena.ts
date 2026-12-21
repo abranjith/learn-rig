@@ -221,7 +221,8 @@ export function mountArenaRoutes(app: Hono, { db, cache, clock, grading }: Arena
       mentor: { name: mentor.name, voice: mentor.voice },
       boss: { flavor: boss.flavor, ...(boss.noun === undefined ? {} : { noun: boss.noun }) },
       tracks,
-      counts: { bosses: tracks.length, passed: counts.won },
+      // The same rule as Journey: only chapters whose challenge has a scenario to play count.
+      counts: { bosses: counts.total, passed: counts.won },
     });
   });
 

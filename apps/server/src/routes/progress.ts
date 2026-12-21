@@ -19,6 +19,7 @@ import {
   profileRigs,
   progressSummary,
   questsForDay,
+  type RecentReplayBest,
   readProgressEvents,
   recentReplayBests,
   rigMastery,
@@ -58,18 +59,19 @@ function suggestionInput(
 ): SuggestRig | undefined {
   const loaded = cache.get(row.uuid);
   if (loaded?.rig.curriculum?.status !== "approved") return undefined;
-  const nodes = [...indexNodes(loaded.rig.curriculum)]
-    .filter(([, info]) => !info.retired)
-    .map(([id, { node }]) => {
-      const levels = (loaded.rig.content.get(id)?.layers ?? []).map(({ level }) => level);
-      return {
-        id,
-        title: node.title,
-        role: node.role,
-        requires: node.requires,
-        firstLevel: levels.length ? levelId(Math.min(...levels)) : undefined,
-      };
-    });
+  const active = [...indexNodes(loaded.rig.curriculum)].filter(([, info]) => !info.retired);
+  const activeIds = new Set(active.map(([id]) => id));
+  const nodes = active.map(([id, { node }]) => {
+    const levels = (loaded.rig.content.get(id)?.layers ?? []).map(({ level }) => level);
+    return {
+      id,
+      title: node.title,
+      role: node.role,
+      // A removed prerequisite no longer blocks a topic, the same rule as the course map.
+      requires: node.requires.filter((required) => activeIds.has(required)),
+      firstLevel: levels.length ? levelId(Math.min(...levels)) : undefined,
+    };
+  });
   const lastReadEventId =
     (db.sqlite
       .prepare("SELECT max(id) FROM progress_event WHERE rig_uuid = ? AND type = 'layer_read'")
@@ -103,29 +105,46 @@ export function mountProgressRoutes(
   });
 
   const arena = createArenaRepository(db, clock);
+  /**
+   * Looks up a replay best's topic title, only when it can still be opened: an available course,
+   * an active topic and a written depth. Each course's node index is built once per request.
+   */
+  function recentBestTitles() {
+    const indexes = new Map<string, ReturnType<typeof indexNodes> | undefined>();
+    return ({ rigUuid, nodeId, level }: RecentReplayBest) => {
+      const loaded = cache.get(rigUuid);
+      if (!indexes.has(rigUuid))
+        indexes.set(
+          rigUuid,
+          loaded && cache.rows.some((r) => r.uuid === rigUuid && r.availability === "available")
+            ? indexNodes(loaded.rig.curriculum)
+            : undefined,
+        );
+      const info = indexes.get(rigUuid)?.get(nodeId);
+      if (
+        !info ||
+        info.retired ||
+        !loaded?.rig.content.get(nodeId)?.layers.some((l) => l.level === level)
+      )
+        return undefined;
+      return info.node.title;
+    };
+  }
+
   app.get("/api/profile", (c) => {
     const { events } = readProgressEvents(db);
     const aliases = loadAliases(db);
+    const recentBestTitle = recentBestTitles();
     return c.json<Profile>({
       summary: progressSummary(db, clock(), events, aliases),
-      recentBests: recentReplayBests(db, 10, events, aliases)
-        .flatMap(({ level, ...best }) => {
-          const loaded = cache.get(best.rigUuid);
-          if (
-            !loaded ||
-            !cache.rows.some((r) => r.uuid === best.rigUuid && r.availability === "available")
-          )
-            return [];
-          const info = indexNodes(loaded.rig.curriculum).get(best.nodeId);
-          if (
-            !info ||
-            info.retired ||
-            !loaded.rig.content.get(best.nodeId)?.layers.some((l) => l.level === level)
-          )
-            return [];
-          return [{ ...best, nodeTitle: info.node.title, depth: level }];
-        })
-        .slice(0, 3),
+      recentBests: recentReplayBests(db, 3, events, aliases, (best) =>
+        Boolean(recentBestTitle(best)),
+      ).flatMap((best) => {
+        const nodeTitle = recentBestTitle(best);
+        if (!nodeTitle) return [];
+        const { level, ...rest } = best;
+        return [{ ...rest, nodeTitle, depth: level }];
+      }),
       rigs: profileRigs(
         db,
         cache.rows.map((row) => ({

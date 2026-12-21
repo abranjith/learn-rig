@@ -1,12 +1,15 @@
 packages:
   - "packages/*"
   - "apps/*"
-# GHSA-rj75-hqrm-r3gf. Remove once typography uses a patched parser (6.1.5+ or 7.1.6+).
-# Keep Mermaid's built-in Dagre fallback for optional large graph layouts.
+# Mermaid is pinned exactly so its patch applies: the patch drops the ELK layout loaders, and
+# the override below keeps elkjs out; Mermaid's built-in Dagre layout stays. A pinned, patched
+# package takes no security fixes by itself: check Mermaid advisories with each `pnpm audit`,
+# and on upgrade regenerate the patch (`pnpm patch mermaid`) or drop it if ELK becomes optional.
 patchedDependencies:
   "mermaid@12.4.1": patches/mermaid@12.4.1.patch
 overrides:
   "mermaid@12.4.1>elkjs": "-"
+  # GHSA-rj75-hqrm-r3gf. Remove once typography uses a patched parser (6.1.5+ or 7.1.6+).
   "@tailwindcss/typography>postcss-selector-parser": "6.1.6"
 minimumReleaseAgeExclude:
   - jsdom@31.2.0

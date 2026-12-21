@@ -1,10 +1,11 @@
 import { Button, Icon, NextTopicCard } from "@learn-rig/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { jobPending, useJob } from "../../api/queries.js";
 import { deeperLink, depthLabel, writeDepth } from "../../copy/index.js";
 import { lessonCopy } from "../../copy/lesson.js";
+import { mapCopy } from "../../copy/map.js";
 import * as paths from "../../routes/paths.js";
 import type { AvailableRig } from "../course/types.js";
 import { JobTracker } from "../course-tools/job-tracker.js";
@@ -13,19 +14,18 @@ import { useViewTransitions } from "../shell/use-view-transitions.js";
 import { type HandOff as HandOffPlan, stageAnchor } from "./lesson-model.js";
 
 /**
- * What follows a depth: Check yourself (`children`), then "Go deeper" and "Write {depth}" as
- * secondary actions, and the ink Next topic card (or "Back to the course map" at the end).
+ * What follows a depth, after Check yourself and Learn more: "Go deeper" and "Write {depth}" as
+ * secondary actions, and the ink Next topic card (or "Back to the course map" at the end). A next
+ * topic the map still hides is called "Hidden topic", never by its title.
  */
 export function HandOff({
   rig,
   node,
   plan: { next, deeper, writeNext },
-  children,
 }: {
   rig: AvailableRig;
   node: string;
   plan: HandOffPlan;
-  children?: ReactNode;
 }) {
   const [tracking, setTracking] = useState<{ id: string; level: string; dryRun: boolean }>();
   const tracker = useJob(tracking?.id);
@@ -40,8 +40,7 @@ export function HandOff({
     };
   }, []);
   return (
-    <div className="space-y-4">
-      {children}
+    <>
       <section
         id={stageAnchor("next")}
         aria-label={lessonCopy.stageNext}
@@ -81,7 +80,11 @@ export function HandOff({
           </div>
         )}
         {next ? (
-          <NextTopicCard asChild eyebrow={lessonCopy.stageNext} title={next.title}>
+          <NextTopicCard
+            asChild
+            eyebrow={lessonCopy.stageNext}
+            title={next.hidden ? mapCopy.hidden : next.title}
+          >
             <Link
               to={paths.lesson(rig.uuid, next.id, next.level)}
               viewTransition={viewTransition}
@@ -110,6 +113,6 @@ export function HandOff({
           }}
         />
       )}
-    </div>
+    </>
   );
 }

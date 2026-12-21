@@ -16,12 +16,13 @@ import {
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client.js";
-import { useLayer, useQuestions } from "../../api/queries.js";
+import { useLayer, useMastery, useQuestions } from "../../api/queries.js";
 import { depthLabel, loadingDepth, missingDepth, stepTitle } from "../../copy/index.js";
 import { lessonCopy, reportStep, sourceLabels } from "../../copy/lesson.js";
 import { terms } from "../../copy/terms.js";
 import * as paths from "../../routes/paths.js";
 import type { AvailableRig } from "../course/types.js";
+import { useGameChrome } from "../game/use-game-chrome.js";
 import { OpDialog } from "../jobs/op-dialog.js";
 import { FollowUps } from "../practice/follow-ups.js";
 import { useLayerRead } from "../practice/use-layer-read.js";
@@ -31,6 +32,7 @@ import { HandOff } from "./hand-off.js";
 import { LEARN_MORE_IDS, LearnMore, openLearnMore } from "./learn-more.js";
 import {
   handOff,
+  hiddenTopics,
   lessonStages,
   liftAnalogies,
   type StageId,
@@ -76,6 +78,8 @@ export function LessonBody({
     enabled: true,
   });
   const questions = useQuestions(rig.uuid, node.canonicalId, level, ready);
+  const game = useGameChrome();
+  const progress = useMastery(rig.uuid);
   const showRest = complete || mode === "scroll" || !beats.length;
   const stages = lessonStages({
     hunches: query.data?.body.hunches.length ?? 0,
@@ -142,7 +146,7 @@ export function LessonBody({
   const { body, sources } = query.data;
   const lifted = liftAnalogies(body.beats);
   const ctx = { rig: rig.uuid };
-  const plan = handOff(rig, node, level);
+  const plan = handOff(rig, node, level, hiddenTopics(game, progress.data?.revealed));
   const number = levelIndex(level);
   const reportedBeats =
     flags
@@ -243,6 +247,17 @@ export function LessonBody({
           )}
           <div ref={readRef} aria-hidden="true" />
         </section>
+        {/* Plan §5: steps, Check yourself, Learn more, Next topic. Learn more stays in the same
+            place in the tree, so it keeps its open section when Check yourself appears. */}
+        {showRest && number !== undefined && (
+          <FollowUps
+            id={stageAnchor("check")}
+            rig={rig}
+            node={node.canonicalId}
+            level={level}
+            levelNumber={number}
+          />
+        )}
         <LearnMore
           rig={rig}
           layer={query.data}
@@ -250,19 +265,7 @@ export function LessonBody({
           reportedRows={reportedRows}
           onReport={setReport}
         />
-        {showRest && (
-          <HandOff rig={rig} node={node.canonicalId} plan={plan}>
-            {number !== undefined && (
-              <FollowUps
-                id={stageAnchor("check")}
-                rig={rig}
-                node={node.canonicalId}
-                level={level}
-                levelNumber={number}
-              />
-            )}
-          </HandOff>
-        )}
+        {showRest && <HandOff rig={rig} node={node.canonicalId} plan={plan} />}
         {report && (
           <ReportIssue
             rig={rig.uuid}

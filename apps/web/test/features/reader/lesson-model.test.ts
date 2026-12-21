@@ -5,6 +5,7 @@ import {
   currentStage,
   depthOptions,
   handOff,
+  hiddenTopics,
   type LessonStage,
   lessonStages,
   liftAnalogies,
@@ -205,6 +206,36 @@ describe("nextTopic", () => {
     expect(nextTopic(rig, "second-topic")).toBeUndefined();
     expect(nextTopic(rig, "unknown")).toBeUndefined();
   });
+
+  it("marks a topic the map hides instead of naming it as visible", () => {
+    const rig = withSecondChapter();
+    expect(nextTopic(rig, "first-topic", (id) => id === "second-topic")).toEqual({
+      id: "second-topic",
+      title: "Second topic",
+      level: "L1",
+      hidden: true,
+    });
+    expect(nextTopic(rig, "first-topic", () => false)).not.toHaveProperty("hidden");
+  });
+});
+
+describe("hiddenTopics", () => {
+  it("hides nothing with game elements off, even when progress says hidden", () => {
+    const hidden = hiddenTopics(false, { a: false });
+    expect(hidden("a")).toBe(false);
+    expect(hidden("b")).toBe(false);
+  });
+
+  it("follows the map's reveal state with game elements on", () => {
+    const hidden = hiddenTopics(true, { a: false, b: true });
+    expect(hidden("a")).toBe(true);
+    expect(hidden("b")).toBe(false);
+    expect(hidden("not-in-progress")).toBe(false);
+  });
+
+  it("hides every topic until progress has loaded, so no title shows early", () => {
+    expect(hiddenTopics(true, undefined)("a")).toBe(true);
+  });
 });
 
 describe("handOff", () => {
@@ -216,6 +247,20 @@ describe("handOff", () => {
       deeper: "L1",
       end: false,
     });
+  });
+
+  it("passes the hidden mark through to the next topic", () => {
+    expect(
+      handOff(withSecondChapter(), twoDepths as NodeDetail, "L0", hiddenTopics(true, {})).next,
+    ).toEqual({ id: "second-topic", title: "Second topic", level: "L1" });
+    expect(
+      handOff(
+        withSecondChapter(),
+        twoDepths as NodeDetail,
+        "L0",
+        hiddenTopics(true, { "second-topic": false }),
+      ).next,
+    ).toEqual({ id: "second-topic", title: "Second topic", level: "L1", hidden: true });
   });
 
   it("offers to write the next depth for an active concept on an approved outline", () => {

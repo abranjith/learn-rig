@@ -11,7 +11,7 @@ The breadcrumb leads back to **Home**, the course or the chapter. Under the titl
 
 Each step is a numbered card. A step that cites sources has a source icon. Select it to see the sources as a card. Each step with a flag icon lets you report a problem with that step. With game elements on, steps rise into view as you scroll.
 
-**Learn more** follows the steps. Each section appears only when the lesson has something for it, and one section opens at a time:
+**Learn more** follows the steps, or **Check yourself** once it shows. Each section appears only when the lesson has something for it, and one section opens at a time:
 
 - **Where this comes from** lists the lesson's sources, numbered as on the step cards.
 - **Cheat sheet** lists key terms and reminders.
@@ -24,7 +24,7 @@ Each step is a numbered card. A step that cites sources has a source icon. Selec
 1. Under **Quick guess**, type a guess and select **Show the answer** to compare. Your guess is never graded.
 2. Read the steps. Select a step's source icon to see its sources, then **See all sources** to open **Where this comes from**.
 3. Under **Check yourself**, answer each question and select **Check answer**. The heading shows how many you've answered, such as "2 of 5 answered".
-4. Select the **Next topic** card to continue. At the end of the course, the card takes you **Back to the course map**. **Go deeper** opens the next written depth of this topic. If the outline is approved and the next depth has no lesson, choose **Write** followed by its name to ask the configured agent to write it. [Start an operation](jobs_ui.md#start-an-operation)
+4. Select the **Next topic** card to continue. With game elements on, a next topic the map still hides is called **Hidden topic** until you reveal it. At the end of the course, the card takes you **Back to the course map**. **Go deeper** opens the next written depth of this topic. If the outline is approved and the next depth has no lesson, choose **Write** followed by its name to ask the configured agent to write it. [Start an operation](jobs_ui.md#start-an-operation)
 
 With at least two questions, **Beat your best** appears under **Check yourself**, next to your best score once you have one. Select it, then **Start**. The scoreboard shows **Your best**, **Last time** and **This round**. Finish the set to see your score. A new best gets a highlighted tile and "New best: {score}". Select **Beat your best** to try again or **Back to the lesson** to return.
 

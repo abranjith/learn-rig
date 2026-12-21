@@ -251,7 +251,11 @@ describe("the scenario header and answer form", () => {
     expect(screen.getByRole("button", { name: "Submit answer" }).hasAttribute("disabled")).toBe(
       true,
     );
-    expect(screen.getByRole("status").textContent).toContain("The answer is too long");
+    expect(
+      screen
+        .getAllByRole("status")
+        .some(({ textContent }) => textContent?.includes("The answer is too long")),
+    ).toBe(true);
     expect(screen.getByText("6,001 / 6,000 characters")).toBeTruthy();
   });
 });

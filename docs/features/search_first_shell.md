@@ -103,7 +103,7 @@ Type what you want, such as "dark", "calm" or "review", and choose the action:
 | Start review                    | Opens Review and starts a review when cards are due. |
 | Add a course                    | Opens Home with the Add a course window.             |
 
-Search hides settings that already match your choices. For example, it doesn't offer your current theme. Theme changes apply at once. Turning game elements off or on shows "Game elements off" or "Game elements on" for six seconds, with **Undo** to switch back. Changing how lessons show steps works the same way.
+Search hides settings that already match your choices. For example, it doesn't offer your current theme. Theme changes apply once they're saved. Turning game elements off or on shows "Game elements off" or "Game elements on" for six seconds, with **Undo** to switch back. Changing how lessons show steps works the same way. The message stays while the pointer or focus is on it. Press **F8** to move to **Undo** from anywhere; screen readers announce the message with "Press F8 to undo." After **Undo** or **Esc**, focus goes back where it was. If the change can't be saved, you see "Could not change that setting. Try again." and nothing changes.
 
 ### Calm mode and reduced motion
 
@@ -173,7 +173,7 @@ font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';
 frame-ancestors 'self'; sandbox allow-scripts
 ```
 
-Home frames the page with `sandbox="allow-scripts"` and no same-origin access. The page can't read your session, call the API or reach the network, and only the shell can frame it. A missing file under `/visuals/` returns 404, never the shell page. The server resolves `..` before routing, so `/visuals/../index.html` is the shell page, with the shell's policy. See [Local server](local_server.md).
+Home frames the page with `sandbox="allow-scripts"` and no same-origin access. The page can't read your session, call the API or reach the network, and only the shell can frame it. A missing file under `/visuals/` returns 404, never the shell page. Because the frame can't open new tabs, the walkthrough lists its sources as plain text with their addresses: `pnpm visuals:render` turns each new-tab link in the page's markup into text. The server resolves `..` before routing, so `/visuals/../index.html` is the shell page, with the shell's policy. See [Local server](local_server.md).
 
 ## Configuration and permissions
 

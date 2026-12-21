@@ -115,7 +115,7 @@ export function buildJobRequest(
       ),
     };
   }
-  // The rig-home operations exclude Revert, which has its own action.
+  // The Course tools operations exclude Revert, which has its own action on a task.
   if (parsed.data.op === "revert")
     return { ok: false, issues: { _form: [activityCopy.chooseACourseTask] } };
   return { ok: true, request: parsed.data };

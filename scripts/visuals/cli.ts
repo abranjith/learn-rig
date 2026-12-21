@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { execa } from "execa";
-import { readTokens, themePage, type VisualTheme } from "./themes.ts";
+import { plainLinks, readTokens, themePage, type VisualTheme } from "./themes.ts";
 
 /**
  * `pnpm visuals:render` writes the shell's static visual-explainer pages; `pnpm visuals:check`
@@ -45,7 +45,7 @@ try {
     if (first !== (await renderOnce(scene, join(temp, `${name}-b.html`))))
       throw new Error(`${name}: two renders differ`);
     for (const theme of THEMES) {
-      const page = themePage(first, theme, tokens[theme]);
+      const page = themePage(plainLinks(first), theme, tokens[theme]);
       const target = new URL(`apps/web/public/visuals/${name}/${theme}.html`, ROOT);
       if (values.check) {
         const committed = await readFile(target, "utf8").catch(() => "");

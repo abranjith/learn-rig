@@ -451,6 +451,30 @@ describe("submit rules", () => {
     ).toBe("scenario_retired");
   });
 
+  it("counts only playable challenges, the same on the arena and on Journey", async () => {
+    const file = join(
+      context.home.library.path,
+      "paper",
+      "nodes",
+      "networking-boss",
+      "practice.yaml",
+    );
+    const text = await readFile(file, "utf8");
+    await writeFile(
+      file,
+      text.replace("    role: scenario\n", "    role: scenario\n    retired: true\n"),
+    );
+    await context.cache.refresh();
+    const result = await arena();
+    // The chapter still lists its challenge, but with nothing to play it isn't counted.
+    expect(result.tracks).toHaveLength(2);
+    expect(result.counts).toEqual({ bosses: 1, passed: 0 });
+    expect((await profile()).rigs.find((r) => r.humanId === "aws-mini")?.challenges).toEqual({
+      total: 1,
+      won: 0,
+    });
+  });
+
   it("fails the round and answers 409 when the job cannot start", async () => {
     // Four live jobs: one approve per rig, and a grade on each rig's other scenario.
     for (const rig of ["aws-mini", "swimming-mini"]) {

@@ -64,13 +64,26 @@ export function lastTimeFor(attempt: Attempt | undefined, itemId: string) {
   return correct === undefined ? null : correct ? "correct" : "incorrect";
 }
 
-/** Partition once before applying the same completeness and tie rules as the replay page. */
+/** A depth's replay bests, as `recentReplayBests` returns them. */
+export interface RecentReplayBest {
+  readonly rigUuid: string;
+  readonly nodeId: string;
+  readonly level: number;
+  readonly best: ReplayScore;
+  readonly last: ReplayScore;
+}
+
+/**
+ * Partition once before applying the same completeness and tie rules as the replay page.
+ * `keep` drops records before the `limit`, so the newest kept ones fill it.
+ */
 export function recentReplayBests(
   database: LearnerDatabase,
   limit = 3,
   events = readProgressEvents(database).events,
   aliases = loadAliases(database),
-) {
+  keep: (best: RecentReplayBest) => boolean = () => true,
+): RecentReplayBest[] {
   const layers = new Map<
     string,
     { rigUuid: string; nodeId: string; level: number; events: LedgerEvent[] }
@@ -102,5 +115,6 @@ export function recentReplayBests(
       return best && last ? [{ ...layer, best, last }] : [];
     })
     .sort((a, b) => b.last.at - a.last.at)
+    .filter(keep)
     .slice(0, Math.max(0, limit));
 }

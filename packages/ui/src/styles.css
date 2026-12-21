@@ -140,7 +140,8 @@
   --animate-pop: lr-pop var(--lr-duration-slow) var(--lr-ease-emphasized);
   --animate-pulse-once: lr-pulse-once var(--lr-duration-slow) var(--lr-ease-standard);
   --animate-sheen: lr-sheen calc(var(--lr-duration-slow) * 6) var(--lr-ease-standard) 2;
-  --animate-spin-token: lr-spin calc(var(--lr-duration-slow) * 3) linear infinite;
+  /* Three turns, then still (plan §8: nothing loops forever); the job's timer shows it's alive. */
+  --animate-spin-token: lr-spin calc(var(--lr-duration-slow) * 3) linear 3;
 
   @keyframes lr-fade-in {
     from {
@@ -546,14 +547,14 @@ dialog[data-slot="modal-dialog"]:not([open])::backdrop {
   inherits: false;
   initial-value: 0;
 }
-@keyframes lr-draw {
+@keyframes lr-ring-fill {
   from {
     --lr-xp-ring: 0;
   }
 }
 .lr-ring {
   stroke-dasharray: calc(var(--lr-xp-ring) * 100) 100;
-  animation: lr-draw calc(var(--lr-duration-slow) * 2) var(--lr-ease-standard);
+  animation: lr-ring-fill calc(var(--lr-duration-slow) * 2) var(--lr-ease-standard);
 }
 
 .lr-sparkles {

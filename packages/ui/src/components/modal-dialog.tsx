@@ -38,6 +38,8 @@ export function ModalDialog(props: ModalDialogProps) {
 function NativeModalDialog({ open, onOpenChange, label, children, className }: ModalDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const returnTo = useRef<Element | null>(null);
+  /** Whether the press that ends in the next click started on the backdrop. */
+  const pressedBackdrop = useRef(false);
   const change = useRef(onOpenChange);
   change.current = onOpenChange;
 
@@ -82,8 +84,15 @@ function NativeModalDialog({ open, onOpenChange, label, children, className }: M
       aria-label={label}
       className={cn(SURFACE, "m-auto", className)}
       {...{ closedby: "any" }}
+      onPointerDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onOpenChange(false);
+        // Both the press and the release on the backdrop: a text selection dragged out of the
+        // dialog also ends in a click on it, and must not close it.
+        const backdrop = pressedBackdrop.current && event.target === event.currentTarget;
+        pressedBackdrop.current = false;
+        if (backdrop) onOpenChange(false);
       }}
     >
       <div data-slot="modal-dialog-body" className="flex max-h-[inherit] flex-col">

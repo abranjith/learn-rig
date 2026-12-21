@@ -550,23 +550,25 @@ test("a first lesson from How it works, then Continue on Home", async ({ page })
 });
 
 test("the walkthrough plays in a sandboxed frame under its own policy", async ({ page }) => {
-  const errors = browserErrors(page);
-  const response = await page.request.get(
-    new URL("/visuals/how-it-works/light.html", shellUrl()).href,
-  );
-  expect(response.status()).toBe(200);
-  expect(response.headers()["content-security-policy"]).toContain("sandbox allow-scripts");
-  expect((await page.request.get(new URL("/visuals/missing.html", shellUrl()).href)).status()).toBe(
-    404,
-  );
-  await page.goto(shellUrl());
-  const panel = page.getByTestId("how-it-works");
-  test.skip((await panel.count()) === 0, "The shared server is past its first run.");
-  await panel.getByText("Watch how it works").click();
-  const frame = panel.locator("iframe");
-  await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
-  await expect(frame.contentFrame().locator("body")).not.toBeEmpty();
-  expect(errors).toEqual([]);
+  test.setTimeout(60_000);
+  // Its own server: How it works shows only before the first lesson, which other tests read.
+  await withIsolatedServer(async (url) => {
+    const errors = browserErrors(page);
+    const response = await page.request.get(new URL("/visuals/how-it-works/light.html", url).href);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-security-policy"]).toContain("sandbox allow-scripts");
+    expect((await page.request.get(new URL("/visuals/missing.html", url).href)).status()).toBe(404);
+    await page.goto(url);
+    const panel = page.getByTestId("how-it-works");
+    await panel.getByText("Watch how it works").click();
+    const frame = panel.locator("iframe");
+    await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+    const body = frame.contentFrame().locator("body");
+    await expect(body).not.toBeEmpty();
+    await expect(body.getByRole("heading", { level: 1 })).toHaveText("How learning works here");
+    await expect(frame.contentFrame().locator('main a[target="_blank"]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 });
 
 test("search runs actions, explains words and opens all results by keyboard", async ({ page }) => {
@@ -616,10 +618,19 @@ test("search runs actions, explains words and opens all results by keyboard", as
     await expect(page.getByRole("option").first()).toContainText("Turn off game elements");
     await page.keyboard.press("Enter");
     await expect(html).toHaveAttribute("data-calm", "true");
-    const toast = page.getByRole("status").filter({ hasText: "Game elements off" });
+    const toast = page.locator("[data-slot=toast]").filter({ hasText: "Game elements off" });
     await expect(toast).toBeVisible();
-    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Press F8 to undo." })).toHaveText(
+      "Game elements off Press F8 to undo.",
+    );
+    // F8 reaches Undo from anywhere; choosing it returns focus to where it was.
+    const before = await page.evaluateHandle(() => document.activeElement);
+    await page.keyboard.press("F8");
+    await expect(toast.getByRole("button", { name: "Undo" })).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(html).not.toHaveAttribute("data-calm", "true");
+    await expect(toast).toBeHidden();
+    expect(await page.evaluate((element) => document.activeElement === element, before)).toBe(true);
 
     // See all results: the last option (the list loops), then Back.
     const home = page.url();
@@ -675,7 +686,7 @@ for (const mode of ["calm", "reduced motion"] as const) {
         await page.keyboard.press("Enter");
         await expect(page.locator("html")).toHaveAttribute("data-calm", "true");
         await expect(
-          page.getByRole("status").filter({ hasText: "Game elements off" }),
+          page.locator("[data-slot=toast]").filter({ hasText: "Game elements off" }),
         ).toBeVisible();
       }
       expect(await moving(page)).toEqual([]);

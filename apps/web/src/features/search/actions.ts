@@ -1,4 +1,5 @@
 import type { SettingsPatch } from "@learn-rig/contract";
+import { TOAST_HOTKEY } from "@learn-rig/ui";
 import { searchCopy } from "../../copy/search.js";
 import * as paths from "../../routes/paths.js";
 import type { ActionId } from "./registry.js";
@@ -6,10 +7,13 @@ import type { ActionId } from "./registry.js";
 export interface ToastRequest {
   readonly message: string;
   readonly action?: { readonly label: string; readonly onClick: () => void };
+  /** Read out after the message: how to reach the action by keyboard. */
+  readonly actionHint?: string;
 }
 
 export interface ActionContext {
-  readonly patchSettings: (patch: SettingsPatch) => void;
+  /** Saves a settings change; settles once the server has answered. */
+  readonly patchSettings: (patch: SettingsPatch) => Promise<unknown>;
   readonly navigate: (to: string) => void;
   readonly showToast: (toast: ToastRequest) => void;
   /** The settings as they are before the action runs, for Undo. */
@@ -20,22 +24,56 @@ export interface ActionContext {
   };
 }
 
+function settingFailed(ctx: ActionContext) {
+  ctx.showToast({ message: searchCopy.settingFailed });
+}
+
+/** Saves a setting that shows itself at once (the theme), with a message only if it fails. */
+function save(ctx: ActionContext, patch: SettingsPatch) {
+  void ctx.patchSettings(patch).catch(() => settingFailed(ctx));
+}
+
+/**
+ * Saves a setting and, once the server has it, shows a toast whose Undo saves the previous value.
+ * A failed save, or a failed Undo, shows that nothing changed instead.
+ */
+function saveWithUndo(
+  ctx: ActionContext,
+  patch: SettingsPatch,
+  previous: SettingsPatch,
+  message: string,
+) {
+  const failed = () => settingFailed(ctx);
+  void ctx.patchSettings(patch).then(
+    () =>
+      ctx.showToast({
+        message,
+        action: {
+          label: searchCopy.undo,
+          onClick: () => void ctx.patchSettings(previous).catch(failed),
+        },
+        actionHint: searchCopy.undoHint(TOAST_HOTKEY),
+      }),
+    failed,
+  );
+}
+
 function setLessonMode(lessonMode: "scroll" | "step", ctx: ActionContext) {
-  const previous = ctx.settings.lessonMode;
-  ctx.patchSettings({ lessonMode });
-  ctx.showToast({
-    message: lessonMode === "step" ? searchCopy.stepsOneAtATime : searchCopy.stepsAllAtOnce,
-    action: { label: searchCopy.undo, onClick: () => ctx.patchSettings({ lessonMode: previous }) },
-  });
+  saveWithUndo(
+    ctx,
+    { lessonMode },
+    { lessonMode: ctx.settings.lessonMode },
+    lessonMode === "step" ? searchCopy.stepsOneAtATime : searchCopy.stepsAllAtOnce,
+  );
 }
 
 function setGame(calmMode: boolean, ctx: ActionContext) {
-  const previous = ctx.settings.calmMode;
-  ctx.patchSettings({ calmMode });
-  ctx.showToast({
-    message: calmMode ? searchCopy.gameOff : searchCopy.gameOn,
-    action: { label: searchCopy.undo, onClick: () => ctx.patchSettings({ calmMode: previous }) },
-  });
+  saveWithUndo(
+    ctx,
+    { calmMode },
+    { calmMode: ctx.settings.calmMode },
+    calmMode ? searchCopy.gameOff : searchCopy.gameOn,
+  );
 }
 
 /**
@@ -45,13 +83,13 @@ function setGame(calmMode: boolean, ctx: ActionContext) {
 export function runAction(id: ActionId, ctx: ActionContext): void {
   switch (id) {
     case "theme-paper":
-      ctx.patchSettings({ theme: "light" });
+      save(ctx, { theme: "light" });
       return;
     case "theme-graphite":
-      ctx.patchSettings({ theme: "dark" });
+      save(ctx, { theme: "dark" });
       return;
     case "theme-system":
-      ctx.patchSettings({ theme: "system" });
+      save(ctx, { theme: "system" });
       return;
     case "game-off":
       setGame(true, ctx);

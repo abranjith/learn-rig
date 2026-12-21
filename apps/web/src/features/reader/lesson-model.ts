@@ -129,14 +129,30 @@ export function liftAnalogies(beats: readonly Beat[]): {
 }
 
 export interface HandOff {
-  readonly next?: { id: string; title: string; level: string };
+  /** `hidden`: the map still hides this topic, so the page must not name it. */
+  readonly next?: { id: string; title: string; level: string; hidden?: true };
   readonly deeper?: string;
   readonly writeNext?: { id: string; label: string };
   readonly end: boolean;
 }
 
+/** Whether the map hides a topic: the fog of game elements, or nothing when they are off. */
+export type HiddenTopic = (id: string) => boolean;
+
+/**
+ * Game elements on: a topic is hidden until progress has loaded and while its `revealed` entry
+ * is false, the same rule the course map uses. Off (`revealed` undefined): nothing is hidden.
+ */
+export function hiddenTopics(
+  game: boolean,
+  revealed: Readonly<Record<string, boolean>> | undefined,
+): HiddenTopic {
+  if (!game) return () => false;
+  return (id) => (revealed ? revealed[id] === false : true);
+}
+
 /** The next topic in curriculum order with a written depth, skipping removed topics and challenges. */
-export function nextTopic(rig: AvailableRig, current: string) {
+export function nextTopic(rig: AvailableRig, current: string, hidden: HiddenTopic = () => false) {
   const sequence = rig.curriculum.tracks.flatMap((track) =>
     track.nodes.map((node) => ({ node, track })),
   );
@@ -148,7 +164,13 @@ export function nextTopic(rig: AvailableRig, current: string) {
       .find(({ id }) => id === track.id)
       ?.nodes.find(({ id }) => id === node.id);
     const first = writtenLevels(rig.coverage, covered)[0];
-    if (first) return { id: node.id, title: node.title, level: first.id };
+    if (first)
+      return {
+        id: node.id,
+        title: node.title,
+        level: first.id,
+        ...(hidden(node.id) ? { hidden: true as const } : {}),
+      };
   }
 }
 
@@ -157,8 +179,9 @@ export function handOff(
   rig: AvailableRig,
   node: Pick<NodeDetail, "canonicalId" | "role" | "retired" | "layers">,
   level: string,
+  hidden: HiddenTopic = () => false,
 ): HandOff {
-  const next = nextTopic(rig, node.canonicalId);
+  const next = nextTopic(rig, node.canonicalId, hidden);
   const index = rig.manifest.levels.findIndex(({ id }) => id === level);
   const following = index < 0 ? undefined : rig.manifest.levels[index + 1];
   const deeper = node.layers.some(({ levelId }) => levelId === following?.id)

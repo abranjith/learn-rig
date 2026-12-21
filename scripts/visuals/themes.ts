@@ -46,3 +46,23 @@ export function themePage(html: string, theme: VisualTheme, tokens: ReadonlyMap<
     .replace('<html lang="en">', `<html lang="en" data-theme="${theme}">`)
     .replace("</head>", `${style}</head>`);
 }
+
+const NEW_TAB_LINK =
+  /<a href="https:\/\/([^"]+)" target="_blank" rel="noopener noreferrer">([^<]*)<\/a>/g;
+
+/**
+ * The shell shows these pages in a frame sandboxed to scripts only, where a link that opens a new
+ * tab does nothing. Each such link in the page's markup becomes its title with the address as
+ * plain text, so a learner can still see and copy it. Script-built links are left alone.
+ */
+export function plainLinks(html: string) {
+  const end = html.indexOf("<script");
+  const markup = end < 0 ? html : html.slice(0, end);
+  const rest = end < 0 ? "" : html.slice(end);
+  return (
+    markup.replace(
+      NEW_TAB_LINK,
+      (_link, address: string, title: string) => `${title} (${address})`,
+    ) + rest
+  );
+}

@@ -39,6 +39,10 @@ it("groups complete rounds after aliases and limits by latest finish", async () 
     ]);
     expect(recentReplayBests(db, 1)).toHaveLength(1);
     expect(recentReplayBests(db, 0)).toEqual([]);
+    // keep drops records before the limit, so an older kept record still fills it.
+    const older = recentReplayBests(db, 1, undefined, undefined, ({ level }) => level === 1);
+    expect(older).toMatchObject([{ nodeId: "vpc-basics", level: 1 }]);
+    expect(recentReplayBests(db, 3, undefined, undefined, () => false)).toEqual([]);
   } finally {
     await paper.close();
   }

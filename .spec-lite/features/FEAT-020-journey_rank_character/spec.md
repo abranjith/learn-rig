@@ -179,7 +179,7 @@ Make the game layer visible and fun without crowding learning screens. Everythin
 
 ### TASK-001: Progress rules in the contract, and the journey models (pure)
 
-- [ ] **Implementation:**
+- [x] **Implementation:**
   - Move `PROGRESS_RULES`, `RECALLED_RATING`, `levelFor` and a new `levelStartXp` into `packages/contract/src/progress/` (D1). The old store paths re-export them, and no value changes.
   - `apps/web/src/features/journey/journey-model.ts`: `RANKS`, `rankFor`, `journeyHeadline`, `ringProgress`, `streakWeek`, `challengeTotals`, `stickerCourse` and `levelUpMoment`, exactly as in §2. No DOM, `Date.now` or randomness.
   - `copy/game.ts`:
@@ -187,7 +187,7 @@ Make the game layer visible and fun without crowding learning screens. Everythin
     - `xpSoFar(xp)` "{xp} XP so far."; `growsInto(n, from, to)` "{n} XP more and your {from} becomes a {to}."; `toLevel(n, level)` "{n} XP more to level {level}."; `growsAt(from, to, xp)` "Your {from} becomes a {to} at {xp} XP."
     - `fromXp(xp)` "From {xp} XP" and `youAreHere` "You are here".
     - Numbers are formatted with `Intl.NumberFormat` ("1,500").
-- [ ] **Unit Tests:**
+- [x] **Unit Tests:**
   - `packages/contract/test/progress-level.test.ts`: the moved `levelFor` cases (boundaries 0, 99, 100, 299, 300, 3,599, 3,600, large XP, negative and fractional XP). `levelStartXp(1..9)` gives 0, 100, 300, 600, 1,000, 1,500, 2,100, 2,800, 3,600. The store test still imports from its old path and passes.
   - `journey-model.test.ts` (table-driven):
     - `rankFor` for levels 1–12, plus 0, −1 and 2.5.
@@ -204,13 +204,13 @@ Make the game layer visible and fun without crowding learning screens. Everythin
     - `challengeTotals`: sums only available courses and leaves out courses with `total: 0`.
     - `stickerCourse`: a requested course that exists, one that's unknown or unavailable (fallback), and no courses.
     - `levelUpMoment`: undefined seen; the same level; up one (same rank); up across a rank (`rankChanged`); up three levels at once; a lower level.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/game_layer.md` (ranks and their levels) and `docs/features/progress_and_review.md` (the level curve now lives in the contract).
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/game_layer.md` (ranks and their levels) and `docs/features/progress_and_review.md` (the level curve now lives in the contract).
 - **Verify**: `pnpm vitest run packages/contract/test packages/store/test/progress apps/web/test/features/journey/journey-model` passes, and `pnpm check` (`dependencies`) exits 0.
 - **Depends on**: none.
 
 ### TASK-002: `RankCharacter` pattern and character motion
 
-- [ ] **Implementation** (`packages/ui`, platform-first: inline SVG and CSS keyframes, no SMIL and no library):
+- [x] **Implementation** (`packages/ui`, platform-first: inline SVG and CSS keyframes, no SMIL and no library):
   - Five stages drawn after the prototype's SVGs (Seed with a face, Sprout in a pot, Sapling with three leaves, Bloom with petals around a yellow centre, Grove of three trees with fireflies). Every fill is a token (`fill="var(--lr-char-…)"` through a class, never a raw colour; `pnpm check raw-style` must pass), and the face and outlines use `fg`.
   - Motion per stage: Seed `lr-wiggle`, Sprout `lr-sway`, Sapling `lr-flutter` (staggered leaves), Bloom `lr-petal-spin` and Grove `lr-firefly` (staggered).
     - Each play stops within 5 s (D3).
@@ -221,13 +221,13 @@ Make the game layer visible and fun without crowding learning screens. Everythin
   - Illustration tokens and their Paper and Graphite values (§3). Characters read on both `surface` and `bg`.
   - Calm and reduced motion: `animation: none` on every part.
   - Stories (with `Themes`): all five stages at each size, `motion` variants, and a stage change that plays.
-- [ ] **Unit Tests** (`packages/ui/test/rank-character.test.tsx`):
+- [x] **Unit Tests** (`packages/ui/test/patterns/rank-character.test.tsx`):
   - Each stage renders an `svg` with `data-stage`, is `aria-hidden` without `label`, and has `role="img"` with the name when `label` is given.
   - `size` maps to 32, 96 and 170 px.
   - `motion="still"` never sets `data-playing`. `auto` sets it on mount and again after a `stage` change. `play()` sets it again after it cleared.
   - No element carries an inline colour (no `#` or `rgb(` in the markup).
   - The design-skill inventory test passes.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/design_system.md`: `RankCharacter`, the illustration tokens and the 5-second motion rule.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/design_system.md`: `RankCharacter`, the illustration tokens and the 5-second motion rule.
 - **Verify**: `pnpm --filter @learn-rig/ui test` and `pnpm --filter @learn-rig/ui test:stories` pass (axe clean in both themes). In Storybook each stage moves once on load and rests within 5 s, and is still with game elements off.
 - **Depends on**: none.
 
@@ -235,49 +235,49 @@ Make the game layer visible and fun without crowding learning screens. Everythin
 
 > DEVIATION: Use `--lr-xp-ring` for numeric progress. Registering `--lr-ring` as a number invalidated the existing focus colour in seven Storybook tests.
 
-- [ ] **Implementation** (`packages/ui`):
+- [x] **Implementation** (`packages/ui`):
   - `XpRing` (§3): the track is `border` and the fill is `fg`. `@property --lr-ring` animates from 0 to `value` on mount with a duration token (calm or reduced motion: drawn at once). It has a container-size variant for narrow screens.
   - `RankLadder` (§3): five tiles in an auto-fit grid. The current tile has an ink inset ring and "You are here", and the others show "From {xp} XP". Each tile is a `[data-character-host]`, so its character plays on hover or focus. Tiles aren't interactive unless the caller wraps them; the ladder is a list.
   - `StreakWeek` (§3): seven cells with state colours from the highlighter soft tokens, ink text and an icon for learned and saved, so state never relies on colour alone.
   - Stories (each with `Themes`): ring at 0, 0.42 and 1; ladder at each current rank; week with learned, saved, missed, open and upcoming days.
   - Contrast pairs (§3) in `contrast.test.ts`. `components.md` inventory, then `pnpm skills:sync`.
-- [ ] **Unit Tests** (`packages/ui/test/`):
+- [x] **Unit Tests** (`packages/ui/test/`):
   - `XpRing`: the accessible name, and the fill's `--lr-ring` target equals `value` (clamped to 0..1).
   - `RankLadder`: five list items, exactly one `aria-current="step"`, "You are here" on it and "From 600 XP" on Sapling (via labels).
   - `StreakWeek`: seven cells, today has `aria-current="date"`, and each cell's text names its state. Learned and saved cells have an icon.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/design_system.md`: the three patterns.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/design_system.md`: the three patterns.
 - **Verify**: `pnpm --filter @learn-rig/ui test` and `test:stories` pass.
 - **Depends on**: TASK-002.
 
 ### TASK-004: Header character
 
-- [ ] **Implementation** (`features/shell/journey-chip.tsx`, `copy/shell.ts`). This resolves the FEAT-017 STUB.
+- [x] **Implementation** (`features/shell/journey-chip.tsx`, `copy/shell.ts`). This resolves the FEAT-017 STUB.
   - With game elements on, the chip renders `RankCharacter({ stage: rankFor(level), size: "sm" })` in place of the flame and keeps the streak number and its at-risk colour. The `animate-flicker` loop goes.
     - `motion` is `"auto"` everywhere except on `/journey`, where it is `"still"` (D3).
     - The chip is a `[data-character-host]`, so hovering or focusing it plays the loop again.
   - Accessible name: "Your journey: {Rank}, {n}-day streak" plus ". Read today to keep it" when at risk (the existing suffix). The tooltip stays "Your journey".
   - With game elements off, nothing changes (the plain "Your journey" link).
   - While `useToday` is loading, the chip shows a Seed with no streak number and the name "Your journey" (no layout shift: same size).
-- [ ] **Unit Tests** (`header.test.tsx`, `calm.test.tsx`):
+- [x] **Unit Tests** (`header.test.tsx`, `calm.test.tsx`):
   - Game on at level 4 with a 3-day streak: the link's name is "Your journey: Sapling, 3-day streak", and the character has `data-stage="sapling"`.
   - At risk adds the suffix and the at-risk marker.
   - On `/journey` the chip's character has `motion` still (`data-motion="still"`).
   - Game off: a plain "Your journey" link with no character.
   - Loading: a Seed and the plain name.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/search_first_shell.md` (the header) and `docs/features/game_layer.md`.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/search_first_shell.md` (the header) and `docs/features/game_layer.md`.
 - **Verify**: `pnpm vitest run apps/web/test/features/shell apps/web/test/features/game` passes, and `pnpm check vocabulary` exits 0.
 - **Depends on**: TASK-001, TASK-002.
 
 ### TASK-005: Profile API: challenges per course and recent personal bests
 
-- [ ] **Implementation** (one slice from the ledger to the response, D2):
+- [x] **Implementation** (one slice from the ledger to the response, D2):
   - **Contract:** `challenges` on `profileSchema.rigs[]`, plus `recentBestSchema` and `recentBests` (§2).
   - **Store:** `recentReplayBests(database, limit)` in `src/game/replays.ts`, exported from the package.
   - **Server:**
     - `challengeCounts(db, loaded)` is extracted from `routes/arena.ts` and used by the arena route (unchanged response) and by `GET /api/profile`.
     - The profile maps `recentReplayBests(db, 10)` to available courses, active topics and written depths, adds `nodeTitle` and keeps the first 3.
   - **Web:** the fake API's profile fixture gains both fields.
-- [ ] **Unit Tests:**
+- [x] **Unit Tests:**
   - **Contract:** `profileSchema` accepts the new shape and rejects `won > total` and more than 3 bests.
   - **Store** (`test/game/recent-bests.test.ts`, ledger fixtures):
     - Two layers replayed are ordered by last replay. The best is kept even when a later replay scored lower.
@@ -289,13 +289,13 @@ Make the game layer visible and fun without crowding learning screens. Everythin
     - An unavailable course reports `{ total: 0, won: 0 }`.
     - `recentBests` leaves out a retired topic and an unavailable course, and names the topic title.
     - The arena route's `counts` are unchanged.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/local_server.md` (the profile response) and `docs/features/scenario_arena.md` (challenge counts shared with Journey).
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/local_server.md` (the profile response) and `docs/features/scenario_arena.md` (challenge counts shared with Journey).
 - **Verify**: `pnpm vitest run packages/contract/test packages/store/test/game apps/server/test` passes. Run `pnpm build` before any e2e (memory: the change touches contract, store and server).
 - **Depends on**: none.
 
 ### TASK-006: Your journey page
 
-- [ ] **Implementation** (`features/journey/*`, `router.tsx`, `copy/game.ts`). The page reads `useProfile`, `useToday` and, for the sticker book, `rigQuery` and `useMastery` (TASK-007).
+- [x] **Implementation** (`features/journey/*`, `router.tsx`, `copy/game.ts`). The page reads `useProfile`, `useToday` and, for the sticker book, `rigQuery` and `useMastery` (TASK-007).
   - **Game elements on**, in the prototype's order:
     1. **Hero** (`Card`, large radius): a button "Cheer your {Rank} on" wrapping `XpRing` (value from `ringProgress`) around `RankCharacter size="lg"`.
        - A cheer calls `play()`, plays a one-shot `lr-burst` of three sparkles (alternating yellow and coral) and updates the hint from "Tap your {Rank} to cheer it on" to "{n} cheers". The count is kept for this visit only and earns no XP.
@@ -317,7 +317,7 @@ Make the game layer visible and fun without crowding learning screens. Everythin
   - **Game elements off:** today's calm Profile content, kept as is (heading "Your journey", plain level, XP, streak savers, streak, best streak, and per-course mastery counts with course links). There is no character, ring, ladder, week, sticker book, cards or cheer, and the header chip is the plain link.
   - Loading shows a `Skeleton` named "Loading your journey". A profile error shows `ErrorView` with retry. A failed `/api/today` hides only the streak week and goals (the rest still renders).
   - `router.tsx`: `journey` loads `features/journey/journey-view.js`. `features/profile/` is deleted.
-- [ ] **Unit Tests** (`journey-view.test.tsx`, `journey-calm.test.tsx`; fake API):
+- [x] **Unit Tests** (`journey-view.test.tsx`, `journey-calm.test.tsx`; fake API):
   - Game on at 42 XP and level 1: "You're a Seed", "42 XP so far.", "58 XP more and your Seed becomes a Sprout.", the ring named "Level 1: 42 of 100 XP", and the ladder with Seed current.
   - The cheer button's name is "Cheer your Seed on", and two cheers show "2 cheers".
   - The streak card shows "1 day" and a week with today current. The saver card shows "0 of 2". Goals show three items and "Continue learning".
@@ -326,13 +326,13 @@ Make the game layer visible and fun without crowding learning screens. Everythin
   - Exactly one primary-styled link on the page.
   - Game off: no `[data-pattern="rank-character"]`, no "Cheer", and the plain totals and per-course mastery are present (the old profile assertions move here).
   - Error and loading states.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/game_layer.md` ("Your journey") and `docs/usage.md` (Your journey).
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/game_layer.md` ("Your journey") and `docs/usage.md` (Your journey).
 - **Verify**: `pnpm vitest run apps/web/test/features/journey` passes, and `pnpm check vocabulary` exits 0.
 - **Depends on**: TASK-001, TASK-003, TASK-005.
 
 ### TASK-007: Sticker book moves into Your journey
 
-- [ ] **Implementation:**
+- [x] **Implementation:**
   - `features/journey/sticker-book.tsx` (from `collection-view.tsx`): the section "Sticker book · {course}" (anchor `stickers`).
     - A tier legend: "Bronze: read", "Silver: answered", "Gold: remembered", "Foil: mastered" (mastery words from `copy/mastery.ts`), with tier swatches as marks and text, not chips.
     - `TierSummary`, then the chapter headings with `CodexCard`s as today (hidden topics stay "?", upgrades show "New tier" through `useSeenTiers`, and a card opens its lesson or challenge).
@@ -347,7 +347,7 @@ Make the game layer visible and fun without crowding learning screens. Everythin
   - The course page's Sticker book card (`more-in-course.tsx`) links to `paths.stickers(uuid)`. The search registry gains a "Sticker book" page entry pointing to `/journey#stickers`. The glossary's "Sticker book" meaning becomes "Your stickers for each topic, on Your journey."
   - Game elements off: `#stickers` and `?course=` are ignored (the calm page renders).
   - Delete `features/collection/collection-view.tsx`. Move `collection-card.tsx` and `seen-tiers.ts` to `features/journey/`.
-- [ ] **Unit Tests** (`sticker-book.test.tsx`, `legacy.test.ts`, `game/collection.test.tsx` cases moved):
+- [x] **Unit Tests** (`sticker-book.test.tsx`, `legacy.test.ts`, `game/collection.test.tsx` cases moved):
   - Cards per chapter, the hidden-topic card has no title, "New tier" after an upgrade since the last visit, and a card opens the right lesson or challenge.
   - The course switcher appears only with two or more courses, and switching updates `?course=`.
   - An unknown `?course=` falls back to the first course.
@@ -355,13 +355,13 @@ Make the game layer visible and fun without crowding learning screens. Everythin
   - The course page's Sticker book link targets Journey.
   - The search registry entry exists and resolves.
   - The foil `CodexCard` has a finite `animation-iteration-count` (ui test).
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/game_layer.md` (Sticker book), `docs/features/course_flow_map.md` (the course page link) and `docs/features/plain_vocabulary.md` (redirects).
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/game_layer.md` (Sticker book), `docs/features/course_flow_map.md` (the course page link) and `docs/features/plain_vocabulary.md` (redirects).
 - **Verify**: `pnpm vitest run apps/web/test/features/journey apps/web/test/routes apps/web/test/features/course apps/web/test/features/search` passes.
 - **Depends on**: TASK-006.
 
 ### TASK-008: Level-up moment
 
-- [ ] **Implementation:**
+- [x] **Implementation:**
   - **Storyboard first** (plan §7): draft the sequence with `visual-explainer` as `docs/visuals/level-up/storyboard.html` (documentation only, not shipped or served, so `visuals:check` doesn't cover it). It shows the frames for a same-rank level and a rank change.
   - `features/game/level-up-watcher.tsx`, mounted once in `layout.tsx`:
     - It reads `useToday().data?.summary` and `readSeenLevel()`, and computes `levelUpMoment`.
@@ -376,7 +376,7 @@ Make the game layer visible and fun without crowding learning screens. Everythin
     - The sequence is skipped under reduced motion (the final frame shows at once). Escape and the backdrop close it.
   - Copy in `copy/game.ts`: `levelUpEyebrow(n)`, `reachedLevel(n)`, `rankGrew(from, to)`, `toNextLevel(m, n)`, `keepGoing`, `seeYourJourney`.
   - Storage: `readSeenLevel` and `writeSeenLevel` in `lib/storage.ts`.
-- [ ] **Unit Tests** (`level-up.test.tsx`, `storage.test.ts`; fake API with a `today` summary that changes between fetches):
+- [x] **Unit Tests** (`level-up.test.tsx`, `storage.test.ts`; fake API with a `today` summary that changes between fetches):
   - First load with no stored level: no dialog, and the level is stored.
   - Level 2 to 3: the dialog "You reached level 3" opens, and closing it stores 3 and returns focus.
   - Level 3 to 4: "Your Sprout became a Sapling" and `Element.prototype.animate` (stubbed) is called. With reduced motion it isn't, and the final frame shows.
@@ -384,13 +384,13 @@ Make the game layer visible and fun without crowding learning screens. Everythin
   - A held review run: no dialog until the hold is released, then it opens.
   - A lower level: no dialog, and the stored value drops.
   - Storage: a missing or invalid value gives `undefined`, and a write and read round-trip.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/game_layer.md` (the level-up moment and when it waits) and `docs/architecture.md` (the Web Animations API use).
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/game_layer.md` (the level-up moment and when it waits) and `docs/architecture.md` (the Web Animations API use).
 - **Verify**: `pnpm vitest run apps/web/test/features/game apps/web/test/lib` passes. In Chromium, earning a level after answering a question opens the dialog once and not again on reload.
 - **Depends on**: TASK-001, TASK-002.
 
 ### TASK-009: Copy, glossary and search for the game layer
 
-- [ ] **Implementation:**
+- [x] **Implementation:**
   - Glossary (`copy/glossary.ts`):
     - New entries "Rank" ("Your plant's stage. It grows from Seed to Grove as your level rises.") and "Level" ("Rises as you earn XP. Every few levels your plant grows.").
     - Updated entries "Your journey" (rank, streak, goals, stickers and challenges in one place), "Sticker book" (TASK-007) and "Streak saver" (the earning rule with `freezeEveryDays`).
@@ -398,14 +398,14 @@ Make the game layer visible and fun without crowding learning screens. Everythin
   - Settings: the game elements hint becomes "Show your plant, XP, streaks, goals and stickers. Turning this off also stops motion."
   - Remove unused Profile and Collection strings (`enableGame`, `backToCourse`, `stickerTotal` if unused).
   - `.spec-lite/TODO.md`: add the out-of-scope items below.
-- [ ] **Unit Tests:** the glossary test lists the new terms. A search for "rank" or "plant" finds Your journey, and "stickers" finds Sticker book. `pnpm check vocabulary` positive and negative fixtures are unchanged.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/plain_vocabulary.md` (the new glossary words).
+- [x] **Unit Tests:** the glossary test lists the new terms. A search for "rank" or "plant" finds Your journey, and "stickers" finds Sticker book. `pnpm check vocabulary` positive and negative fixtures are unchanged.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/plain_vocabulary.md` (the new glossary words).
 - **Verify**: `pnpm vitest run apps/web/test/copy apps/web/test/features/search` passes, and `pnpm check vocabulary` exits 0.
 - **Depends on**: TASK-006, TASK-007.
 
 ### TASK-010: End-to-end flows, motion and visual checks
 
-- [ ] **Implementation:**
+- [x] **Implementation:**
   - **Selectors** in `e2e/game.spec.ts` and `e2e/shell.spec.ts`:
     - The journey chip's name gains the rank ("Your journey: Seed, 1-day streak").
     - `/courses/:course/stickers` flows now land on Journey's sticker book.
@@ -424,8 +424,8 @@ Make the game layer visible and fun without crowding learning screens. Everythin
   - **Visual** (`e2e/visual.spec.ts`): Journey (top, and the sticker book) and the level-up dialog, in Paper, Graphite and with game elements off. These are Linux only and skipped without a committed baseline (FEAT-017's rule).
   - **Vocabulary sweep:** the page-text sweep adds Journey and the level-up dialog.
   - **Accessibility:** run axe on Journey and on the open dialog in both themes.
-- [ ] **Unit Tests:** none new. Run `pnpm build`, then `pnpm e2e --project=chromium` (memory), then the full `pnpm verify` on its own (memory).
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/game_layer.md` (the test coverage note).
+- [x] **Unit Tests:** none new. Run `pnpm build`, then `pnpm e2e --project=chromium` (memory), then the full `pnpm verify` on its own (memory).
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/game_layer.md` (the test coverage note).
 - **Verify**: `pnpm e2e --project=chromium` and `sh scripts/ui-baselines.sh --check` pass, and `pnpm verify` passes.
 - **Depends on**: TASK-004, TASK-006, TASK-007, TASK-008, TASK-009.
 

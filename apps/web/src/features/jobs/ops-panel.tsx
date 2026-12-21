@@ -39,16 +39,14 @@ export function OpsPanel({ rig, tracked }: { rig: RigDetail; tracked?: Job | und
   }, [jobs.isPending, rig, busy, params, setParams]);
   return (
     <section className="space-y-3" aria-label={activityCopy.operations}>
-      {reason && (
-        <Toast
-          open
-          message={reason}
-          onOpenChange={(open) => {
-            if (!open) setReason(undefined);
-          }}
-          duration={5000}
-        />
-      )}
+      <Toast
+        open={reason !== undefined}
+        message={reason ?? ""}
+        onOpenChange={(open) => {
+          if (!open) setReason(undefined);
+        }}
+        duration={5000}
+      />
       <Heading level={2}>{activityCopy.operations}</Heading>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rigOperations.map((op) => {

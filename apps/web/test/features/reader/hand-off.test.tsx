@@ -6,6 +6,7 @@ import {
   detail,
   fakeApi,
   layer,
+  mastery,
   node,
   progressDefaults,
   rig,
@@ -78,13 +79,25 @@ const draw: QuestionDraw = {
 };
 
 function serve(
-  options: { pages?: object; lessonMode?: "scroll" | "step"; questions?: QuestionDraw } = {},
+  options: {
+    pages?: object;
+    lessonMode?: "scroll" | "step";
+    questions?: QuestionDraw;
+    calmMode?: boolean;
+    revealed?: Record<string, boolean>;
+  } = {},
 ) {
   let answeredCount = 0;
   return fakeApi(
     (url, init) => {
       if (url.pathname === "/api/settings")
-        return Response.json({ ...settings, lessonMode: options.lessonMode ?? "scroll" });
+        return Response.json({
+          ...settings,
+          lessonMode: options.lessonMode ?? "scroll",
+          calmMode: options.calmMode ?? settings.calmMode,
+        });
+      if (url.pathname.endsWith("/mastery") && options.revealed)
+        return Response.json({ ...mastery, revealed: options.revealed });
       if (url.pathname.endsWith("/answers") && init.method === "POST") {
         answeredCount = 1;
         return Response.json({
@@ -124,6 +137,48 @@ it("hands off to the next topic's first written depth with the ink card", async 
   expect(screen.queryByText("Back to the course map")).toBeNull();
   const next = screen.getByRole("region", { name: "Next topic" });
   expect(within(next).getByRole("button", { name: "Write Explore" })).toBeTruthy();
+});
+
+it("calls a next topic the map still hides Hidden topic, never by its title", async () => {
+  serve({ pages: withNext, calmMode: false, revealed: { "second-topic": false } });
+  renderShell(readerPath(rig.uuid, node.id));
+  const card = await screen.findByRole("link", { name: /Next topic.*Hidden topic/ });
+  expect(card.getAttribute("href")).toBe(readerPath(rig.uuid, "second-topic", "L1"));
+  expect(screen.queryByText("Second topic")).toBeNull();
+});
+
+it("names a hidden next topic when game elements are off, as the map does", async () => {
+  serve({ pages: withNext, calmMode: true, revealed: { "second-topic": false } });
+  renderShell(readerPath(rig.uuid, node.id));
+  expect(await screen.findByRole("link", { name: /Next topic.*Second topic/ })).toBeTruthy();
+});
+
+it("orders the page as Check yourself, then Learn more, then Next topic", async () => {
+  serve({ pages: withNext });
+  renderShell(readerPath(rig.uuid, node.id));
+  const check = await screen.findByRole("region", { name: "Check yourself" });
+  const learnMore = screen.getByRole("region", { name: "Learn more" });
+  const next = screen.getByRole("region", { name: "Next topic" });
+  const follows = (a: Node, b: Node) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(follows(check, learnMore)).toBe(true);
+  expect(follows(learnMore, next)).toBe(true);
+});
+
+it("keeps Learn more open in step mode when Check yourself appears", async () => {
+  serve({ lessonMode: "step" });
+  renderShell(readerPath(rig.uuid, node.id));
+  const learnMore = await screen.findByRole("region", { name: "Learn more" });
+  const section = learnMore.querySelector("details") as HTMLDetailsElement;
+  section.open = true;
+  fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue to questions" }));
+  const check = await screen.findByRole("region", { name: "Check yourself" });
+  expect(screen.getByRole("region", { name: "Learn more" })).toBe(learnMore);
+  expect(section.open).toBe(true);
+  expect(Boolean(check.compareDocumentPosition(learnMore) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
+    true,
+  );
 });
 
 it("offers the course map after the last topic", async () => {

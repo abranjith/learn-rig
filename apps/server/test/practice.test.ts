@@ -11,6 +11,7 @@ import {
   replayStartSchema,
   resetResultSchema,
 } from "@learn-rig/contract";
+import { appendProgressEvent } from "@learn-rig/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../src/errors.js";
 import type { JobRunner } from "../src/jobs/runner.js";
@@ -364,6 +365,27 @@ it("grades a full pool, preserves previous results and improves the best", async
   expect((await submit(id, "q-vpc-range")).status).toBe(404);
 
   const readProfile = async () => profileSchema.parse(await (await get("/api/profile")).json());
+  expect((await readProfile()).recentBests).toMatchObject([
+    { nodeTitle: "Virtual private clouds", depth: 0, nodeId: "vpc-basics" },
+  ]);
+  // Ten newer bests for topics the course no longer has: the older valid one still shows.
+  const rigUuid = context.cache.resolve("aws-mini").uuid;
+  for (let n = 0; n < 10; n++)
+    for (const position of [1, 2])
+      appendProgressEvent(
+        context.db,
+        {
+          type: "question_answered",
+          rigUuid,
+          nodeId: `gone-topic-${n}`,
+          level: 0,
+          itemId: `q-${position}`,
+          runId: `01JZ0000000000000000000G${String(n).padStart(2, "0")}`,
+          contentHash: `sha256:${"a".repeat(64)}`,
+          data: { context: "replay", correct: true, choice: ["a"], position, of: 2 },
+        },
+        context.clock,
+      );
   expect((await readProfile()).recentBests).toMatchObject([
     { nodeTitle: "Virtual private clouds", depth: 0, nodeId: "vpc-basics" },
   ]);

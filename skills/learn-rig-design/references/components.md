@@ -66,7 +66,7 @@ Use the Icon registry for Lucide glyphs. Give IconButton an explicit aria-label 
 - `source-popover.tsx` — Show a step's sources from its icon.
 - `sources-panel.tsx` — Expose source details.
 - `task-list.tsx` — Show task completion.
-- `toast.tsx` — Confirm an action, with an optional Undo.
+- `toast.tsx` — Confirm an action, with an optional Undo that F8 reaches; give it an action hint so screen readers hear how.
 - `rank-character.tsx` — Draw a learner’s plant at each rank.
 - `xp-ring.tsx` — Show progress to the next level.
 - `rank-ladder.tsx` — Compare plant stages.
