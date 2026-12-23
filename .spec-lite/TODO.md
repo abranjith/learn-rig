@@ -31,6 +31,7 @@
 - [ ] A `rig db repair` command (or server action) that runs `rebuildReviewItemStates` to rebuild the FSRS projection from the ledger after a crash or an FSRS parameter change (discovered during: FEAT-010 spec)
 - [ ] `rig db export <rig>` / "forget this rig": the per-rig learner-history export and purge described in data_model.md §7 (discovered during: FEAT-008 spec)
 - [ ] An e2e clock override in the serve setup (for example `LEARN_RIG_TEST_NOW`), so streak freezes and quest rollover can be tested end to end across days (discovered during: FEAT-013 spec, TASK-011)
+- [ ] Pass a course's approved sites to Claude Code without the command line (for example in its settings file); 100 long host names pass the 8,000-character limit of a Windows `.cmd` install, and FEAT-026 only stops with a clear message (discovered during: FEAT-026 spec)
 
 ## Business Features
 
@@ -41,6 +42,10 @@
 - [ ] Practice-log kind for physical-skill rigs (swimming, instruments): log a session, minutes and self-rating; replaces the dropped off-screen timer mode (discovered during: removing the focus timer)
 - [ ] `rig add <git-url>`: clone a shared rig into the library and register it (discovered during: planning rig locations)
 - [ ] `rig verify` fact-check op: a second agent pass that checks each beat and bridge row against its cited sources and flags unsupported claims for review (discovered during: plan_critic)
+- [ ] Read PDFs and pages built by JavaScript as sources; moves into `plan_research_build.md` if its three-subject trial falls short (discovered during: planning research_build)
+- [ ] Research on a schedule: re-check a course's sources regularly and offer the result as an update plan (discovered during: planning research_build)
+- [ ] Undo one part of a build after later parts changed the same topics; today `rig revert` refuses, because the parts share each topic's `practice.yaml` and `sources.yaml` (discovered during: plan_critic)
+- [ ] Look for sources on the familiar side when a comparison is added to an approved course; `rig bridge add` queues its parts without research (discovered during: FEAT-030 spec)
 
 ## User Experience
 
@@ -80,6 +85,12 @@
 - [ ] Mark read depths in the lesson's depth switcher (a check on each depth already read); needs the same per-depth read flag as the peek panel item above (discovered during: FEAT-019 spec, TASK-004)
 - [ ] The How it works walkthrough pulses the current step with `animation: … infinite` while it plays (vendored visual-explainer CSS), against plan §8 ("nothing loops forever outside the rank character"); ask upstream for a finite pulse, or stop it in `themePage` post-processing (discovered during: fix ux-redesign-review, REV-012)
 - [ ] `e2e/journey.spec.ts` "celebrates a rank once … in dark" timed out waiting for the level-up dialog once in a full 8-worker run, then passed 8 of 8 alone; watch for load-related flakiness in the level-up hold (discovered during: fix ux-redesign-review)
+- [ ] Compare two drafts of a course plan and show what changed (discovered during: planning research_build)
+- [ ] Depth per topic instead of per chapter, if courses turn out to need it (discovered during: planning research_build)
+- [ ] Collect several plan edits on the plan page and save them together as one change; FEAT-028 saves each edit as its own task (discovered during: FEAT-028 spec)
+- [ ] Add a folder of notes or an MCP server as a source from the app; the new-course form offers only sources registered on the command line (discovered during: FEAT-029 spec)
+- [ ] Choose the folder for your courses in Settings; today only `rig config set library` changes it (discovered during: FEAT-029 spec)
+- [ ] Change a topic's or chapter's title or summary on an approved course without changing its id; today only a topic's title can change, and only together with a new id (discovered during: FEAT-030 spec)
 
 ## Security
 
@@ -88,6 +99,11 @@
 - [ ] Recheck Drizzle's dev-only esbuild exception by 2027-03-18 or when drizzle-kit 1.0 is stable, whichever comes first (discovered during: REV-005)
 - [ ] A command to edit a rig's source policy safely (add or remove web domains, local and MCP ids, with validation and a commit), which can also apply the Designer's suggested domains; today the user edits `rig.yaml` by hand (discovered during: FEAT-005 spec)
 - [ ] Rig trust prompt: the first op on a rig registered via `rig add` from outside the library shows its source policy and asks for confirmation (discovered during: plan_critic)
+- [ ] Let the user mark an MCP source in their registry as public, so open-web research may use it; until then every MCP source counts as private (discovered during: planning research_build)
+- [ ] Use learn-rig's own address-checked page tool instead of the agent's web tool in lesson and refresh runs too, if FEAT-023 adopts it for research (discovered during: plan_critic)
+- [ ] Let the user allow an approved site on a private network (a company wiki), or a VPN that answers every name with a reserved address, for the runner's own reads; from FEAT-023 on both are refused (discovered during: FEAT-023 spec)
+- [ ] Check with the live isolation test whether lesson and refresh runs can read Claude Code's built-in list of preapproved documentation sites without those sites being approved for the course; deny them or record the result in `ISOLATION.md` (discovered during: FEAT-025 spec)
+- [ ] Clean up staging folders that a killed command-line run leaves in the OS temp folder; for `rig new` they hold the interview answers (discovered during: FEAT-029 spec, DEVIATION 3)
 
 ## Performance
 
