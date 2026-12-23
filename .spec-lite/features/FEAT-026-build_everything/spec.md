@@ -40,11 +40,11 @@ After this feature:
 
 ### Deviations and decisions
 
-> **DEVIATION (D1): Plan says `assess` gets the planned sources in a file and cites only what it read, but passing them in the prompt is necessary because `assess` has no tools.** `packages/runner/src/ops/assess.ts` uses `NO_TOOL_CAPABILITIES`, and challenges and flashcards have no citation field. This spec keeps `assess` without tools and puts the text of the challenge topic's own planned sources into the challenge prompt. Flashcards are made only from cheat-sheet rows and get nothing new. Awaiting confirmation.
+> **DEVIATION (D1): Plan says `assess` gets the planned sources in a file and cites only what it read, but passing them in the prompt is necessary because `assess` has no tools.** `packages/runner/src/ops/assess.ts` uses `NO_TOOL_CAPABILITIES`, and challenges and flashcards have no citation field. This spec keeps `assess` without tools and puts the text of the challenge topic's own planned sources into the challenge prompt. Flashcards are made only from cheat-sheet rows and get nothing new. Approved by the user on 2026-12-23.
 
-> **DEVIATION (D2): Plan says undo already works from the newest part back, but a change to the revert check is necessary because today it doesn't.** After the newest job is reverted, `laterChanges` in `packages/runner/src/git/history.ts` still counts that job's commits and the revert commit as later changes, so reverting the job before it is refused. TASK-012 fixes the check. Awaiting confirmation.
+> **DEVIATION (D2): Plan says undo already works from the newest part back, but a change to the revert check is necessary because today it doesn't.** After the newest job is reverted, `laterChanges` in `packages/runner/src/git/history.ts` still counts that job's commits and the revert commit as later changes, so reverting the job before it is refused. TASK-012 fixes the check. Approved by the user on 2026-12-23.
 
-> **DEVIATION (D3): Plan says `rig revert <build>` undoes the build's jobs in reverse order, but one restoring commit is necessary because separate reverts could stop halfway.** The result is the same, everything is checked before anything changes, and the undo can itself be undone. Awaiting confirmation.
+> **DEVIATION (D3): Plan says `rig revert <build>` undoes the build's jobs in reverse order, but one restoring commit is necessary because separate reverts could stop halfway.** The result is the same, everything is checked before anything changes, and the undo can itself be undone. Approved by the user on 2026-12-23.
 
 Decisions made here, because the plan leaves them open:
 
@@ -598,13 +598,13 @@ Section 10 (part started and ended, waiting until, paused, stopped, each with it
 
 ## 8. State Tracking
 
-- [ ] TASK-001: Lessons and refreshes read the planned sources first
-- [ ] TASK-002: No live web access in courses that also use private sources
-- [ ] TASK-003: Challenges are based on their planned sources
-- [ ] TASK-004: A lesson can ask for a site
-- [ ] TASK-005: What the job runner needs for a build
-- [ ] TASK-006: Show what a build would do
-- [ ] TASK-007: `rig build` writes every part
+- [x] TASK-001: Lessons and refreshes read the planned sources first
+- [x] TASK-002: No live web access in courses that also use private sources
+- [x] TASK-003: Challenges are based on their planned sources
+- [x] TASK-004: A lesson can ask for a site
+- [x] TASK-005: What the job runner needs for a build
+- [x] TASK-006: Show what a build would do
+- [x] TASK-007: `rig build` writes every part
 - [ ] TASK-008: Approve, prepare and check the sources before the first part
 - [ ] TASK-009: Pause after each part
 - [ ] TASK-010: Wait for a usage limit, and let the plan change meanwhile

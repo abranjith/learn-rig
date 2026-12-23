@@ -1,4 +1,6 @@
 // @module-tag git
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { runJob } from "../../src/pipeline/job.js";
@@ -35,6 +37,11 @@ let temp: TempRig;
 let dirs: JobDirs;
 beforeEach(async () => {
   temp = await makeTempRig("aws-mini");
+  for (const node of ["vpc-basics", "subnets-and-routing"]) {
+    const file = join(temp.rigDir, "nodes", node, "sources.yaml");
+    writeFileSync(file, readFileSync(file, "utf8").replace(/^planned:.*/ms, ""));
+  }
+  await temp.git("commit", "-qam", "use live web pages");
   dirs = await makeJobDirs();
 });
 afterEach(async () => {

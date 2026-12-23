@@ -31,6 +31,7 @@ export const activityCopy = {
   openHome: "Open Home",
   loadingChanges: "Loading changes",
   writeTheNextPart: terms.writeNext,
+  writeEveryPart: "Write every part",
   goDeeper: terms.goDeeper,
   addPractice: terms.addPractice,
   checkSourcesAgain: terms.refresh,

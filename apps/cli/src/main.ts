@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { CONTRACT_VERSION, ulidSchema } from "@learn-rig/contract";
-import type { AgentAdapter, RunnerEnv } from "@learn-rig/runner";
+import type { AgentAdapter, BuildEnv, RunnerEnv } from "@learn-rig/runner";
 import { ENCODED_REVISE_ARGV, type PtyFactory } from "@learn-rig/server";
 import { HomeError } from "@learn-rig/store";
 import { Command, CommanderError } from "commander";
@@ -44,6 +44,8 @@ export interface CliServices {
   readonly openWeb?: Pick<RunnerEnv, "pageTool" | "openPage">;
   readonly openBrowser?: (url: string) => Promise<unknown>;
   readonly pty?: PtyFactory;
+  /** Lets a build wait without real time passing. */
+  readonly time?: Pick<BuildEnv, "sleep" | "clock">;
 }
 
 /** Adds commands to the program. Later features register their commands through this. */

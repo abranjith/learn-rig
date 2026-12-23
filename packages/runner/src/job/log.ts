@@ -1,10 +1,12 @@
 import { chmodSync, closeSync, mkdirSync, openSync, writeSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { join } from "node:path";
 import {
   JOB_LOG_TOOL_RESULT_CHARS,
   JOB_LOG_VERSION,
   type JobLogEvent,
   jobLogEventSchema,
+  parseJobLog,
 } from "@learn-rig/contract";
 import type { AgentEvent, DistributiveOmit } from "../agent/types.js";
 import type { Clock } from "./ids.js";
@@ -112,4 +114,16 @@ export function createJobLog(jobsDir: string, jobId: string, options: JobLogOpti
       }
     },
   };
+}
+
+/** The first line of a job log as an event, without reading a long log. */
+export async function firstEvent(path: string): Promise<JobLogEvent | undefined> {
+  const file = await open(path, "r");
+  try {
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(64 * 1024), 0, 64 * 1024, 0);
+    const line = buffer.toString("utf8", 0, bytesRead).split("\n", 1)[0] ?? "";
+    return parseJobLog(`${line}\n`).events[0];
+  } finally {
+    await file.close();
+  }
 }

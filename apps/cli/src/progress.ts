@@ -1,13 +1,24 @@
 import type { JobLogEvent } from "@learn-rig/contract";
 import type { DryRunResult, JobResult } from "@learn-rig/runner";
+import { partTitle } from "./build-print.js";
 
 /**
  * The human progress feed for a job (plan §5): one line per thing that happened to a task.
  * `--json` prints the `JobResult` instead.
  */
 export function createProgressPrinter(write: (line: string) => void): (event: JobLogEvent) => void {
+  const names = new Map<string, string>();
   return (event) => {
     switch (event.type) {
+      case "build_plan":
+        for (const part of event.parts) names.set(part.id, partTitle(part));
+        break;
+      case "part_start":
+        write(names.get(event.part) ?? event.part);
+        break;
+      case "build_state":
+        if (event.state === "waiting") write(event.message);
+        break;
       case "job_start":
         write(
           event.parent === undefined

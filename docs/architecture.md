@@ -41,6 +41,8 @@ local server for the browser shell.
       affected content.
     - `rig plan edit <rig>`, `rig approve <rig>`, `rig bridge add <rig> <bridge-id>`, `rig review <rig>` and
       `rig revert <job-id>` are deterministic.
+    - `rig build <rig>` runs an ordinary author or assess job for each unfinished part, under one
+      parent job.
 - **The local server** (`apps/server`) owns the SQLite writer, serves the built shell, provides a
   JSON API and streams job output over WebSockets.
 - **The shell** (`apps/web`) is a React single-page app with a Home page of courses, viewing
@@ -63,7 +65,7 @@ there. Each commit carries `Rig-*` trailers. A rig folder becomes a git reposito
 user's consent (`--git-init`, the `git-init always` setting, or "yes" at a prompt whose default is
 No). An **agent op** runs a coding agent behind an agent-neutral adapter (FEAT-003); the first one
 is **Claude Code** (`claude`), which must be locally installed and logged in. Agent ops with
-source access use the **source recorder** to repeat the reads the agent cited. The readers use
+source access use the **source recorder** to verify the reads the agent cited. The readers use
 the user's registered local folders, web pages on the rig's allowed domains and read-only tools
 on registered MCP servers. `rig new` reads the user's **starting pages** before the job with the same web
 reader. The CLI asks questions (the interview, git consent, registry confirmation) only when stdin
@@ -79,7 +81,7 @@ flowchart LR
   Who["Developer / CI"] -->|pnpm scripts| Repo["learn-rig workspace"]
   Repo -->|builds| Rig["rig CLI"]
   Repo -->|builds| Shell["Shell SPA"]
-  Author["Rig author / CI"] -->|"rig validate / config / sources / new / revise / approve / bridge add / author / next / quiz / assess / refresh / review / revert / grade --calibrate"| Rig
+  Author["Rig author / CI"] -->|"rig validate / config / sources / new / revise / approve / bridge add / author / next / build / quiz / assess / refresh / review / revert / grade --calibrate"| Rig
   Learner["Learner"] -->|"rig status"| Rig
   Learner -->|"opens the session link"| Shell
   Shell -->|"Authenticated HTTP API"| Server["Hono server on 127.0.0.1"]
@@ -1024,7 +1026,7 @@ Shared by `new` and `revise`:
   `out/` and newly cited source proposals in `sources.json`.
 - **Collection and validation (`collect.ts`, `gates.ts`).** The runner reads fixed paths,
   builds draft front matter and practice entries, and reconciles the selected pools.
-  The shared source recorder re-reads newly cited sources under the rig policy and writes
+  The shared source recorder checks newly cited sources under the rig policy and writes
   per-node `sources.yaml`. Existing source records can be reused. The contract checks
   the hunch, 3–6 beats, budgets and citations. Author-specific gates enforce analogy guidance,
   4–6 follow-ups for a layer and 1–2 questions for each bridge pool written. Active bridge
@@ -1080,6 +1082,14 @@ control characters removed from every value.
   `previewRigFiles` lists what it would commit, for dry runs.
 
 ### Sandbox profile builder (`packages/runner/src/profile/build-profile.ts`)
+
+**Provided pages.** For each job, `courseWebAccess` checks the rig at HEAD. If any active topic
+in an active track has a planned web page and `sourcePolicy` lists a local or MCP source, the
+whole course uses `provided` mode. This keeps the agent from sending private material to a site
+selected during research. Preflight, dry runs and task execution all use `sandboxPolicy` to
+remove every web domain and disable search for ops with source access, except `new`, `revise`
+and `research`. Local and MCP access stays in place. The runner's readers, source recorder and
+source-policy gate still use the full policy.
 
 `buildSandboxProfile(capabilities, policy, registry, workspace, platform)` is pure. It returns
 `{ profile }` or `{ problems }`:
@@ -1137,18 +1147,24 @@ user's registry.
 
 The agent proposes source records (`{ id, via, section? }`), and the runner proves them:
 
-- `observeReads(events, profile, platform)` pairs each `tool_call` with its `tool_result`. It keeps
+- In `provided` mode, `loadProvidedPages` opens the topic's planned pages for `author` and
+  `refresh`. Refresh also includes pages from stale records. The runner stages each readable
+  page under `context/pages/` and reuses the same text on retries.
+- `observeReads(events, profile, platform, pages?)` pairs each `tool_call` with its `tool_result`. It keeps
   only those that succeeded and were not denied:
   - a `file_read` under a registered local root becomes a `local` read (a relative,
     forward-slash path);
-  - a `web_fetch` becomes a `web` read (https only, fragment removed);
+  - a `file_read` of a provided page counts as a `web` read of its mapped URL.
+    With no page map, a `web_fetch` counts instead (HTTPS only, fragment removed).
   - an `mcp` call becomes an `mcp` read with the call's input as `args`.
 
-  Workspace reads, `web_search` and other tools are ignored.
+  Other workspace reads, `web_search` and other tools are ignored.
 - `recordSources(...)` handles each proposed record in one of three ways:
   - a current HEAD record with the same id and `via` is carried over unchanged. Refresh marks
     affected records as stale, so each stale record still cited needs a matching read in the task.
-  - else a matching observed read is read **again by the runner**. The record gets
+  - for a matching observed read, the runner uses the full text it fetched for a provided
+    page, even when it shortened the staged file to 60,000 characters. For other sources
+    it repeats the read. The record gets
     `fetchedAt` and `hash` = `sha256(normalizeSourceText(text))`, and a `source_recorded` event
     (with `normalization: SOURCE_NORMALIZATION_VERSION` = 1) is logged;
   - else it is `source.unrecorded`.
@@ -1229,7 +1245,8 @@ Every git call goes through `runGit` / `runGitBytes` (`run.ts`): execa with an a
 - **History (`history.ts`)**, used by `revert`:
   - `rigHistory` lists the commits that touched the rig folder, with their `Rig-Job` and
     `Rig-Reverts` values;
-  - `findJobCommits` and `findRevertOf` search that list;
+  - `findJobCommits` finds the commits of a job or of a parent; `effectiveHistory` leaves out
+    commits that were undone, together with their undo;
   - `touchedPaths` uses `git diff-tree --root -z`;
   - `laterChanges` lists commits in `<first>^..HEAD` that touched those paths, other than the
     job's own;
@@ -1589,6 +1606,40 @@ sequenceDiagram
 - **`rig review`** plans one deterministic task. Its only writes are front-matter `status`
   changes, so it makes at most one commit (`Rig-Op: review`, `Rig-Scope: rig|track:<id>|node:<id>[/L<n>]`).
 
+### `rig build <rig>`
+
+```mermaid
+flowchart TD
+  Start["rig build"] --> Lock["take locks/build-UUID.lock"]
+  Lock --> Prep["approve, raise the contract range, check old pages"]
+  Prep --> Head["load the course at HEAD"]
+  Head --> Next{"unfinished part left?"}
+  Next -->|no| Done["finished: complete or incomplete"]
+  Next -->|yes| Child["runJob: author or assess, one child job"]
+  Child -->|usage limit with a reset time| Wait["waiting, course lock free"]
+  Wait --> Head
+  Child -->|usage or spending limit| Pause["paused, exit 0"]
+  Child -->|five failures in a row, or a job stop| Stop["stopped"]
+  Child -->|done, pause switch on| Pause
+  Child -->|done| Head
+```
+
+- `runBuild` (`packages/runner/src/build/run.ts`) derives what is left from `HEAD` each time, with
+  `buildParts` and `buildTotals` from the contract. It keeps no progress file.
+- The build has its own lock. Each child takes the course lock, so other commands can run between
+  parts and while the build waits. When another job holds the course, the build looks again every
+  five seconds.
+- `src/build/wait.ts` sleeps in steps of 30 seconds and compares with the clock, so a computer that
+  slept doesn't delay the build. Tests inject the clock and the sleep.
+- `<home>/builds/<build-id>.json` holds the pause switch. The runner gets it through
+  `BuildEnv.control`, and the store reads and writes the file.
+- `pipeline/spending.ts` shares one spending limit between all tasks. A task reserves its budget
+  before it starts and returns what it didn't use.
+- The build log has `build_plan`, `part_start`, `part_end` and `build_state` events. Every state
+  except `running` has a reason.
+- Part commits carry `Rig-Parent: <build-id>`. The approval and the contract-range commit don't, so
+  undoing the build keeps them.
+
 ### `rig revert <job-id> [--rig <rig>]`
 
 ```mermaid
@@ -1610,22 +1661,26 @@ sequenceDiagram
   end
   Cmd->>Job: runJob (preflight skips the valid-HEAD and approval checks)
   Job->>Plan: checkRepo / planTasks
-  Plan->>Git: git log HEAD -- rig path, read Rig-Job and Rig-Reverts trailers
+  Plan->>Git: git log HEAD -- rig path, read Rig-Job, Rig-Parent and Rig-Reverts trailers
   Plan->>Git: diff-tree the job's commits (touched paths), git log those paths since the job
   alt no commits of the job on this branch
     Plan-->>User: exit 2
   else already reverted (a Rig-Reverts trailer names the job)
     Plan-->>User: exit 3
   else later commits touched the same files
-    Plan-->>User: exit 3, listing those commits
+    Plan-->>User: exit 3, listing those commits and the jobs or build to undo first
   end
-  Plan->>Git: cat-file each touched path at the parent of the job's first commit
+  Plan->>Git: cat-file each touched path before the first undone commit that touched it
   Plan-->>Job: one task: each path restored to its old bytes, or deleted
   Job->>Job: gates without id stability (skipped if rig.yaml is gone)
   Job->>Git: one commit, Rig-Op: revert, Rig-Reverts: job-id, Rig-Scope: job:job-id
   Job-->>User: summary (notes when the rig folder is now empty in git)
 ```
 
+- The id can be a job, or a `build` or `revise` parent. A parent's commits are found by their
+  `Rig-Parent` trailer. Commits that were undone before are left out, and undoing an undo brings
+  them back.
+- `locateRevertRig` refuses a build whose lock is still held.
 - Paths are restored **byte for byte** (`exactWrites`: no id assignment and no line-ending
   changes). A path that was not UTF-8 text before the job is refused (exit 3), and the message
   gives the `git checkout` command to restore it by hand.
@@ -2042,11 +2097,14 @@ erDiagram
   - `job_end`: status, `exitCode`, `commits`, `costUsd`.
 
   A job without `job_end` was interrupted.
+- **Build control** `builds/<build-id>.json` (`buildControlSchema`, `@learn-rig/contract`):
+  `{ v: 1, rigUuid, pauseAfterPart }`. It exists only while the build runs.
 - **Lock file**: `{ pid, hostname, jobId, op, startedAt }`.
 - **Commit trailers** link a rig's git history to jobs:
   - every runner commit has `Rig-Op`, `Rig-Op-Version`, `Rig-Job` and `Rig-Scope`;
   - agent-op commits add `Rig-Agent`, `Rig-Agent-Version` and `Rig-Model` (`agent-default` when
     no model was chosen);
+  - commits of the parts of a build, and of the jobs of a revision, add `Rig-Parent`;
   - revert commits add `Rig-Reverts`;
   - the consent-only git-init commit of an existing rig has `Rig-Op: git-init`,
     `Rig-Op-Version`, `Rig-Job` and `Rig-Scope: rig`.
@@ -2068,7 +2126,7 @@ erDiagram
 connection and applies the packaged migrations. `rig status` opens an existing database
 read-only. Connections enable foreign keys, a 5-second busy timeout and `synchronous = NORMAL`.
 The writer enables WAL and records the applied migration count in `PRAGMA user_version`
-(currently 4). It refuses a newer database and requires FTS5. The read-only opener rejects a
+(currently 6). It refuses a newer database and requires FTS5. The read-only opener rejects a
 missing, unmigrated or newer database.
 
 The durable tables store catalog identity, learner preferences, the append-only progress
@@ -2083,7 +2141,11 @@ only on a failed round) in place with `ALTER TABLE`, because rebuilding `scenari
 with foreign keys on would cascade into `scenario_round`. The fourth (`0003_lesson_mode`,
 FEAT-019) adds `learner_setting.lesson_mode` (`scroll` or `step`, default `scroll`, named
 `CHECK`) with `ALTER TABLE`; the existing settings row takes the default. The settings API
-exposes it as `lessonMode`.
+exposes it as `lessonMode`. The fifth (`0004_job_parent`, FEAT-024) adds `job.parent_job_id`. The
+sixth (`0005_build_state`, FEAT-026) creates `build`, one row per build job with its state, reason
+and the time a waiting build goes on. The import copies it from the last `build_state` event of the
+log. A build without a final event and without a lock becomes `stopped`, reason `interrupted`.
+`rig status` doesn't need the database for this: `latestBuild` reads the job logs.
 
 For layer reads, practice answers, review ratings and review run completion, the server calls
 [`withGameSettlement`](../packages/store/src/game/settle.ts) through
@@ -2118,6 +2180,7 @@ erDiagram
   RIG o|--o{ JOB : "targets"
   JOB ||--o{ JOB_COMMIT : "records"
   JOB o|--o{ JOB : "is recorded as the revert for"
+  JOB ||--o| BUILD : "has the state of"
   RIG ||--o{ IDX_TRACK : "indexes"
   IDX_TRACK ||--o{ IDX_NODE : "indexes"
   IDX_NODE ||--o{ IDX_LAYER : "indexes"
@@ -2267,8 +2330,8 @@ layer or bridge index. [Flag routes](../apps/server/src/routes/flags.ts) · [Led
 - **The agent proposes sources; the runner proves them (FEAT-004 D4, D5).**
   - A proposed record is kept only if it matches a read the agent really made in the task, or an
     current HEAD record. Refresh excludes stale ids from the carry-over set.
-  - Its hash comes from the runner reading the source again: the local file, a plain HTTPS fetch
-    or an MCP replay. It never comes from the agent's tool result. Search calls are never
+  - Its hash comes from the runner's cached text for a provided page or a fresh read of the
+    source. It never comes from the agent's tool result. Search calls are never
     sources.
   - The normalization version (`SOURCE_NORMALIZATION_VERSION` = 1) goes into the job log's
     `source_recorded` event, not the rig, because Contract v1 has no field for it.

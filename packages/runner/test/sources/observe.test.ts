@@ -214,3 +214,20 @@ describe("normalizers", () => {
     expect(normalizeSourceUrl(input)).toBe(expected);
   });
 });
+
+it("counts only successful provided file reads", () => {
+  const path = "context/pages/01.md";
+  const events = [
+    call("a", { kind: "file_read", path }),
+    result("a"),
+    call("b", { kind: "file_read", path }),
+    result("b", { isError: true }),
+    call("c", { kind: "file_read", path }),
+    result("c", { denied: true }),
+    call("d", { kind: "file_read", path: "task.md" }),
+    result("d"),
+  ];
+  expect(
+    observeReads(events, posixProfile, "posix", new Map([[path, "https://example.org/"]])).reads,
+  ).toEqual([{ kind: "web", url: "https://example.org/" }]);
+});

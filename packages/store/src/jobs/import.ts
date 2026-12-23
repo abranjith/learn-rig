@@ -3,8 +3,15 @@ import { join } from "node:path";
 import { type JobLogEvent, parseJobLog, ulidSchema } from "@learn-rig/contract";
 import { and, eq } from "drizzle-orm";
 import type { Clock, LearnerDatabase } from "../db/open.js";
-import { job, rig } from "../db/schema.js";
-import { createJobRepository, isFinalJob, type JobCommit } from "./repo.js";
+import { build, job, rig } from "../db/schema.js";
+import {
+  type BuildStatus,
+  createJobRepository,
+  INTERRUPTED_BUILD,
+  isFinalJob,
+  type JobCommit,
+  saveBuildState,
+} from "./repo.js";
 
 export async function readJobEvents(jobsDir: string, id: string) {
   if (!ulidSchema.safeParse(id).success) return undefined;
@@ -24,6 +31,7 @@ export function summarizeJobLog(events: readonly JobLogEvent[]) {
   const started = new Set<string>();
   const ended = new Set<string>();
   let costUsd = 0;
+  let buildStatus: BuildStatus | undefined;
   let final: Extract<JobLogEvent, { type: "job_end" }> | undefined;
   const own = events.filter(({ jobId }) => jobId === start.jobId);
   for (const event of own) {
@@ -49,6 +57,13 @@ export function summarizeJobLog(events: readonly JobLogEvent[]) {
       case "usage":
         costUsd += event.costUsd ?? 0;
         break;
+      case "build_state":
+        buildStatus = {
+          state: event.state,
+          reason: event.reason ?? null,
+          continuesAt: event.continuesAt === undefined ? null : new Date(event.continuesAt),
+        };
+        break;
       case "job_end":
         final = event;
         break;
@@ -72,6 +87,8 @@ export function summarizeJobLog(events: readonly JobLogEvent[]) {
     commits,
     progress,
     final,
+    /** The last state of a build; undefined for other jobs. */
+    build: buildStatus,
     startedAt: new Date(own[0]?.at ?? start.at),
     endedAt: new Date(final?.at ?? own.at(-1)?.at ?? start.at),
   };
@@ -115,7 +132,11 @@ export async function importJobLogs(
   for (const id of ids) {
     if (activeShell?.has(id)) continue;
     const prior = repo.getJob(id);
-    if (prior && isFinalJob(prior.status) && prior.rigUuid !== null) continue;
+    // A build the server ran itself may have ended before its state was saved.
+    const stateMissing =
+      prior?.op === "build" &&
+      !db.select({ id: build.jobId }).from(build).where(eq(build.jobId, id)).get();
+    if (prior && isFinalJob(prior.status) && prior.rigUuid !== null && !stateMissing) continue;
     const parsed = await readJobEvents(jobsDir, id);
     const summary = parsed && summarizeJobLog(parsed.events);
     if (!parsed || !summary || summary.id !== id || summary.op.length > 64) {
@@ -128,7 +149,7 @@ export async function importJobLogs(
     const catalog = uuid
       ? db.select({ uuid: rig.uuid }).from(rig).where(eq(rig.uuid, uuid)).get()
       : undefined;
-    if (prior && isFinalJob(prior.status) && !catalog) continue;
+    if (prior && isFinalJob(prior.status) && !catalog && !stateMissing) continue;
     const status = summary.final?.status ?? (running.has(id) ? "running" : "interrupted");
     const changed = repo.upsertImported(
       {
@@ -150,7 +171,10 @@ export async function importJobLogs(
       },
       summary.commits,
     );
-    if (changed) imported++;
+    const buildStatus = status === "interrupted" ? INTERRUPTED_BUILD : summary.build;
+    const moved =
+      buildStatus !== undefined && saveBuildState(database, id, buildStatus, new Date(clock()));
+    if (changed || moved) imported++;
     if (!prior) added.add(id);
   }
   // A parent's log can appear after its children were imported. Only then are their logs read

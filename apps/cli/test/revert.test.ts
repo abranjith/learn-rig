@@ -1,5 +1,6 @@
 // @module-tag git
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { gitRig } from "./helpers/git-rig.js";
@@ -95,3 +96,41 @@ describe("rig revert", { timeout: 90_000 }, () => {
     expect(JSON.parse(result.out)).toMatchObject({ op: "revert", status: "succeeded", commits: 1 });
   });
 });
+
+it("refuses to undo a build that is still running (exit 3)", async () => {
+  const repo = await gitRig("aws-mini");
+  const homedir = tempDir("learn-rig-home-");
+  const uuid = "72b1b4b8-a232-4270-87ad-a64eb202e625";
+  const at = "2026-12-24T00:00:00.000Z";
+  const home = join(homedir, "learn-rig");
+  for (const name of ["jobs", "locks"]) mkdirSync(join(home, name), { recursive: true });
+  writeFileSync(
+    join(home, "jobs", `${UNKNOWN_JOB}.jsonl`),
+    `${JSON.stringify({
+      v: 1,
+      jobId: UNKNOWN_JOB,
+      seq: 0,
+      at,
+      type: "job_start",
+      op: "build",
+      opVersion: "1.0.0",
+      origin: "cli",
+      rig: { uuid, id: "aws-mini", path: repo.rigDir },
+      args: {},
+      concurrency: 1,
+    })}\n`,
+  );
+  writeFileSync(
+    join(home, "locks", `build-${uuid}.lock`),
+    JSON.stringify({
+      jobId: UNKNOWN_JOB,
+      op: "build",
+      pid: process.pid,
+      hostname: hostname(),
+      startedAt: at,
+    }),
+  );
+  const result = await rig(["revert", UNKNOWN_JOB], { env: repo.env, homedir });
+  expect(result.code).toBe(3);
+  expect(result.err).toContain("still running");
+}, 60_000);

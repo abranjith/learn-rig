@@ -7,6 +7,7 @@ import type { Logger } from "../job/logger.js";
 import type { PageToolHandle, PageToolOptions } from "../sources/page-tool.js";
 import type { WebPageRead, WebReaderOptions } from "../sources/read-web.js";
 import type { SourceReaderSetup, TaskSourceReaders } from "../sources/readers.js";
+import type { SpendingLimit } from "./spending.js";
 
 /** A task's budget when neither the budget flag nor the rig's `ops.<op>` sets one (D7). */
 export const DEFAULT_TASK_BUDGET_USD = 1;
@@ -78,6 +79,12 @@ export interface JobOptions {
   readonly origin?: "cli" | "shell";
   /** The job this one belongs to (`runParentJob`); written to `job_start`. */
   readonly parent?: string;
+  /** The commits also name `parent`, so they can be undone together. */
+  readonly undoWithParent?: boolean;
+  /** A limit this job shares with others; each task reserves its budget before it starts. */
+  readonly spending?: SpendingLimit;
+  readonly exceptNodes?: readonly string[];
+  readonly stopAfterFailures?: { limit: number; already: number };
   readonly model?: string;
   readonly concurrency?: number;
   readonly maxBudgetUsd?: number;
@@ -94,6 +101,7 @@ export type ExitCode = 0 | 1 | 2 | 3;
 export interface PipelineProblem {
   readonly exitCode: 2 | 3;
   readonly message: string;
+  readonly code?: string;
 }
 
 /** Stops a job before it starts. Every problem found is reported together. */
@@ -101,18 +109,22 @@ export class PipelineError extends Error {
   override readonly name = "PipelineError";
   readonly exitCode: 1 | 2 | 3;
   readonly problems: readonly string[];
-  constructor(exitCode: 1 | 2 | 3, problems: readonly string[]) {
+  readonly code?: string;
+  constructor(exitCode: 1 | 2 | 3, problems: readonly string[], code?: string) {
     super(problems.join("\n"));
     this.exitCode = exitCode;
     this.problems = problems;
+    if (code) this.code = code;
   }
 
   /** Exit 2 when any problem is a usage or rig error, else 3. */
   static from(problems: readonly PipelineProblem[]): PipelineError {
     const code = problems.some((problem) => problem.exitCode === 2) ? 2 : 3;
+    const [first] = problems;
     return new PipelineError(
       code,
       problems.map((problem) => problem.message),
+      problems.every((problem) => problem.code === first?.code) ? first?.code : undefined,
     );
   }
 }

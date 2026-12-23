@@ -66,6 +66,7 @@ it("appends a card once and skips it on subsequent jobs", async () => {
           ...closed,
           web: { ...closed.web, deniedDomains: ["forum.example.com"] },
         });
+        expect(spec.prompt).not.toContain("Planned sources for this challenge");
         expect(spec.outputSchema).toHaveProperty("properties.cards");
         const attempt = attempts++;
         if (attempt === 0) {

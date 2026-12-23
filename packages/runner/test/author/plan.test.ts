@@ -25,9 +25,13 @@ it("reports why a task was skipped, including missing lower layers", async () =>
   const result = planAuthor(rig, authorArgsSchema.parse({ level: "L1" }));
   expect(result.skipped).toEqual(
     expect.arrayContaining([
-      { node: "networking-overview", reason: "no layer at this level" },
-      { node: "vpc-basics", reason: "already written; pass --regenerate to rewrite it" },
-      { node: "instance-basics", reason: "write L0 first" },
+      { node: "networking-overview", code: "not_applicable", reason: "no layer at this level" },
+      {
+        node: "vpc-basics",
+        code: "complete",
+        reason: "already written; pass --regenerate to rewrite it",
+      },
+      { node: "instance-basics", code: "needs_lessons", reason: "write L0 first" },
     ]),
   );
 });

@@ -359,3 +359,43 @@ describe("checkArgvLength", () => {
     }
   });
 });
+
+it.each(PLATFORMS)("grants no web tools for provided pages on %s", (platform) => {
+  const spec = specFor("author", platform);
+  const { argv } = build(
+    {
+      ...spec,
+      profile: {
+        ...spec.profile,
+        web: { open: false, fetchDomains: [], search: false, deniedDomains: ["blocked.example"] },
+      },
+    },
+    platform,
+  );
+  expect(argv.join(" ")).not.toMatch(/WebFetch|WebSearch/);
+  expect(flagValues(argv, "--tools")).toMatchInlineSnapshot(`
+   [
+     "Read,Glob,Grep,Write,Edit",
+   ]
+ `);
+});
+
+it.each([40, 60])("explains Windows command limits for 100 sites of length %i", (length) => {
+  const spec = specFor("author", "win32");
+  const fetchDomains = Array.from(
+    { length: 100 },
+    (_, i) => `${String(i).padStart(length - 4, "a")}.org`,
+  );
+  const { argv } = build(
+    { ...spec, profile: { ...spec.profile, web: { ...spec.profile.web, fetchDomains } } },
+    "win32",
+  );
+  expect(checkArgvLength("claude.exe", "native", argv, "win32")).toBeNull();
+  const problem = checkArgvLength("claude.cmd", "cmd-shim", argv, "win32");
+  if (length === 40) expect(problem).toBeNull();
+  else
+    expect(problem).toMatchObject({
+      code: "argv_too_long",
+      message: expect.stringContaining("rig plan edit"),
+    });
+});

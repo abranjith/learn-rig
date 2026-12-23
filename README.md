@@ -51,6 +51,9 @@ Early development. These features exist today:
   questions, click anywhere on an answer card to select it.
 - **Plain-language vocabulary** (FEAT-016) adds a glossary under **Settings** > **What words mean**.
   Course links now start with `/courses/`. Old bookmarks still work.
+- **Course build** (FEAT-026) writes every unfinished part with one command, `rig build`. It can
+  approve the outline first, pause after each part, stay under a spending limit and wait for a usage
+  limit to reset. `rig revert <build-id>` undoes the whole build.
 - **Course page and flow map** (FEAT-018) lets you see which topics build on others in **Map**
   or open lessons directly from **List**. Expand **About this course** and choose
   **Open course tools** to review the outline, write lessons or check reported problems.
@@ -59,8 +62,8 @@ Early development. These features exist today:
   course page. You can switch courses in the sticker book.
 
 The `rig` commands today are `validate`, `config`, `sources`, `new`, `revise`, `approve`,
-`bridge add`, `author`, `quiz`, `assess`, `grade`, `refresh`, `status`, `next`, `review`, `revert`,
-`add`, `remove`, and `serve`.
+`bridge add`, `author`, `quiz`, `assess`, `grade`, `refresh`, `status`, `next`,
+`build`, `review`, `revert`, `add`, `remove`, and `serve`.
 The AWS L0 milestone is pending.
 
 ## Getting started
@@ -105,6 +108,7 @@ its first lessons and add practice. [Usage](docs/usage.md) covers all commands.
 | [Agent adapter](docs/features/agent_adapter.md)                                 | Agent boundary, Claude Code requirements, isolation, errors, live tests.                   |
 | [Op pipeline](docs/features/runner_op_pipeline.md)                              | Learn-rig home, source registry, how an op runs, `--git-init`, `rig review`, `rig revert`. |
 | [Rig Designer](docs/features/rig_designer.md)                                   | `rig new` interview, starting pages, `rig revise`, `rig approve`, `rig bridge add`.        |
+| [Course build](docs/features/course_build.md)                                   | `rig build`, pausing, waiting for a usage limit, spending limits and undo.                 |
 | [Lesson authoring](docs/features/authoring.md)                                  | `rig author`, `rig status`, `rig next`, lesson coverage and phase progress.                |
 | [Practice generation and source refresh](docs/features/practice_and_refresh.md) | Quiz questions, flashcards, challenges and refreshing lessons from cited sources.          |
 | [Local server, rig catalog, and jobs](docs/features/local_server.md)            | Shell startup, rig discovery and search, session authentication, and streamed jobs.        |

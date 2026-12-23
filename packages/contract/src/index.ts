@@ -2,6 +2,11 @@
 // Browser-safe: Node-only helpers live in `@learn-rig/contract/node`.
 
 export * from "./api/index.js";
+export * from "./build/control.js";
+export * from "./build/parts.js";
+export { lessonRequests } from "./build/requests.js";
+export * from "./build/state.js";
+export { courseWebAccess } from "./build/web-access.js";
 export * from "./coverage/applicability.js";
 export * from "./coverage/coverage.js";
 export * from "./coverage/phases.js";

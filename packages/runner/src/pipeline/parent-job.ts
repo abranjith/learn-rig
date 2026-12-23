@@ -122,7 +122,7 @@ export async function runParentJob<T>(
           op,
           input.rigDir,
           args,
-          { ...options, origin, parent: jobId },
+          { ...options, origin, parent: jobId, undoWithParent: input.op === "revise" },
           env,
         );
         jobs.push(result);

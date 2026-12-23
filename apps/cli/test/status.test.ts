@@ -146,3 +146,84 @@ it("reports working-tree errors and proposed curricula without changing files", 
   });
   expect(proposed.out).not.toContain("\nCoverage\n");
 });
+
+it("shows waiting and answered lesson requests", async () => {
+  const path = join(tempDir(), "copy");
+  await cp(fixture, path, { recursive: true });
+  const text = await rig(["status", path]);
+  expect(text.out).toContain("subnets-and-routing L1 requested aws.amazon.com");
+  const file = join(path, "rig.yaml");
+  await writeFile(
+    file,
+    (await readFile(file, "utf8")).replace("docs.aws.amazon.com", "aws.amazon.com"),
+  );
+  expect((await rig(["status", path])).out).toContain(
+    "--node subnets-and-routing --level L1 --regenerate",
+  );
+  expect(JSON.parse((await rig(["status", path, "--json"])).out).siteRequests).toMatchObject([
+    { answered: true, site: "aws.amazon.com" },
+  ]);
+});
+
+it("lists what the latest build couldn't write, without what was written since", async () => {
+  const homedir = tempDir();
+  const jobs = join(homedir, "learn-rig", "jobs");
+  await mkdir(jobs, { recursive: true });
+  const uuid = "72b1b4b8-a232-4270-87ad-a64eb202e625";
+  const jobId = "01JFABCDEFGHJKMNPQRSTVWXYZ";
+  const part = { part: "l1-networking", index: 2, of: 3, jobs: [], done: 1, total: 2, costUsd: 0 };
+  const problem = (node: string, level: string) => ({
+    scope: `node:${node}/${level}`,
+    node,
+    level,
+    code: "max_turns",
+    message: "The turn limit was reached.",
+  });
+  const siteRequests = [
+    { page: "https://docs.example.org/routes", reason: "It lists the limits." },
+  ];
+  const events = [
+    {
+      type: "job_start",
+      op: "build",
+      opVersion: "1.0.0",
+      origin: "cli",
+      rig: { uuid, id: "aws-mini", path: fixture },
+      args: {},
+      concurrency: 1,
+    },
+    {
+      ...part,
+      type: "part_end",
+      status: "incomplete",
+      failed: [
+        { ...problem("subnets-and-routing", "L1"), siteRequests },
+        problem("vpc-basics", "L1"),
+        problem("removed-topic", "L0"),
+      ],
+      skipped: [{ ...problem("networking-boss", "scenarios"), level: undefined }],
+    },
+    { type: "build_state", state: "finished", reason: "incomplete", message: "Not done." },
+  ];
+  await writeFile(
+    join(jobs, `${jobId}.jsonl`),
+    events
+      .map((data, seq) =>
+        JSON.stringify({ v: 1, jobId, seq, at: "2026-12-24T00:00:00.000Z", ...data }),
+      )
+      .join("\n"),
+  );
+  const { out } = await rig(["status", fixture], { homedir });
+  expect(out).toContain("subnets-and-routing/L1 (failed): The turn limit was reached.");
+  expect(out).toContain("asked for https://docs.example.org/routes: It lists the limits.");
+  expect(out).toContain("networking-boss/scenarios (skipped)");
+  expect(out).not.toMatch(/vpc-basics\/L1|removed-topic/);
+  const json = JSON.parse((await rig(["status", fixture, "--json"], { homedir })).out);
+  expect(json.unwritten).toMatchObject([
+    { node: "subnets-and-routing", outcome: "failed", siteRequests },
+    { node: "networking-boss", outcome: "skipped" },
+  ]);
+  expect(json.siteRequests).toHaveLength(1);
+  const other = await rig(["status", fixture, "--track", "compute", "--json"], { homedir });
+  expect(JSON.parse(other.out).unwritten).toEqual([]);
+});

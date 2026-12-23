@@ -35,7 +35,7 @@ export type AssessTask = CardsTask | ScenariosTask;
 
 export interface AssessPlan {
   readonly tasks: readonly TaskPlan[];
-  readonly skipped: readonly { node: string; reason: string }[];
+  readonly skipped: readonly { node: string; reason: string; code: string }[];
 }
 
 export function activeTracks(rig: Rig) {
@@ -75,7 +75,7 @@ export function planAssess(rig: Rig, args: AssessArgs): AssessPlan {
 
 export function planScenarios(rig: Rig, args: AssessArgs): AssessPlan {
   const tasks: TaskPlan[] = [];
-  const skipped: { node: string; reason: string }[] = [];
+  const skipped: { node: string; reason: string; code: string }[] = [];
   const level = args.level ?? "L0";
   for (const track of activeTracks(rig)) {
     if (args.tracks !== undefined && !args.tracks.includes(track.id)) continue;
@@ -92,7 +92,7 @@ export function planScenarios(rig: Rig, args: AssessArgs): AssessPlan {
         add <= 0
           ? `already has ${count} scenarios`
           : `write ${level} for ${missing.join(", ")} first`;
-      skipped.push({ node: boss.id, reason });
+      skipped.push({ node: boss.id, reason, code: add <= 0 ? "complete" : "needs_lessons" });
       continue;
     }
     const data: ScenariosTask = { what: "scenarios", node: boss.id, track: track.id, add };
@@ -108,7 +108,7 @@ export function planScenarios(rig: Rig, args: AssessArgs): AssessPlan {
 
 export function planCards(rig: Rig, args: AssessArgs): AssessPlan {
   const tasks: TaskPlan[] = [];
-  const skipped: { node: string; reason: string }[] = [];
+  const skipped: { node: string; reason: string; code: string }[] = [];
   for (const track of activeTracks(rig)) {
     if (args.tracks !== undefined && !args.tracks.includes(track.id)) continue;
     for (const node of track.nodes) {
@@ -135,11 +135,13 @@ export function planCards(rig: Rig, args: AssessArgs): AssessPlan {
           }
         }
       }
-      if (withoutId > 0) skipped.push({ node: node.id, reason: `${withoutId} rows have no id` });
+      if (withoutId > 0)
+        skipped.push({ node: node.id, code: "missing_id", reason: `${withoutId} rows have no id` });
       if (rows.length === 0) {
         if (withoutId === 0)
           skipped.push({
             node: node.id,
+            code: sheets === 0 ? "no_sheet" : "complete",
             reason: sheets === 0 ? "no cheat sheet" : "every row has a card",
           });
         continue;

@@ -1,4 +1,4 @@
-import type { Diagnostic } from "@learn-rig/contract";
+import type { BuildReason, Diagnostic } from "@learn-rig/contract";
 import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
@@ -15,6 +15,7 @@ import {
 import {
   aliasEntityValues,
   availabilityValues,
+  buildStateValues,
   curriculumStatusValues,
   discoveredViaValues,
   fsrsStateValues,
@@ -335,6 +336,31 @@ export const jobCommit = sqliteTable(
     check("job_commit_sha_check", sql`length(sha) IN (40, 64)`),
     check("job_commit_scope_check", sql`length(scope) <= 256`),
     unique().on(t.jobId, t.sha),
+  ],
+);
+
+/** Where a `build` job stands (FEAT-026). The course lock file, not this table, allows one at a time. */
+export const build = sqliteTable(
+  "build",
+  {
+    jobId: text()
+      .primaryKey()
+      .notNull()
+      .references(() => job.id, cascade),
+    state: text({ enum: buildStateValues }).notNull(),
+    reason: text().$type<BuildReason>(),
+    continuesAt: integer({ mode: "timestamp_ms" }),
+    dismissedAt: integer({ mode: "timestamp_ms" }),
+    updatedAt: integer({ mode: "timestamp_ms" }).notNull(),
+  },
+  () => [
+    check(
+      "build_state_check",
+      sql`state IN ('running', 'waiting', 'paused', 'stopped', 'finished')`,
+    ),
+    check("build_reason_check", sql`length(reason) BETWEEN 1 AND 64`),
+    check("build_continues_at_check", sql`continues_at IS NULL OR state = 'waiting'`),
+    check("build_dismissed_at_check", sql`dismissed_at IS NULL OR state = 'paused'`),
   ],
 );
 

@@ -1,86 +1,15 @@
 // @module-tag git
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseJobLog } from "@learn-rig/contract";
 import { createScriptedAdapter } from "@learn-rig/runner";
 import { describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
 import { scenario } from "../../../packages/runner/test/helpers/scenario.js";
+import { writeAuthorOutput } from "./helpers/build-output.js";
 import { type GitRig, gitRig, looseRig } from "./helpers/git-rig.js";
 import { rig, tempDir } from "./helpers/io.js";
-
-function writeAuthorOutput(
-  workspace: string,
-  options: { level?: string; cite?: string; bridge?: string; analogy?: boolean },
-) {
-  const out = join(workspace, "out");
-  mkdirSync(out, { recursive: true });
-  const { level = "L0", cite, bridge, analogy } = options;
-  const question = (number: number, tests: string) => ({
-    id: `q-script-${number}`,
-    tests,
-    payload: {
-      prompt: `What does result ${number} show?`,
-      options: [
-        { id: "a", text: "Repeat" },
-        { id: "b", text: "Wait" },
-      ],
-      answer: ["a"],
-      explanation: "Repeating confirms the result.",
-    },
-  });
-  if (level !== "bridge") {
-    const beats = [1, 2, 3].map((i) =>
-      [
-        `::::beat{#b${i}${cite === undefined ? "" : ` cite="${cite}"`}}`,
-        `The observation from step ${i} can be checked again.`,
-        "",
-        ...(analogy && i === 1
-          ? [
-              ':::analogy{familiar="A steady rhythm" concept="Repeated steps"}',
-              "Keep the spacing even so each step has time.",
-              "::breaks[A trial can stop early.]",
-              ":::",
-            ]
-          : []),
-        "::::",
-        "",
-      ].join("\n"),
-    );
-    writeFileSync(
-      join(out, `${level}.md`),
-      [
-        "::::hunch",
-        "What would happen if the first step were repeated?",
-        "",
-        ":::reveal",
-        "The result would be easier to check.",
-        ":::",
-        "::::",
-        "",
-        ...beats,
-      ].join("\n"),
-    );
-    writeFileSync(
-      join(out, "questions.yaml"),
-      stringify({ items: [1, 2, 3, 4].map((i) => question(i, "b1")) }),
-    );
-  }
-  if (bridge !== undefined) {
-    writeFileSync(
-      join(out, "bridge-questions.yaml"),
-      stringify({ items: [{ ...question(5, "m1"), bridge }] }),
-    );
-    if (level === "bridge") {
-      mkdirSync(join(out, "bridges"));
-      writeFileSync(
-        join(out, "bridges", `${bridge}.md`),
-        ':::mapping\n::map[A repeatable step.]{#m1 from="Known" to="New"}\n:::\n\n:::breaks\nThe result can differ.\n:::\n',
-      );
-    }
-  }
-  writeFileSync(join(workspace, "sources.json"), "[]");
-}
 
 function updateManifest(repo: GitRig, update: (manifest: Record<string, unknown>) => void): void {
   const path = join(repo.rigDir, "rig.yaml");
@@ -123,7 +52,14 @@ describe("rig next", { timeout: 90_000 }, () => {
         return [];
       },
     });
-    const io = { homedir, env: repo.env, services: { adapter } };
+    const io = {
+      homedir,
+      env: repo.env,
+      services: {
+        adapter,
+        fetch: (async () => new Response("fixture text ".repeat(30))) as typeof fetch,
+      },
+    };
     expect((await rig(["sources", "add", "aws-docs", "--mcp-command", "unused"], io)).code).toBe(0);
     const head = await repo.git("rev-parse", "HEAD");
     const preview = await rig(["next", repo.rigDir, "--dry-run"], io);
@@ -174,7 +110,14 @@ describe("rig next", { timeout: 90_000 }, () => {
         return [];
       },
     });
-    const io = { homedir, env: repo.env, services: { adapter } };
+    const io = {
+      homedir,
+      env: repo.env,
+      services: {
+        adapter,
+        fetch: (async () => new Response("fixture text ".repeat(30))) as typeof fetch,
+      },
+    };
     expect((await rig(["sources", "add", "coaching-notes", "--local", tempDir()], io)).code).toBe(
       0,
     );
@@ -199,7 +142,14 @@ describe("rig next", { timeout: 90_000 }, () => {
         return [];
       },
     });
-    const io = { homedir, env: repo.env, services: { adapter } };
+    const io = {
+      homedir,
+      env: repo.env,
+      services: {
+        adapter,
+        fetch: (async () => new Response("fixture text ".repeat(30))) as typeof fetch,
+      },
+    };
     expect((await rig(["sources", "add", "coaching-notes", "--local", tempDir()], io)).code).toBe(
       0,
     );

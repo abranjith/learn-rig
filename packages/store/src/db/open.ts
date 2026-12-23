@@ -11,7 +11,7 @@ import * as schema from "./schema.js";
 const migrationConfig = {
   migrationsFolder: fileURLToPath(new URL("../../migrations/", import.meta.url)),
 };
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 type Home = string | HomeContext;
 export type Clock = () => number;

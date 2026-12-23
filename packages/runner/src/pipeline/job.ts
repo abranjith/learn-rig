@@ -32,6 +32,7 @@ export type JobStatus = "succeeded" | "failed" | "cancelled";
 
 /** What a job did (TASK-010 `JobResult`); also the CLI's JSON output. */
 export interface JobResult {
+  readonly failureStreak: number;
   readonly jobId: string;
   readonly op: string;
   readonly rig: { readonly uuid?: string; readonly id?: string; readonly path: string };
@@ -42,6 +43,7 @@ export interface JobResult {
     readonly scope: string;
     readonly status: TaskResult["status"];
     readonly attempts: number;
+    readonly siteRequests?: TaskResult["siteRequests"];
     readonly commit?: string;
     readonly error?: { readonly code: string; readonly message: string };
     /** Notes for the user from the task's output (the Designer's suggestions, FEAT-005). */
@@ -220,7 +222,7 @@ export async function runJob<Args>(
     );
   } catch (cause) {
     if (cause instanceof RigLockedError) {
-      throw new PipelineError(3, [cause.message]);
+      throw new PipelineError(3, [cause.message], "rig_locked");
     }
     throw cause;
   }
@@ -228,9 +230,13 @@ export async function runJob<Args>(
     // Someone may have changed the rig between the checks and the lock.
     const dirty = await statusPaths(repo);
     if (dirty.length > 0) {
-      throw new PipelineError(3, [
-        `the rig folder has uncommitted changes (${dirty.slice(0, 5).join(", ")}); commit or stash them first`,
-      ]);
+      throw new PipelineError(
+        3,
+        [
+          `the rig folder has uncommitted changes (${dirty.slice(0, 5).join(", ")}); commit or stash them first`,
+        ],
+        "rig_dirty",
+      );
     }
     const instructions =
       op.mode === "agent"
@@ -337,7 +343,10 @@ async function runTasks<Args>(
   let stop: TaskStop | undefined;
   let planError: string | undefined;
   try {
-    tasks = await op.planTasks(ctx);
+    const excluded = new Set(options.exceptNodes);
+    tasks = (await op.planTasks(ctx)).filter(
+      (task) => !task.nodes.some((node) => excluded.has(node)),
+    );
     checkPlan(tasks);
     log.write({
       type: "job_plan",
@@ -352,7 +361,9 @@ async function runTasks<Args>(
     tasks = [];
   }
 
+  let failureStreak = options.stopAfterFailures?.already ?? 0;
   const run: JobRun<Args> = {
+    ...(options.undoWithParent && options.parent ? { undoParent: options.parent } : {}),
     op,
     ctx,
     env,
@@ -367,11 +378,41 @@ async function runTasks<Args>(
     lockInfo: job.lockInfo,
     signal,
   };
+  const { spending } = options;
+  let active = 0;
+  let waiting: (() => void)[] = [];
+  /** Waits until the task's whole budget fits; stops the job when it never will. */
+  const reserveBudget = async (): Promise<boolean> => {
+    while (!signal.aborted) {
+      if (spending === undefined || spending.reserve(settings.budgetUsd)) {
+        active += 1;
+        return true;
+      }
+      if (active === 0) {
+        stop = {
+          code: "spending_limit",
+          exitCode: 1,
+          message: `The next task may use $${settings.budgetUsd.toFixed(2)}, which doesn't fit in the spending limit. $${spending.spent.toFixed(2)} is used.`,
+        };
+        stopper.abort();
+        return false;
+      }
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    }
+    return false;
+  };
+  const settleBudget = (spent: number) => {
+    active -= 1;
+    spending?.settle(settings.budgetUsd, spent);
+    const ready = waiting;
+    waiting = [];
+    for (const resolve of ready) resolve();
+  };
   const limit = pLimit(settings.concurrency);
   const results = await Promise.all(
     tasks.map((task) =>
       limit(async (): Promise<TaskResult> => {
-        if (signal.aborted) {
+        if (!(await reserveBudget())) {
           log.write({
             type: "task_end",
             taskId: task.id,
@@ -381,7 +422,28 @@ async function runTasks<Args>(
           });
           return { id: task.id, scope: task.scope, status: "cancelled", attempts: 0, costUsd: 0 };
         }
-        const result = await runTask(run, task);
+        let spent = settings.budgetUsd;
+        let result: TaskResult;
+        try {
+          result = await runTask(run, task);
+          spent = result.costUsd;
+        } finally {
+          settleBudget(spent);
+        }
+        if (!signal.aborted && !result.stop) {
+          if (result.status === "succeeded") failureStreak = 0;
+          if (
+            result.status === "failed" &&
+            ++failureStreak >= (options.stopAfterFailures?.limit ?? Infinity)
+          ) {
+            stop = {
+              code: "repeated_failures",
+              exitCode: 1,
+              message: `${failureStreak} tasks failed in a row.`,
+            };
+            stopper.abort();
+          }
+        }
         if (result.stop !== undefined && stop === undefined) {
           stop = result.stop;
           stopper.abort(result.stop.code === "usage_limited" ? new UsageLimitStop() : undefined);
@@ -407,6 +469,14 @@ async function runTasks<Args>(
   // An op that created the rig reports its identity, read from what it committed (FEAT-005).
   const created =
     op.createsRig === true && commits > 0 ? await identityAtHead(job.repo) : undefined;
+  if (planError !== undefined) stop = { code: "plan_failed", message: planError, exitCode: 1 };
+  if (stop)
+    log.write({
+      type: "job_stopped",
+      code: stop.code,
+      message: stop.message,
+      ...(stop.resetsAt ? { resetsAt: stop.resetsAt } : {}),
+    });
   const finalRig = created === undefined ? rigInfo : { ...created, path: rigDir };
   log.write({
     type: "job_end",
@@ -423,21 +493,21 @@ async function runTasks<Args>(
     status,
     exitCode,
     ...(op.planReport === undefined ? {} : { planReport: op.planReport(ctx) }),
-    tasks: results.map(({ id, scope, status: taskStatus, attempts, commit, error, notes }) => ({
-      id,
-      scope,
-      status: taskStatus,
-      attempts,
-      ...(commit === undefined ? {} : { commit }),
-      ...(error === undefined ? {} : { error }),
-      ...(notes === undefined ? {} : { notes }),
-    })),
+    tasks: results.map(
+      ({ id, scope, status: taskStatus, attempts, commit, error, notes, siteRequests }) => ({
+        id,
+        scope,
+        status: taskStatus,
+        attempts,
+        ...(commit === undefined ? {} : { commit }),
+        ...(error === undefined ? {} : { error }),
+        ...(siteRequests?.length ? { siteRequests } : {}),
+        ...(notes === undefined ? {} : { notes }),
+      }),
+    ),
     commits,
     costUsd,
-    ...(stop === undefined
-      ? planError === undefined
-        ? {}
-        : { stop: { code: "plan_failed", message: planError, exitCode: 1 as const } }
-      : { stop }),
+    failureStreak,
+    ...(stop ? { stop } : {}),
   };
 }

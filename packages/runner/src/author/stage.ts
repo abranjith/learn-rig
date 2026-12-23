@@ -1,17 +1,22 @@
 import {
   type AuthorArgs,
   type CurriculumNode,
+  courseWebAccess,
+  error,
   levelId,
   levelIndex,
   type Rig,
+  ROOT_FIELD,
 } from "@learn-rig/contract";
 import { stringify } from "yaml";
 import type { OpContext, StagedTask, TaskPlan } from "../ops/types.js";
+import { plannedSourcesFile } from "../sources/planned.js";
 import { type AuthorPaths, authorPaths } from "./paths.js";
 import { type AuthorTaskData, type AuthorUnit, authorQuestionLimit } from "./plan.js";
 import { authorReference } from "./reference.js";
 
-function rigContext({ manifest }: Rig): string {
+function rigContext(rig: Rig): string {
+  const { manifest } = rig;
   return [
     `# ${manifest.title}`,
     manifest.description ?? "",
@@ -24,8 +29,15 @@ function rigContext({ manifest }: Rig): string {
     "Bridges:",
     ...manifest.bridges.map(({ id, label, familiar }) => `- ${id} (${label}): ${familiar}`),
     `Citations: ${manifest.citations}`,
-    "Allowed source ids and domains:",
-    stringify(manifest.sourcePolicy).trimEnd(),
+    ...(courseWebAccess(rig) === "provided"
+      ? [
+          "Read pages in context/pages/. No other web pages can be opened.",
+          stringify({
+            local: manifest.sourcePolicy.local,
+            mcp: manifest.sourcePolicy.mcp,
+          }).trimEnd(),
+        ]
+      : ["Allowed source ids and domains:", stringify(manifest.sourcePolicy).trimEnd()]),
     "",
   ].join("\n");
 }
@@ -69,6 +81,7 @@ export function stageAuthor(ctx: OpContext<AuthorArgs>, task: TaskPlan): Promise
   return stageAuthorUnits(ctx, data.node, [data], {
     regenerate: ctx.args.regenerate,
     grouped: false,
+    pages: task.providedPages,
   });
 }
 
@@ -76,9 +89,40 @@ export async function stageAuthorUnits(
   ctx: OpContext,
   node: string,
   units: readonly AuthorUnit[],
-  options: { regenerate: boolean; grouped: boolean },
+  options: { regenerate: boolean; grouped: boolean; pages?: TaskPlan["providedPages"] },
 ): Promise<StagedTask> {
   const files: Record<string, string> = {};
+  const content = ctx.head?.content.get(node);
+  const { pages } = options;
+  if (
+    pages &&
+    !pages.urls.size &&
+    content?.planned.length &&
+    content.planned.every(({ via }) => via.type === "web") &&
+    !content.sources.length
+  )
+    return {
+      files: {},
+      prompt: "",
+      problem: error(
+        "source.none_readable",
+        `nodes/${node}/sources.yaml`,
+        ROOT_FIELD,
+        "None of the planned pages opened. Check the pages or add another source.",
+      ),
+    };
+  Object.assign(files, pages?.files);
+  const records =
+    content?.sources.map(({ id, via, section, fetchedAt, hash }) => ({
+      id,
+      via,
+      section,
+      fetchedAt,
+      hash,
+    })) ?? [];
+  files["context/sources.yaml"] = stringify({ records });
+  if (content?.planned.length)
+    files["context/planned-sources.md"] = plannedSourcesFile(content.planned, pages);
   const taskDescriptions: string[] = [];
   const rewritten = new Set(
     units.flatMap(({ bridges }) =>
@@ -99,6 +143,7 @@ export async function stageAuthorUnits(
     Object.assign(files, context);
   }
   return {
+    requestDepths: units.map((u) => u.level),
     files: { "task.md": taskDescriptions.join("\n"), ...files },
     prompt:
       "Read task.md, the context, the format references, and start-pages.md if present. Complete the authoring task described in task.md.",
@@ -119,7 +164,7 @@ async function stageAuthorUnit(
   const level = depth === undefined ? undefined : rig?.manifest.levels[depth];
   if (rig === undefined || level === undefined || depth === undefined)
     throw new Error("author needs a committed rig and declared level");
-  const folder = `nodes/${data.node}`;
+
   const content = rig.content.get(data.node);
   const current = regenerate ? content?.layers.find((layer) => layer.level === depth) : undefined;
   const flashcardRows =
@@ -150,6 +195,7 @@ async function stageAuthorUnit(
       `Analogies: ${level.analogies}`,
       `Citations: ${rig.manifest.citations}`,
       "",
+      `Finish with what you have. Then, if needed, write site-requests.json with up to five requests for the first depth in this task. Use a JSON array of ${courseWebAccess(rig) === "provided" ? '{"page":"https://docs.example.org/guide","reason":"..."}' : '{"site":"docs.example.org","reason":"..."}'}. Give one line per reason, at most 300 characters.`,
       "Write these files:",
       ...(data.writeLayer
         ? [
@@ -180,8 +226,7 @@ async function stageAuthorUnit(
     "context/node.md": nodeContext(rig, data.node),
     ...authorReference(rig.manifest),
   };
-  const sources = await ctx.readHead(`${folder}/sources.yaml`);
-  files["context/sources.yaml"] = sources ?? "records: []\n";
+
   if (current !== undefined) {
     const questions =
       content?.practice.filter(

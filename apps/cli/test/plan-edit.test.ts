@@ -152,3 +152,17 @@ it("every flag of the plan has an edit, and none is there twice", () => {
   };
   expect([...types].sort()).toEqual(Object.keys(all).sort());
 });
+
+it("names the lesson after allowing its requested site", async () => {
+  await start({
+    status: "approved",
+    files: {
+      "nodes/soil/sources.yaml": JSON.stringify({
+        records: [],
+        requests: [{ site: "new.example", depth: "L0", reason: "More detail" }],
+      }),
+    },
+  });
+  const result = await edit(["--allow-site", "new.example"]);
+  expect(result.out).toContain("--node soil --level L0 --regenerate");
+}, 60000);

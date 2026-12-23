@@ -11,6 +11,7 @@ import {
   withCliErrors,
 } from "../op-command.js";
 import { plain } from "../plan-print.js";
+import { requestLines } from "../status-print.js";
 
 /** One flag of `rig plan edit`: how it reads, and the edit its value stands for. */
 interface EditFlag {
@@ -182,6 +183,7 @@ async function planEdit(
   } else if (result.exitCode === 0) {
     say([
       ...noteLines(report),
+      ...requestLines(report.answered ?? [], rigArg),
       result.commits === 0 ? "Nothing was changed." : `Undo with \`rig revert ${result.jobId}\``,
     ]);
   }

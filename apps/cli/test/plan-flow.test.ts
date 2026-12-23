@@ -117,8 +117,8 @@ it("shapes a plan, approves it, changes it again and undoes every step", async (
   expect((await step(0, "approve", "tea")).out).toContain("  new.example.org\n");
   expect((await step(0, "approve", "tea")).out).toContain("nothing to approve");
 
-  const bodies = await git("log", "--format=%B", `${firstCommit}..HEAD`);
-  const jobs = [...new Set(bodies.match(/\b[0-9A-HJKMNP-TV-Z]{26}\b/g))];
+  const trailer = "--format=%(trailers:key=Rig-Job,valueonly,separator=)";
+  const jobs = [...new Set((await git("log", trailer, `${firstCommit}..HEAD`)).split("\n"))];
   expect(jobs).toHaveLength(7);
   for (const job of jobs) await step(0, "revert", job);
   expect(await plan()).toBe(firstPlan);

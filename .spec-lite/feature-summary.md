@@ -84,7 +84,7 @@ Every op runs through one pipeline in `@learn-rig/runner` (`runJob` / `dryRunJob
 - **Stops:** `usage_limited` stops the job: no new task starts, running tasks are aborted, and the message gives the reset time (exit 1; committed tasks are kept). `auth_required` → exit 3. `isolation_violation` → exit 1. Ctrl-C cancels: no commit is made after the abort.
 - **`--dry-run`** prints the settings, agent, gates and per-task staging/invocation (secrets redacted) without a lock, log or staging; `--json` prints the job result.
 - **`rig review <rig> [--track|--node] [--level L] [--no-bridges]`:** marks the draft layers and overlays in scope `reviewed` in one commit. Only the front-matter text changes, so content hashes and learner flags are kept. An unknown track or node → exit 2; nothing to review → exit 0 with a message.
-- **`rig revert <job-id> [--rig <rig>]`:** one restoring commit (`Rig-Op: revert`, `Rig-Reverts`, `Rig-Scope: job:<id>`). Each touched file is restored byte for byte to its state before the job's first commit, or deleted if the job added it. The rig is found from the job log (uuid checked), else from `--rig`. It refuses in these cases:
+- **`rig revert <job-id> [--rig <rig>]`** (whole builds and revisions: FEAT-026)**:** one restoring commit (`Rig-Op: revert`, `Rig-Reverts`, `Rig-Scope: job:<id>`). Each touched file is restored byte for byte to its state before the job's first commit, or deleted if the job added it. The rig is found from the job log (uuid checked), else from `--rig`. It refuses in these cases:
   - not on this branch, or no log and no `--rig` → exit 2;
   - already reverted, later commits to the same files, or a file that was not UTF-8 text before the job → exit 3.
 
@@ -111,7 +111,6 @@ Source spec: [spec.md](features/FEAT-024-researched_plan/spec.md)
 - **Privacy:** an open-web run never gets the learner's local folders, MCP sources, or the ids, titles and reasons of private planned sources. The notes pass gets those sources and has no web access. Its log leaves out what the agent wrote and every tool argument.
 - **`rig plan <rig> [--json]`** prints the chapters, topics, planned sources, sites and open questions.
 - **Budget:** $3 per chapter (`RESEARCH_BUDGET_USD`), set from the trial, where a chapter cost $0.85 to $1.60.
-- **Known limit until FEAT-026:** `author` stages the topic's `sources.yaml` with its planned pages, but its skill doesn't say to start with them. Don't release before FEAT-026.
 
 **FEAT-005 — `rig new` (Rig Designer), `rig revise`, `rig approve`, `rig bridge add`** *(updated: 2026-12-23 by implement)*
 Source spec: [spec.md](features/FEAT-005-rig_designer/spec.md)
@@ -125,6 +124,15 @@ Source spec: [spec.md](features/FEAT-005-rig_designer/spec.md)
 ---
 
 ## Rig Authoring
+
+**FEAT-026 — Build everything** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
+Source spec: [spec.md](features/FEAT-026-build_everything/spec.md)
+- **`rig build <rig>`** writes every unfinished part in `rig.yaml` order, one ordinary job per part under one parent job. It reads what is left from `HEAD` before each part, so a new build continues an earlier one and the plan may change in between. One build per course; other jobs can use the course between parts. `--dry-run [--json]` shows parts and totals without an agent, lock or file.
+- **Before the first part:** `--approve` approves a proposed outline, the contract range is raised once to allow 1.3 keys, and planned pages opened over seven days ago are checked (advisory). Undoing the build keeps the approval and the range.
+- **Stopping and waiting:** `--pause-after-part` ends the build after each part (exit 0). A usage limit with a known reset time is waited out; without one, or three times in a row without a commit, the build pauses. `--max-total-usd` pauses before the total is passed. Five failures in a row stop the build. Lessons that failed are listed, work that needs them is skipped, and the exit code is 1.
+- **Sources:** lessons and refreshes start from the topic's planned pages; challenges get their text in the prompt. In a course with planned pages **and** private sources, `author` and `refresh` have no live web access: learn-rig opens the pages and stages them. A lesson can ask for a site or page, saved in `sources.yaml` and shown by `rig status`.
+- **`rig revert <build id>`** (also a `rig revise` id) undoes all its jobs in one commit; a job id undoes one part. It refuses a running build and files changed by later jobs, and names what to undo first.
+- **State:** job-log events `build_plan`, `part_start`, `part_end`, `build_state`; pause switch in `<home>/builds/`; table `build` (schema version 6), filled on import. `rig status` lists what the latest build couldn't write (`unwritten` in JSON). The app shows a build as "Write every part" but can't start one yet (FEAT-027).
 
 **FEAT-011 — Shell operations and change review** *(updated: 2026-12-17 by implement)*
 Source spec: [spec.md](features/FEAT-011-jobs_ui/spec.md)

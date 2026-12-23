@@ -5,7 +5,7 @@ Use **Activity** to follow work on a course (a _rig_ on the command line). Each 
 
 ## What it does
 
-Open **Settings and more** in the header and choose **Activity** to see tasks started in the app or on the command line, newest first. On a course, open **Course tools** and look under **Recent tasks** for up to five tasks. Select a task to open its details. Select **See all activity** to open the history with that course selected.
+Open **Settings and more** in the header and choose **Activity** to see tasks started in the app or on the command line, newest first. On a course, open **Course tools** and look under **Recent tasks** for up to five tasks. Select a task to open its details. A `rig build` started on the command line appears as **Write every part**, with a task of its own for each part. Select **See all activity** to open the history with that course selected.
 
 Use **Course** to switch courses. Select **Decision** to see only tasks awaiting a decision on the pages already loaded. Select **Load more** to include older tasks. Each row shows the task’s status, origin, start time, duration, commit count, and decision.
 

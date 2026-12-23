@@ -4,18 +4,22 @@ import {
   countDiagnostics,
   type Diagnostic,
   error,
+  FIELD_SINCE,
   JOB_LOG_MAX_DIAGNOSTICS,
   loadRig,
   NODES_DIR,
   type Rig,
   type RigReader,
   ROOT_FIELD,
+  rangeExcludesBefore,
+  type SiteRequest,
   type SourcePolicy,
   type SourceRecord,
 } from "@learn-rig/contract";
 import { z } from "zod";
 import { AGENT_ERROR_POLICY } from "../agent/adapter.js";
 import type { AgentErrorCode, AgentRunSpec, AgentSandboxProfile } from "../agent/types.js";
+import { replaceRequests, siteRequests } from "../author/site-requests.js";
 import {
   commitTask,
   type Repo,
@@ -42,7 +46,7 @@ import {
   type VerifyResult,
   validateWrites,
 } from "../ops/types.js";
-import { buildSandboxProfile } from "../profile/build-profile.js";
+import { buildSandboxProfile, sandboxPolicy } from "../profile/build-profile.js";
 import type { OpenedPage } from "../research/check-proposed.js";
 import { startPagesFiles } from "../sources/check-pages.js";
 import { observeReads } from "../sources/observe.js";
@@ -52,6 +56,7 @@ import {
   type PageToolHandle,
   pageText,
 } from "../sources/page-tool.js";
+import { loadProvidedPages, type ProvidedPages } from "../sources/planned.js";
 import type { WebPageRead } from "../sources/read-web.js";
 import { recordSources } from "../sources/record.js";
 import { mergeSourceRecords } from "../sources/sources-file.js";
@@ -73,6 +78,7 @@ import { readStagedFile, withStaging, writeStagedFiles } from "./staging.js";
 
 /** What every task of a job shares. */
 export interface JobRun<Args> {
+  readonly undoParent?: string;
   readonly op: OpDefinition<Args>;
   readonly ctx: OpContext<Args>;
   readonly env: RunnerEnv;
@@ -103,6 +109,7 @@ export interface TaskStop {
 export type TaskStatus = "succeeded" | "failed" | "cancelled" | "skipped";
 
 export interface TaskResult {
+  readonly siteRequests?: readonly SiteRequest[];
   readonly id: string;
   readonly scope: string;
   readonly status: TaskStatus;
@@ -137,6 +144,8 @@ function stoppedByLimit(job: Pick<JobRun<never>, "signal" | "env">): boolean {
 
 /** What a task remembers between its attempts, for the op's own check. */
 interface TaskState {
+  requests?: readonly SiteRequest[];
+  provided?: Promise<ProvidedPages | undefined>;
   readonly observed: ObservedRead[];
   readonly opened: OpenedPage[];
   /** One read per address and task. */
@@ -400,17 +409,26 @@ async function agentAttempt<Args>(
       logger: env.logger,
     },
     async (dir) => {
-      const staged = await op.stage(ctx, task, state.progress, localFolders(op, ctx, env.registry));
+      state.requests = [];
+      state.provided ??= loadProvidedPages(ctx, task, op.name);
+      const providedPages = await state.provided;
+      const staged = await op.stage(
+        ctx,
+        providedPages ? { ...task, providedPages } : task,
+        state.progress,
+        localFolders(op, ctx, env.registry),
+      );
       if (staged.problem !== undefined) {
         return { outcome: { kind: "stage_error", problem: staged.problem }, costUsd: 0 };
       }
       // Source-enabled ops receive the rig’s starting pages as reading hints, if they may read any.
-      const readsPages = capabilities.sources && policy.web.domains.length > 0;
+      const sandbox = sandboxPolicy(op, ctx.head, policy);
+      const readsPages = capabilities.sources && sandbox.web.domains.length > 0;
       await writeStagedFiles(dir, {
         ...startPagesFiles(readsPages ? ctx.head?.manifest.startPages : undefined),
         ...staged.files,
       });
-      const built = buildSandboxProfile(capabilities, policy, env.registry, dir, env.platform, {
+      const built = buildSandboxProfile(capabilities, sandbox, env.registry, dir, env.platform, {
         deniedDomains: denied,
       });
       if ("problems" in built) {
@@ -485,8 +503,13 @@ async function agentAttempt<Args>(
       const { costUsd } = attemptResult;
       const events = attemptResult.ok ? attemptResult.run.events : attemptResult.events;
       const structured = attemptResult.ok ? attemptResult.run.structuredOutput : undefined;
-      const observed = observeReads(events, profile, env.platform);
+      const observed = observeReads(events, profile, env.platform, providedPages?.urls);
       state.observed.push(...observed.reads);
+      const depth = staged.requestDepths?.[0];
+      if (ctx.head && task.nodes[0] && depth) {
+        const text = await readStagedFile(dir, "site-requests.json").catch(() => undefined);
+        state.requests = siteRequests(ctx.head, task.nodes[0], depth, text, env.logger);
+      }
       const collect = () =>
         op.collect(ctx, task, {
           dir,
@@ -526,6 +549,8 @@ async function agentAttempt<Args>(
       let output: TaskOutput;
       try {
         output = await collect();
+        if (staged.requestDepths)
+          output = { ...output, requestDepths: staged.requestDepths, siteRequests: state.requests };
       } catch (cause) {
         return {
           outcome: {
@@ -770,6 +795,7 @@ async function checkOutput<Args>(
       recorded = await recordSources({
         taskId: task.id,
         proposed,
+        provided: (await state.provided)?.results,
         observed,
         head,
         stale,
@@ -794,6 +820,18 @@ async function checkOutput<Args>(
       if (merged !== previous) {
         writes[path] = merged;
       }
+    }
+    const node = task.nodes[0];
+    if (
+      node &&
+      rig &&
+      output.requestDepths &&
+      rangeExcludesBefore(rig.manifest.contract, FIELD_SINCE.requests)
+    ) {
+      const path = `nodes/${node}/sources.yaml`;
+      const previous = writes[path] ?? (await ctx.readHead(path));
+      const next = replaceRequests(previous, output.requestDepths, output.siteRequests ?? []);
+      if (next !== undefined && previous !== next) writes[path] = next;
     }
     recordedSourceIds = new Map();
     const nodes = new Set([...task.nodes, ...Object.keys(proposed), ...writtenNodes(writes)]);
@@ -843,6 +881,7 @@ async function commitWrites<Args>(
     "Rig-Op": op.name,
     "Rig-Op-Version": op.version,
     "Rig-Job": ctx.jobId,
+    ...(job.undoParent ? { "Rig-Parent": job.undoParent } : {}),
     "Rig-Scope": task.scope,
     ...(op.mode === "agent" && ctx.agent !== undefined
       ? {
@@ -934,6 +973,22 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
       notes?: readonly string[];
     } = {},
   ): TaskResult => {
+    const node = task.nodes[0];
+    const requests = state.requests ?? [];
+    const saved =
+      extra.commit !== undefined &&
+      !!job.rig &&
+      rangeExcludesBefore(job.rig.manifest.contract, FIELD_SINCE.requests);
+    if (node)
+      for (const { depth, ...request } of requests)
+        log.write({
+          type: "site_requested",
+          taskId: task.id,
+          node,
+          level: depth,
+          ...request,
+          saved,
+        });
     log.write({
       type: "task_end",
       taskId: task.id,
@@ -941,7 +996,15 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
       attempts,
       ...(extra.error === undefined ? {} : { error: extra.error }),
     });
-    return { id: task.id, scope: task.scope, status, attempts, costUsd: spent, ...extra };
+    return {
+      id: task.id,
+      scope: task.scope,
+      status,
+      attempts,
+      costUsd: spent,
+      ...(requests.length ? { siteRequests: requests } : {}),
+      ...extra,
+    };
   };
 
   const logGates = (diagnostics: readonly Diagnostic[]) => {
@@ -1010,6 +1073,7 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
       committedAt: env.clock().toISOString(),
       paths: Object.keys(checked.writes).map((path) => repoPath(job.repo, path)),
     });
+    state.requests = checked.output.siteRequests ?? [];
     return end("succeeded", { commit: sha, ...notes, ...stop });
   };
 

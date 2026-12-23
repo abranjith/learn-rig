@@ -73,6 +73,17 @@ async function readHolder(path: string): Promise<LockInfo | undefined | null> {
   }
 }
 
+/**
+ * Who holds a lock now, by the same rule `acquireLock` uses: undefined when it is free or stale.
+ * `info` is missing when the file can't be read, which still counts as held.
+ */
+export async function lockHolder(path: string): Promise<{ readonly info?: LockInfo } | undefined> {
+  const info = await readHolder(path);
+  if (info === null) return undefined;
+  if (info === undefined) return {};
+  return info.hostname === osHostname() && !processExists(info.pid) ? undefined : { info };
+}
+
 function sameHolder(a: LockInfo, b: LockInfo): boolean {
   return (
     a.pid === b.pid &&

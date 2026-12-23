@@ -10,9 +10,8 @@ planted in a rig can't change what a run does, and **a run can never execute cod
 The agent sits behind an agent-neutral boundary in `@learn-rig/runner`, so other agents can be
 added later without changing the rest of learn-rig. Claude Code is the only agent today.
 
-> **Status:** this is a runner library feature. **No `rig` command uses it yet**; the op
-> pipeline (FEAT-004) will. Until then, the people who use it are learn-rig **developers**.
-> For how it fits into the packages, see [Architecture](../architecture.md).
+The [runner pipeline](runner_op_pipeline.md) uses the adapter for commands such as
+`rig author` and `rig refresh`. See [Architecture](../architecture.md) for how the packages fit together.
 
 ## What It Does
 
@@ -70,6 +69,19 @@ A run's sandbox profile can allow only these capabilities. Everything else is of
 
 A profile with everything off is the **no-tools** profile: the agent can only answer from the
 prompt (used for grading and quizzes later).
+
+#### Provided pages
+
+If any active topic has a planned web page and the course lists a local or MCP source,
+the runner turns off live web access for lesson, challenge and refresh runs across the
+whole course. The agent keeps its allowed local and MCP sources. Even for approved sites,
+the Claude Code command line has no `WebFetch`, `WebFetch(domain:…)` or `WebSearch` entries.
+You can check this with `--dry-run --json`.
+
+For `author` and `refresh`, learn-rig opens the topic's planned pages before the agent starts.
+For `refresh`, it also opens the web sources being refreshed. The agent can read each available
+page as a text file such as `context/pages/01.md`. A successful read counts as reading the
+original address. Retries use the same files.
 
 #### Open web
 
@@ -151,8 +163,7 @@ What this means for you:
 
 ## How to Use It
 
-There is no `rig` command for this yet. Developers use it from TypeScript through
-`@learn-rig/runner`:
+Developers can call the adapter directly from TypeScript through `@learn-rig/runner`.
 
 ```ts
 import { collectRun, createClaudeCodeAdapter, NO_TOOLS } from "@learn-rig/runner";
@@ -184,7 +195,7 @@ console.log(run.ok, run.structuredOutput?.value, run.error?.code);
 - `describe(spec, info)` returns what `run()` would execute (program, arguments, working
   folder, names of the environment variables, private files) without running anything. MCP
   secrets are shown as `<redacted>`, the prompt as `<stdin: N bytes>` and skill text as
-  `<file: N bytes>`. FEAT-004's dry run will print it.
+  `<file: N bytes>`. The runner uses this description for dry runs.
 - `createScriptedAdapter()` is a fake adapter that replays scripted events, for tests that
   should not run a real agent.
 
@@ -383,13 +394,9 @@ recorded.
 - **`CLAUDE_CONFIG_DIR`** is honored if you keep your Claude Code login in a non-default
   folder.
 - Developer-only: `LEARN_RIG_LIVE_MODEL` and `LEARN_RIG_LIVE_CONFIG_DIR` for `pnpm test:live`.
-- No learn-rig settings yet. Profiles, budgets and models will come from ops and rigs in
-  FEAT-004.
 
 ## Limitations
 
-- **No `rig` command uses the adapter yet.** The op pipeline, profile building from a rig's
-  source policy, the source registry, logging and `--dry-run` arrive with FEAT-004.
 - **Claude Code only.** The boundary is built for other agents, but none exists.
 - **A strict version range.** Any Claude Code version outside `>=2.1.327 <2.2.0` is refused;
   there is no override.

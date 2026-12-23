@@ -6,7 +6,7 @@ import SQLite from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { openDatabase } from "../../src/db/open.js";
+import { openDatabase, SCHEMA_VERSION } from "../../src/db/open.js";
 
 const MIGRATIONS = fileURLToPath(new URL("../../migrations/", import.meta.url));
 const first = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
@@ -50,7 +50,7 @@ it("adds parent_job_id to a version-4 database and keeps every row", () => {
   const before = versionFourDatabase();
   const { sqlite, close } = openDatabase(home);
   try {
-    expect(sqlite.pragma("user_version", { simple: true })).toBe(5);
+    expect(sqlite.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
     expect(sqlite.pragma("foreign_key_check")).toEqual([]);
     expect(sqlite.prepare("SELECT * FROM job ORDER BY id").all()).toEqual(
       before.map((row) => ({ ...(row as object), parent_job_id: null })),

@@ -8,6 +8,7 @@ export const TRAILER_KEYS = [
   "Rig-Op",
   "Rig-Op-Version",
   "Rig-Job",
+  "Rig-Parent",
   "Rig-Scope",
   "Rig-Agent",
   "Rig-Agent-Version",

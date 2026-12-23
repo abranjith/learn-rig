@@ -164,7 +164,12 @@ describe("AGENT_ERROR_POLICY", () => {
 
   it("marks environment problems as preconditions", () => {
     const preconditions = AGENT_ERROR_CODES.filter((code) => AGENT_ERROR_POLICY[code].precondition);
-    expect(preconditions).toEqual(["agent_missing", "agent_unsupported", "auth_required"]);
+    expect(preconditions).toEqual([
+      "agent_missing",
+      "agent_unsupported",
+      "auth_required",
+      "argv_too_long",
+    ]);
   });
 
   it("marks retryable codes as in the spec table", () => {

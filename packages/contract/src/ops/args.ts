@@ -344,3 +344,10 @@ export const bridgeAddArgsSchema = z.strictObject({
   familiar: z.string().min(1).max(200).optional(),
 });
 export type BridgeAddArgs = z.infer<typeof bridgeAddArgsSchema>;
+
+export const buildArgsSchema = z.strictObject({
+  approve: z.boolean().default(false),
+  pauseAfterPart: z.boolean().default(false),
+  maxTotalUsd: z.number().positive().optional(),
+});
+export type BuildArgs = z.infer<typeof buildArgsSchema>;

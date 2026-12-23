@@ -176,6 +176,12 @@ describe("runJob: concurrency and stopping", { timeout: 60_000 }, () => {
     );
     expect(result).toMatchObject({ status: "failed", exitCode: 1, commits: 0 });
     expect(adapter.calls).toHaveLength(1);
+    const events = parseJobLog(readFileSync(jobLogPath(dirs.jobsDir, result.jobId), "utf8")).events;
+    expect(events.at(-2)).toMatchObject({
+      type: "job_stopped",
+      code: "usage_limited",
+      resetsAt: "2026-12-12T18:00:00.000Z",
+    });
     expect(result.stop?.code).toBe("usage_limited");
     expect(result.stop?.message).toContain("2026-12-12T18:00:00.000Z");
     expect(result.stop?.message).toContain("run the same command again");
@@ -239,3 +245,87 @@ describe("runJob: concurrency and stopping", { timeout: 60_000 }, () => {
     expect(logOf(result.jobId)[0]).toMatchObject({ type: "job_start", origin: "shell" });
   });
 });
+
+it.each([0, 3])(
+  "ends at five consecutive failures with %i earlier failures",
+  async (already) => {
+    const nodes = Array.from({ length: 8 }, (_, i) => `topic-${i}`);
+    const adapter = workspaceAgent(() => [
+      { type: "error", code: "max_turns", message: "turn limit", retryable: false },
+    ]);
+    const result = await runJob(
+      testPoolOp,
+      temp.rigDir,
+      { nodes },
+      { concurrency: 1, stopAfterFailures: { limit: 5, already } },
+      testEnv(temp, dirs, { adapter }),
+    );
+    expect(result).toMatchObject({
+      failureStreak: 5,
+      exitCode: 1,
+      stop: { code: "repeated_failures" },
+    });
+    expect(adapter.calls).toHaveLength(5 - already);
+    expect(result.tasks.slice(5 - already).every((t) => t.status === "cancelled")).toBe(true);
+  },
+  60000,
+);
+
+it("omits excluded topics from the plan and groups commits with the parent", async () => {
+  const adapter = workspaceAgent(addItem);
+  const parent = "01J00000000000000000000000";
+  const result = await runJob(
+    testPoolOp,
+    temp.rigDir,
+    { nodes: NODES },
+    {
+      exceptNodes: NODES.slice(1),
+      parent,
+      undoWithParent: true,
+      stopAfterFailures: { limit: 5, already: 4 },
+    },
+    testEnv(temp, dirs, { adapter }),
+  );
+  expect(result).toMatchObject({ failureStreak: 0, commits: 1 });
+  expect(await temp.git("log", "-1", "--format=%B")).toContain(`Rig-Parent: ${parent}`);
+  const events = parseJobLog(readFileSync(jobLogPath(dirs.jobsDir, result.jobId), "utf8")).events;
+  expect(events.find((e) => e.type === "job_plan")).toMatchObject({
+    tasks: [{ taskId: "pool-breathing-overview" }],
+  });
+  expect(events.some((e) => e.type === "job_stopped")).toBe(false);
+}, 60000);
+
+it.each([true, false])(
+  "skips do not reset failures, success does, limit enabled %s",
+  async (enabled) => {
+    const nodes = [
+      "bad-1",
+      "bad-2",
+      "bad-3",
+      "bad-4",
+      "breathing-boss",
+      "exhale-underwater",
+      "bad-5",
+      "bad-6",
+      "bad-7",
+      "bad-8",
+    ];
+    const adapter = workspaceAgent((ws) =>
+      nodeOf(ws)
+        ? addItem(ws)
+        : [{ type: "error", code: "max_turns", message: "turn limit", retryable: false }],
+    );
+    const result = await runJob(
+      testPoolOp,
+      temp.rigDir,
+      { nodes },
+      { concurrency: 1, ...(enabled ? { stopAfterFailures: { limit: 5, already: 0 } } : {}) },
+      testEnv(temp, dirs, { adapter }),
+    );
+    expect(result.stop).toBeUndefined();
+    expect(result.failureStreak).toBe(4);
+    expect(result.commits).toBe(1);
+    expect(result.tasks[4]?.status).toBe("skipped");
+  },
+  60000,
+);

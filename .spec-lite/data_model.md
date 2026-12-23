@@ -203,7 +203,7 @@ Runner jobs: those the server starts (`origin = 'shell'`) and those imported fro
 | `args` | `TEXT` | `NOT NULL`, `CHECK (json_valid(args))` | — | The op's arguments, validated by that op's Zod schema (section 6, #8). |
 | `status` | `TEXT` | `NOT NULL`, `CHECK IN (...)` | `'queued'` | `queued`, `running`, `succeeded`, `failed`, `cancelled` or `interrupted` (section 5). |
 | `exit_code` | `INTEGER` | nullable | `NULL` | Process exit code (plan §5: 0, 1, 2, 3). |
-| `decision` | `TEXT` | nullable, `CHECK IN ('pending','kept','reverted')` | `NULL` | Changes-view outcome. `NULL` when the job made no commits; `pending` until Keep or Revert. |
+| `decision` | `TEXT` | nullable, `CHECK IN ('pending','kept','reverted')` | `NULL` | Changes-view outcome. `NULL` when the job made no commits; `pending` until Keep or Revert. A `build` or `revise` parent without commits of its own becomes `reverted` when its jobs are undone together. |
 | `decided_at` | `INTEGER` | nullable | `NULL` | When Keep or Revert happened. |
 | `revert_job_id` | `TEXT` | nullable, `FK → job.id` | `NULL` | The `revert` job that undid this one. |
 | `parent_job_id` | `TEXT` | nullable, `FK → job.id` | `NULL` | The job this one belongs to, such as the `rig new` that started a research job. From the log's job-start event. One level only: a child never has children. Added by migration `0004_job_parent` (FEAT-024), an in-place `ALTER TABLE … ADD COLUMN` like `0003`; schema version 5. |
@@ -227,6 +227,21 @@ The exact commits a job made, in order. Stored one per row rather than as a firs
 | `sha` | `TEXT` | `NOT NULL`, `CHECK (length(sha) IN (40, 64))` | — | Commit id (SHA-1 or SHA-256 repository). `UNIQUE (job_id, sha)`. |
 | `scope` | `TEXT` | nullable, `CHECK (length(scope) <= 256)` | `NULL` | The `Rig-Scope` trailer (e.g. the node task). |
 | `committed_at` | `INTEGER` | `NOT NULL` | — | Commit time. |
+
+#### `build`
+
+The state of a whole-course build (`rig build`, FEAT-026): one row per `job` with op `build`, copied from the last `build_state` event in its log. Its part jobs are the `job` rows whose `parent_job_id` is this job. Added by migration `0005_build_state`; schema version 6.
+
+| Column | Type | Constraints | Default | Description |
+|--------|------|-------------|---------|-------------|
+| `job_id` | `TEXT` | `PK`, `FK → job.id` | — | The build's own job. |
+| `state` | `TEXT` | `NOT NULL`, `CHECK IN (...)` | — | `running`, `waiting`, `paused`, `stopped` or `finished` (section 5). |
+| `reason` | `TEXT` | nullable, `CHECK (length(reason) BETWEEN 1 AND 64)` | `NULL` | Why it is in this state, such as `usage_limit` or `review`. The contract holds the list; there is no `CHECK` list. |
+| `continues_at` | `INTEGER` | nullable, `CHECK (continues_at IS NULL OR state = 'waiting')` | `NULL` | When a waiting build goes on. `NULL` when it waits for another job. |
+| `dismissed_at` | `INTEGER` | nullable, `CHECK (dismissed_at IS NULL OR state = 'paused')` | `NULL` | When the learner removed a paused build from the header. |
+| `updated_at` | `INTEGER` | `NOT NULL` | — | Last change. |
+
+A paused build has ended: its `job.status` is `succeeded` with exit code 0. A build whose process is gone without a last event becomes `stopped` with reason `interrupted`. The build lock file, not the database, keeps two builds of one course from running at once.
 
 ### 2.2 Derived content index (`idx_`)
 
@@ -368,6 +383,7 @@ Options: `tokenize = 'unicode61 remove_diacritics 2'` (accent-insensitive, neede
 | `job` | `job` | `1:0..1` (self) | `job.revert_job_id` (nullable) | `RESTRICT` | The revert job that undid a job. |
 | `job` | `job` | `1:N` (self) | `job.parent_job_id` (nullable) | `RESTRICT` | The jobs that belong to a parent job. |
 | `job` | `job_commit` | `1:N` | `job_commit.job_id` | `CASCADE` | A job's commits. |
+| `job` | `build` | `1:0..1` | `build.job_id` | `CASCADE` | The state of a build job. |
 | `rig` | `idx_track` · `idx_node` · `idx_id_alias` · `idx_bridge` · `idx_practice_item` | `1:N` | `<table>.rig_uuid` | `CASCADE` | Derived index rows. |
 | `idx_track` | `idx_node` | `1:N` | `idx_node (rig_uuid, track_id)` | `CASCADE` | Nodes in a track. |
 | `idx_node` | `idx_node` | `M:N` (self) | `idx_prerequisite` | `CASCADE` | Prerequisite edges. |
@@ -467,13 +483,14 @@ All enums are `TEXT` columns with `CHECK` constraints, mirrored by Zod enums in 
 | `graded` | Grade stored. |
 | `failed` | The grade job failed; it can be retried (a new job on the same round). |
 
-### job_origin / job_status / job_decision
+### job_origin / job_status / job_decision / build_state
 
 | Column | Values |
 |--------|--------|
 | `job.origin` | `shell`, `cli` |
 | `job.status` | `queued` (accepted, not started) · `running` · `succeeded` (exit 0) · `failed` (non-zero exit) · `cancelled` (stopped by the user) · `interrupted` (log has no job-end event and no live process: crash or power loss) |
 | `job.decision` | `pending` · `kept` · `reverted`; `NULL` = no commits |
+| `build.state` | `running` · `waiting` (for a usage limit or another job) · `paused` (ended, can go on) · `stopped` (cancelled, failed or interrupted) · `finished` (complete or incomplete) |
 
 ### Content index enums
 
@@ -510,6 +527,7 @@ All enums are `TEXT` columns with `CHECK` constraints, mirrored by Zod enums in 
 | 19 | **The index stores envelopes, not payloads** (no question text or choices in `idx_practice_item`). | Copy item payloads into SQLite. | Files are the source of truth (plan §4). The server parses rig files anyway to serve layers. Search text goes to `idx_search` only. |
 | 20 | **FTS5 with `unicode61 remove_diacritics 2` and prefix indexes;** content stored, not contentless. | The default tokenizer; trigram; contentless. | Rigs can be in any language (Spanish paper rig), so accents are ignored. Ctrl+K needs fast prefix matching. A stored copy lets `snippet()` highlight results; at this size it costs nothing. |
 | 21 | **SQLite `CHECK` constraints mirror the Zod schemas** (enums, ranges, JSON validity, id lengths). | Rely on Zod alone. | The database is defense in depth against bugs in any writer (the server today, import and repair tools later), and costs nothing at this scale. |
+| 22 | **Build state has its own table, one row per build job.** | Columns on `job`; new `job.status` values; reading the logs each time. | Only builds wait, pause and get dismissed, so the columns would be empty on every other job. Job statuses keep their meaning for all ops. The header needs the active builds without reading logs. |
 
 ## 7. Migration Notes
 
@@ -525,7 +543,7 @@ All enums are `TEXT` columns with `CHECK` constraints, mirrored by Zod enums in 
 1. `learner_setting`, then insert its singleton row (`id = 1`, `theme = 'system'`, `is_calm_mode = 0`, `day_starts_at_hour = 4`, `updated_at` = migration time).
 2. `rig`
 3. `rig_preference`, `job`
-4. `job_commit`, `progress_event` (then its `BEFORE UPDATE` trigger: `SELECT RAISE(ABORT, 'progress_event is append-only')`)
+4. `job_commit`, `build`, `progress_event` (then its `BEFORE UPDATE` trigger: `SELECT RAISE(ABORT, 'progress_event is append-only')`)
 5. `review_item_state`, `scenario_submission`
 6. `scenario_round`
 7. `idx_track`, `idx_bridge`, `idx_id_alias`

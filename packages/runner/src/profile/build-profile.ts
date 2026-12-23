@@ -1,4 +1,4 @@
-import { hostAllowed, type SourcePolicy } from "@learn-rig/contract";
+import { courseWebAccess, hostAllowed, type Rig, type SourcePolicy } from "@learn-rig/contract";
 import type { SourceRegistry } from "@learn-rig/contract/node";
 import { validateProfile } from "../agent/profile.js";
 import type { AgentPlatform, AgentSandboxProfile } from "../agent/types.js";
@@ -105,4 +105,20 @@ export function buildSandboxProfile(
     throw new ProfileBuildError(`the sandbox profile is invalid: ${invalid.join("; ")}`);
   }
   return { profile };
+}
+
+/** Narrow agent permissions only. The runner still checks pages under the full policy. */
+export function sandboxPolicy(
+  op: { name: string; capabilities: OpCapabilities },
+  rig: Rig | undefined,
+  policy: SourcePolicy,
+): SourcePolicy {
+  if (
+    !op.capabilities.sources ||
+    ["new", "revise", "research"].includes(op.name) ||
+    !rig ||
+    courseWebAccess(rig) === "live"
+  )
+    return policy;
+  return { ...policy, web: { ...policy.web, domains: [], search: false } };
 }

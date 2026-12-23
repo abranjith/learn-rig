@@ -1,4 +1,4 @@
-import { flagReasonSchema } from "@learn-rig/contract";
+import { BUILD_STATES, flagReasonSchema } from "@learn-rig/contract";
 import { z } from "zod";
 
 export const availabilityValues = [
@@ -46,6 +46,7 @@ export const jobStatusValues = [
 export const jobStatusSchema = z.enum(jobStatusValues);
 export const jobDecisionValues = ["pending", "kept", "reverted"] as const;
 export const jobDecisionSchema = z.enum(jobDecisionValues);
+export const buildStateValues = BUILD_STATES;
 export const layerStatusValues = ["draft", "reviewed"] as const;
 export const layerStatusSchema = z.enum(layerStatusValues);
 export const nodeRoleValues = ["concept", "overview", "boss"] as const;

@@ -5,6 +5,7 @@ import {
   nextArgsSchema,
   nextPhase,
   type PhaseState,
+  phaseJob,
   phaseStates,
   type Rig,
   rigCoverage,
@@ -37,7 +38,7 @@ interface NextOptions extends OpFlags {
   readonly limit?: string;
 }
 
-async function loadHead(rigDir: string, root: string): Promise<Rig> {
+export async function loadHead(rigDir: string, root: string): Promise<Rig> {
   const commit = await resolveCommit(root, "HEAD");
   if (commit === null) throw new PreconditionError("commit the rig before running rig next");
   const reader = createGitRefReader({
@@ -125,7 +126,8 @@ async function runNext(rigArg: string, flags: NextOptions, io: CliIo): Promise<v
       `the next phase, "${phase.id}", is ${phase.reason ?? "waiting"}${lower === undefined ? "" : ` (phase "${lower.id}" writes it)`}`,
     );
   }
-  const { level, tracks, bridgesOnly, what } = phase.args;
+  const job = phaseJob(phase);
+  if ("problem" in job) throw new UsageError(job.problem);
   const output = {
     async beforeRun() {
       if (flags.json !== true) io.stdout.write(`${formatPhase(phase)}\n`);
@@ -140,32 +142,9 @@ async function runNext(rigArg: string, flags: NextOptions, io: CliIo): Promise<v
       );
     },
   };
-  if (phase.op === "assess") {
-    if (what === undefined) throw new UsageError(`phase "${phase.id}" names no what; fix rig.yaml`);
-    await runAssess(
-      io,
-      rigDir,
-      { what, tracks, level, phase: phase.id, limit: parsed.data.limit },
-      opFlags,
-      output,
-    );
-    return;
-  }
-  if (level === undefined) throw new UsageError(`phase "${phase.id}" names no level; fix rig.yaml`);
-  await runAuthor(
-    io,
-    rigDir,
-    {
-      level,
-      tracks,
-      bridgesOnly: bridgesOnly ?? false,
-      regenerate: false,
-      phase: phase.id,
-      limit: parsed.data.limit,
-    },
-    opFlags,
-    output,
-  );
+  if (job.op === "assess")
+    await runAssess(io, rigDir, { ...job.args, limit: parsed.data.limit }, opFlags, output);
+  else await runAuthor(io, rigDir, { ...job.args, limit: parsed.data.limit }, opFlags, output);
 }
 
 export function registerNext(program: Command, io: CliIo): void {

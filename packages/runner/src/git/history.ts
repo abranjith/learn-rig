@@ -11,6 +11,8 @@ export interface RigCommit {
   readonly commit: string;
   /** `Rig-Job` values (one for a runner commit, none for a user's). */
   readonly jobs: readonly string[];
+  /** `Rig-Parent` values: the build or revision the job belongs to. */
+  readonly parents: readonly string[];
   /** `Rig-Reverts` values. */
   readonly reverts: readonly string[];
 }
@@ -40,7 +42,7 @@ export async function rigHistory(repo: Repo): Promise<RigCommit[]> {
     repo.repoRoot,
     [
       "log",
-      `--format=%H${FIELD}%(trailers:key=Rig-Job,valueonly)${FIELD}%(trailers:key=Rig-Reverts,valueonly)${RECORD}`,
+      `--format=%H${FIELD}%(trailers:key=Rig-Job,valueonly)${FIELD}%(trailers:key=Rig-Reverts,valueonly)${FIELD}%(trailers:key=Rig-Parent,valueonly)${RECORD}`,
       "HEAD",
       ...rigPathspec(repo),
     ],
@@ -52,19 +54,24 @@ export async function rigHistory(repo: Repo): Promise<RigCommit[]> {
   }
   const commits: RigCommit[] = [];
   for (const record of result.stdout.split(RECORD)) {
-    const [commit, jobs, reverts] = record.replace(/^\n+/, "").split(FIELD);
+    const [commit, jobs, reverts, parents] = record.replace(/^\n+/, "").split(FIELD);
     if (commit === undefined || commit.trim() === "") {
       continue;
     }
-    commits.push({ commit: commit.trim(), jobs: values(jobs), reverts: values(reverts) });
+    commits.push({
+      commit: commit.trim(),
+      jobs: values(jobs),
+      reverts: values(reverts),
+      parents: values(parents),
+    });
   }
   return commits;
 }
 
-/** The commits of one job on the current branch, oldest first. */
+/** The commits of one job, or of a parent's jobs, on the current branch, oldest first. */
 export function findJobCommits(history: readonly RigCommit[], jobId: string): string[] {
   return history
-    .filter((entry) => entry.jobs.includes(jobId))
+    .filter((entry) => entry.jobs.includes(jobId) || entry.parents.includes(jobId))
     .map((entry) => entry.commit)
     .reverse();
 }
@@ -75,22 +82,86 @@ export function findRevertOf(history: readonly RigCommit[], jobId: string): stri
 }
 
 /**
- * Commits that cancel each other out: those of an undone job, and the commit that undid it. Undoing
- * the undo brings the job back, so the newest is looked at first.
+ * The commits a revert undid. Undoing the undo brings them back and cancels the revert instead, so
+ * the newest is looked at first.
  */
-export function undoneCommits(history: readonly RigCommit[]): Set<string> {
-  const undone = new Set<string>();
+export function cancelledCommits(history: readonly RigCommit[]): Set<string> {
+  const cancelled = new Set<string>();
   for (const { commit, reverts } of history) {
-    if (reverts.length > 0 && !undone.has(commit)) {
-      undone.add(commit);
-      for (const job of reverts) {
-        for (const other of findJobCommits(history, job)) {
-          undone.add(other);
-        }
-      }
+    if (cancelled.has(commit)) continue;
+    for (const id of reverts) {
+      for (const other of findJobCommits(history, id)) cancelled.add(other);
     }
   }
+  return cancelled;
+}
+
+/** Commits that cancel each other out: what was undone, and every commit that undid something. */
+export function undoneCommits(history: readonly RigCommit[]): Set<string> {
+  const undone = cancelledCommits(history);
+  for (const { commit, reverts } of history) {
+    if (reverts.length > 0) undone.add(commit);
+  }
   return undone;
+}
+
+/** The history without what was undone and what undid it, newest first. */
+export function effectiveHistory(history: readonly RigCommit[]): RigCommit[] {
+  const undone = undoneCommits(history);
+  return history.filter(({ commit }) => !undone.has(commit));
+}
+
+/** Rig-relative path → the commits since `first` (inclusive) that touched it, newest first. */
+export async function commitsByPath(repo: Repo, first: string): Promise<Map<string, string[]>> {
+  const parent = await parentOf(repo, first);
+  const prefix = repo.rigPath === "" ? "" : `${repo.rigPath}/`;
+  const result = await runGit(
+    repo.repoRoot,
+    [
+      "log",
+      "--root",
+      "--no-renames",
+      "--name-only",
+      "-z",
+      `--format=${RECORD}%H`,
+      parent === null ? "HEAD" : `${parent}..HEAD`,
+      ...rigPathspec(repo),
+    ],
+    envOf(repo),
+  );
+  if (result.exitCode !== 0) {
+    throw new Error(`git log failed: ${result.stderr.trim()}`);
+  }
+  const out = new Map<string, string[]>();
+  for (const record of result.stdout.split(RECORD).slice(1)) {
+    const [commit = "", ...paths] = record.split("\0").map((part) => part.replace(/^\n+/, ""));
+    for (const path of paths) {
+      if (path === "" || !path.startsWith(prefix)) continue;
+      const key = path.slice(prefix.length);
+      out.set(key, [...(out.get(key) ?? []), commit.trim()]);
+    }
+  }
+  return out;
+}
+
+/** The object ids of rig files at commits, in the order asked; null where a file is missing. */
+export async function blobIds(
+  repo: Repo,
+  files: readonly { readonly commit: string; readonly path: string }[],
+): Promise<(string | null)[]> {
+  if (files.length === 0) return [];
+  const prefix = repo.rigPath === "" ? "" : `${repo.rigPath}/`;
+  const result = await runGit(repo.repoRoot, ["cat-file", "--batch-check=%(objectname)"], {
+    ...envOf(repo),
+    input: `${files.map(({ commit, path }) => `${commit}:${prefix}${path}`).join("\n")}\n`,
+  });
+  const lines = result.stdout.split("\n");
+  if (result.exitCode !== 0 || lines.length < files.length) {
+    throw new Error(`git cat-file failed: ${result.stderr.trim()}`);
+  }
+  return files.map((_, index) =>
+    /^[0-9a-f]{40,64}$/.exec(lines[index] ?? "") ? (lines[index] ?? "") : null,
+  );
 }
 
 /** Rig-relative paths of the rig files the commits touched, sorted. */

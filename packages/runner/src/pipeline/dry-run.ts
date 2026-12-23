@@ -7,7 +7,7 @@ import { findRepoRoot } from "../git/rig-at-ref.js";
 import { describeFolderPlan, planRigFolder } from "../new-rig/prepare.js";
 import { avoidedSites, capabilitiesOf, effectivePolicy, localFolders } from "../ops/access.js";
 import type { OpDefinition, TaskPlan } from "../ops/types.js";
-import { buildSandboxProfile } from "../profile/build-profile.js";
+import { buildSandboxProfile, sandboxPolicy } from "../profile/build-profile.js";
 import { loadSkill } from "../skills/load.js";
 import {
   type ExitCode,
@@ -245,7 +245,7 @@ export async function dryRunJob<Args>(
         entry.stagingPath = stagingPath;
         const built = buildSandboxProfile(
           capabilitiesOf(op, ctx),
-          policy,
+          sandboxPolicy(op, ctx.head, policy),
           env.registry,
           stagingPath,
           env.platform,

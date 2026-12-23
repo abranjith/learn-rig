@@ -3,11 +3,15 @@ import type { SourceRegistry } from "@learn-rig/contract/node";
 import { describe, expect, it } from "vitest";
 import { NO_TOOLS } from "../../src/agent/profile.js";
 import type { AgentPlatform } from "../../src/agent/types.js";
+import { assessOp } from "../../src/ops/assess.js";
+import { authorOp } from "../../src/ops/author.js";
+import { refreshOp } from "../../src/ops/refresh.js";
 import { NO_TOOL_CAPABILITIES, type OpCapabilities } from "../../src/ops/types.js";
 import {
   buildSandboxProfile,
   ProfileBuildError,
   type ProfileResult,
+  sandboxPolicy,
 } from "../../src/profile/build-profile.js";
 import {
   OPS,
@@ -16,6 +20,7 @@ import {
   SECRET,
   specFor,
 } from "../adapters/claude-code/profiles.js";
+import { fixtureFiles, rigFrom } from "../helpers/rigs.js";
 
 const AT = "2026-12-12T00:00:00.000Z";
 const RW: OpCapabilities = {
@@ -266,4 +271,25 @@ describe("buildSandboxProfile", () => {
       "workspace",
     ]);
   });
+});
+
+it("isolates mixed courses even with search enabled", async () => {
+  const rig = await rigFrom(fixtureFiles("aws-mini"));
+  const full = policy({ mcp: ["docs-source"], web: { domains: ["example.org"], search: true } });
+  for (const op of [authorOp, refreshOp, assessOp]) {
+    const restricted = sandboxPolicy(op, rig, full);
+    const profile = profileOf(
+      buildSandboxProfile(op.capabilities, restricted, registryFor("posix"), "/stage", "posix"),
+    );
+    expect(profile.web).toMatchObject({ open: false, search: false, fetchDomains: [] });
+    expect(profile.mcpServers.length).toBe(op.capabilities.sources ? 1 : 0);
+  }
+  expect(sandboxPolicy(authorOp, { ...rig, content: new Map() }, full)).toBe(full);
+  expect(
+    sandboxPolicy(
+      authorOp,
+      { ...rig, manifest: { ...rig.manifest, sourcePolicy: policy() } },
+      full,
+    ),
+  ).toBe(full);
 });

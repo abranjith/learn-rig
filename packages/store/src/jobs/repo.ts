@@ -1,6 +1,7 @@
-import { and, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
+import { BUILD_SETUP_OPS, type BuildReason, type BuildState } from "@learn-rig/contract";
+import { and, desc, eq, inArray, isNull, lt, notInArray, or } from "drizzle-orm";
 import type { Clock, LearnerDatabase } from "../db/open.js";
-import { job, jobCommit, rig } from "../db/schema.js";
+import { build, job, jobCommit, rig } from "../db/schema.js";
 
 export type JobRow = typeof job.$inferSelect;
 export type JobCommit = Pick<typeof jobCommit.$inferSelect, "sha" | "scope" | "committedAt">;
@@ -11,6 +12,52 @@ export const RUNNING_JOB_STATUSES = ["queued", "running"] as const;
 export function isFinalJob(status: JobRow["status"]): status is FinalJobStatus {
   return status !== "queued" && status !== "running";
 }
+
+export interface BuildStatus {
+  readonly state: BuildState;
+  readonly reason: BuildReason | null;
+  readonly continuesAt: Date | null;
+}
+
+/** Saves where a build stands; false when the job isn't a build or nothing changed. */
+export function saveBuildState(
+  { db }: LearnerDatabase,
+  id: string,
+  { state, reason, continuesAt }: BuildStatus,
+  updatedAt: Date,
+): boolean {
+  if (db.select({ op: job.op }).from(job).where(eq(job.id, id)).get()?.op !== "build") return false;
+  const prior = db.select().from(build).where(eq(build.jobId, id)).get();
+  const until = state === "waiting" ? continuesAt : null;
+  if (
+    prior?.state === state &&
+    prior.reason === reason &&
+    prior.continuesAt?.getTime() === until?.getTime()
+  )
+    return false;
+  const row = {
+    state,
+    reason,
+    continuesAt: until,
+    dismissedAt: state === "paused" ? (prior?.dismissedAt ?? null) : null,
+    updatedAt,
+  };
+  db.insert(build)
+    .values({ jobId: id, ...row })
+    .onConflictDoUpdate({ target: build.jobId, set: row })
+    .run();
+  return true;
+}
+
+/** A build whose process ended without a last event. */
+export const INTERRUPTED_BUILD: BuildStatus = {
+  state: "stopped",
+  reason: "interrupted",
+  continuesAt: null,
+};
+
+/** Jobs whose own children are undone together with them. They have no commits themselves. */
+const isUndoGroup = (op: string) => op === "build" || op === "revise";
 
 export function createJobRepository(database: LearnerDatabase, clock: Clock) {
   const { db, sqlite } = database;
@@ -49,21 +96,33 @@ export function createJobRepository(database: LearnerDatabase, clock: Clock) {
       own.op !== "revert" ||
       own.status !== "succeeded" ||
       (own.rigUuid !== null && undone.rigUuid !== null && own.rigUuid !== undone.rigUuid) ||
-      (undone.decision !== "pending" && undone.decision !== "kept")
+      undone.decision === "reverted"
     )
       return false;
-    return (
-      db
-        .update(job)
-        .set({
-          decision: "reverted",
-          revertJobId: revertId,
-          decidedAt: own.endedAt ?? current(),
-          updatedAt: current(),
-        })
-        .where(eq(job.id, target))
-        .run().changes > 0
-    );
+    const group = isUndoGroup(undone.op) && undone.decision === null && isFinalJob(undone.status);
+    if (undone.decision === null && !group) return false;
+    const reverted = {
+      decision: "reverted",
+      revertJobId: revertId,
+      decidedAt: own.endedAt ?? current(),
+      updatedAt: current(),
+    } as const;
+    return sqlite.transaction(() => {
+      if (group) {
+        db.update(job)
+          .set(reverted)
+          .where(
+            and(
+              eq(job.parentJobId, target),
+              inArray(job.decision, ["pending", "kept"]),
+              // The approval and the raised range of a build stay.
+              undone.op === "build" ? notInArray(job.op, [...BUILD_SETUP_OPS]) : undefined,
+            ),
+          )
+          .run();
+      }
+      return db.update(job).set(reverted).where(eq(job.id, target)).run().changes > 0;
+    })();
   }
 
   function canBeParent(parent: string, child: string): boolean {
@@ -223,6 +282,7 @@ export function createJobRepository(database: LearnerDatabase, clock: Clock) {
             })
             .where(eq(job.id, row.id))
             .run();
+          saveBuildState(database, row.id, INTERRUPTED_BUILD, now);
         }
       }
     },

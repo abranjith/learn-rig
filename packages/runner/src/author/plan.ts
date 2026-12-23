@@ -40,7 +40,7 @@ export interface AuthorTask extends TaskPlan {
 
 export interface AuthorPlan {
   readonly tasks: readonly AuthorTask[];
-  readonly skipped: readonly { node: string; reason: string }[];
+  readonly skipped: readonly { node: string; reason: string; code: string }[];
 }
 
 function planBridges(
@@ -72,7 +72,7 @@ function planBridges(
 
 export function planAuthor(rig: Rig, args: AuthorArgs): AuthorPlan {
   const tasks: AuthorTask[] = [];
-  const skipped: { node: string; reason: string }[] = [];
+  const skipped: { node: string; reason: string; code: string }[] = [];
   const depth = levelIndex(args.level);
   if (depth === undefined || depth >= rig.manifest.levels.length) return { tasks, skipped };
   for (const track of rig.curriculum?.tracks ?? []) {
@@ -84,21 +84,22 @@ export function planAuthor(rig: Rig, args: AuthorArgs): AuthorPlan {
       const existing = layers.some((layer) => layer.level === depth);
       const writeLayer = !args.bridgesOnly;
       const bridges = planBridges(rig, node, content, args, writeLayer);
-      const skip = (reason: string) => skipped.push({ node: node.id, reason });
+      const skip = (reason: string, code = "not_applicable") =>
+        skipped.push({ node: node.id, reason, code });
       if (!expectedLayer(node, args.level)) {
         skip("no layer at this level");
       } else if (args.bridgesOnly && node.role !== "concept") {
         skip("bridge overlays apply to concept nodes");
       } else if (args.bridgesOnly && !existing) {
-        skip(`write ${args.level} first`);
+        skip(`write ${args.level} first`, "needs_lessons");
       } else if (args.bridgesOnly && bridges.length === 0) {
         skip(rig.manifest.bridges.length === 0 ? "no bridges declared" : "bridges already written");
       } else if (writeLayer && existing && !args.regenerate) {
-        skip("already written; pass --regenerate to rewrite it");
+        skip("already written; pass --regenerate to rewrite it", "complete");
       } else if (writeLayer && depth > 0 && !layers.some((layer) => layer.level === depth - 1)) {
-        skip(`write ${levelId(depth - 1)} first`);
+        skip(`write ${levelId(depth - 1)} first`, "needs_lessons");
       } else if (args.limit !== undefined && tasks.length >= args.limit) {
-        skip("task limit reached");
+        skip("task limit reached", "limit");
       } else {
         const prefix = writeLayer ? "author" : "bridges";
         const suffix = args.level.toLowerCase();

@@ -32,6 +32,7 @@ export interface RecordSourcesInput {
   readonly stale?: Readonly<Record<string, readonly string[]>>;
   /** node id → its records in `sources.yaml` at HEAD. */
   readonly head: ReadonlyMap<string, readonly SourceRecord[]>;
+  readonly provided?: ReadonlyMap<string, ReadResult> | undefined;
   readonly readers: SourceReaders;
   readonly clock: () => Date;
 }
@@ -149,7 +150,10 @@ export async function recordSources(input: RecordSourcesInput): Promise<RecordSo
       let pending = reads.get(key);
       if (pending === undefined) {
         const at = input.clock();
-        pending = readVia(via, input.readers).then((result) => ({ result, at }));
+        const cached = via.type === "web" ? input.provided?.get(via.url) : undefined;
+        pending = (cached ? Promise.resolve(cached) : readVia(via, input.readers)).then(
+          (result) => ({ result, at }),
+        );
         reads.set(key, pending);
       }
       const { result, at } = await pending;

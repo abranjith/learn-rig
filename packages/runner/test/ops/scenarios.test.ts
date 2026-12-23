@@ -21,7 +21,7 @@ it("tops up active scenarios and respects track readiness and context size", asy
   if (rig === undefined) throw new Error("fixture missing");
   expect(planScenarios(rig, args).tasks).toMatchObject([{ data: { add: 3, track: "networking" } }]);
   expect(planScenarios(rig, { ...args, count: 1 }).skipped).toEqual([
-    { node: boss, reason: "already has 1 scenarios" },
+    { node: boss, reason: "already has 1 scenarios", code: "complete" },
   ]);
   expect(
     planScenarios(rig, { what: "scenarios", tracks: ["compute"], level: "L1" }).skipped,

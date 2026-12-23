@@ -15,7 +15,7 @@ Use `rig quiz` for lesson questions, `rig assess` for flashcards and challenges,
 
 - **Check yourself.** `rig quiz` reads the lesson, its step IDs and its active and retired questions. It adds choice questions about those steps and checks for duplicate prompts and payloads.
 - **Flashcards.** `rig assess --what cards` adds one card for each eligible cheat-sheet row without an active card. The card stores the row's ID in `from` and the layer's depth in `level`. Rows without IDs are skipped and counted in `rig status`.
-- **Boss scenarios.** `rig assess --what scenarios` tops up a boss node to the requested active count. A track becomes eligible when every active concept node has a layer at the requested depth. The scenario uses the rig's boss flavor and the track's written overview and concept layers.
+- **Challenges.** `rig assess --what scenarios` adds challenges until the chapter reaches the requested active count. Each active concept topic needs a lesson at the requested depth. The agent uses the course’s challenge style, the chapter overview and the written lessons.
 - **Source refresh.** `rig refresh` re-reads the sources cited by beats, cheat-sheet rows and overlay mapping rows. It compares normalized hashes, then stages one regeneration task per affected node.
 
 The practice ops give the agent a prompt and an output schema. The agent has no tools and the runner builds the practice items, assigns fresh IDs and appends them to `nodes/<node>/practice.yaml`. Existing items stay in the file as written. Each successful task makes one commit.
@@ -41,9 +41,13 @@ Without `--check-only`, refresh reads the committed rig. The plan shows the sour
 
 ## Inputs and outputs
 
+For each challenge, learn-rig considers only the first four sources planned for that challenge. It skips unreadable sources. For each source it can read, it gives the agent the title, the reason for choosing it and up to 20,000 characters from the start of the text as reference material. Flashcards use no planned sources.
+
 A scenario contains a title, a prompt, an answer template and a points rubric. Template sections prompt the learner to organize their answer. The rubric groups checkable properties into at least two dimensions with at least four properties overall. `passPoints` is at least half the available points rounded up and stays below the total. The reference is one valid design that satisfies the rubric. Template section IDs, dimension IDs and property IDs must be unique within their respective scopes. Property IDs are unique across the rubric.
 
 Refresh replays each distinct read once per check, using a policy-allowed HTTPS request, a registered local folder or a registered read-only MCP tool. It hashes the whole normalized source text, with readable text extracted from web pages. A source record's section label serves as a reference, so an edit elsewhere in the same source can still trigger refresh. Records that nothing cites are counted and skipped.
+
+Adding a source to a topic’s plan alone won’t trigger a refresh. When rewriting a lesson or comparison, the agent reads `context/planned-sources.md` first if the topic has planned sources. The separate `context/sources.yaml` lists only recorded sources. To cite a planned source that has no record yet, the agent must open it during the task. Otherwise the runner rejects the citation with `source.unrecorded`.
 
 A page on a private, local or reserved address is `unreadable` with the reason `private_address`. If a public site gets this reason, a VPN or DNS filter on your computer is the likely cause. [What learn-rig reads](runner_op_pipeline.md#how-a-task-runs-agent-ops)
 
@@ -58,5 +62,5 @@ The default per-task ceiling is $0.25 for quiz and $1 for assess and refresh. Co
 ## Limitations
 
 - Quiz adds questions about lesson steps. Questions about comparisons come from authoring or overlay refresh.
-- Scenario generation caps each boss prompt at 1 MiB, including the track's written layers. Larger prompts fail the task before an agent run.
+- Each challenge prompt can be up to 1 MiB. If the next planned source won’t fit, learn-rig stops adding sources and keeps all the lessons. If the prompt already exceeds the limit without sources, the task fails before the agent starts.
 - Assess fills gaps in active practice coverage. Existing flashcards and scenarios stay as written when their source lesson changes.

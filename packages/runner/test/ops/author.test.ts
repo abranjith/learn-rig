@@ -12,6 +12,7 @@ import { revertOp } from "../../src/ops/revert.js";
 import { dryRunJob } from "../../src/pipeline/dry-run.js";
 import { runJob } from "../../src/pipeline/job.js";
 import { loadSkill } from "../../src/skills/load.js";
+import { hashSourceText } from "../../src/sources/normalize.js";
 import {
   AUTHOR_SKILLS,
   authoredBody,
@@ -67,6 +68,128 @@ function env(script: Parameters<typeof workspaceAgent>[0]) {
 }
 
 describe("author pipeline", { timeout: 60_000 }, () => {
+  it.each([false, true])("requires a read before citing a planned page (read %s)", async (read) => {
+    const path = join(temp.rigDir, root, "sources.yaml");
+    const before = readFileSync(path, "utf8");
+    const head = await temp.git("rev-parse", "HEAD");
+    const url = "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html";
+    let calls = 0;
+    const full = "Page text".repeat(9000);
+    const result = await runJob(
+      authorOp,
+      temp.rigDir,
+      args,
+      {},
+      {
+        ...env((ws) => {
+          expect(ws.read("context/planned-sources.md")).toContain(url);
+          expect(ws.read("context/planned-sources.md")).toContain("Do not cite");
+          expect(ws.read("context/pages/01.md")).toHaveLength(60000);
+          expect(ws.read("context/rig.md")).not.toContain("docs.aws.amazon.com");
+          expect(ws.spec.profile.web.fetchDomains).toEqual([]);
+          expect(ws.read("context/sources.yaml")).not.toContain(url);
+          writeLesson(ws, { cite: "s4" });
+          ws.write(
+            "site-requests.json",
+            JSON.stringify([{ page: "https://other.example/guide", reason: "More detail" }]),
+          );
+          writeBridgeQuestions(ws, ["azure"]);
+          ws.write(
+            "sources.json",
+            JSON.stringify([{ id: "s4", via: { type: "web", tool: "WebFetch", url } }]),
+          );
+          return read
+            ? [
+                {
+                  type: "tool_call",
+                  id: "r",
+                  tool: { kind: "file_read", path: join(ws.dir, "context/pages/01.md") },
+                  input: { url },
+                },
+                {
+                  type: "tool_result",
+                  id: "r",
+                  isError: false,
+                  denied: false,
+                  content: "Page text",
+                },
+              ]
+            : [];
+        }),
+        readers: () => ({
+          web: async (candidate) => {
+            calls++;
+            return candidate === url
+              ? { text: full }
+              : { problem: { code: "failed", message: "missing" } };
+          },
+          local: async () => ({ text: "" }),
+          mcp: async () => ({ text: "" }),
+          close: async () => {},
+        }),
+      },
+    );
+    expect(result.tasks[0]?.siteRequests).toMatchObject([
+      { depth: "L1", page: "https://other.example/guide" },
+    ]);
+    expect(calls).toBe(2);
+    const log = parseJobLog(readFileSync(jobLogPath(dirs.jobsDir, result.jobId), "utf8"));
+    expect(log.events.filter((e) => e.type === "site_requested")).toMatchObject([
+      { node, level: "L1", saved: read, page: "https://other.example/guide" },
+    ]);
+    if (!read) {
+      expect(JSON.stringify(result)).toContain("source.unrecorded");
+      expect(await temp.git("rev-parse", "HEAD")).toBe(head);
+    } else {
+      expect(result).toMatchObject({ exitCode: 0, commits: 1 });
+      const after = readFileSync(path, "utf8");
+      expect(after.slice(after.indexOf("planned:"), after.indexOf("requests:"))).toBe(
+        before.slice(before.indexOf("planned:"), before.indexOf("requests:")),
+      );
+      expect(parse(after).requests).toEqual([
+        { page: "https://other.example/guide", reason: "More detail", depth: "L1" },
+      ]);
+      expect(parse(after).records.at(-1)).toMatchObject({
+        id: "s4",
+        hash: await hashSourceText(full),
+      });
+    }
+  });
+
+  it("logs requests without changing an older contract", async () => {
+    for (const topic of [node, "vpc-basics"]) {
+      const path = join(temp.rigDir, "nodes", topic, "sources.yaml");
+      writeFileSync(path, readFileSync(path, "utf8").replace(/^planned:.*/ms, ""));
+    }
+    const manifest = join(temp.rigDir, "rig.yaml");
+    writeFileSync(manifest, readFileSync(manifest, "utf8").replace("^1.3.0", "^1.2.0"));
+    await temp.git("rm", "--", "rigs/aws-mini/research.yaml");
+    await temp.git("commit", "-qam", "older course");
+    const result = await runJob(
+      authorOp,
+      temp.rigDir,
+      args,
+      {},
+      env((ws) => {
+        writeLesson(ws);
+        writeBridgeQuestions(ws, ["azure"]);
+        ws.write(
+          "site-requests.json",
+          JSON.stringify([{ site: "other.example", reason: "Details" }]),
+        );
+        return [];
+      }),
+    );
+    expect(result).toMatchObject({ exitCode: 0, commits: 1 });
+    const log = parseJobLog(readFileSync(jobLogPath(dirs.jobsDir, result.jobId), "utf8"));
+    expect(log.events.filter((e) => e.type === "site_requested")).toMatchObject([
+      { saved: false, site: "other.example" },
+    ]);
+    expect(readFileSync(join(temp.rigDir, root, "sources.yaml"), "utf8")).not.toContain(
+      "requests:",
+    );
+  });
+
   it("commits runner-built content, validates it and reverts it byte for byte", async () => {
     const previous = await snapshot(temp.rigDir);
     const result = await runJob(
@@ -216,7 +339,7 @@ describe("author pipeline", { timeout: 60_000 }, () => {
     expect(result.notes).toContain("1 tasks, at most $2.00 at $2.00 per task");
     expect(result.notes.some((line) => line.includes("already written"))).toBe(true);
     expect(await snapshot(temp.rigDir)).toEqual(previous);
-    expect((await loadSkill("author", "1.1.0", AUTHOR_SKILLS)).meta.op).toBe("author");
+    expect((await loadSkill("author", "1.2.0", AUTHOR_SKILLS)).meta.op).toBe("author");
   });
 
   it("backfills a new bridge once, including one question per concept at this level", async () => {

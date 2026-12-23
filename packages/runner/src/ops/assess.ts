@@ -12,7 +12,7 @@ import { type AgentOpDefinition, NO_TOOL_CAPABILITIES } from "./types.js";
 
 export const assessOp: AgentOpDefinition<AssessArgs> = {
   name: "assess",
-  version: "1.1.0",
+  version: "1.2.0",
   mode: "agent",
   skill: "assess",
   argsSchema: assessArgsSchema,
@@ -42,7 +42,7 @@ export const assessOp: AgentOpDefinition<AssessArgs> = {
     if (ctx.head === undefined) throw new Error("assess requires a committed rig");
     const data = task.data as AssessTask;
     if (data.what === "cards") return { files: {}, prompt: cardsPrompt(ctx.head, data) };
-    const prompt = await scenariosPrompt(ctx.head, data, ctx.readHead);
+    const prompt = await scenariosPrompt(ctx.head, data, ctx.readHead, ctx.openSourceReaders);
     if (prompt !== undefined) return { files: {}, prompt };
     return {
       files: {},

@@ -42,7 +42,7 @@ function outputCitations(writes: Readonly<Record<string, string | null>>): Map<s
 
 export const refreshOp: AgentOpDefinition<RefreshArgs> = {
   name: "refresh",
-  version: "1.1.0",
+  version: "1.2.0",
   mode: "agent",
   skill: "refresh",
   redactAgentContent: true,
@@ -115,7 +115,11 @@ export const refreshOp: AgentOpDefinition<RefreshArgs> = {
   },
   async stage(ctx, task) {
     const { node, units, stale } = task.data as RefreshTaskData;
-    const staged = await stageAuthorUnits(ctx, node, units, { regenerate: true, grouped: true });
+    const staged = await stageAuthorUnits(ctx, node, units, {
+      regenerate: true,
+      grouped: true,
+      pages: task.providedPages,
+    });
     const unreadable = new Set(
       reports
         .get(ctx)
@@ -138,7 +142,7 @@ export const refreshOp: AgentOpDefinition<RefreshArgs> = {
         "context/changed-sources.md": `# Sources to refresh\n\n\`\`\`json\n${JSON.stringify(changedSources, null, 2)}\n\`\`\`\n`,
       },
       prompt:
-        "Read context/changed-sources.md first. Follow task.md for every affected level and overlay, and the formats in reference/.",
+        "Read context/planned-sources.md if present, then context/changed-sources.md. Follow task.md for every affected level and overlay, and the formats in reference/.",
     };
   },
   async collect(ctx, task, staging) {

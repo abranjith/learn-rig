@@ -7,8 +7,8 @@ sources, review drafts, undo jobs, and open the local shell. For setup and a sam
 
 ### Claude Code, for agent-driven commands
 
-`rig new`, `rig revise`, `rig author`, `rig quiz`, `rig assess`, `rig grade`, `rig next` when it
-runs a phase, and `rig refresh` when it regenerates content use an agent. They need
+`rig new`, `rig revise`, `rig author`, `rig quiz`, `rig assess` and `rig grade` use an agent.
+So do `rig next` and `rig build` when writing a course, and `rig refresh` when regenerating content. They need
 [Claude Code](https://claude.com/claude-code) installed and logged in, at a version in the
 supported range `>=2.1.327 <2.2.0`. `rig status` and `rig refresh --check-only` work without an agent.
 
@@ -64,9 +64,9 @@ Commands:
   review [options] <rig>         mark the draft layers and bridge overlays in a
                                  scope reviewed, in one commit (learner flags
                                  are kept)
-  revert [options] <job-id>      undo everything a job committed, in one new
-                                 commit (refused when later commits changed the
-                                 same files)
+  revert [options] <job-id>      undo everything a job or a whole build
+                                 committed, in one new commit (refused when
+                                 later commits changed the same files)
   revise [options] <rig> <note>  ask the Designer to change a rig's design:
                                  rewrites a proposed plan and finds sources for
                                  its new topics, or proposes a change set for an
@@ -84,6 +84,7 @@ Commands:
                                  changes nothing in the rig)
   refresh [options] <rig>        check cited sources and regenerate affected
                                  lessons
+  build [options] <rig>          write every unfinished part of a course
   next [options] <rig>           run the first unfinished phase in the committed
                                  phase plan
   help [command]                 display help for command
@@ -243,7 +244,7 @@ rig: no source named "wiki"
 
 Use a folder or rig id for `<rig>` in `rig validate`, `rig revise`, `rig approve`, `rig bridge add`,
 `rig author`, `rig quiz`, `rig assess`, `rig grade`, `rig refresh`, `rig status`, `rig next`,
-`rig review`, `rig remove`, and `rig revert --rig`.
+`rig build`, `rig review`, `rig remove`, and `rig revert --rig`.
 
 1. **An existing path wins.** It must be the rig folder or its `rig.yaml`; a relative path is
    resolved against the folder you run the command from (`pnpm rig` runs from the repository
@@ -1212,6 +1213,9 @@ the beats. After checking the drafts, mark them reviewed with
 
 ## Continue the phase plan with `rig next`
 
+Use `rig next` to write one part and review it before continuing. Add `--limit 3` to run
+up to three tasks in that part. To work through the whole plan, use [`rig build`](#build-the-whole-course-with-rig-build).
+
 ```sh
 pnpm rig next tea-brewing --limit 3 --dry-run
 pnpm rig next tea-brewing --limit 3
@@ -1245,6 +1249,43 @@ reports that and exits 0.
 After a limited batch, interruption or usage limit, run `rig next` again. Each successful node
 task has its own commit, so the next run picks up the missing work from the latest committed
 state. If missing layers block the next phase, write them with `rig author` and retry.
+
+## Build the whole course with `rig build`
+
+Preview the plan saved in Git without calling an agent or changing the course.
+
+```sh
+pnpm rig build tea-brewing --dry-run
+```
+
+The preview shows each part in order, its progress and the totals for lessons and challenges.
+Add `--json` to check whether the plan is approved. You can preview it before approval.
+
+To start writing, approve the plan with `rig approve` and commit any outstanding edits.
+Only one build can run for a course at a time.
+
+```sh
+pnpm rig build tea-brewing
+```
+
+The build works through unfinished parts in `rig.yaml` order. It checks the latest commit
+before each part. If a lesson is missing, the build skips work that depends on it and
+continues with work that can start. Each part gets at most one attempt per build.
+
+If the build finishes with work left, it lists failures and skips with their reasons and
+exits 1. Fix the reported problems and run the same command again. After an interruption,
+you can also rerun the command. The build keeps completed commits and picks up the remaining
+work.
+
+| Option                  | What it does                                                         |
+| ----------------------- | -------------------------------------------------------------------- |
+| `--approve`             | Approves a proposed outline first                                    |
+| `--pause-after-part`    | Ends after each part, so you can look at it, and prints how to go on |
+| `--max-total-usd <usd>` | Pauses the build before it spends more than this in total            |
+
+If the agent reaches its usage limit, the build waits for the reset time and goes on by itself.
+Undo everything a build wrote with `rig revert <build-id>`.
+See [Course build](features/course_build.md).
 
 ## Mark drafts reviewed: `rig review`
 
@@ -1292,7 +1333,7 @@ The scope is printed as `rig`, `track:<id>` or `node:<id>`, with `/L<n>` when a 
 rig revert <job-id> [--rig <rig>] [--json] [--dry-run]
 ```
 
-`rig revert` undoes everything a job committed, in **one new commit**: each file the job
+`rig revert` undoes everything a job, a build or a revision committed, in **one new commit**: each file the job
 touched goes back to what it was before the job, or is deleted if the job added it. The job id
 is the one printed when the job ran ("Undo it with: …"). A revert is itself a job, with its own
 id.
@@ -1327,16 +1368,18 @@ Undo it with: rig revert 01M9PM7VXMABAQ43A56BZN1P07
 
 ### When `rig revert` refuses
 
-| Message (after `rig:`)                                                                                                                  | Exit |
-| --------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| `"not-a-job" is not a job id (a 26-character ULID)`                                                                                     | 2    |
-| `there is no job log for <id>; pass --rig <rig> to name the rig it ran on`                                                              | 2    |
-| `job <id> ran on the rig at <path>, which is no longer there; pass --rig <rig>`                                                         | 2    |
-| `the rig at <path> is not the rig job <id> ran on (its uuid differs)` (the `--rig` folder holds another rig)                            | 2    |
-| `job <id> made no commits to this rig on the current branch (not found on this branch); check out the branch it ran on`                 | 2    |
-| `job <id> was already reverted by <sha>`                                                                                                | 3    |
-| `files job <id> changed were changed again by later commits:` (up to 10 commits) `revert those first, or undo the job by hand with git` | 3    |
-| ``cannot restore <path>: it was not UTF-8 text before the job; restore it by hand with `git checkout <sha> -- <path>` ``                | 3    |
+| Message (after `rig:`)                                                                                                           | Exit |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| `"not-a-job" is not a job id (a 26-character ULID)`                                                                              | 2    |
+| `there is no job log for <id>; pass --rig <rig> to name the rig it ran on`                                                       | 2    |
+| `job <id> ran on the rig at <path>, which is no longer there; pass --rig <rig>`                                                  | 2    |
+| `the rig at <path> is not the rig job <id> ran on (its uuid differs)` (the `--rig` folder holds another rig)                     | 2    |
+| `job <id> made no commits to this rig on the current branch (not found on this branch); check out the branch it ran on`          | 2    |
+| `job <id> was already reverted by <sha>`                                                                                         | 3    |
+| `files job <id> changed were changed again by later commits:` (up to 10 commits), then the newer jobs or the build to undo first | 3    |
+| `build <id> is still running; wait for it to finish or stop it, then undo it`                                                    | 3    |
+| `these files no longer hold what job <id> left there, for example after a merge:` (up to 10 files)                               | 3    |
+| ``cannot restore <path>: it was not UTF-8 text before the job; restore it by hand with `git checkout <sha> -- <path>` ``         | 3    |
 
 A job that changed nothing (for example a `rig review` that printed `nothing to review`) has no
 commits, so reverting it gives the "made no commits" message. Later commits that touch **other**

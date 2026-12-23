@@ -15,6 +15,7 @@ export {
   KNOWN_AGENT_ADAPTERS,
 } from "./agent/registry.js";
 export { planAuthor } from "./author/plan.js";
+export * from "./build/run.js";
 export {
   designerCurriculumGates,
   designerGates,
@@ -35,6 +36,7 @@ export {
 } from "./designer/owned-fields.js";
 export { designerReference } from "./designer/reference.js";
 export {
+  effectiveHistory,
   findJobCommits,
   findRevertOf,
   laterChanges,
@@ -172,7 +174,13 @@ export {
   researchOp,
   researchRangeProblem,
 } from "./ops/research.js";
-export { locateRevertRig, planRevert, type RevertPlan, revertOp } from "./ops/revert.js";
+export {
+  earlierBuildToUndo,
+  locateRevertRig,
+  planRevert,
+  type RevertPlan,
+  revertOp,
+} from "./ops/revert.js";
 export { draftsInScope, reviewOp, reviewScope } from "./ops/review.js";
 export {
   CHANGE_SET_FILE,

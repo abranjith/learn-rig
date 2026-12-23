@@ -176,7 +176,11 @@ export function serializeConfig(config: Config): string {
 }
 
 /** Writes a temp file in the same folder, then renames it over the target (0600 on POSIX). */
-async function writeAtomic(file: string, text: string, platform: PathPlatform): Promise<void> {
+export async function writeAtomic(
+  file: string,
+  text: string,
+  platform: PathPlatform,
+): Promise<void> {
   const temp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   await writeFile(temp, text, { encoding: "utf8", mode: 0o600 });
   try {

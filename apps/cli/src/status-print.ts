@@ -1,3 +1,4 @@
+import type { lessonRequests } from "@learn-rig/contract";
 import {
   type Cell,
   DEFAULT_SCENARIOS,
@@ -5,8 +6,13 @@ import {
   type RigCoverage,
 } from "@learn-rig/contract";
 import type { FlagResult } from "./flags.js";
+import { plain as clean } from "./plan-print.js";
+import type { Unwritten } from "./unwritten.js";
 
 export interface StatusReport {
+  siteRequests: ReturnType<typeof lessonRequests>;
+  /** What the latest `rig build` couldn't write and is still missing. */
+  unwritten: Unwritten[];
   rig: { id: string; uuid: string; title: string; path: string };
   coverage: RigCoverage;
   phases: PhaseState[];
@@ -76,6 +82,26 @@ function matrix(coverage: RigCoverage, plain: boolean): string[] {
   return output;
 }
 
+/** The page or site a lesson asked for, on a line of its own. */
+export function askedFor({ siteRequests = [] }: Pick<Unwritten, "siteRequests">): string[] {
+  return siteRequests.map(
+    ({ site, page, reason }) => `    asked for ${clean(page ?? site ?? "")}: ${clean(reason)}`,
+  );
+}
+
+function unwrittenLines(unwritten: readonly Unwritten[], rigArg: string): string[] {
+  if (unwritten.length === 0) return [];
+  return [
+    "",
+    "Not written by the latest build",
+    ...unwritten.flatMap((problem) => [
+      `  ${problem.scope.replace(/^node:/, "")} (${problem.outcome}): ${clean(problem.message)}`,
+      ...askedFor(problem),
+    ]),
+    `try again with: rig build ${rigArg}`,
+  ];
+}
+
 export function formatStatus(report: StatusReport, rigArg: string, plain: boolean): string {
   const { rig, coverage, phases, next, flags, diagnostics } = report;
   const lines = [
@@ -129,5 +155,18 @@ export function formatStatus(report: StatusReport, rigArg: string, plain: boolea
       `${diagnostics.errors} ${diagnostics.errors === 1 ? "error" : "errors"}: run rig validate ${rigArg}`,
     );
   }
+  lines.push(...unwrittenLines(report.unwritten, rigArg));
+  lines.push(...requestLines(report.siteRequests, rigArg));
   return `${lines.join("\n")}\n`;
+}
+
+export function requestLines(requests: ReturnType<typeof lessonRequests>, rigArg: string) {
+  return requests.flatMap(({ node, depth, site, page, reason, answered }) => [
+    `${node} ${depth} requested ${clean(site ?? page ?? "")} for ${clean(reason)}`,
+    ...(answered
+      ? [
+          `To rewrite this lesson, run rig author ${rigArg} --node ${node} --level ${depth} --regenerate`,
+        ]
+      : []),
+  ]);
 }

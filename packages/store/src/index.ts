@@ -19,6 +19,7 @@ export {
   settleGame,
   withGameSettlement,
 } from "./game/settle.js";
+export * from "./home/build-control.js";
 export {
   CONFIG_VERSION,
   type Config,
@@ -61,6 +62,8 @@ export {
 } from "./home/settings.js";
 export * from "./index/build.js";
 export * from "./index/write.js";
+export * from "./jobs/build-log.js";
+export * from "./jobs/builds.js";
 export * from "./jobs/import.js";
 export * from "./jobs/liveness.js";
 export * from "./jobs/repo.js";

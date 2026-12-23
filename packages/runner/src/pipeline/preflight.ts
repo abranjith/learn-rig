@@ -16,7 +16,7 @@ import { inspectRepo, type Repo, type RepoHead } from "../git/repo.js";
 import { createGitRefReader } from "../git/rig-at-ref.js";
 import { capabilitiesOf, coursePolicy, effectivePolicy } from "../ops/access.js";
 import type { AgentOpDefinition, OpCapabilities, OpDefinition } from "../ops/types.js";
-import { buildSandboxProfile } from "../profile/build-profile.js";
+import { buildSandboxProfile, sandboxPolicy } from "../profile/build-profile.js";
 import type { PipelineProblem, RunnerEnv } from "./context.js";
 
 /** What preflight learned, for the job (and the dry run) to use. */
@@ -73,7 +73,7 @@ export function sourceProblems<Args>(
     );
   const profile = capabilities.openWeb
     ? build({ ...capabilities, openWeb: false, sources: true }, course)
-    : build(capabilities, policy);
+    : build(capabilities, sandboxPolicy(op, rig, policy));
   return "problems" in profile
     ? profile.problems.map(({ message }) => ({ exitCode: 3, message }))
     : [];
@@ -109,7 +109,7 @@ export async function preflight<Args>(
 
   const inspection = await inspectRepo(rigDir, env.gitEnv === undefined ? {} : { env: env.gitEnv });
   for (const problem of inspection.problems) {
-    problems.push({ exitCode: 3, message: problem.message });
+    problems.push({ exitCode: 3, message: problem.message, code: problem.code });
   }
   if (inspection.repo !== undefined) {
     result.repo = inspection.repo;

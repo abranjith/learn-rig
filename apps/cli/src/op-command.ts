@@ -24,7 +24,13 @@ import {
   strayFilesMessage,
   toAgentPlatform,
 } from "@learn-rig/runner";
-import { type Config, type GitInitSetting, gitInitSetting, readConfig } from "@learn-rig/store";
+import {
+  type Config,
+  type GitInitSetting,
+  gitInitSetting,
+  type HomeLayout,
+  readConfig,
+} from "@learn-rig/store";
 import { type Command, Option } from "commander";
 import { OpFailedError, PreconditionError, type RigCliError, UsageError } from "./errors.js";
 import { askGitConsent, consentSource, resolveGitInit } from "./git-consent.js";
@@ -137,6 +143,7 @@ export function gitEnvOf(env: CliIo["env"]): Record<string, string> {
 /** Finds the rig folder an op runs on, when it is not simply the rig argument (`revert`). */
 export type RigLocator = (input: {
   readonly jobsDir: string;
+  readonly locksDir: string;
   readonly resolve: (arg: string) => Promise<string>;
 }) => Promise<string>;
 
@@ -258,7 +265,7 @@ export function createRunnerEnv(input: {
       ...(io.env.RIG_LOG_LEVEL === undefined ? {} : { level: io.env.RIG_LOG_LEVEL }),
       destination: { write: (line: string) => void io.stderr.write(line) },
     }),
-    clock: () => new Date(),
+    clock: io.services?.time?.clock ?? (() => new Date()),
     newJobId: input.newJobId,
     platform: toAgentPlatform(process.platform),
     readers: (setup) =>
@@ -316,6 +323,7 @@ export interface OpRun {
   readonly rigDir: string;
   readonly options: JobOptions;
   readonly env: RunnerEnv;
+  readonly layout: HomeLayout;
   readonly json: boolean;
 }
 
@@ -360,7 +368,11 @@ export async function prepareOpRun(
   const rigDir = await withCliErrors(async () =>
     typeof rig === "string"
       ? await resolveRig(rig, io, config)
-      : await rig({ jobsDir: ctx.layout.jobs, resolve: (arg) => resolveRig(arg, io, config) }),
+      : await rig({
+          jobsDir: ctx.layout.jobs,
+          locksDir: ctx.layout.locks,
+          resolve: (arg) => resolveRig(arg, io, config),
+        }),
   );
   const gitEnv = gitEnvOf(io.env);
   const newJobId = createJobIdFactory();
@@ -381,6 +393,7 @@ export async function prepareOpRun(
   return {
     rigDir,
     json,
+    layout: ctx.layout,
     options: {
       ...jobOptionsFrom(flags),
       gitConsent:

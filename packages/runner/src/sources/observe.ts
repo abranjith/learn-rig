@@ -92,6 +92,7 @@ export function observeReads(
   events: readonly AgentEvent[],
   profile: AgentSandboxProfile,
   platform: AgentPlatform,
+  pages?: ReadonlyMap<string, string>,
 ): ObserveResult {
   const calls = new Map<string, Extract<AgentEvent, { type: "tool_call" }>>();
   const denied = new Set<string>();
@@ -121,11 +122,21 @@ export function observeReads(
     const tool = call.tool;
     let read: ObservedRead | IgnoredReason;
     switch (tool.kind) {
-      case "file_read":
-        read = localRead(tool.path, profile, platform);
+      case "file_read": {
+        const lib = platform === "win32" ? win32 : posix;
+        const path =
+          tool.path && pages
+            ? lib
+                .relative(profile.workspace, lib.resolve(profile.workspace, tool.path))
+                .split(lib.sep)
+                .join("/")
+            : "";
+        const url = pages?.get(path);
+        read = url ? { kind: "web", url } : localRead(tool.path, profile, platform);
         break;
+      }
       case "web_fetch": {
-        const url = tool.url === undefined ? undefined : normalizeSourceUrl(tool.url);
+        const url = pages || tool.url === undefined ? undefined : normalizeSourceUrl(tool.url);
         read = url === undefined ? "not_https" : { kind: "web", url };
         break;
       }

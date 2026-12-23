@@ -678,8 +678,9 @@ requests:
   after redirects. learn-rig fills in `openedAt`, `chars` (length of the page's text) and
   `published` (the page's own date, only when it states one). `bridge` marks a source for the
   familiar side of a comparison.
-- `requests` (up to 20 per topic): a `site` or one `page` that a lesson needed but could not
-  read, with the reason and the depth.
+- `requests` holds up to 20 site requests per topic. Each names either a `site` (a bare
+  hostname) or a `page` (an HTTPS URL without credentials), with a `reason` (1–300 characters)
+  and a `depth` (`L0` to `L4`). A request grants no access.
 - A bad entry is reported on its own and the others still load.
 - **What counts:** a topic needs two sources. A web page with under 1,500 characters is thin: it
   is kept, but doesn't count. Neither does a source with `bridge`.
@@ -695,6 +696,21 @@ requests:
 
 A planned page on a site outside `sourcePolicy.web.domains` is not a problem: the site waits for
 approval. A planned page on a blocked site is one (`source.policy.blocked`). Topics with too few sources aren't reported either. `rig plan` shows both.
+
+#### How lessons update site requests
+
+`rig author` and `rig refresh` can save up to five requests per task. When the course limits
+web reading to provided pages, lessons ask for a specific page. Otherwise they ask for a site.
+The runner skips invalid or repeated requests and any request for a blocked site. It also
+skips site requests for approved sites and page requests for pages already planned for the topic.
+
+Rewriting a lesson replaces the requests for that depth, even when there are no new requests.
+Other depths keep theirs. If the contract range still allows versions before 1.3 or the lesson
+fails, requests appear only in the job log as `site_requested` events with `saved: false`.
+
+Run `rig status <rig>` to see saved requests for active topics. Once you allow the site or add
+the page to the topic's plan, the report shows the command to rewrite the lesson. You decide
+when to run it.
 
 ### Research notes: `research.yaml`
 

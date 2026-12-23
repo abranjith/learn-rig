@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createClaudeCodeAdapter } from "../../../src/adapters/claude-code/adapter.js";
 import { NO_TOOLS } from "../../../src/agent/profile.js";
 import { collectRun } from "../../../src/agent/run.js";
@@ -15,6 +15,7 @@ const SCHEMA = { type: "object", properties: { answer: { type: "string" } } };
 
 const envs: ReturnType<typeof createFakeEnv>[] = [];
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const env of envs.splice(0)) {
     env.cleanup();
   }
@@ -256,6 +257,9 @@ describe("Claude Code run()", () => {
 
   it("describes a run without creating files or showing secrets", async () => {
     const { env, spec } = setup();
+    // Only this worker may create run folders under this test?s private root.
+    for (const key of ["TMPDIR", "TEMP", "TMP"]) vi.stubEnv(key, env.root);
+    expect(tmpdir()).toBe(env.root);
     const before = readdirSync(tmpdir()).filter((name) => name.startsWith("learn-rig-run-")).length;
     const adapter = env.adapter();
     const info = await adapter.preflight();

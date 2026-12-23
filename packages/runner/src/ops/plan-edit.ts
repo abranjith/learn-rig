@@ -5,6 +5,7 @@ import {
   type ContractRangeEdit,
   checkPlanEdits,
   error,
+  lessonRequests,
   type OpenedPage,
   type PlanEdit,
   type PlanEditArgs,
@@ -32,6 +33,7 @@ type AnyEdit = PlanEdit | ContractRangeEdit;
 
 /** What `planReport` holds, also in the JSON result of a job. */
 export interface PlanEditReport {
+  readonly answered?: ReturnType<typeof lessonRequests>;
   /** What changed and what follows from it; empty when nothing was saved. */
   readonly notes: readonly PlanEditNote[];
   /** Why nothing was saved, when that showed only after the job started. */
@@ -188,7 +190,19 @@ export const planEditOp: DeterministicOpDefinition<PlanEditArgs> = {
         ),
       };
     }
-    reports.set(ctx, { notes: result.notes });
+    const before = lessonRequests(rig).filter((r) => !r.answered);
+    const answered = lessonRequests(result.next).filter(
+      (r) =>
+        r.answered &&
+        before.some(
+          (old) =>
+            old.node === r.node &&
+            old.depth === r.depth &&
+            old.page === r.page &&
+            old.site === r.site,
+        ),
+    );
+    reports.set(ctx, { notes: result.notes, ...(answered.length ? { answered } : {}) });
     return {
       writes: await planWrites(rig, result.next, ctx.readHead),
       message: subject(result.notes, result.raised),

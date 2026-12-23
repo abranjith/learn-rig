@@ -1,5 +1,5 @@
 // @module-tag git
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -82,7 +82,13 @@ it.each([
       const { url } = stale.via;
       const close = vi.fn(async () => {});
       const adapter = workspaceAgent((ws) => {
+        expect(ws.read("context/planned-sources.md")).toContain("What is Azure Virtual Network?");
+        expect(Object.keys(parse(ws.read("context/sources.yaml")))).toEqual(["records"]);
         expect(ws.read("context/changed-sources.md")).toContain(`"id": "${id}"`);
+        const page = readdirSync(join(ws.dir, "context/pages")).find((name) =>
+          ws.read(`context/pages/${name}`).includes(url),
+        );
+        if (!page) throw new Error("missing page");
         mkdirSync(join(ws.dir, "out", "bridges"), { recursive: true });
         for (const level of levels) {
           const layer = splitFrontMatter(ws.read(`current/${level}.md`)).body;
@@ -120,7 +126,12 @@ it.each([
             tool: { kind: "file_write", path: "out/L0.md" },
             input: { content: newText },
           },
-          { type: "tool_call", id: "read", tool: { kind: "web_fetch", url }, input: { url } },
+          {
+            type: "tool_call",
+            id: "read",
+            tool: { kind: "file_read", path: `context/pages/${page}` },
+            input: { url },
+          },
           { type: "tool_result", id: "read", isError: false, denied: false, content: newText },
         ];
       });

@@ -1,8 +1,18 @@
 import { z } from "zod";
+import {
+  buildPartSchema,
+  buildProblemSchema,
+  buildReasonSchema,
+  buildStateSchema,
+  buildTotalsSchema,
+  buildUnitSchema,
+} from "../build/state.js";
 import { diagnosticSchema } from "../diagnostics.js";
 import {
   contentHashSchema,
   contentIdSchema,
+  hostnameSchema,
+  levelIdSchema,
   rigUuidSchema,
   timestampSchema,
   ulidSchema,
@@ -43,7 +53,46 @@ export const jobOriginSchema = z.enum(["cli", "shell"]);
 export const taskStatusSchema = z.enum(["succeeded", "failed", "cancelled", "skipped"]);
 export const jobStatusSchema = z.enum(["succeeded", "failed", "cancelled"]);
 
+const part = {
+  ...base,
+  part: contentIdSchema,
+  index: z.int().positive(),
+  of: z.int().positive(),
+  done: count,
+  total: count,
+};
 export const jobLogEventSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    ...base,
+    type: z.literal("build_plan"),
+    parts: z.array(buildPartSchema).max(200),
+    totals: buildTotalsSchema,
+    continues: ulidSchema.optional(),
+  }),
+  z.strictObject({
+    ...part,
+    type: z.literal("part_start"),
+    unit: buildUnitSchema,
+    childJobId: ulidSchema,
+  }),
+  z.strictObject({
+    ...part,
+    type: z.literal("part_end"),
+    status: z.enum(["complete", "incomplete", "skipped", "interrupted"]),
+    jobs: z.array(ulidSchema),
+    costUsd: z.number().nonnegative(),
+    failed: z.array(buildProblemSchema).max(200),
+    skipped: z.array(buildProblemSchema).max(200),
+    more: z.strictObject({ failed: count, skipped: count }).optional(),
+  }),
+  z.strictObject({
+    ...base,
+    type: z.literal("build_state"),
+    state: buildStateSchema,
+    reason: buildReasonSchema.optional(),
+    message: z.string().max(500),
+    continuesAt: timestampSchema.optional(),
+  }),
   z.strictObject({
     ...base,
     type: z.literal("job_start"),
@@ -63,7 +112,13 @@ export const jobLogEventSchema = z.discriminatedUnion("type", [
     concurrency: z.number().int().min(1).max(8),
     maxBudgetUsd: z.number().positive().optional(),
   }),
-  /** Every planned task, written once when planning is done. Totals come from it. */
+  z.strictObject({
+    ...base,
+    type: z.literal("job_stopped"),
+    code: z.string().min(1),
+    message: z.string().min(1),
+    resetsAt: timestampSchema.optional(),
+  }),
   z.strictObject({
     ...base,
     type: z.literal("job_plan"),
@@ -217,6 +272,19 @@ export const jobLogEventSchema = z.discriminatedUnion("type", [
     committedAt: timestampSchema,
     paths: z.array(z.string().min(1)),
   }),
+  z
+    .strictObject({
+      ...base,
+      type: z.literal("site_requested"),
+      taskId,
+      node: contentIdSchema,
+      level: levelIdSchema,
+      site: hostnameSchema.optional(),
+      page: z.url().max(2048).optional(),
+      reason: z.string().min(1).max(300),
+      saved: z.boolean(),
+    })
+    .refine((event) => (event.site === undefined) !== (event.page === undefined)),
   z.strictObject({
     ...base,
     type: z.literal("task_end"),

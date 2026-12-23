@@ -1,3 +1,4 @@
+import type { SiteRequest } from "@learn-rig/contract";
 import {
   CURRICULUM_FILE,
   type Diagnostic,
@@ -15,6 +16,7 @@ import type { IdAssignment, IdReservations } from "../ids/reserve.js";
 import type { JobLogDraft } from "../job/log.js";
 import type { Logger } from "../job/logger.js";
 import type { OpenedPage } from "../research/check-proposed.js";
+import type { ProvidedPages } from "../sources/planned.js";
 import type { WebPageRead } from "../sources/read-web.js";
 import type { TaskSourceReaders } from "../sources/readers.js";
 import type { SourceReaders } from "../sources/record.js";
@@ -53,6 +55,8 @@ export const NO_TOOL_CAPABILITIES: OpCapabilities = {
 
 /** One unit of work: at most one commit. No two tasks of a job share a node. */
 export interface TaskPlan {
+  /** Runner-supplied web text for staging, shared across attempts. */
+  readonly providedPages?: ProvidedPages;
   /** Content id, unique in the job. */
   readonly id: string;
   /** The `Rig-Scope` trailer, e.g. `node:<id>/L0` (≤ 256 characters). */
@@ -65,6 +69,8 @@ export interface TaskPlan {
 
 /** What a task produced, before ids are assigned and sources recorded. */
 export interface TaskOutput {
+  readonly siteRequests?: readonly SiteRequest[];
+  readonly requestDepths?: readonly string[];
   /** Rig-relative path → new UTF-8 content, or null to delete the file. */
   readonly writes: Readonly<Record<string, string | null>>;
   /** Node id → the sources the agent says it used for that node. */
@@ -143,6 +149,7 @@ export interface LocalFolder {
 }
 
 export interface StagedTask {
+  readonly requestDepths?: readonly string[];
   /** Staging-relative path → content, written into the agent's workspace. */
   readonly files: Readonly<Record<string, string>>;
   readonly prompt: string;

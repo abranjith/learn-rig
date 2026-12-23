@@ -1,13 +1,15 @@
 import {
   countDiagnostics,
+  lessonRequests,
   loadRig,
   nextPhase,
   phaseStates,
   rigCoverage,
   validateRig,
 } from "@learn-rig/contract";
-import { createFsReader } from "@learn-rig/contract/node";
+import { createFsReader, toPathPlatform } from "@learn-rig/contract/node";
 import { OPS } from "@learn-rig/runner";
+import { homeLayout, latestBuild } from "@learn-rig/store";
 import type { Command } from "commander";
 import { UsageError } from "../errors.js";
 import { createDbFlagSource, currentFlags, type FlagSource } from "../flags.js";
@@ -15,6 +17,7 @@ import { readRigLibrary } from "../home.js";
 import type { CliIo } from "../main.js";
 import { resolveRig } from "../resolve-rig.js";
 import { formatStatus, type StatusReport } from "../status-print.js";
+import { unwrittenLessons } from "../unwritten.js";
 
 interface StatusOptions {
   readonly json?: boolean;
@@ -41,9 +44,13 @@ async function status(
   }
   const phases = phaseStates(rig, coverage, { availableOps: Object.keys(OPS) });
   const { id, uuid, title } = rig.manifest;
+  const shown = track === undefined ? coverage : rigCoverage(rig, track);
+  const { jobs } = homeLayout(library.home.path, toPathPlatform(process.platform));
   const report: StatusReport = {
     rig: { id, uuid, title, path },
-    coverage: track === undefined ? coverage : rigCoverage(rig, track),
+    coverage: shown,
+    siteRequests: lessonRequests(rig, track),
+    unwritten: unwrittenLessons(await latestBuild(jobs, uuid), shown),
     phases,
     next: nextPhase(phases)?.id ?? null,
     flags: currentFlags(

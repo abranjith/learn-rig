@@ -55,7 +55,7 @@ export const AGENT_ERROR_POLICY: Readonly<Record<AgentErrorCode, AgentErrorPolic
   max_turns: { retryable: false, precondition: false },
   structured_output_missing: { retryable: true, precondition: false },
   isolation_violation: { retryable: false, precondition: false },
-  argv_too_long: { retryable: false, precondition: false },
+  argv_too_long: { retryable: false, precondition: true },
   invalid_spec: { retryable: false, precondition: false },
   protocol: { retryable: false, precondition: false },
   aborted: { retryable: false, precondition: false },

@@ -32,8 +32,13 @@ question at the requested level.
 
 In `required` citation mode, every beat, cheat-sheet row and mapping row needs at least one
 source record. Hunches and analogies are exempt. In `optional` mode, uncited beats can pass and
-appear in `rig status`. In both modes, cited IDs must belong to records for that node, recorded
-in the task or already committed in the node's `sources.yaml`.
+appear in `rig status`. In both modes, the author can cite existing records for that node or
+sources it reads and records during the task.
+
+If a topic has planned sources, the author starts with that list. Planning a source alone
+doesn't make it eligible for citation. If the author proposes a new record for a page it
+didn't read, the runner rejects the attempt with `source.unrecorded`. When the runner saves
+a verified record in the node's `sources.yaml`, it keeps the planned list intact.
 
 ### Bridge-only runs and regeneration
 
@@ -131,7 +136,37 @@ bridge entry are omitted. `--track <id>` also narrows the flag report. The datab
 read-only access. If the database has yet to be initialized or was written by a newer learn-rig,
 the report explains why flags are unavailable. [Local server and learner database](local_server.md)
 
+### Review site requests
+
+If the author needs a source it cannot read, it finishes the lesson with the sources it has
+and can ask for a site. In a course that combines planned web pages with local or MCP sources,
+the author asks for a specific HTTPS page instead.
+
+Run `rig status <rig>` to see each saved request, the topic, the depth and the reason.
+If you want to use the source, choose the command that matches the request.
+
+- For a site, `rig plan edit <rig> --allow-site <site>` allows the site and its subdomains.
+- For a page, `rig plan edit <rig> --add-page <topic>=<address>` adds it to the topic's plan.
+  If the site still needs approval, follow the [plan editing instructions](rig_designer.md).
+
+Once the site is allowed or the page is in the topic's plan, `rig status` prints the
+`rig author <rig> --node <topic> --level <L> --regenerate` command. Run it when you want
+to rewrite the lesson. The rewrite replaces requests at that depth and keeps those at other
+depths. In `rig status <rig> --json`, each entry in `siteRequests` has an `answered` flag.
+
+### See what a build couldn't write
+
+After [`rig build`](course_build.md), `rig status <rig>` lists the lessons and challenges the
+latest build couldn't write, with the reason and any page or site the lesson asked for. An entry
+disappears once the lesson exists. With `--track`, you see that chapter only. In `--json`, the list
+is `unwritten`, and each entry has an `outcome` of `failed` or `skipped`.
+
 ### Run a phase
+
+Use `rig next <rig>` to run just the first unfinished phase. Use
+[`rig build <rig>`](course_build.md) to work through all unfinished phases in order.
+If a phase is waiting for lessons, `rig next` stops. A build skips the blocked work
+and continues with the next phase.
 
 The ordered `phases` list in `rig.yaml` saves commands for successive batches of content. An
 `author` phase has a `level` and can include `tracks` or `bridgesOnly`. With no track list it
@@ -182,12 +217,25 @@ nearby topics or the track outline, lower layers, existing overlays and committe
 records. It also stages the format and kind references, any configured starting pages, and
 previous material relevant to regeneration. A bridge-only task has the current lesson as input.
 
+`context/sources.yaml` contains only the node's committed source records, or `records: []`
+if there are none. For topics with planned sources, the runner also stages
+`context/planned-sources.md` with each source's title, type, location, reason for selection
+and the date it was opened.
+
 | Agent output in staging                                                       | Runner output under `nodes/<node>/`                                                                                                  |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `out/L<n>.md` with the lesson body                                            | `L<n>.md` with `draft` status, generation metadata and cited source IDs in its front matter.                                         |
 | `out/bridges/<id>.md` with an overlay body and optional aliases               | `bridges/<id>.md` with `draft` status, generation metadata, cited source IDs and aliases.                                            |
 | `out/questions.yaml` and `out/bridge-questions.yaml` with the requested pools | `practice.yaml` with the question kind, `follow_up` role, level, bridge when applicable, and stable IDs. Choice is the default kind. |
 | `sources.json` with proposed records for newly read sources                   | `sources.yaml` with source records verified and recorded by the runner.                                                              |
+
+The agent can also write `site-requests.json`, an array of up to five objects with a `site`
+or `page` and a one-line `reason` of 1–300 characters. The runner ignores invalid requests,
+duplicates and requests involving blocked sites. It skips site requests for allowed sites
+and page requests for pages already planned for the topic.
+It saves up to 20 requests per topic across depths under `requests` in `sources.yaml`.
+If the lesson fails or the course's contract range includes versions before 1.3.0, requests
+stay in the job log as `site_requested` events with `saved: false`.
 
 The runner checks staged output and restricts the commit to the task's node folder. The
 validation gates cover layer shape, word budgets, registered kinds, links, citations, stable IDs,
