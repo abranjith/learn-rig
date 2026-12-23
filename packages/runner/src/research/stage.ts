@@ -14,6 +14,8 @@ import {
 
 export const COURSE_FILE = "course.json";
 export const TOPICS_FILE = "topics.json";
+/** The learner's note, for a run that follows one. */
+export const NOTE_FILE = "note.md";
 /** Where the agent writes one file per topic, `<topic id>.json`. */
 export const PLANNED_DIR = "planned";
 

@@ -1,4 +1,4 @@
-import type { JobRequest } from "@learn-rig/contract";
+import { type JobRequest, planEditFlag } from "@learn-rig/contract";
 
 export const ENCODED_REVISE_ARGV = "encoded-revise";
 
@@ -53,12 +53,17 @@ export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string
       boolean("no-bridges", !request.args.bridges);
       break;
     case "revise":
+      boolean("no-research", request.args.noResearch);
       positionals.push("--", request.args.note);
       break;
     case "bridge-add":
       argv.splice(0, 2, "bridge", "add", rigPath, request.args.bridge);
       option("label", request.args.label);
       option("familiar", request.args.familiar);
+      break;
+    case "plan-edit":
+      argv.splice(0, 2, "plan", "edit", rigPath);
+      for (const edit of request.args.edits) option(...planEditFlag(edit));
       break;
     case "revert":
       argv.splice(1, 1, request.args.job);

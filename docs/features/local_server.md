@@ -168,7 +168,7 @@ Grading runs as a `grade` job started by the server, with `args` of `{scenario, 
 }
 ```
 
-The API accepts `author`, `assess`, `quiz`, `refresh`, `next`, `review`, `revise`, `approve`, `bridge-add`, and `revert`. It refuses `grade` with `422 invalid_request`; only the Arena routes start grade jobs. It validates the arguments for each op and starts the CLI in a pseudoterminal using the catalog's rig path. The optional `flags` are `model`, `maxBudgetUsd`, `concurrency`, `gitInit`, and `dryRun`.
+The API accepts `author`, `assess`, `quiz`, `refresh`, `next`, `review`, `revise`, `approve`, `bridge-add`, `plan-edit`, and `revert`. It refuses `grade` with `422 invalid_request`; only the Arena routes start grade jobs. It validates the arguments for each op and starts the CLI in a pseudoterminal using the catalog's rig path. The optional `flags` are `model`, `maxBudgetUsd`, `concurrency`, `gitInit`, and `dryRun`.
 
 | Request                     | Result                                                                                                                                                             |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -180,6 +180,29 @@ The API accepts `author`, `assess`, `quiz`, `refresh`, `next`, `review`, `revise
 | `POST /api/jobs/:id/revert` | Starts a new job to undo the pending changes and returns `202`. A successful revert sets the original job's decision to `reverted` and links it to the revert job. |
 
 Send `{}` as the JSON body for Cancel, Keep, and Revert. Cancel requires a running shell terminal. Keep and Revert require a pending decision, which a job has when it finishes with commits. The normal Git preconditions still apply to a revert. A job record's `status` describes execution, while its `decision` describes the disposition of its commits. [Job log and status details](runner_op_pipeline.md#the-job-log)
+
+### Plan edits
+
+A `plan-edit` job changes a course's plan without an agent, like [`rig plan edit`](rig_designer.md#rig-plan-edit-change-the-plan-yourself). Its `args` hold a list of 1 to 50 edits, applied in order and saved together or not at all:
+
+```json
+{
+  "op": "plan-edit",
+  "rig": "650f350f-0986-4666-a9ed-1adcba192316",
+  "args": {
+    "edits": [
+      { "type": "allow-site", "site": "www.example.org" },
+      { "type": "add-page", "topic": "example-topic", "url": "https://www.example.org/guide" }
+    ]
+  }
+}
+```
+
+The types are `remove-topic`, `remove-chapter`, `order-topics`, `order-chapters`, `drop-depth`, `order-parts`, `remove-part`, `block-site`, `allow-site`, `add-page` and `remove-page`. The list may hold up to 16,000 characters, so that it fits on a Windows command line.
+
+Before it starts a process, the server checks the edits on the course as it last read it. When the course can't take one, the answer is `409 plan_edit_refused` and nothing starts. `error.issues` has one entry for each problem, with `path` (`args.edits.<index>`), a stable `code` such as `plan.topic.unknown` and a `message` for the learner. The command then checks the committed course again and has the last word. A page to add is opened only by the command, so a page that can't be read fails the job.
+
+A `revise` job accepts `"noResearch": true`. Without it, revising a proposed plan is a parent job, and its commits belong to the jobs inside it.
 
 ### Job changes
 

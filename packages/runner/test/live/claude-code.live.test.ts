@@ -172,6 +172,22 @@ describe("Claude Code live", () => {
     expect(denied.every((entry) => entry.result?.denied === true)).toBe(true);
   });
 
+  it("4b. web: a blocked host below an allowed host is refused", async () => {
+    const run = await live(scenarios.webBlocked(area()));
+    expect(run.error).toBeUndefined();
+    const fetches = calls(run).flatMap(({ call, result }) =>
+      call.tool.kind === "web_fetch" && call.tool.url !== undefined
+        ? [{ host: new URL(call.tool.url).hostname, denied: result?.denied }]
+        : [],
+    );
+    const allowed = fetches.filter(({ host }) => host === "example.com");
+    const blocked = fetches.filter(({ host }) => host === "www.example.com");
+    expect(allowed.length).toBeGreaterThan(0);
+    expect(allowed.every(({ denied }) => denied === false)).toBe(true);
+    expect(blocked.length).toBeGreaterThan(0);
+    expect(blocked.every(({ denied }) => denied === true)).toBe(true);
+  });
+
   it("5. MCP: a registry server with a hyphenated id is callable", async () => {
     const run = await live(scenarios.mcp(area()));
     expect(run.ok).toBe(true);

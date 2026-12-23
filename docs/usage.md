@@ -58,7 +58,7 @@ Commands:
   new [options] <id>             design a new rig: a short interview, then a
                                  proposed profile and topic list
   plan [options] <rig>           show a course's outline, sources, sites and
-                                 build order
+                                 build order (`rig plan edit` changes them)
   research [options] <rig>       find sources for the topics that need them, on
                                  the web and in your own notes
   review [options] <rig>         mark the draft layers and bridge overlays in a
@@ -68,11 +68,12 @@ Commands:
                                  commit (refused when later commits changed the
                                  same files)
   revise [options] <rig> <note>  ask the Designer to change a rig's design:
-                                 rewrites a proposed topic list, or proposes a
-                                 change set for an approved one
-  approve [options] <rig>        approve a proposed topic list, or apply its
-                                 pending change set (from `rig revise`), in one
-                                 commit
+                                 rewrites a proposed plan and finds sources for
+                                 its new topics, or proposes a change set for an
+                                 approved one
+  approve [options] <rig>        approve a proposed plan with the sites it uses,
+                                 or apply its pending changes and the sites that
+                                 wait, in one commit
   bridge                         manage a rig's bridges
   status [options] <rig>         show lesson coverage and phase progress
   author [options] <rig>         write lessons and question pools for approved
@@ -593,9 +594,16 @@ The agent's usage limit was reached. It resets at <time>. Tasks already committe
 
 ## Design a rig
 
-Designing a rig takes three steps: `rig new` proposes a teaching profile and a topic list,
-`rig revise` changes the proposal, and `rig approve` locks it in. Each is an op: one commit,
-undone with `rig revert <job-id>`. The full behavior (what the Designer writes, the fields
+Designing a rig takes three steps:
+
+1. **Propose.** `rig new` writes a teaching profile and a plan: the topics, with sources for each.
+2. **Shape.** `rig plan` shows the plan. `rig plan edit` makes exact changes without an agent, such
+   as removing a topic or blocking a site. `rig revise` asks the Designer for a change in your own
+   words, and finds sources for new topics.
+3. **Approve.** `rig approve` checks that every topic has a source and that every planned web page
+   opens, then lets lessons read the plan's sites.
+
+Every job that commits changes can be undone with `rig revert <job-id>`. The full behavior (what the Designer writes, the fields
 learn-rig keeps for itself, the change-set rules) is in
 [Rig Designer](features/rig_designer.md); [Quickstart](quickstart.md#design-your-first-rig) has
 a walkthrough.
@@ -788,6 +796,50 @@ A source's age is "Updated May 2024" when the page states a date, otherwise the 
 opened it. `--json` prints the same plan as one object. A course whose files don't load exits
 with 1 and lists the problems.
 
+### Change the plan yourself: `rig plan edit`
+
+```text
+rig plan edit <rig> <changes…> [--dry-run] [--json] [--git-init | --no-git-init]
+```
+
+`rig plan edit` changes a course's plan without an agent. Give one or more changes. They run in the
+order you type them and are saved together, in one commit, or not at all.
+
+| Change                                   | What it does                                                                              | After approval           |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------ |
+| `--remove-topic <topic>`                 | Removes a topic and its sources.                                                          | No, use `rig revise`     |
+| `--remove-chapter <chapter>`             | Removes a chapter with all its topics.                                                    | No, use `rig revise`     |
+| `--order-topics <chapter>=<topic,topic>` | Puts a chapter's topics in this order. Name each one.                                     | No, use `rig revise`     |
+| `--order-chapters <chapter,chapter>`     | Puts the chapters in this order. Name each one.                                           | No, use `rig revise`     |
+| `--drop-depth <chapter>=<level>`         | Leaves a depth such as `L2`, and every deeper one, out of a chapter. Its challenge stays. | No, use `rig revise`     |
+| `--order-parts <part,part>`              | Builds the parts in this order. Name each one.                                            | Parts that haven't begun |
+| `--remove-part <part>`                   | Leaves a part out of the build order.                                                     | Parts that haven't begun |
+| `--block-site <site>`                    | Never reads a site or the sites below it again, and removes its pages from the plan.      | Yes                      |
+| `--allow-site <site>`                    | Lets lessons read a site and the sites below it.                                          | Yes                      |
+| `--add-page <topic>=<address>`           | Opens a web page and adds it to a topic's sources.                                        | Yes                      |
+| `--remove-page <topic>=<address>`        | Removes a web page from a topic's sources.                                                | Yes                      |
+
+Every flag can be repeated. `rig plan <rig> --json` shows the ids of chapters, topics and parts.
+
+```text
+$ rig plan edit garden --remove-topic water --block-site lab.example.org
+Removed the topic "Water".
+"Seeds" now needs "Soil" first.
+Blocked lab.example.org and every site below it.
+Removed 1 planned page on lab.example.org from "Soil".
+Warning: example.org is still allowed.
+Undo with `rig revert 01M9SGV2QN8TYSSEQSRM1TJTDK`
+```
+
+- **`--dry-run`** prints the same lines and changes nothing. It doesn't open the pages you add.
+- **`--json`** prints the job result. The lines are in `planReport.notes`.
+- **Exit codes:** 0 when the changes were saved or already in place; 1 when a page couldn't be opened;
+  2 when a change doesn't fit the course, with every problem listed. Nothing is changed with 1 or 2.
+- A course whose id is `edit` needs its folder instead of its id.
+
+What each change does in detail:
+[`rig plan edit`](features/rig_designer.md#rig-plan-edit-change-the-plan-yourself).
+
 ### Find sources: `rig research`
 
 ```text
@@ -810,7 +862,8 @@ approved courses. It never changes the topics, the lessons or the sites the cour
 - **One commit for each chapter.** A course made with an older version of the rig format first gets
   one small commit that raises its `contract` range. To undo both, revert the research job first.
 - **At the end** it lists each chapter, the topics that still need sources, and the sites that wait
-  for approval. Lessons can read a site only when the course's source policy names it.
+  for approval. Lessons can read a site only when the course allows it; `rig approve <rig>` allows the
+  sites that wait.
 - **Exit codes:** 0 when every chapter was saved, also when some topics need more sources; 1 when a
   chapter failed or your notes could not be matched, with the command to try again; 2 for an unknown chapter.
 
@@ -820,7 +873,7 @@ approved courses. It never changes the topics, the lessons or the sites the cour
 ### Change the design: `rig revise`
 
 ```text
-rig revise <rig> "<note>" [op flags]
+rig revise <rig> "<note>" [--no-research] [op flags]
 ```
 
 `rig revise` runs the Designer again with your note, in your own words. It needs Claude Code.
@@ -828,6 +881,13 @@ rig revise <rig> "<note>" [op flags]
 - **Proposed topic list:** the Designer rewrites the profile and topic list to follow the note.
   The output is a diff of `curriculum.yaml`, the new outline, the Designer's notes and
   ``Next: `rig approve <rig>` when it looks right, or revise it again.``
+  - **Sources follow.** learn-rig then looks for sources for new topics, and for topics whose sources
+    your note asks to change, such as "find easier pages for grind size". Each step is a job of its own.
+    The output lists the commands that undo them, the newest first.
+  - **Your note, topic titles and summaries may appear in web searches.** Add `--no-research` to change
+    the plan without searching.
+  - **Exit code 1 with a saved plan** means that some sources are missing. The message names the
+    `rig research` command that finds them.
 - **Approved topic list:** nothing changes yet. The Designer writes a **change set** (add,
   retire, rename, move, reorder, requires), stored as pending in `curriculum.yaml`. The output
   lists the changes as `Proposed change set ("<note>"):`, shows `curriculum.yaml` as it will be
@@ -851,13 +911,17 @@ rig approve <rig> [--json] [--dry-run] [--git-init | --no-git-init]
   with the outline, any open kind proposals, and `Next:` with the command for the first phase.
 - **A pending change set** is applied and removed: `Applied the change set ("<note>"):` with the
   changes, and `moved nodes/<old>/ to nodes/<new>/` for each renamed node.
-- **A warning lists planned sites the course can't read yet.** Approval doesn't add them to the
-  source policy. To read them now, add their hosts under `sourcePolicy.web.domains` in `rig.yaml`.
+- **A researched plan** is checked first. Every topic except a chapter's challenge needs a source, or
+  the command exits with 3 and lists the topics. Then learn-rig opens every planned page. When all of
+  them open, lessons may read the sites of the plan, and the output lists the new ones. When one doesn't,
+  nothing changes, the command exits with 1 and prints how to remove the page. Run it again to retry.
+- **Sites that wait on an approved course** are allowed the same way, together with a pending change set
+  when there is one. Only the pages on those sites are opened.
 - **Nothing to approve** makes no commit and exits 0.
 
 ```text
 $ pnpm rig approve <rig> --dry-run
-dry run: approve 1.0.0 on <rig-id> (job 01M9SGVTAVC920DJAY3C5VS4R0)
+dry run: approve 1.1.0 on <rig-id> (job 01M9SGVTAVC920DJAY3C5VS4R0)
 settings: concurrency 2
 gates: rig loader, contract gates, id stability against HEAD
 task approve (curriculum)
@@ -865,7 +929,7 @@ task approve (curriculum)
 note: would approve the proposed curriculum (status: approved)
 no problems: a real run would start
 $ pnpm rig approve <rig>
-approve 1.0.0 on <rig-id> (job 01M9SGV2QN8TYSSEQSRM1TJTDK)
+approve 1.1.0 on <rig-id> (job 01M9SGV2QN8TYSSEQSRM1TJTDK)
   approve: started
   approve: no changes
 the curriculum is already approved; nothing to approve

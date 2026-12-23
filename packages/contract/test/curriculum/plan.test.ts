@@ -127,7 +127,10 @@ describe("plannedSites", () => {
         page("d", "https://notdocs.aws.amazon.com/1"),
       ],
     });
-    expect(waitingSites(rig)).toEqual(["aws.amazon.com", "notdocs.aws.amazon.com"]);
+    expect(waitingSites(rig)).toEqual([
+      { site: "aws.amazon.com", topics: ["vpc-basics"] },
+      { site: "notdocs.aws.amazon.com", topics: ["vpc-basics"] },
+    ]);
   });
 
   it("a site is waiting once the policy drops it", async () => {
@@ -137,6 +140,8 @@ describe("plannedSites", () => {
       "domains: [docs.aws.amazon.com, learn.microsoft.com]",
       "domains: [learn.microsoft.com]",
     );
-    expect(waitingSites(await load(files))).toContain("docs.aws.amazon.com");
+    expect(waitingSites(await load(files)).map(({ site }) => site)).toContain(
+      "docs.aws.amazon.com",
+    );
   });
 });

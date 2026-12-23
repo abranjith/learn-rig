@@ -1,4 +1,4 @@
-import { jobFlagsSchema } from "@learn-rig/contract";
+import { jobFlagsSchema, planEditFlag, planEditRequestSchema } from "@learn-rig/contract";
 export const cli = {
   tools: "rig status, rig next",
   courseId: "On the command line this course is",
@@ -58,9 +58,18 @@ export function cliCommand(rigId: string, op: string, args: Record<string, unkno
       "--submission",
       "<file>",
     ].join(" ");
+  } else if (op === "plan-edit") {
+    const edits = planEditRequestSchema.safeParse({ edits: args.edits }).data?.edits;
+    // Without an edit of the learner's, `rig research` made the change itself.
+    if (edits === undefined) command.push("research", quote(rigId));
+    else {
+      command.push("plan", "edit", quote(rigId));
+      for (const edit of edits) {
+        const [name, value] = planEditFlag(edit);
+        command.push(`--${name}`, quote(value));
+      }
+    }
   }
-  // `rig research` makes this change itself; no command of its own runs it.
-  else if (op === "plan-edit") command.push("research", quote(rigId));
   // The folder may not exist yet, so the course is named by the id that was asked for.
   else if (op === "new") command.push("new", quote(String(args.id ?? rigId)));
   else command.push(quote(op), quote(rigId));
@@ -90,6 +99,7 @@ export function cliCommand(rigId: string, op: string, args: Record<string, unkno
     if (flags.dryRun) command.push("--dry-run");
   }
   if (op === "revise") {
+    if (args.noResearch === true) command.push("--no-research");
     const note = String(args.note ?? "");
     if (note.startsWith("-")) command.push("--");
     command.push(quote(note, true));

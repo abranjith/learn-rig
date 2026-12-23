@@ -21,6 +21,7 @@ import {
   COURSE_FILE,
   courseFile,
   hasNewSources,
+  NOTE_FILE,
   PLANNED_DIR,
   stillNeeded,
   TOPICS_FILE,
@@ -220,7 +221,7 @@ export function researchRangeProblem(rig: Rig): string | undefined {
 
 export const researchOp: AgentOpDefinition<ResearchArgs> = {
   name: "research",
-  version: "1.0.0",
+  version: "1.1.0",
   mode: "agent",
   argsSchema: researchArgsSchema as z.ZodType<ResearchArgs>,
   // It only proposes sources, so it also works on a proposed outline.
@@ -232,7 +233,7 @@ export const researchOp: AgentOpDefinition<ResearchArgs> = {
     webSearch: true,
     openWeb: true,
   },
-  capabilitiesFor(args) {
+  capabilitiesFor({ args }) {
     return args.mode === "notes"
       ? { ...researchOp.capabilities, sources: true, webSearch: false, openWeb: false }
       : researchOp.capabilities;
@@ -255,6 +256,12 @@ export const researchOp: AgentOpDefinition<ResearchArgs> = {
         (id) =>
           `the course has no chapter \`${id}\` (chapters: ${chapters.map((track) => track.id).join(", ")})`,
       );
+    const topics = new Set(lessonTopics(rig.curriculum).map(({ node }) => node.id));
+    problems.push(
+      ...[...new Set(args.topics ?? [])]
+        .filter((id) => !topics.has(id))
+        .map((id) => `the course has no topic \`${id}\` that needs sources`),
+    );
     const range = researchRangeProblem(rig);
     return range === undefined ? problems : [...problems, range];
   },
@@ -264,10 +271,12 @@ export const researchOp: AgentOpDefinition<ResearchArgs> = {
     }
     const chosen = args.tracks === undefined ? undefined : new Set(args.tracks);
     const short = new Set(shortTopics(head));
+    const named = args.topics === undefined ? undefined : new Set(args.topics);
     const wanted = (id: string) =>
-      args.mode === "notes"
+      named?.has(id) !== false &&
+      (args.mode === "notes"
         ? hasOwnSources(head) && takesNotes(head, id, args.redo)
-        : args.redo || short.has(id);
+        : args.redo || short.has(id));
     const chapters = new Map<string, string[]>();
     for (const { track, node } of lessonTopics(head.curriculum)) {
       if (chosen?.has(track.id) === false || !wanted(node.id)) {
@@ -291,18 +300,26 @@ export const researchOp: AgentOpDefinition<ResearchArgs> = {
   },
   async stage(ctx, task, progress, folders = []) {
     const { rig, track } = chapterOf(ctx.head, task);
+    const { note } = ctx.args;
+    const guided = (staged: { files: Record<string, string>; prompt: string }) =>
+      note === undefined
+        ? staged
+        : {
+            files: { ...staged.files, [NOTE_FILE]: `${note}\n` },
+            prompt: `${staged.prompt}\nThe learner asked for a change in ${NOTE_FILE}. Follow what it says about these topics and their sources.`,
+          };
     if (ctx.args.mode === "notes") {
-      return stageNotes(rig, track, task, ctx.args.redo, progress, folders);
+      return guided(stageNotes(rig, track, task, ctx.args.redo, progress, folders));
     }
     const open = workOf(ctx, task, progress).filter((topic) => stillNeeded(topic) > 0);
-    return {
+    return guided({
       files: { [COURSE_FILE]: courseFile(rig), [TOPICS_FILE]: topicsFile(rig, track, open) },
       prompt: [
         `Find sources for the ${open.length === 1 ? "topic" : `${open.length} topics`} in ${TOPICS_FILE}, following your instructions.`,
         `${COURSE_FILE} says who the course is for. Write ${PLANNED_DIR}/<topic id>.json for each`,
         "topic as soon as you finish it.",
       ].join("\n"),
-    };
+    });
   },
   /** Hands the agent's own files to `verify`, which turns them into `sources.yaml` files. */
   async collect(ctx, task, staging) {

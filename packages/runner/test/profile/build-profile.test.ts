@@ -186,6 +186,23 @@ describe("buildSandboxProfile", () => {
     expect(profile.mcpServers.map((server) => server.id)).toEqual(["docs-source"]);
   });
 
+  it("a blocked site is denied on every run, and leaves the domains it covers", () => {
+    const p = policy({
+      web: { domains: ["example.org", "lab.example.org", "docs.example.com"], search: true },
+    });
+    const web = (capabilities: OpCapabilities, deniedDomains: string[]) =>
+      profileOf(buildSandboxProfile(capabilities, p, {}, "/s", "posix", { deniedDomains })).web;
+    expect(web(RW, ["lab.example.org", "lab.example.org"])).toEqual({
+      fetchDomains: ["example.org", "docs.example.com"],
+      search: true,
+      open: false,
+      deniedDomains: ["lab.example.org"],
+    });
+    expect(web(RW, ["example.org"]).fetchDomains).toEqual(["docs.example.com"]);
+    expect(web(OPEN, ["example.org"]).deniedDomains).toEqual(["example.org"]);
+    expect(web(RW, [])).not.toHaveProperty("deniedDomains");
+  });
+
   it("a missing id is a source_missing problem that names the command to run", () => {
     const result = buildSandboxProfile(
       RW,

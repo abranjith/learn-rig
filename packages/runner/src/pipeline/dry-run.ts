@@ -244,7 +244,7 @@ export async function dryRunJob<Args>(
         const stagingPath = join(env.tmpDir, `learn-rig-${jobId}-${task.id}-XXXXXX`);
         entry.stagingPath = stagingPath;
         const built = buildSandboxProfile(
-          capabilitiesOf(op, ctx.args),
+          capabilitiesOf(op, ctx),
           policy,
           env.registry,
           stagingPath,

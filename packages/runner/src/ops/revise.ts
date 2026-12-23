@@ -6,11 +6,13 @@ import {
   type Diagnostic,
   error,
   FrontMatterEditError,
-  type NodeContent,
+  NODES_DIR,
+  RESEARCH_FILE,
   type ReviseArgs,
   RIG_MANIFEST_FILE,
   type Rig,
   ROOT_FIELD,
+  rangeExcludesBefore,
   reviseArgsSchema,
   setFrontMatterFields,
   validateRig,
@@ -22,11 +24,31 @@ import { parseDesignerNotes } from "../designer/notes.js";
 import {
   imposeOwnedFields,
   normalizeProposedCurriculum,
+  type OwnedFields,
   ownedFieldsFromHead,
+  PLANNED_SINCE,
 } from "../designer/owned-fields.js";
 import { designerReference } from "../designer/reference.js";
 import { parseRenames, planFolders, RENAMES_FILE, type Renames } from "../designer/renames.js";
-import { START_PAGES_FILE } from "../sources/check-pages.js";
+import { appliedRig } from "../plan/approval.js";
+import {
+  type DesignerResearch,
+  parseDesignerResearch,
+  RESEARCH_NOTES_FILE,
+} from "../research/references.js";
+import {
+  type BlockedCourse,
+  blockAdded,
+  CURRENT_SOURCES_FILE,
+  currentResearch,
+  currentSources,
+  parseRequests,
+  REQUESTS_FILE,
+  requestedTopics,
+  revisedResearch,
+} from "../research/revise.js";
+import { NOTE_FILE } from "../research/stage.js";
+import { START_PAGES_FILE, startPagesFiles } from "../sources/check-pages.js";
 import { readExact } from "./approve.js";
 import { INTERVIEW_FILE, NOTES_FILE } from "./new.js";
 import type {
@@ -44,6 +66,9 @@ import type {
  * - **proposed** topic list: the agent rewrites the teaching parts of `rig.yaml`, the curriculum
  *   and new proposals; the runner keeps every runner-owned field at its HEAD value. It also
  *   moves the folders of renamed topics and removes those of dropped ones (`renames.json`).
+ *   By default this run has the open web and nothing private (FEAT-025): it sees no id, title or
+ *   reason of a local or MCP source. It may change the research notes and names the topics that
+ *   need other sources; `rig revise` then runs `research` for them.
  * - **approved** topic list: nothing learner-facing changes now. The agent writes a change set,
  *   which becomes the curriculum's `pendingChangeSet` (replacing any earlier one) and takes
  *   effect at `rig approve`. Gates check that it applies cleanly, so approval never fails.
@@ -52,7 +77,7 @@ import type {
 export type ReviseMode = "proposed" | "approved";
 
 /** Staged files of `revise`. */
-export const NOTE_FILE = "note.md";
+export { NOTE_FILE };
 export const CHANGE_SET_FILE = "change-set.yaml";
 export const PENDING_FILE = "pending-change-set.yaml";
 
@@ -64,6 +89,59 @@ function modeOf(task: TaskPlan): ReviseMode {
   return (task.data as ReviseTaskData).mode;
 }
 
+/** True for a run on a proposed plan with the open web, and so without private sources. */
+export function revisesOpenly({
+  args,
+  head,
+}: Pick<OpContext<ReviseArgs>, "args" | "head">): boolean {
+  return args.noResearch !== true && head !== undefined && head.curriculum?.status !== "approved";
+}
+
+/** What `planReport` holds for a run on a proposed plan with research. */
+export interface ReviseReport {
+  /** Topics whose sources the note wants changed, by their final ids. */
+  readonly requested: readonly string[];
+}
+const reports = new WeakMap<object, ReviseReport>();
+
+/** What an open run hands from `collect` to `verify`. */
+interface OpenProposal {
+  readonly blocked: BlockedCourse;
+  /** Absent when the agent left the research notes out. */
+  readonly research?: DesignerResearch;
+  readonly requests: readonly string[];
+}
+interface Proposal {
+  readonly renames: Renames;
+  readonly open?: OpenProposal;
+}
+
+/**
+ * The learner's fields after an open run: a researched plan needs citations and planned sources.
+ * A plan that already has lessons keeps its rule, which those lessons were written by.
+ */
+function ownedFor({ manifest, content }: Rig, open: boolean): OwnedFields {
+  const owned = ownedFieldsFromHead(manifest);
+  return open
+    ? {
+        ...owned,
+        citations: [...content.values()].some(({ layers }) => layers.length > 0)
+          ? owned.citations
+          : "required",
+        contract: rangeExcludesBefore(owned.contract, PLANNED_SINCE)
+          ? owned.contract
+          : `^${PLANNED_SINCE}`,
+      }
+    : owned;
+}
+
+/** `rig.yaml` as an open run sees it: without the ids of private sources. */
+function shownManifest(head: Rig, text: string): string {
+  const owned = ownedFor(head, true);
+  const sourcePolicy = { ...owned.sourcePolicy, local: [], mcp: [] };
+  return imposeOwnedFields(text, { ...owned, sourcePolicy }).text;
+}
+
 function headRig(ctx: OpContext<ReviseArgs>): Rig {
   if (ctx.head === undefined) {
     throw new Error("revise needs a committed rig");
@@ -72,7 +150,7 @@ function headRig(ctx: OpContext<ReviseArgs>): Rig {
 }
 
 /** The learner's earlier answers, read back from `learner` and `bridges`. */
-function interviewFromHead(rig: Rig): string {
+function interviewFromHead(rig: Rig, open: boolean): string {
   const { learner, bridges, id, license } = rig.manifest;
   return `${JSON.stringify(
     {
@@ -83,7 +161,9 @@ function interviewFromHead(rig: Rig): string {
       ...(learner.time === undefined ? {} : { time: learner.time }),
       ...(bridges.length === 0 ? {} : { bridges }),
       license,
-      sources: rig.manifest.sourcePolicy,
+      ...(open
+        ? { research: true, preferredSites: rig.manifest.sourcePolicy.web.domains }
+        : { sources: rig.manifest.sourcePolicy }),
     },
     null,
     2,
@@ -145,8 +225,11 @@ async function collectProposed(
   staging: Parameters<AgentOpDefinition<ReviseArgs>["collect"]>[2],
 ): Promise<TaskOutput> {
   const head = headRig(ctx);
+  const isOpen = revisesOpenly(ctx);
   const diagnostics: Diagnostic[] = [];
   const writes: Record<string, string> = {};
+  const open = isOpen ? await collectOpen(ctx, head, staging) : undefined;
+  diagnostics.push(...(open?.diagnostics ?? []));
   for (const [path] of Object.entries(
     await stagedFiles(staging, {
       skip: [
@@ -157,6 +240,7 @@ async function collectProposed(
         NOTE_FILE,
         RENAMES_FILE,
         START_PAGES_FILE,
+        ...(isOpen ? [RESEARCH_NOTES_FILE, REQUESTS_FILE, CURRENT_SOURCES_FILE] : []),
       ],
       skipDirs: ["reference", "proposals"],
     }),
@@ -166,7 +250,13 @@ async function collectProposed(
 
   const manifestText = await staging.read(RIG_MANIFEST_FILE);
   if (manifestText !== undefined) {
-    const edit = imposeOwnedFields(manifestText, ownedFieldsFromHead(head.manifest));
+    const committed = (await ctx.readHead(RIG_MANIFEST_FILE)) ?? "";
+    // A file the agent left alone keeps the learner's comments, also on what it didn't see.
+    const untouched = isOpen && manifestText === shownManifest(head, committed);
+    const edit = imposeOwnedFields(
+      untouched ? (open?.proposal.blocked.writes[RIG_MANIFEST_FILE] ?? committed) : manifestText,
+      ownedFor(open?.proposal.blocked.rig ?? head, isOpen),
+    );
     if (edit.overwritten.length > 0) {
       ctx.logger.debug(
         { taskId: task.id, fields: edit.overwritten },
@@ -220,34 +310,83 @@ async function collectProposed(
   }
   return {
     writes,
-    proposed: read.renames,
+    proposed: {
+      renames: read.renames,
+      ...(open === undefined ? {} : { open: open.proposal }),
+    } satisfies Proposal,
     message: "proposed",
     ...(notes.lines.length === 0 ? {} : { notes: notes.lines }),
     ...(diagnostics.length === 0 ? {} : { diagnostics }),
   };
 }
 
-/** Moves and removes topic folders so that they match the new outline (proposed mode). */
+/** Reads what an open run says about sources and research notes. */
+async function collectOpen(
+  ctx: OpContext<ReviseArgs>,
+  head: Rig,
+  staging: Parameters<AgentOpDefinition<ReviseArgs>["collect"]>[2],
+): Promise<{ proposal: OpenProposal; diagnostics: Diagnostic[] }> {
+  const text = await staging.read(RESEARCH_NOTES_FILE);
+  const research = text === undefined ? undefined : parseDesignerResearch(text);
+  const requests = parseRequests(await staging.read(REQUESTS_FILE));
+  const blocked = await blockAdded(head, research?.avoid, ctx.readHead);
+  return {
+    proposal: {
+      blocked,
+      requests: requests.topics,
+      ...(research === undefined ? {} : { research }),
+    },
+    diagnostics: [
+      ...(research?.problem === undefined
+        ? []
+        : [error("designer.research.invalid", RESEARCH_NOTES_FILE, ROOT_FIELD, research.problem)]),
+      ...(requests.problem === undefined ? [] : [requests.problem]),
+      ...blocked.diagnostics,
+    ],
+  };
+}
+
+/**
+ * Moves and removes topic folders so that they match the new outline (proposed mode). After an
+ * open run it also checks the requested topics and writes the research notes.
+ */
 async function followTopics(
   ctx: OpContext<ReviseArgs>,
-  { output, assignments }: VerifyInput,
+  task: TaskPlan,
+  input: VerifyInput,
 ): Promise<VerifyResult> {
+  const { output, assignments } = input;
+  const { renames, open } = output.proposed as Proposal;
   const curriculumText = output.writes[CURRICULUM_FILE] ?? (await ctx.readHead(CURRICULUM_FILE));
   if (curriculumText === undefined || ctx.headCommit === null) {
     return { output };
   }
-  const plan = planFolders({
-    head: headRig(ctx),
+  const head = headRig(ctx);
+  const plan = planFolders({ head, curriculumText, renames, assignments });
+  const requested = requestedTopics({
+    topics: open?.requests ?? [],
     curriculumText,
-    renames: output.proposed as Renames,
+    headTopics: new Set(head.curriculum?.tracks.flatMap(({ nodes }) => nodes.map((n) => n.id))),
     assignments,
   });
-  const writes: Record<string, string | null> = { ...output.writes };
+  const diagnostics = [...plan.diagnostics, ...requested.diagnostics];
+  if (diagnostics.length > 0) {
+    return { output, diagnostics };
+  }
+  // Topic files without the pages of a site the note asked to block.
+  const cleaned = Object.entries(open?.blocked.writes ?? {}).filter(([path]) =>
+    path.startsWith(`${NODES_DIR}/`),
+  );
+  const cleanedText = new Map(cleaned);
+  const writes: Record<string, string | null> = {
+    ...output.writes,
+    ...Object.fromEntries(cleaned),
+  };
   for (const path of plan.deletes) {
     writes[path] = null;
   }
   for (const { from, to } of plan.moves) {
-    const text = await readExact(ctx.repo, ctx.headCommit, from);
+    const text = cleanedText.get(from) ?? (await readExact(ctx.repo, ctx.headCommit, from));
     if (text === undefined) {
       throw new Error(`${from} is missing at HEAD`);
     }
@@ -255,10 +394,29 @@ async function followTopics(
     writes[to] = text;
   }
   const notes = [...(output.notes ?? []), ...plan.notes];
+  if (open !== undefined) {
+    const { research, blocked } = open;
+    const avoid = blocked.rig.research?.avoid ?? [];
+    const revised =
+      research === undefined
+        ? { notes: [] }
+        : await revisedResearch({
+            head,
+            avoid,
+            research,
+            taskId: task.id,
+            verify: input,
+            clock: ctx.now,
+          });
+    if (revised.text !== undefined) {
+      writes[RESEARCH_FILE] = revised.text;
+    }
+    notes.push(...blocked.notes, ...revised.notes);
+    reports.set(ctx, { requested: requested.topics });
+  }
   return {
     output: { ...output, writes, ...(notes.length === 0 ? {} : { notes }) },
-    folders: plan.folders,
-    diagnostics: plan.diagnostics,
+    folders: [...plan.folders, ...cleaned.map(([path]) => path.split("/")[1] ?? "")],
   };
 }
 
@@ -329,20 +487,6 @@ async function collectApproved(
     ...(notes.lines.length === 0 ? {} : { notes: notes.lines }),
     ...(diagnostics.length === 0 ? {} : { diagnostics }),
   };
-}
-
-/** The rig as `rig approve` would leave it: the change set applied, renamed folders moved. */
-export function appliedRig(
-  rig: Rig,
-  curriculum: Curriculum,
-  renames: readonly { from: string; to: string }[],
-): Rig {
-  const moved = new Map(renames.map((rename) => [rename.from, rename.to]));
-  const content = new Map<string, NodeContent>();
-  for (const [folder, node] of rig.content) {
-    content.set(moved.get(folder) ?? folder, node);
-  }
-  return { ...rig, curriculum, content };
 }
 
 /**
@@ -429,7 +573,7 @@ function strandedRequires(before: Curriculum, after: Curriculum): Diagnostic[] {
 
 export const reviseOp: AgentOpDefinition<ReviseArgs> = {
   name: "revise",
-  version: "1.2.0",
+  version: "1.3.0",
   mode: "agent",
   argsSchema: reviseArgsSchema,
   requiresApproved: false,
@@ -440,6 +584,13 @@ export const reviseOp: AgentOpDefinition<ReviseArgs> = {
     webSearch: true,
     openWeb: false,
   },
+  capabilitiesFor(ctx) {
+    return revisesOpenly(ctx)
+      ? { ...reviseOp.capabilities, sources: false, openWeb: true }
+      : reviseOp.capabilities;
+  },
+  writesResearchFile: true,
+  planReport: (ctx) => reports.get(ctx),
   skill: "revise",
   async planTasks(ctx) {
     const mode: ReviseMode =
@@ -450,15 +601,23 @@ export const reviseOp: AgentOpDefinition<ReviseArgs> = {
   async stage(ctx, task) {
     const mode = modeOf(task);
     const head = headRig(ctx);
+    const open = revisesOpenly(ctx);
     const files: Record<string, string> = {
       [NOTE_FILE]: `${ctx.args.note}\n`,
-      [INTERVIEW_FILE]: interviewFromHead(head),
+      [INTERVIEW_FILE]: interviewFromHead(head, open),
+      ...(open
+        ? {
+            [RESEARCH_NOTES_FILE]: currentResearch(head),
+            [CURRENT_SOURCES_FILE]: currentSources(head),
+            ...startPagesFiles(head.manifest.startPages),
+          }
+        : {}),
       ...designerReference(),
     };
     for (const path of [RIG_MANIFEST_FILE, CURRICULUM_FILE]) {
       const text = await ctx.readHead(path);
       if (text !== undefined) {
-        files[path] = text;
+        files[path] = open && path === RIG_MANIFEST_FILE ? shownManifest(head, text) : text;
       }
     }
     for (const proposal of head.proposals) {
@@ -477,6 +636,12 @@ export const reviseOp: AgentOpDefinition<ReviseArgs> = {
             "Mode: proposed. The topic list is not approved yet.",
             `Revise rig.yaml, curriculum.yaml and the proposals to follow the learner's note in ${NOTE_FILE}.`,
             "Keep everything the note does not ask to change.",
+            ...(open
+              ? [
+                  "Research is on: you can search the web and open any public page. Follow the part of your instructions about research.",
+                  `Write ${REQUESTS_FILE} when the note asks for other sources for a topic.`,
+                ]
+              : []),
           ]
         : [
             "Mode: approved. The topic list is approved: do not edit curriculum.yaml or rig.yaml.",
@@ -502,7 +667,7 @@ export const reviseOp: AgentOpDefinition<ReviseArgs> = {
       : collectProposed(ctx, task, staging);
   },
   async verify(ctx, task, input) {
-    return modeOf(task) === "proposed" ? followTopics(ctx, input) : { output: input.output };
+    return modeOf(task) === "proposed" ? followTopics(ctx, task, input) : { output: input.output };
   },
   gates(ctx, task, rig) {
     return modeOf(task) === "approved" ? changeSetGates(rig, ctx.head) : designerGates(rig);

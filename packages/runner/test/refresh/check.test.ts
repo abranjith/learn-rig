@@ -107,6 +107,7 @@ it("a source on a private network is unreadable, not a crash", async () => {
   const readers = createSourceReaders({
     registry: {},
     policy: rig.manifest.sourcePolicy,
+    blocked: [],
     userAgent: "learn-rig/test",
     clientVersion: "0.0.0",
     fetch: createPublicFetch({ resolve: async () => [PRIVATE] }),

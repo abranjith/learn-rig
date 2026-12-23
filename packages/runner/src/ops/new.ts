@@ -185,7 +185,7 @@ export const newOp: AgentOpDefinition<NewArgs> = {
     webSearch: true,
     openWeb: false,
   },
-  capabilitiesFor(args) {
+  capabilitiesFor({ args }) {
     return args.research
       ? { ...newOp.capabilities, sources: false, webSearch: true, openWeb: true }
       : newOp.capabilities;

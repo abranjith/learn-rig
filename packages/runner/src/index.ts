@@ -138,9 +138,11 @@ export {
 export { avoidedSites, capabilitiesOf, effectivePolicy } from "./ops/access.js";
 export {
   type ApprovalPlan,
+  type ApproveReport,
   approveOp,
   approveStatus,
   planApproval,
+  type UnreadablePage,
 } from "./ops/approve.js";
 export { assessOp } from "./ops/assess.js";
 export { authorOp } from "./ops/author.js";
@@ -161,7 +163,7 @@ export {
   newLogArgs,
   newOp,
 } from "./ops/new.js";
-export { planEditOp, setContractRange } from "./ops/plan-edit.js";
+export { type PlanEditReport, planEditOp, setContractRange } from "./ops/plan-edit.js";
 export { quizOp } from "./ops/quiz.js";
 export { refreshOp } from "./ops/refresh.js";
 export { getOp, OPS } from "./ops/registry.js";
@@ -173,12 +175,12 @@ export {
 export { locateRevertRig, planRevert, type RevertPlan, revertOp } from "./ops/revert.js";
 export { draftsInScope, reviewOp, reviewScope } from "./ops/review.js";
 export {
-  appliedRig,
   CHANGE_SET_FILE,
   changeSetGates,
   NOTE_FILE,
   PENDING_FILE,
   type ReviseMode,
+  type ReviseReport,
   reviseOp,
   withPendingChangeSet,
 } from "./ops/revise.js";
@@ -221,6 +223,8 @@ export {
   runParentJob,
 } from "./pipeline/parent-job.js";
 export type { TaskResult, TaskStatus, TaskStop } from "./pipeline/task.js";
+export { appliedRig } from "./plan/approval.js";
+export { type OpenPageResult, openPages, type PageToOpen } from "./plan/open-pages.js";
 export {
   buildSandboxProfile,
   missingSourceMessage,

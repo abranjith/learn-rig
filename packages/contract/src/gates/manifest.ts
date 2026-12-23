@@ -6,7 +6,8 @@ import type { Gate } from "./context.js";
 import { hostAllowed } from "./source-policy.js";
 
 /**
- * Starting pages (Rig Contract 1.1): each host is an allowed web domain (`startPage.domain`).
+ * Starting pages (Rig Contract 1.1): each host is an allowed web domain (`startPage.domain`) and
+ * not on a blocked site (`startPage.blocked`).
  */
 function startPagesRules(rig: Parameters<Gate>[0]): Diagnostic[] {
   const out: Diagnostic[] = [];
@@ -19,7 +20,17 @@ function startPagesRules(rig: Parameters<Gate>[0]): Diagnostic[] {
     } catch {
       continue;
     }
-    if (!hostAllowed(host, rig.manifest.sourcePolicy.web.domains)) {
+    if (hostAllowed(host, rig.research?.avoid ?? [])) {
+      out.push(
+        error(
+          "startPage.blocked",
+          RIG_MANIFEST_FILE,
+          `startPages[${index}]`,
+          `the starting page's host \`${host}\` is blocked for this course`,
+          at(["startPages", index]),
+        ),
+      );
+    } else if (!hostAllowed(host, rig.manifest.sourcePolicy.web.domains)) {
       out.push(
         error(
           "startPage.domain",

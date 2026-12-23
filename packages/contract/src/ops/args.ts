@@ -11,6 +11,7 @@ import {
   startPageSchema,
   ulidSchema,
 } from "../ids.js";
+import { planEditFlag } from "../plan/flags.js";
 import { assessKindSchema } from "../schemas/manifest.js";
 import { MAX_AVOIDED_SITES } from "../schemas/research.js";
 
@@ -202,15 +203,25 @@ export const newArgsSchema = z
           path: ["startPages", index],
           message: `the starting page's host ${host} must be one of sources.web.domains`,
         });
+      } else if (hostAllowed(host, args.avoid)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["startPages", index],
+          message: `the starting page is on ${host}, a site to avoid`,
+        });
       }
     }
   });
 export type NewArgs = z.infer<typeof newArgsSchema>;
 export type NewArgsInput = z.input<typeof newArgsSchema>;
 
-/** `rig revise <rig> "<note>"`. */
+const noteSchema = z.string().trim().min(1, { message: "the note must not be empty" }).max(2000);
+
+/** `rig revise <rig> "<note>" [--no-research]`. */
 export const reviseArgsSchema = z.strictObject({
-  note: z.string().trim().min(1, { message: "the note must not be empty" }).max(2000),
+  note: noteSchema,
+  /** Work without the open web, with the learner's own sources, and find no sources afterwards. */
+  noResearch: z.boolean().optional(),
 });
 export type ReviseArgs = z.infer<typeof reviseArgsSchema>;
 
@@ -244,17 +255,81 @@ export const researchArgsSchema = z.strictObject({
   tracks: z.array(contentIdSchema).min(1).max(100).optional(),
   /** Research every topic of the chapters again, not only the ones that need sources. */
   redo: z.boolean().default(false),
+  /** Exactly these topics, whatever sources they have; `rig revise` names them. */
+  topics: z.array(contentIdSchema).min(1).max(500).optional(),
+  /** What the learner asked for, as guidance for the search. */
+  note: noteSchema.optional(),
 });
 export type ResearchArgs = z.infer<typeof researchArgsSchema>;
 
-/** One exact change to a course's plan. Later features add their own to this union. */
-export const planEditSchema = z.discriminatedUnion("type", [
-  /** Raises the range of the Rig Contract the course declares; never lowers it. */
-  z.strictObject({ type: z.literal("contract-range"), range: semverRangeSchema }),
-]);
+/** A site or a page address as the learner gives it. The plan's rules check what it means. */
+const plainText = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: a command line can't hold them.
+    .regex(/^[^\u0000-\u001f\u007f]*$/, { message: "must not hold control characters" });
+const idList = z.array(contentIdSchema).min(1).max(500);
+
+const planEditOptions = [
+  z.strictObject({ type: z.literal("remove-topic"), topic: contentIdSchema }),
+  z.strictObject({ type: z.literal("remove-chapter"), chapter: contentIdSchema }),
+  /** Every active topic of the chapter, once. */
+  z.strictObject({ type: z.literal("order-topics"), chapter: contentIdSchema, topics: idList }),
+  /** Every active chapter, once. */
+  z.strictObject({ type: z.literal("order-chapters"), chapters: idList }),
+  /** Also drops every deeper one, because a deeper lesson needs the one before it. */
+  z.strictObject({
+    type: z.literal("drop-depth"),
+    chapter: contentIdSchema,
+    level: levelIdSchema,
+  }),
+  /** Every part, once. */
+  z.strictObject({ type: z.literal("order-parts"), parts: idList }),
+  z.strictObject({ type: z.literal("remove-part"), part: contentIdSchema }),
+  z.strictObject({ type: z.literal("block-site"), site: plainText(2000) }),
+  z.strictObject({ type: z.literal("allow-site"), site: plainText(2000) }),
+  z.strictObject({ type: z.literal("add-page"), topic: contentIdSchema, url: plainText(2000) }),
+  z.strictObject({ type: z.literal("remove-page"), topic: contentIdSchema, url: plainText(2048) }),
+] as const;
+
+/** One exact change to a course's plan (FEAT-025). */
+export const planEditSchema = z.discriminatedUnion("type", planEditOptions);
 export type PlanEdit = z.infer<typeof planEditSchema>;
 
-export const planEditArgsSchema = z.strictObject({ edits: z.array(planEditSchema).min(1).max(50) });
+/** learn-rig's own edit: raises the contract range the course declares; never lowers it. */
+export const contractRangeEditSchema = z.strictObject({
+  type: z.literal("contract-range"),
+  range: semverRangeSchema,
+});
+export type ContractRangeEdit = z.infer<typeof contractRangeEditSchema>;
+
+export const MAX_PLAN_EDITS = 50;
+/** The edits travel as command flags, and a Windows command line holds 32,767 characters. */
+export const MAX_PLAN_EDIT_CHARS = 16_000;
+
+/** What `rig plan edit` and the server accept. */
+export const planEditRequestSchema = z
+  .strictObject({ edits: z.array(planEditSchema).min(1).max(MAX_PLAN_EDITS) })
+  // Counted as the command line will hold it: an encoded address can be much longer.
+  .refine(
+    ({ edits }) =>
+      JSON.stringify({ edits }).length <= MAX_PLAN_EDIT_CHARS &&
+      edits.reduce((sum, edit) => sum + planEditFlag(edit).join().length, 0) <= MAX_PLAN_EDIT_CHARS,
+    {
+      message: `the edits are longer than ${MAX_PLAN_EDIT_CHARS} characters; send fewer at a time`,
+    },
+  );
+export type PlanEditRequest = z.infer<typeof planEditRequestSchema>;
+
+/** The op's own arguments: the same edits, and the one learn-rig makes itself. */
+export const planEditArgsSchema = z.strictObject({
+  edits: z
+    .array(z.discriminatedUnion("type", [...planEditOptions, contractRangeEditSchema]))
+    .min(1)
+    .max(MAX_PLAN_EDITS),
+});
 export type PlanEditArgs = z.infer<typeof planEditArgsSchema>;
 
 /** `rig approve <rig>`: no arguments. */

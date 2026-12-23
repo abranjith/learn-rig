@@ -74,7 +74,10 @@ export function researchReport(rig: Rig, result: JobResult): string[] {
       "Topics that need more sources:",
       [...short].map((id) => titles.get(id) ?? id),
     ),
-    ...list("Sites waiting for approval:", waitingSites(rig)),
+    ...list(
+      "Sites waiting for approval:",
+      waitingSites(rig).map(({ site }) => site),
+    ),
   ];
 }
 
@@ -149,7 +152,11 @@ async function research(rigArg: string, flags: ResearchFlags, io: CliIo): Promis
   const own = hasOwnSources(rig);
   const report = (jobs: readonly (JobResult | DryRunResult)[], after: Rig) => {
     if (json) {
-      const summary = { jobs, shortTopics: shortTopics(after), waitingSites: waitingSites(after) };
+      const summary = {
+        jobs,
+        shortTopics: shortTopics(after),
+        waitingSites: waitingSites(after).map(({ site }) => site),
+      };
       io.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
     }
   };

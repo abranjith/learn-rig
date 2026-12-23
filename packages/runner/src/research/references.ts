@@ -27,12 +27,16 @@ const researchJsonSchema = z.object({
     .max(MAX_PROPOSED)
     .default([]),
   questions: z.array(z.string()).default([]),
+  /** Only `revise` reads it. */
+  avoid: z.array(z.string().max(300)).max(200).optional(),
 });
 
 export interface DesignerResearch {
   readonly leftOut: ResearchNotes["leftOut"];
   readonly questions: readonly string[];
   readonly references: readonly ProposedPage[];
+  /** Sites the learner doesn't want, as the agent wrote them; absent when it wrote no list. */
+  readonly avoid?: readonly string[];
   /** Why the file can't be used, when it can't. */
   readonly problem?: string;
 }
@@ -58,8 +62,9 @@ export function parseDesignerResearch(file: string | undefined): DesignerResearc
       problem: `${RESEARCH_NOTES_FILE} has the wrong format (${issue?.path.join(".")}: ${issue?.message})`,
     };
   }
-  const { leftOut, references, questions } = parsed.data;
+  const { leftOut, references, questions, avoid } = parsed.data;
   return {
+    ...(avoid === undefined ? {} : { avoid }),
     leftOut: leftOut
       .map(({ title, why }) => ({ title: plainLine(title, 200), why: plainLine(why, 300) }))
       .filter(({ title, why }) => title !== "" && why !== "")

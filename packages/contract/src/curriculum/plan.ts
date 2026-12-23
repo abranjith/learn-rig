@@ -4,11 +4,12 @@ import { phaseStates } from "../coverage/phases.js";
 import { hostAllowed } from "../gates/source-policy.js";
 import { levelIndex } from "../ids.js";
 import type { Rig } from "../model.js";
+import { blockedSites, plannedHosts, siteAllowed } from "../plan/sites.js";
 import { curriculumStatusSchema, nodeRoleSchema } from "../schemas/curriculum.js";
 import { contentOpSchema } from "../schemas/manifest.js";
 import { researchFileSchema } from "../schemas/research.js";
 import { plannedSourceSchema, siteRequestSchema } from "../schemas/sources.js";
-import { isCounted, isThin, lessonTopics, MIN_TOPIC_SOURCES } from "./planned.js";
+import { isCounted, isResearched, isThin, lessonTopics, MIN_TOPIC_SOURCES } from "./planned.js";
 
 /**
  * A course's plan (FEAT-024): its outline with the sources of every topic, what needs the
@@ -90,16 +91,8 @@ const bare = (host: string) => host.replace(/^www\./, "");
  * be a shared one.
  */
 export function plannedSites(rig: Rig): PlannedSite[] {
-  const { domains } = rig.manifest.sourcePolicy.web;
-  const topicsOf = new Map<string, Set<string>>();
-  for (const { node } of lessonTopics(rig.curriculum)) {
-    for (const { via } of rig.content.get(node.id)?.planned ?? []) {
-      if (via.type === "web") {
-        const { hostname } = new URL(via.url);
-        topicsOf.set(hostname, (topicsOf.get(hostname) ?? new Set()).add(node.id));
-      }
-    }
-  }
+  const topicsOf = plannedHosts(rig);
+  const allowed = { domains: rig.manifest.sourcePolicy.web.domains, blocked: blockedSites(rig) };
   const names = [...new Set([...topicsOf.keys()].map(bare))];
   const groups = new Map<string, string[]>();
   for (const host of topicsOf.keys()) {
@@ -112,17 +105,10 @@ export function plannedSites(rig: Rig): PlannedSite[] {
   return [...groups]
     .map(([name, hosts]) => ({
       name,
-      hosts: hosts.sort().map((host) => ({ host, approved: hostAllowed(host, domains) })),
+      hosts: hosts.sort().map((host) => ({ host, approved: siteAllowed(host, allowed) })),
       topics: new Set(hosts.flatMap((host) => [...(topicsOf.get(host) ?? [])])).size,
     }))
     .sort((a, b) => b.topics - a.topics || (a.name < b.name ? -1 : 1));
-}
-
-/** Hosts of planned pages the course may not read yet, because the policy doesn't name them. */
-export function waitingSites(rig: Rig): string[] {
-  return plannedSites(rig).flatMap(({ hosts }) =>
-    hosts.filter(({ approved }) => !approved).map(({ host }) => host),
-  );
 }
 
 /** Drops where an entry was found, which is of no use outside the loader. */
@@ -140,8 +126,7 @@ export function coursePlan(rig: Rig): CoursePlan {
   const phases = phaseStates(rig, coverage, { availableOps: contentOpSchema.options });
   const lessons = lessonTopics(curriculum);
   const plannedOf = (id: string) => rig.content.get(id)?.planned ?? [];
-  const researched =
-    research !== undefined || lessons.some(({ node }) => plannedOf(node.id).length > 0);
+  const researched = isResearched(rig);
 
   const attention: CoursePlan["attention"] = [];
   if (researched) {
@@ -212,7 +197,8 @@ export function coursePlan(rig: Rig): CoursePlan {
       ),
     },
     attention,
-    referencesShort: research !== undefined && research.references.length < MIN_TOPIC_SOURCES,
+    referencesShort:
+      researched && research !== undefined && research.references.length < MIN_TOPIC_SOURCES,
     chapters,
     leftOut: [...(research?.leftOut ?? [])],
     references: [...(research?.references ?? [])],

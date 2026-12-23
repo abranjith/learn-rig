@@ -65,6 +65,7 @@ export async function startServer({
       newJobId,
       onFinish: (job, request) => arena?.onJobFinish(job, request),
       findRig: (uuid) => cache.rows.find((row) => row.uuid === uuid),
+      loadedRig: (uuid) => cache.get(uuid)?.rig,
       refresh: (uuid) => cache.afterJob(uuid),
       ...(env === undefined ? {} : { env }),
     });

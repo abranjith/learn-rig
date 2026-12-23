@@ -11,7 +11,7 @@ import {
 } from "../../../src/adapters/claude-code/invocation.js";
 import { NO_TOOLS } from "../../../src/agent/profile.js";
 import type { AgentInfo, AgentPlatform, AgentRunSpec } from "../../../src/agent/types.js";
-import { OPS, PAGE_TOOL, PLACEHOLDER, PROMPT, SECRET, specFor } from "./profiles.js";
+import { OPS, type OpCase, PAGE_TOOL, PLACEHOLDER, PROMPT, SECRET, specFor } from "./profiles.js";
 
 const INFO: AgentInfo = { adapter: "claude-code", version: "2.1.327", executable: "claude" };
 const PLATFORMS: AgentPlatform[] = ["win32", "posix"];
@@ -155,6 +155,32 @@ describe("profile → tools", () => {
     expect(expectation.folders).toEqual([PLACEHOLDER.posix.workspace, PLACEHOLDER.posix.source]);
     expect(expectation.version).toBe("2.1.327");
   });
+
+  it.each(["win32", "posix"] as const)(
+    "denies a blocked site and its subdomains (%s)",
+    (platform) => {
+      const blocking = (op: OpCase, deniedDomains: string[]): AgentRunSpec => {
+        const spec = specFor(op, platform);
+        return {
+          ...spec,
+          profile: { ...spec.profile, web: { ...spec.profile.web, deniedDomains } },
+        };
+      };
+      const denied = (spec: AgentRunSpec) =>
+        flagValues(build(spec, platform).argv, "--disallowedTools").slice(ALWAYS_DENIED.length);
+      expect(denied(blocking("author", ["lab.example.org"]))).toEqual([
+        "WebFetch(domain:lab.example.org)",
+        "WebFetch(domain:*.lab.example.org)",
+      ]);
+      // Without the agent's own web tool there is nothing to deny; an open run denies all of it.
+      expect(denied(blocking("quiz", ["lab.example.org"]))).toEqual([]);
+      expect(denied(blocking("research-notes", ["lab.example.org"]))).toEqual([]);
+      expect(denied(blocking("research", ["lab.example.org"]))).toEqual(["WebFetch"]);
+      expect(build(blocking("author", []), platform).argv).toEqual(
+        build(specFor("author", platform), platform).argv,
+      );
+    },
+  );
 
   it("a local source alone adds read tools but no workspace rule", () => {
     const spec: AgentRunSpec = {

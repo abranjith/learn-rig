@@ -62,7 +62,7 @@ export function sourceProblems<Args>(
   if (course === undefined || policy === undefined) {
     return [];
   }
-  const capabilities = capabilitiesOf(op, args);
+  const capabilities = capabilitiesOf(op, { args, head: rig });
   const build = (given: OpCapabilities, from: SourcePolicy) =>
     buildSandboxProfile(
       given,

@@ -1,24 +1,44 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  applyChangeSet,
-  CURRICULUM_FILE,
-  type Manifest,
-  type Rig,
-  waitingSites,
-} from "@learn-rig/contract";
-import { approveOp } from "@learn-rig/runner";
+import { applyChangeSet, CURRICULUM_FILE, type Manifest, type Rig } from "@learn-rig/contract";
+import { type ApproveReport, approveOp, type UnreadablePage } from "@learn-rig/runner";
 import type { Command } from "commander";
 import { loadRigAt } from "../course-text.js";
 import { formatChanges, formatOutline, formatProposals, unifiedDiff } from "../curriculum-print.js";
 import type { CliIo } from "../main.js";
 import { addOpOptions, type OpFlags, runOpCommand } from "../op-command.js";
+import { plain } from "../plan-print.js";
 
-/** Warns about planned sites the policy doesn't name: approval doesn't add them yet (FEAT-025). */
-function formatWaitingSites(sites: readonly string[]): string {
-  return sites.length === 0
-    ? ""
-    : `Warning: lessons can't read these planned sites yet, because the course's source policy doesn't name them:\n${sites.map((site) => `  ${site}`).join("\n")}\n`;
+const list = (heading: string, lines: readonly string[]) =>
+  lines.length === 0 ? "" : `${heading}\n${lines.join("\n")}\n`;
+
+/** What approval did to the sites, and which topics of an approved course still have no source. */
+function formatReport({ addedSites, withoutSource }: ApproveReport): string {
+  return [
+    list(
+      "Lessons may now read these sites, each with the sites below it:",
+      addedSites.map((site) => `  ${plain(site)}`),
+    ),
+    list("Note: these topics have no source yet:", withoutSource.map(plainEnd)),
+  ].join("");
+}
+
+const plainEnd = (line: string) => `  ${plain(line)}`;
+
+/** Every page that didn't open, why, and how to go on. */
+function formatUnreadable(pages: readonly UnreadablePage[], rig: Rig): string {
+  const titles = new Map(
+    rig.curriculum?.tracks.flatMap(({ nodes }) => nodes.map((n) => [n.id, n.title] as const)),
+  );
+  return [
+    "The course was not approved, because these planned pages didn't open:",
+    ...pages.flatMap(({ url, topics, message }) => [
+      `  ${plain(url)}`,
+      `    for ${topics.map((id) => `"${plain(titles.get(id) ?? id)}"`).join(", ")}: ${plain(message)}`,
+      ...topics.map((id) => `    rig plan edit ${rig.manifest.id} --remove-page "${id}=${url}"`),
+    ]),
+    "Remove these pages with the commands above, or run rig approve again to try them once more.",
+  ].join("\n");
 }
 
 /** The command that starts the rig's first phase. */
@@ -45,7 +65,7 @@ export function registerApprove(program: Command, io: CliIo): void {
   const cmd = program
     .command("approve")
     .description(
-      "approve a proposed topic list, or apply its pending change set (from `rig revise`), in one commit",
+      "approve a proposed plan with the sites it uses, or apply its pending changes and the sites that wait, in one commit",
     )
     .argument("<rig>", "rig folder or id");
   addOpOptions(cmd, { agent: false, shell: io.env.LEARN_RIG_SHELL_JOB === "1" }).action(
@@ -68,7 +88,15 @@ export function registerApprove(program: Command, io: CliIo): void {
             ? undefined
             : unifiedDiff(CURRICULUM_FILE, beforeText, applied.text);
         },
-        async afterSuccess(rigDir) {
+        async afterResult(rigDir, result) {
+          const report = result.planReport as ApproveReport;
+          if (report.unreadable !== undefined && before !== undefined) {
+            return formatUnreadable(report.unreadable, before);
+          }
+          if (result.exitCode !== 0) {
+            return undefined;
+          }
+          const sites = formatReport(report);
           const after = await loadRigAt(rigDir);
           const changeSet = before?.curriculum?.pendingChangeSet;
           if (changeSet !== undefined && beforeText !== undefined && before?.curriculum) {
@@ -76,7 +104,10 @@ export function registerApprove(program: Command, io: CliIo): void {
             const moved = renames.map(
               (rename) => `  moved nodes/${rename.from}/ to nodes/${rename.to}/\n`,
             );
-            return `Applied the change set ("${changeSet.note}"):\n${formatChanges(changeSet.changes)}${moved.join("")}`.trimEnd();
+            return `Applied the change set ("${changeSet.note}"):\n${formatChanges(changeSet.changes)}${moved.join("")}${sites}`.trimEnd();
+          }
+          if (before?.curriculum?.status === "approved") {
+            return sites.trimEnd();
           }
           if (after?.curriculum === undefined) {
             return undefined;
@@ -84,7 +115,7 @@ export function registerApprove(program: Command, io: CliIo): void {
           return [
             formatOutline(after.curriculum, "Approved topic list"),
             formatProposals(after.proposals),
-            formatWaitingSites(waitingSites(after)),
+            sites,
             `Next: ${nextStep(after.manifest, rigArg)}`,
           ]
             .filter((part) => part !== "")

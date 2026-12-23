@@ -1,4 +1,4 @@
-import { jobRequestSchema } from "@learn-rig/contract";
+import { jobRequestSchema, MAX_PLAN_EDIT_CHARS, type PlanEdit } from "@learn-rig/contract";
 import { buildJobArgv, ENCODED_REVISE_ARGV } from "@learn-rig/server";
 import { expect, it } from "vitest";
 import { defaultRegistrars } from "../src/commands/index.js";
@@ -31,7 +31,8 @@ const values = [
   ],
   ["next", { limit: 1 }, { limit: "1" }, []],
   ["review", { bridges: false, track: "one" }, { bridges: false, track: "one" }, []],
-  ["revise", { note }, {}, [note]],
+  ["revise", { note }, { research: true }, [note]],
+  ["revise", { note, noResearch: true }, { research: false }, [note]],
   ["approve", {}, {}, []],
   [
     "bridge-add",
@@ -95,4 +96,76 @@ it("restores the Windows terminal's encoded revise note before parsing the flags
       ENCODED_REVISE_ARGV,
     ),
   ).toEqual(["revise", path, `--job-id=${id}`, "--", quoted]);
+});
+
+const PAGE = "https://www.example.org/a%20b?q=%22x%22&y=1=2";
+const EDITS: readonly PlanEdit[] = [
+  { type: "remove-topic", topic: "soil" },
+  { type: "remove-chapter", chapter: "stems" },
+  { type: "order-topics", chapter: "roots", topics: ["roots-overview", "water", "soil"] },
+  { type: "order-chapters", chapters: ["fruit", "roots"] },
+  { type: "drop-depth", chapter: "roots", level: "L2" },
+  { type: "order-parts", parts: ["l1-all", "l0-all"] },
+  { type: "remove-part", part: "challenges" },
+  { type: "block-site", site: "www.example.org" },
+  { type: "allow-site", site: "https://docs.example.org/" },
+  { type: "add-page", topic: "soil", url: PAGE },
+  { type: "remove-page", topic: "soil", url: `${PAGE}#part` },
+];
+
+/** The edits the real command reads from the server's tokens, and its other options. */
+async function editsFrom(edits: readonly PlanEdit[]) {
+  const request = jobRequestSchema.parse({
+    op: "plan-edit",
+    rig,
+    args: { edits },
+    flags: { model: "test model", maxBudgetUsd: 1, concurrency: 2, gitInit: false, dryRun: true },
+  });
+  const argv = buildJobArgv(request, path, id);
+  const root = buildProgram(captureIo({ env: { LEARN_RIG_SHELL_JOB: "1" } }), defaultRegistrars);
+  const command = root.commands
+    .find((cmd) => cmd.name() === "plan")
+    ?.commands.find((cmd) => cmd.name() === "edit");
+  let options: Record<string, unknown> = {};
+  command?.action((folder, given) => {
+    expect(folder).toBe(path);
+    options = given;
+  });
+  await root.parseAsync(shellJobArgs(argv, "1"), { from: "user" });
+  expect(options).toMatchObject({ jobId: id, dryRun: true, gitInit: false });
+  return { argv, edits: Object.values(options).find(Array.isArray) };
+}
+
+it.each(EDITS.map((edit) => [edit.type, edit] as const))(
+  "a %s edit reaches the real command unchanged",
+  async (_type, edit) => {
+    expect((await editsFrom([edit])).edits).toEqual([edit]);
+  },
+);
+
+it("many edits keep their order, and an address travels encoded", async () => {
+  expect((await editsFrom([...EDITS].reverse())).edits).toEqual([...EDITS].reverse());
+  const { argv } = await editsFrom([
+    { type: "add-page", topic: "soil", url: 'https://www.example.org/ä "b"' },
+  ]);
+  expect(argv).toContain("--add-page=soil=https://www.example.org/%C3%A4%20%22b%22");
+});
+
+it("the longest list fits on a Windows command line, also with addresses that grow", () => {
+  const many = (url: string) =>
+    Array.from({ length: 50 }, (_, index) => ({ type: "add-page", topic: `topic-${index}`, url }));
+  const request = (url: string) =>
+    jobRequestSchema.safeParse({ op: "plan-edit", rig, args: { edits: many(url) } });
+  const longest = (letter: string) => {
+    let size = 2000;
+    while (!request(`https://www.example.org/${letter.repeat(size)}`).success) size -= 1;
+    return request(`https://www.example.org/${letter.repeat(size)}`).data;
+  };
+  for (const letter of ["a", "語", "%22"]) {
+    const data = longest(letter);
+    if (data === undefined) throw new Error("no list fits");
+    const line = buildJobArgv(data, `C:\\${"folder\\".repeat(500)}`, id).join('" "');
+    expect(line.length).toBeLessThan(32_767 - 4096);
+    expect(line.length).toBeGreaterThan(MAX_PLAN_EDIT_CHARS / 2);
+  }
 });

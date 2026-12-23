@@ -1,6 +1,11 @@
-import { canonicalJson, type PlannedSource, type SourceRecord } from "@learn-rig/contract";
+import {
+  canonicalJson,
+  freeId,
+  type PlannedSource,
+  type SourceRecord,
+  toContentId,
+} from "@learn-rig/contract";
 import { isMap, isScalar, isSeq, type Node, parseDocument, stringify } from "yaml";
-import { toContentId, withSuffix } from "../ids/slug.js";
 import {
   appendToSeqEdit,
   applyEdits,
@@ -107,11 +112,7 @@ export function withPlannedIds(
 ): PlannedSource[] {
   const used = new Set(existing.map(({ id }) => id));
   return added.map((source) => {
-    const base = toContentId(source.title, "source");
-    let id = base;
-    for (let n = 2; used.has(id); n += 1) {
-      id = withSuffix(base, n);
-    }
+    const id = freeId(toContentId(source.title, "source"), used);
     used.add(id);
     return { id, ...source };
   });

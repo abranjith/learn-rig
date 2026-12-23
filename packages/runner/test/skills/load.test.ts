@@ -74,8 +74,8 @@ describe("loadSkill", () => {
 
 it.each([
   ["new", "1.2.0"],
-  ["revise", "1.2.0"],
-  ["research", "1.0.0"],
+  ["revise", "1.3.0"],
+  ["research", "1.1.0"],
   ["author", "1.1.0"],
   ["quiz", "1.1.0"],
   ["assess", "1.1.0"],

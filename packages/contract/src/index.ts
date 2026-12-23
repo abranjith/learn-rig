@@ -69,6 +69,10 @@ export { buildOverlayBody, mapRowAttributesSchema } from "./markdown/overlay.js"
 export { type LinkRef, parseMarkdown, splitFrontMatter, textOf } from "./markdown/parse.js";
 export type * from "./model.js";
 export * from "./ops/args.js";
+export * from "./plan/edits.js";
+export { encodedAddress, planEditFlag } from "./plan/flags.js";
+export { type CitingLesson, type RecordsInUse, recordsInUse } from "./plan/records-in-use.js";
+export * from "./plan/sites.js";
 export * from "./progress/level.js";
 export * from "./progress/rules.js";
 export * from "./reader.js";
@@ -85,6 +89,7 @@ export * from "./schemas/practice.js";
 export * from "./schemas/proposal.js";
 export * from "./schemas/research.js";
 export * from "./schemas/sources.js";
+export { freeId, MAX_SLUG_LENGTH, toContentId, withSuffix } from "./slug.js";
 export { GATES, validateRig } from "./validate.js";
 export * from "./version.js";
 export * from "./web-address.js";

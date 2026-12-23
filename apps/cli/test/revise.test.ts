@@ -67,7 +67,7 @@ describe("rig revise", { timeout: 60_000 }, () => {
     const adapter = editing("curriculum.yaml", (text) =>
       text.replace("title: Breathe to the side", "title: Breathe sideways"),
     );
-    const result = await rig(["revise", repo.rigDir, "A shorter title."], {
+    const result = await rig(["revise", repo.rigDir, "A shorter title.", "--no-research"], {
       homedir,
       env: repo.env,
       services: { adapter },

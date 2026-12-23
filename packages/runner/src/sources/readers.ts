@@ -16,6 +16,8 @@ export interface SourceReaderSetup {
   readonly registry: SourceRegistry;
   /** The rig's policy: a source the rig does not name is never read. */
   readonly policy: SourcePolicy;
+  /** Sites the learner blocked: refused before they are contacted, also below an approved one. */
+  readonly blocked: readonly string[];
   /** `learn-rig/<version>` for web reads and the MCP client name. */
   readonly userAgent: string;
   readonly clientVersion: string;
@@ -25,7 +27,7 @@ export interface SourceReaderSetup {
 
 /**
  * The readers the recorder uses (TASK-008): registered folders only, the policy's web domains
- * only, and registered MCP servers only, with one MCP client per server per task.
+ * only and never a blocked site, and registered MCP servers only, with one MCP client per server per task.
  */
 export function createSourceReaders(setup: SourceReaderSetup): TaskSourceReaders {
   const mcp = new Map<string, McpSourceReader>();
@@ -43,6 +45,7 @@ export function createSourceReaders(setup: SourceReaderSetup): TaskSourceReaders
     async web(url) {
       return readWebSource(url, {
         domains: setup.policy.web.domains,
+        blocked: setup.blocked,
         userAgent: setup.userAgent,
         ...(setup.fetch === undefined ? {} : { fetch: setup.fetch }),
         ...(setup.signal === undefined ? {} : { signal: setup.signal }),

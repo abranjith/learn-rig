@@ -204,7 +204,10 @@ describe("rig new with research", { timeout: 60_000 }, () => {
       return [usageEvent(0.1)];
     });
     const at = { homedir: s.homedir, env: s.env };
-    const revised = await rig(["revise", "tea", "Other knots."], { ...at, services: { adapter } });
+    const revised = await rig(["revise", "tea", "Other knots.", "--no-research"], {
+      ...at,
+      services: { adapter },
+    });
     expect(revised.err).toBe("");
     expect(revised.code).toBe(0);
     expect(revised.out).toContain("Removed with its saved sources: The figure-eight knot");

@@ -94,7 +94,7 @@ export const agentSandboxProfileSchema = z
        * data: a malicious page could otherwise have the agent send it somewhere.
        */
       open: z.boolean().default(false),
-      /** Sites an open-web run never contacts, with their subdomains. */
+      /** Sites the run never contacts, also below an allowed one, with their subdomains. */
       deniedDomains: z.array(hostnameSchema).optional(),
     }),
     mcpServers: z.array(mcpServerDefinitionSchema).default([]),

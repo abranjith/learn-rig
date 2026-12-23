@@ -96,7 +96,12 @@ it("runs with no tools, retries invalid output, commits only the append and reve
       skillsDir: AUTHOR_SKILLS,
       adapter: createScriptedAdapter({
         script: (spec) => {
-          expect(spec.profile).toEqual(NO_TOOLS(spec.profile.workspace));
+          const closed = NO_TOOLS(spec.profile.workspace);
+          // No tool is granted; the course's blocked sites are still named, as in every run.
+          expect(spec.profile).toEqual({
+            ...closed,
+            web: { ...closed.web, deniedDomains: ["forum.example.com"] },
+          });
           expect(spec.outputSchema).toMatchObject({
             $schema: "http://json-schema.org/draft-07/schema#",
           });

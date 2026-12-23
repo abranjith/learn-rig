@@ -109,14 +109,16 @@ describe("rig research", { timeout: 60_000 }, () => {
     expect(runs.map(({ localSources }) => localSources.length)).toEqual([0, 1]);
   });
 
-  it("approving an approved course keeps its sources, and the sites still wait", async () => {
+  it("on an approved course the new sites wait until rig approve opens their pages", async () => {
     await research();
-    const before = await repo.git("rev-parse", "HEAD");
-    const approved = await rig(["approve", repo.rigDir], { env: repo.env, homedir: home });
+    const options = { env: repo.env, homedir: home, services: { openWeb: web.env } };
+    const waiting = await rig(["plan", repo.rigDir], options);
+    expect(waiting.out).toContain("one.example.org: 4 topics, waiting for approval");
+    const approved = await rig(["approve", repo.rigDir], options);
     expect(approved.code).toBe(0);
-    expect(await repo.git("rev-parse", "HEAD")).toBe(before);
-    const plan = await rig(["plan", repo.rigDir], { env: repo.env, homedir: home });
-    expect(plan.out).toContain("one.example.org: 4 topics, waiting for approval");
+    expect(approved.out).toContain("sites below it:\n  one.example.org\n  two.example.com\n");
+    const plan = await rig(["plan", repo.rigDir], options);
+    expect(plan.out).toContain("one.example.org: 4 topics\n");
   });
 
   it("says which chapters' notes were not matched", async () => {

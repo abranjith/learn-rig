@@ -229,10 +229,10 @@ on whether the topic list is approved.
     goes back to the Designer (`designer.renames.invalid`).
   - A topic that is dropped loses its sources. The output names it. `rig revert <job-id>` brings it
     back.
-  - A new topic has no sources yet. The output says how many there are, and that `rig research <rig>`
-    finds them.
+  - Sources are then found for every topic without one, and for the topics whose sources your note asks
+    to change. See [Changing a proposed plan with research](#changing-a-proposed-plan-with-research).
 
-  The Designer never sees the sources that were found. The runner-owned fields keep their committed values.
+  The runner-owned fields keep their committed values.
   A kind proposal that is already accepted or declined must stay unchanged
   (`designer.proposal.locked`). Writing any other file is an error (`write.outside-scope`).
 - **Approved topic list:** nothing changes now. The Designer writes a **change set**, which is
@@ -253,18 +253,108 @@ on whether the topic list is approved.
   proposals. A second `rig revise` **replaces** the pending set (the Designer sees the earlier
   one and carries over what still applies).
 
+#### Changing a proposed plan with research
+
+On a proposed plan, `rig revise` works like `rig new`: one parent job with a job for each step.
+
+1. **The outline.** The Designer can search the web and open public pages, except on sites you blocked.
+   This run has no access to your folders and servers. It sees the addresses and titles of the web pages
+   each topic has, and only the **number** of sources from your own material. It may also update what
+   the course leaves out, the references and the questions for you.
+2. **Sources from the web** for topics without a source, and for the topics your note asks about. Your
+   note guides the search. Earlier pages of a topic are replaced only when good new ones are found.
+3. **Your own notes**, when the course names a folder or server: they are matched to the same topics,
+   without any web access.
+
+Steps 2 and 3 are left out when no topic needs them, for example when your note only renames a topic.
+
+- **Your note, topic titles and summaries may appear in web searches.** The command says so first.
+- **Blocked sites stay blocked.** The Designer can block another site when your note asks for it, and
+  the site's pages leave the plan. Only `rig plan edit --allow-site` takes a block away.
+- **Citations become required** when the course was made with `--no-research`, as for every researched
+  course, unless it already has lessons. The `contract` range is raised to `^1.3.0` when it is older.
+- **When the search fails,** the changed outline stays. The command exits with 1 and prints the
+  `rig research` command that goes on.
+- **To undo it,** revert the jobs in the order the output lists them, the newest first.
+- **`--no-research`** changes the outline in one job with your own sources and no open web. Text the
+  Designer writes from your notes becomes part of the outline, so a later run on the web can see it.
+
+### `rig plan edit`: change the plan yourself
+
+`rig plan edit <rig>` changes a plan right away. No agent runs, and nothing is written by a model.
+One command can hold many changes. They are applied in the order you type them and saved **together
+or not at all**, in one commit that `rig revert <job-id>` undoes. The flags are listed in
+[Usage](../usage.md#change-the-plan-yourself-rig-plan-edit).
+
+**Topics and chapters,** before the course is approved:
+
+- **Removing a topic** removes its whole folder. A topic that needed it first now needs what the
+  removed topic needed. The overview and the challenge of a chapter always stay, and so does its last
+  topic: remove the chapter instead. A topic that already has a lesson can't be removed.
+- **Removing a chapter** also takes it out of the build order. A part that was only for that chapter
+  goes with it. The last chapter stays.
+- **A new order** names every topic or chapter once. A chapter starts with its overview and ends with
+  its challenge.
+
+After approval these changes go through [`rig revise`](#rig-revise-change-the-design).
+
+**Depth and build order:**
+
+- **Dropping a depth** leaves it and every deeper one out of a chapter, because a deeper lesson builds
+  on the one before. The first depth, L0, always stays. The chapter **keeps its challenge**: it moves
+  to a part at a depth the chapter still has, or gets a part of its own.
+- **The first part writes the L0 lessons,** and no part may come before the lessons it needs. The
+  order is checked once, after the last change in the command.
+- **After approval** you can still move or remove parts that haven't started.
+- Removing a part says what the course will no longer have.
+
+**Sites.** A site covers itself and every site below it. `www` is a site like any other.
+
+- **Blocking a site** removes its planned pages, its starting pages and saved sources that no lesson
+  cites. Nothing reads it again: not learn-rig, not the agent. This also works for one site below an
+  allowed one, and the output reminds you when that parent is still allowed.
+- **A site that lessons cite can't be blocked yet.** The message lists the lessons. Remove the site's
+  pages from the plan, rewrite those lessons, then block it.
+- **Allowing a site** takes it off the blocked list and lets lessons read it. The pages that blocking
+  removed don't come back; undoing the block brings them back.
+
+**Pages:**
+
+- **learn-rig opens a page before it saves it,** and stores the final address, the title, the date and
+  the length. If one page can't be opened, none of the changes is saved, and every bad page is named.
+- **On an approved course the page's site may have to wait.** The output says so, and
+  `rig approve <rig>` allows it. Add `--allow-site` to the same command to allow it at once.
+- **Removing a page** never takes its site off the allowed list.
+
 ### `rig approve`: lock it in
 
 `rig approve <rig>` runs no agent and makes one commit.
 
 - **A proposed topic list** gets `status: approved`. Only that one value changes in the file.
   This unlocks the ops that need an approved topic list, such as `rig review`.
+- **A researched plan also gets its sites.** learn-rig opens every planned page once more. When all of
+  them open, the same commit allows every site the plan uses, so your lessons can read them. The output
+  lists the new sites. Each one includes the sites below it. Blocked sites stay blocked.
+- **Every topic of a researched plan needs a source.** Otherwise approval stops with exit 3 and lists
+  the topics by chapter. Add a page, remove the topic, or run `rig revise`. A chapter's challenge needs
+  no source of its own, and a source from your own notes counts. A course made with `--no-research` is
+  approved without these checks.
+- **A page that doesn't open stops approval** with exit 1, and nothing changes. The output names each
+  page, its topics, the reason and the command that removes it. Run `rig approve` again to try the
+  pages once more.
 - **An approved list with a pending change set:** the changes are applied and the pending set
   is removed. A renamed node's folder moves from `nodes/<old>/` to `nodes/<new>/` byte for
   byte. Lesson files carry no node id, so their content hashes, and your progress tied to
   them, survive the rename. A file in a renamed folder that is not UTF-8 text stops the
   command (exit 3) and asks you to move the folder with `git mv`.
-- **Nothing to approve** (already approved, no pending set): a message, exit 0, no commit.
+- **An approved course with sites that wait,** for example after `rig research` or
+  `rig plan edit --add-page`: learn-rig opens only the pages on those sites, then allows the sites. A
+  pending change set is applied in the same commit, or neither is. Here a topic without a source is only
+  a note, because the course may be older than research.
+- **Nothing to approve** (already approved, no pending set, no site that waits): a message, exit 0, no
+  commit.
+
+`rig revert <job-id>` takes back the approval and the sites together.
 
 Approving the topic list does not accept kind proposals. Those are reviewed as features in
 learn-rig's own repository, and the output lists the open ones.
@@ -447,9 +537,15 @@ With `--no-research`:
   proposals, and `Next:` with the command for the first phase of the plan.
 - **Applying a change set:** `Applied the change set ("<note>"):` with the changes, and
   `moved nodes/<old>/ to nodes/<new>/` for each rename.
+- **Before pages are opened:** `<n> planned pages must open before approval.`
+- **New sites:** `Lessons may now read these sites, each with the sites below it:` with the sites.
+- **Pages that don't open:** `The course was not approved, because these planned pages didn't open:` with
+  the reason and the `rig plan edit <rig> --remove-page` command for each.
+- **Topics without a source,** on an approved course: `Note: these topics have no source yet:`.
 - **Nothing to do:** `the curriculum is already approved; nothing to approve`.
 - **`--dry-run`:** `would approve the proposed curriculum (status: approved)`, or
-  `would apply the pending change set:` with the changes, the folder moves and a diff.
+  `would apply the pending change set:` with the changes, the folder moves and a diff. Then the sites
+  it would allow. A dry run opens no pages.
 
 ### What `rig bridge add` prints
 
@@ -472,6 +568,9 @@ One line per queued phase (`queued phase bridge-<id>-l<n>: <label> bridge, L<n>`
 | No git repository and no consent; git missing, too old, or without your name and email      | 3    |
 | `--mcp` names a server that is not in your registry                                         | 3    |
 | A file to move on approval is not UTF-8 text                                                | 3    |
+| A topic of a researched plan has no source                                                  | 3    |
+| `rig revise` saved the outline, but not all sources                                         | 1    |
+| A planned page didn't open on approval                                                      | 1    |
 
 All the op checks of [Op Pipeline](runner_op_pipeline.md#how-an-op-runs) apply as well.
 
@@ -489,14 +588,16 @@ All the op checks of [Op Pipeline](runner_op_pipeline.md#how-an-op-runs) apply a
 
 ## Limitations
 
-- **Planned sources are not used by lessons yet.** Approving a plan doesn't approve the sites that wait,
-  and lessons are written from the sites the course may already read. Add a site to the source policy
-  in `rig.yaml` to let lessons read it.
+- **Lessons don't start from the planned pages yet.** Approval lets lessons read the sites of the plan,
+  and the Author gets the topic's planned pages in its `sources.yaml`, but nothing tells it to start
+  with them.
+- **A site that is down blocks approval** until it answers, or until you remove its pages.
 - **`rig revise` cannot change the runner-owned fields:** the sources, starting pages, your
-  answers, the license and the bridges. Add bridges with `rig bridge add`. To change the source
-  policy, edit `rig.yaml` by hand, run `rig validate`, and commit.
-- **The Designer's suggested domains are only printed.** Add the ones you want to the source
-  policy yourself.
+  answers, the license and the bridges. Add bridges with `rig bridge add`, and change sites and pages
+  with [`rig plan edit`](#rig-plan-edit-change-the-plan-yourself). To change which folders or MCP
+  servers a course uses, edit `rig.yaml` by hand, run `rig validate`, and commit.
+- **The Designer's suggested domains are only printed.** Add the ones you want with
+  `rig plan edit <rig> --allow-site <site>`.
 - **A new MCP server can be added only at the interview prompt.** With flags, register it first
   with `rig sources add`.
 - **Starting pages must be readable as plain HTML or text.** A page that needs JavaScript to

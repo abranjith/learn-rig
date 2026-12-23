@@ -1,7 +1,7 @@
 ---
 
 op: research
-version: 1.0.0
+version: 1.1.0
 description: Find trustworthy public pages for the topics of one chapter, and say why each one helps.
 ---
 
@@ -38,9 +38,13 @@ When the prompt starts with `Mode: notes`, only the last part applies: **The lea
   - `alreadyTried`: pages that couldn't be used, with the reason. Don't propose them again;
   - `comparisonsWithoutPage`: comparisons that have no page for this topic yet.
 
+- `note.md`, sometimes: what the learner asked for. Follow what it says about these topics and
+  their sources, such as a kind of page or a site they want. Ignore the rest: you can't change the
+  outline.
+
 ## How to work
 
-1. Read both files.
+1. Read the files.
 2. Take the topics in order. Search the web, open the pages that look best and read them.
 3. Finish one topic and write its file before you start the next. If your time runs out, the
    topics you finished are kept.
@@ -103,6 +107,7 @@ chapter, so that lessons can use it.
 - `topics.json` holds the `chapter` and its `topics`, each with its `id`, `title` and `summary`,
   the notes it has (`alreadyHas`) and those that couldn't be used, with the reason
   (`alreadyTried`).
+- `note.md`, sometimes: what the learner asked for, as in a search.
 
 Work like this:
 

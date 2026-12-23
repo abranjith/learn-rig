@@ -249,6 +249,7 @@ describe("createSourceReaders", () => {
       },
     },
     policy: { local: ["notes"], mcp: [], web: { domains: ["docs.example.com"], search: false } },
+    blocked: ["lab.docs.example.com"],
     userAgent: "learn-rig/test",
     clientVersion: "0.0.0",
     fetch: () => Promise.reject(new Error("offline")),
@@ -265,6 +266,31 @@ describe("createSourceReaders", () => {
     expect(await code(readers.mcp("wiki", "get", {}))).toBe("not_allowed");
     expect(await code(readers.web("https://evil.example.net/"))).toBe("not_allowed");
     expect(await code(readers.web("https://docs.example.com/"))).toBe("failed");
+  });
+
+  it("refuses a blocked site without a request, also after a redirect", async () => {
+    const requests: string[] = [];
+    const blocking = createSourceReaders({
+      registry: {},
+      policy: { local: [], mcp: [], web: { domains: ["example.org"], search: false } },
+      blocked: ["lab.example.org"],
+      userAgent: "learn-rig/test",
+      clientVersion: "0.0.0",
+      fetch: async (input) => {
+        requests.push(String(input));
+        return new Response(null, {
+          status: 302,
+          headers: { location: "https://a.lab.example.org/moved" },
+        });
+      },
+    });
+    const refused = {
+      problem: { code: "avoided_site", message: expect.stringContaining("blocked") },
+    };
+    expect(await blocking.web("https://lab.example.org/")).toMatchObject(refused);
+    expect(requests).toEqual([]);
+    expect(await blocking.web("https://www.example.org/")).toMatchObject(refused);
+    expect(requests).toEqual(["https://www.example.org/"]);
   });
 
   it("closes cleanly", async () => {

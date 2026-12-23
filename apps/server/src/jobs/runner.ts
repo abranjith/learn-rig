@@ -2,10 +2,12 @@ import { realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
+  checkPlanEdits,
   type Job,
   type JobLogEvent,
   type JobRequest,
   jobRequestSchema,
+  type Rig,
   ulidSchema,
 } from "@learn-rig/contract";
 import {
@@ -61,6 +63,8 @@ export interface JobRunnerOptions {
   clock: Clock;
   newJobId(): string;
   findRig(uuid: string): CatalogRow | undefined;
+  /** The course as last read, to refuse plan edits that can't work before a process starts. */
+  loadedRig?(uuid: string): Rig | undefined;
   refresh(uuid: string): Promise<void>;
   logger: ServerLogger;
   env?: NodeJS.ProcessEnv;
@@ -147,6 +151,23 @@ export class JobRunner {
       argv: (rigPath, id) => buildJobArgv(request, rigPath, id),
       terminal: request.terminal,
       check: () => {
+        if (request.op === "plan-edit") {
+          const rig = this.#options.loadedRig?.(request.rig);
+          // The command checks the committed course again, and has the last word.
+          const problems = rig === undefined ? [] : checkPlanEdits(rig, request.args.edits);
+          if (problems.length > 0) {
+            throw new ApiError(
+              409,
+              "plan_edit_refused",
+              "The plan was not changed",
+              problems.map(({ index, code, message }) => ({
+                path: `args.edits.${index}`,
+                message,
+                code,
+              })),
+            );
+          }
+        }
         if (request.op !== "revert") return;
         const target = this.#repo.getJob(request.args.job);
         if (!target || target.rigUuid !== request.rig || target.decision !== "pending") {
@@ -321,7 +342,8 @@ export class JobRunner {
         (session.cancelled ? "cancelled" : exitCode === 0 ? "succeeded" : "failed");
       if (
         request.op !== "grade" &&
-        (summary?.commits.length || request.op === "review" || request.op === "approve")
+        // The jobs inside a `revise` make its commits, so its own log has none.
+        (summary?.commits.length || ["review", "approve", "revise"].includes(request.op))
       ) {
         await this.#options.refresh(request.rig).catch(() => {
           this.#options.logger.error({ jobId: id }, "could not refresh the catalog after the job");

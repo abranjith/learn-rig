@@ -1,11 +1,10 @@
-// @module-tag git
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { coursePlanSchema } from "@learn-rig/contract";
 import { describe, expect, it } from "vitest";
 import { plain } from "../src/plan-print.js";
-import { gitRig, looseRig } from "./helpers/git-rig.js";
+import { looseRig } from "./helpers/git-rig.js";
 import { rig } from "./helpers/io.js";
 
 const FIXTURES = fileURLToPath(new URL("../../../fixtures/rigs/", import.meta.url));
@@ -76,31 +75,5 @@ describe("rig plan", { timeout: 60_000 }, () => {
     const { out } = await rig(["plan", rigDir]);
     expect(out).toContain("Nice [31m title [");
     expect(plain("a\u0007\n\u200bb")).toBe("a b");
-  });
-});
-
-describe("rig approve on a researched course", { timeout: 60_000 }, () => {
-  async function approve(edit: (dir: string) => void = () => {}) {
-    const repo = await gitRig("aws-mini");
-    change(repo.rigDir, "curriculum.yaml", "status: approved", "status: proposed");
-    edit(repo.rigDir);
-    await repo.git("commit", "-qam", "propose");
-    return rig(["approve", repo.rigDir], { env: repo.env });
-  }
-
-  it("warns about planned sites the course may not read yet", async () => {
-    const result = await approve();
-    expect(result.code).toBe(0);
-    expect(result.out).toContain("Warning: lessons can't read these planned sites yet");
-    expect(result.out).toContain("\n  www.example.org\n");
-    expect(result.out).not.toContain("\n  docs.aws.amazon.com\n");
-  });
-
-  it("says nothing when every planned site is approved", async () => {
-    const result = await approve((dir) =>
-      change(dir, "rig.yaml", "learn.microsoft.com]", "learn.microsoft.com, example.org]"),
-    );
-    expect(result.code).toBe(0);
-    expect(result.out).not.toContain("Warning");
   });
 });

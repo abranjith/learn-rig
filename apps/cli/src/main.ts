@@ -73,6 +73,8 @@ export function buildProgram(io: CliIo, registrars: readonly CommandRegistrar[])
       writeErr: (chunk) => io.stderr.write(chunk),
     })
     .exitOverride()
+    // `rig plan` and `rig plan edit` share flags such as --json: each belongs to the command before it.
+    .enablePositionalOptions()
     .allowExcessArguments(false)
     // These commands can inspect a rig before a learn-rig home exists.
     .hook("preAction", async (_program, command) => {

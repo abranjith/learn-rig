@@ -7,6 +7,7 @@ import { readRigLibrary } from "../home.js";
 import type { CliIo } from "../main.js";
 import { plain } from "../plan-print.js";
 import { resolveRig } from "../resolve-rig.js";
+import { registerPlanEdit } from "./plan-edit.js";
 
 async function plan(rigArg: string, options: { json?: boolean }, io: CliIo): Promise<void> {
   const library = await readRigLibrary(io);
@@ -28,12 +29,19 @@ async function plan(rigArg: string, options: { json?: boolean }, io: CliIo): Pro
   );
 }
 
-/** `rig plan <rig> [--json]`: shows the course's plan. Reads the files; changes nothing. */
+/**
+ * `rig plan <rig> [--json]`: shows the course's plan. Reads the files; changes nothing.
+ * `rig plan edit` changes it.
+ */
 export function registerPlan(program: Command, io: CliIo): void {
-  program
+  const command = program
     .command("plan")
-    .description("show a course's outline, sources, sites and build order")
+    .enablePositionalOptions()
+    .description(
+      "show a course's outline, sources, sites and build order (`rig plan edit` changes them)",
+    )
     .argument("<rig>", "rig id or folder")
     .option("--json", "print the plan as JSON")
     .action((rigArg: string, options: { json?: boolean }) => plan(rigArg, options, io));
+  registerPlanEdit(command, io);
 }

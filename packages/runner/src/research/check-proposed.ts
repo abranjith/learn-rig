@@ -18,9 +18,9 @@ import type { PageHop, WebPageRead } from "../sources/read-web.js";
 
 /** Pages opened at the same time. */
 const PAGES_AT_ONCE = 4;
-const MAX_TITLE_CHARS = 200;
+export const MAX_TITLE_CHARS = 200;
 const MAX_WHY_CHARS = 300;
-const MAX_MEDIA_TYPE_CHARS = 100;
+export const MAX_MEDIA_TYPE_CHARS = 100;
 const MAX_LOGGED_URL_CHARS = 2048;
 const MAX_LOGGED_HOST_CHARS = 253;
 const MAX_LOGGED_HOSTS = 6;

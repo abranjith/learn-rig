@@ -380,7 +380,7 @@ async function agentAttempt<Args>(
   const { env, ctx, log } = job;
   const adapter = env.adapter;
   const policy = policyOf(job);
-  const capabilities = capabilitiesOf(op, ctx.args);
+  const capabilities = capabilitiesOf(op, ctx);
   const denied = avoidedSites(op, ctx);
   if (adapter === undefined || policy === undefined) {
     return {
@@ -601,7 +601,7 @@ async function verifyOutput<Args>(
   }
   const avoid = avoidedSites(op, ctx);
   const { signal, done } = checkSignal(job);
-  const readers = env.readers({ registry: env.registry, policy, signal });
+  const readers = env.readers({ registry: env.registry, policy, blocked: avoid, signal });
   try {
     return await op.verify(ctx, task, {
       output,
@@ -734,7 +734,7 @@ async function checkOutput<Args>(
   const staleSourceIds = new Map(Object.entries(stale).map(([node, ids]) => [node, new Set(ids)]));
   if (
     op.mode === "agent" &&
-    capabilitiesOf(op, ctx.args).sources &&
+    capabilitiesOf(op, ctx).sources &&
     policy !== undefined &&
     (job.rig !== undefined || proposedAny)
   ) {
@@ -759,7 +759,12 @@ async function checkOutput<Args>(
     }
     const rig = job.rig;
     const head = new Map(Object.keys(proposed).map((node) => [node, headRecords(rig, node)]));
-    const readers = env.readers({ registry: env.registry, policy, signal: job.signal });
+    const readers = env.readers({
+      registry: env.registry,
+      policy,
+      blocked: avoidedSites(op, job.ctx),
+      signal: job.signal,
+    });
     let recorded: Awaited<ReturnType<typeof recordSources>>;
     try {
       recorded = await recordSources({

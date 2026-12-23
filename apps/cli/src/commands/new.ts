@@ -161,6 +161,7 @@ async function checkPages(
     web: { domains: [...domains], search: false },
   };
   const checks = await checkStartPages(pages, policy, {
+    blocked: interview.args.avoid ?? [],
     userAgent: `learn-rig/${readCliVersion()}`,
     ...(io.services?.fetch === undefined ? {} : { fetch: io.services.fetch }),
   });

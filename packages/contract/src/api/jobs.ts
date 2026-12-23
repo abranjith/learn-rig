@@ -6,6 +6,7 @@ import {
   authorArgsSchema,
   bridgeAddArgsSchema,
   nextArgsSchema,
+  planEditRequestSchema,
   quizArgsSchema,
   refreshArgsSchema,
   reviewArgsSchema,
@@ -23,6 +24,7 @@ export const JOB_OPS = [
   "revise",
   "approve",
   "bridge-add",
+  "plan-edit",
   "revert",
 ] as const;
 export const jobFlagsSchema = z.strictObject({
@@ -49,6 +51,14 @@ const base = z.strictObject({
 const opArgs = <T extends z.ZodType, K extends (typeof JOB_OPS)[number]>(op: K, args: T) =>
   base.extend({ op: z.literal(op), args });
 
+/** Where a value holds a NUL character, at any depth: no command line can carry one. */
+function nulPaths(value: unknown, path: (string | number)[]): (string | number)[][] {
+  if (typeof value === "string") return value.includes("\0") ? [path] : [];
+  if (Array.isArray(value)) return value.flatMap((item, index) => nulPaths(item, [...path, index]));
+  if (value === null || typeof value !== "object") return [];
+  return Object.entries(value).flatMap(([key, item]) => nulPaths(item, [...path, key]));
+}
+
 export const jobRequestSchema = z
   .discriminatedUnion("op", [
     opArgs("author", authorArgsSchema),
@@ -60,17 +70,12 @@ export const jobRequestSchema = z
     opArgs("revise", reviseArgsSchema),
     opArgs("approve", approveArgsSchema),
     opArgs("bridge-add", bridgeAddArgsSchema),
+    opArgs("plan-edit", planEditRequestSchema),
     opArgs("revert", z.strictObject({ job: ulidSchema })),
   ])
   .superRefine((request, ctx) => {
-    for (const [key, value] of Object.entries(request.args)) {
-      if (typeof value === "string" && value.includes("\0")) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["args", key],
-          message: "must not contain a NUL character",
-        });
-      }
+    for (const path of nulPaths(request.args, ["args"])) {
+      ctx.addIssue({ code: "custom", path, message: "must not contain a NUL character" });
     }
   });
 

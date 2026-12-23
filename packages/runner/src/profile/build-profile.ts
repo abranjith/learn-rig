@@ -1,4 +1,4 @@
-import type { SourcePolicy } from "@learn-rig/contract";
+import { hostAllowed, type SourcePolicy } from "@learn-rig/contract";
 import type { SourceRegistry } from "@learn-rig/contract/node";
 import { validateProfile } from "../agent/profile.js";
 import type { AgentPlatform, AgentSandboxProfile } from "../agent/types.js";
@@ -37,7 +37,7 @@ export function missingSourceMessage(id: string, kind: "local" | "mcp"): string 
  * Builds an agent's sandbox profile (plan §6): only from the op's capabilities, the rig's source
  * policy (ids and domains) and the user's source registry. A rig can name sources but never
  * choose a program, folder or server. An open-web op gets none of the rig's or the user's
- * sources, whatever the policy names, and never contacts `deniedDomains`. Pure.
+ * sources, whatever the policy names. No run contacts `deniedDomains`. Pure.
  */
 export function buildSandboxProfile(
   capabilities: OpCapabilities,
@@ -85,13 +85,15 @@ export function buildSandboxProfile(
   if (problems.length > 0) {
     return { problems };
   }
-  const denied = capabilities.openWeb ? [...new Set(options.deniedDomains)] : [];
+  const denied = [...new Set(options.deniedDomains)];
   const profile: AgentSandboxProfile = {
     workspace,
     files: { read: capabilities.files.read, write: capabilities.files.write },
     localSources,
     web: {
-      fetchDomains: capabilities.sources ? [...policy.web.domains] : [],
+      fetchDomains: capabilities.sources
+        ? policy.web.domains.filter((domain) => !hostAllowed(domain, denied))
+        : [],
       search: capabilities.openWeb || (capabilities.webSearch && policy.web.search),
       open: capabilities.openWeb,
       ...(denied.length === 0 ? {} : { deniedDomains: denied }),

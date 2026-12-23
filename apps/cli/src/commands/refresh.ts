@@ -1,4 +1,4 @@
-import { loadRig, type RefreshArgs, refreshArgsSchema } from "@learn-rig/contract";
+import { blockedSites, loadRig, type RefreshArgs, refreshArgsSchema } from "@learn-rig/contract";
 import { createFsReader } from "@learn-rig/contract/node";
 import {
   checkRefreshScope,
@@ -46,6 +46,7 @@ async function checkWorkingTree(
   const version = readCliVersion();
   const readers = createSourceReaders({
     policy: rig.manifest.sourcePolicy,
+    blocked: blockedSites(rig),
     registry: library.config.sources,
     userAgent: `learn-rig/${version}`,
     clientVersion: version,

@@ -91,7 +91,7 @@ function urlProblem(
     return refuse("not_allowed", "a source url must not carry credentials");
   }
   if (hostAllowed(url.hostname, blocked)) {
-    return refuse("avoided_site", `${url.hostname} is a site the learner doesn't want to use`);
+    return refuse("avoided_site", `${url.hostname} is blocked for this course`);
   }
   if (domains !== ANY_PUBLIC_HOST && !hostAllowed(url.hostname, domains)) {
     return refuse("not_allowed", `${url.hostname} is not among the policy's web domains`);

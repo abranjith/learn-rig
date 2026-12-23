@@ -54,7 +54,7 @@
 - [ ] More themes once the token set settles: a high-contrast theme (AAA pairs) and a sepia reading theme; each is one CSS file plus the contrast test (discovered during: FEAT-014 spec)
 - [ ] Warn in `rig add <path>` when the folder is outside a Git repository (discovered during: FEAT-005 spec, git opt-in)
 - [ ] `rig serve --reindex-on-change`: optional file watcher that rebuilds a rig's index when its files change; the MVP rebuilds only at startup, after shell jobs and on demand (discovered during: FEAT-008 spec)
-- [ ] In-shell topic-list editor (MVP edits the proposed curriculum in an external editor or via `rig revise`) (discovered during: planning FEAT-005/FEAT-009)
+- [ ] In-shell topic-list editor (MVP edits the proposed curriculum in an external editor or via `rig revise`) (discovered during: planning FEAT-005/FEAT-009) — the command-line half is done as `rig plan edit` in FEAT-025; FEAT-028 closes this item
 - [ ] "Another analogy" button: generate an alternative analogy for a block on demand (discovered during: planning bridges and analogies)
 - [x] `rig show <rig>`: print a rig's topic-list outline and any pending change set at any time, not only after `rig new` / `revise` / `approve` (discovered during: FEAT-005 spec) — done as `rig plan` in FEAT-024 TASK-007
 - [ ] Image block kind: rig-local images only (no remote URLs, which act as tracking pixels), with alt text required; Contract v1 rejects images (discovered during: FEAT-002 spec)
@@ -97,7 +97,8 @@
 - [ ] Evaluate a high-severity CI audit gate and automated dependency security updates (discovered during: plan review, ongoing practice)
 - [ ] Remove the scoped parser override once Tailwind Typography selects a patched version itself (discovered during: REV-004)
 - [ ] Recheck Drizzle's dev-only esbuild exception by 2027-03-18 or when drizzle-kit 1.0 is stable, whichever comes first (discovered during: REV-005)
-- [ ] A command to edit a rig's source policy safely (add or remove web domains, local and MCP ids, with validation and a commit), which can also apply the Designer's suggested domains; today the user edits `rig.yaml` by hand (discovered during: FEAT-005 spec)
+- [x] A command to edit a rig's source policy safely (add or remove web domains, local and MCP ids, with validation and a commit), which can also apply the Designer's suggested domains; today the user edits `rig.yaml` by hand (discovered during: FEAT-005 spec) — done for sites as `rig plan edit --allow-site/--block-site` in FEAT-025
+- [ ] A command to add or remove the local folders and MCP servers a course uses, with validation and a commit; today the user edits `rig.yaml` by hand (discovered during: FEAT-025)
 - [ ] Rig trust prompt: the first op on a rig registered via `rig add` from outside the library shows its source policy and asks for confirmation (discovered during: plan_critic)
 - [ ] Let the user mark an MCP source in their registry as public, so open-web research may use it; until then every MCP source counts as private (discovered during: planning research_build)
 - [ ] Use learn-rig's own address-checked page tool instead of the agent's web tool in lesson and refresh runs too, if FEAT-023 adopts it for research (discovered during: plan_critic)

@@ -22,6 +22,7 @@ import {
   type Workspace,
   workspaceAgent,
 } from "../helpers/test-ops.js";
+import { fakeWeb } from "../helpers/web.js";
 
 const UUID = "0b3f8e4c-5d6a-4b7c-8d9e-0f1a2b3c4d5e";
 const NOW = new Date("2026-12-14T10:00:00.000Z");
@@ -66,6 +67,7 @@ function envFor(handler: (ws: Workspace) => AgentEventDraft[]) {
       skillsDir: SKILLS_DIR,
       newUuid: () => UUID,
       clock: () => NOW,
+      ...fakeWeb().env,
     }),
   };
 }
@@ -194,7 +196,7 @@ describe("revise on a proposed topic list", { timeout: 90_000 }, () => {
     expect(result.status).toBe("succeeded");
     const manifest = parse(await committed("rig.yaml"));
     expect(manifest).not.toHaveProperty("startPages");
-    expect(manifest.contract).toBe("^1.0.0");
+    expect(manifest.contract).toBe("^1.3.0");
     expect(staged).toBe(false);
   });
 
@@ -345,7 +347,11 @@ describe("revise on a researched outline: sources follow their topics", { timeou
       curriculum: DESIGN_CURRICULUM.replace(/(id: overhand\n\s+title: ).*/, "$1Another title"),
     });
     expect((await revise(env)).status).toBe("succeeded");
-    expect((await git("show", "--name-only", "--format=", "HEAD")).trim()).toBe("curriculum.yaml");
+    expect((await git("show", "--name-only", "--format=", "HEAD")).trim()).toBe(
+      "curriculum.yaml\nrig.yaml",
+    );
+    // The plan is researched now, so its lessons need citations.
+    expect(await committed("rig.yaml")).toContain("citations: required");
   });
 
   it.each<[string, Edit, string]>([
@@ -411,7 +417,7 @@ describe("revise on a researched outline: sources follow their topics", { timeou
     expect(existsSync(sources("stopper-knot"))).toBe(true);
   });
 
-  it("still refuses a topic file the agent writes, and never shows it the sources", async () => {
+  it("still refuses a topic file the agent writes, and never shows it the reasons", async () => {
     await researchedRig();
     let staged = "";
     const { env } = envFor((ws) => {
@@ -427,7 +433,6 @@ describe("revise on a researched outline: sources follow their topics", { timeou
     expect(result.status).toBe("failed");
     expect(JSON.stringify(result.tasks)).toContain("write.outside-scope");
     expect(staged).not.toContain("SECRET-REASON");
-    expect(staged).not.toContain("knots.example.org");
   });
 });
 
@@ -446,7 +451,13 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
     expect(pending.changes[0].node.id).toBe("nat-gateways-2");
     expect(await git("log", "-1", "--format=%s")).toBe("rig revise: change set");
 
-    const approved = await runJob(approveOp, rigDir, {}, {}, testEnv(temp, dirs));
+    const approved = await runJob(
+      approveOp,
+      rigDir,
+      {},
+      {},
+      testEnv(temp, dirs, { openPage: fakeWeb().env.openPage }),
+    );
     expect(approved).toMatchObject({ status: "succeeded", commits: 1 });
     expect(await commitCount()).toBe(before + 2);
     const curriculum = parse(await committed("curriculum.yaml"));
@@ -569,7 +580,7 @@ describe("withPendingChangeSet", () => {
 
 describe("the revise skill", () => {
   it("loads at the op's version", async () => {
-    const skill = await loadSkill("revise", "1.2.0", SKILLS_DIR);
+    const skill = await loadSkill("revise", "1.3.0", SKILLS_DIR);
     expect(skill.instructions).toContain("change-set.yaml");
   });
 });

@@ -2,6 +2,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { makeCourseRepo, pageWeb } from "../../../packages/runner/test/helpers/course-repo.js";
+import { fakeWeb } from "../../../packages/runner/test/helpers/web.js";
 import { type GitRig, gitRig } from "./helpers/git-rig.js";
 import { rig } from "./helpers/io.js";
 
@@ -45,7 +47,10 @@ describe("rig approve", { timeout: 60_000 }, () => {
 
   it("applies a change set and prints the changes and the moved folders", async () => {
     const repo = await edited("aws-mini", (t) => `${t}${PENDING}`);
-    const result = await rig(["approve", repo.rigDir], { env: repo.env });
+    const result = await rig(["approve", repo.rigDir], {
+      env: repo.env,
+      services: { openWeb: fakeWeb().env },
+    });
     expect(result.err).toBe("");
     expect(result.code).toBe(0);
     expect(result.out).toContain('Applied the change set ("Clearer network track"):');
@@ -56,7 +61,7 @@ describe("rig approve", { timeout: 60_000 }, () => {
   });
 
   it("an approved rig with no pending set says so and exits 0", async () => {
-    const repo = await gitRig("aws-mini");
+    const repo = await gitRig();
     const result = await rig(["approve", repo.rigDir], { env: repo.env });
     expect(result.code).toBe(0);
     expect(result.out).toContain("the curriculum is already approved; nothing to approve");
@@ -89,5 +94,57 @@ describe("rig approve", { timeout: 60_000 }, () => {
       status: "succeeded",
       commits: 1,
     });
+  });
+});
+
+describe("rig approve with planned pages", { timeout: 60_000 }, () => {
+  const PAGE = "https://new.example.net/a?x=1&y=2";
+  const run = (course: { env: unknown }, args: string[], pages = {}) =>
+    rig(args, {
+      env: course.env as Record<string, string>,
+      services: {
+        openWeb: {
+          openPage: pageWeb(pages).openPage,
+          pageTool: () => Promise.reject(new Error("no page tool")),
+        },
+      },
+    });
+
+  it("an approved course: names a page that fails, then the site it allows, then nothing", async () => {
+    const course = await makeCourseRepo({ status: "approved", planned: { soil: [PAGE] } });
+    try {
+      const waiting = await run(course, ["plan", course.rigDir]);
+      expect(waiting.out).toContain("new.example.net: 1 topic, waiting for approval");
+      const failed = await run(course, ["approve", course.rigDir]);
+      expect(failed.code).toBe(1);
+      expect(failed.out).toContain("1 planned page must open before approval.");
+      expect(failed.out).toContain('for "Topic soil":');
+      expect(failed.out).toContain(`rig plan edit garden --remove-page "soil=${PAGE}"`);
+      expect(failed.out).toContain("run rig approve again");
+      const done = await run(course, ["approve", course.rigDir], { [PAGE]: {} });
+      expect(done.err).toBe("");
+      expect(done.out).toContain(
+        "Lessons may now read these sites, each with the sites below it:\n  new.example.net\n",
+      );
+      expect(done.out).toContain("Note: these topics have no source yet:\n  Chapter roots:");
+      const again = await run(course, ["approve", course.rigDir]);
+      expect(again.code).toBe(0);
+      expect(again.out).toContain("nothing to approve");
+    } finally {
+      await course.cleanup();
+    }
+  });
+
+  it("a researched plan with a topic without a source exits 3", async () => {
+    const course = await makeCourseRepo({ planned: { soil: [PAGE] } });
+    try {
+      for (const flags of [[], ["--dry-run"]]) {
+        const refused = await run(course, ["approve", course.rigDir, ...flags]);
+        expect(refused.code).toBe(3);
+        expect(refused.err + refused.out).toContain('Chapter fruit: "fruit at a glance"');
+      }
+    } finally {
+      await course.cleanup();
+    }
   });
 });

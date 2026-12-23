@@ -113,14 +113,23 @@ stays, and `pnpm rig research tea-brewing` tries again. (This walkthrough's real
 
 ### 3. Ask for changes (optional)
 
-Read `<home>/rigs/tea-brewing/curriculum.yaml`, then say what to change in your own words:
+Read the plan with `pnpm rig plan tea-brewing`, then say what to change in your own words:
 
 ```sh
 pnpm rig revise tea-brewing "fewer history topics; add a track on water temperature"
 ```
 
-The Designer rewrites the proposal and `rig revise` prints a diff of `curriculum.yaml` and the
-new outline. Run it as often as you like.
+The Designer rewrites the proposal, then an agent looks for sources for the new topics. `rig revise`
+prints a diff of `curriculum.yaml` and the new outline. Run it as often as you like. Your
+note may appear in web searches. If it exits with code 1 after saving the outline, some sources could not be found: run
+`pnpm rig research tea-brewing` to try again.
+
+For an exact change, use `rig plan edit`. It runs no agent. For example, this stops the course from
+ever reading a site, and removes that site's pages from the plan:
+
+```sh
+pnpm rig plan edit tea-brewing --block-site example.com
+```
 
 ### 4. Approve it
 
@@ -128,8 +137,11 @@ new outline. Run it as often as you like.
 pnpm rig approve tea-brewing
 ```
 
-`rig approve` runs no agent. It marks the topic list approved in one commit and prints the
-outline and the first phase of the plan.
+`rig approve` runs no agent. It opens every planned web page, lets lessons read the sites those
+pages are on, and marks the topic list approved, all in one commit. Then it prints the outline and
+the first phase of the plan. If a topic has no source or a page doesn't open, it changes nothing and
+tells you which one. Add a page with `pnpm rig plan edit tea-brewing --add-page <topic>=<address>`,
+or remove one with `--remove-page`.
 
 ### 5. Generate the first lessons
 

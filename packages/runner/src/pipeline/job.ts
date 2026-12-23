@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  blockedSites,
   type Manifest,
   parseManifest,
   RIG_MANIFEST_FILE,
@@ -116,7 +117,7 @@ export function createOpContext<Args>(input: {
   readonly model: string | undefined;
   readonly env: Pick<
     RunnerEnv,
-    "jobsDir" | "clock" | "logger" | "newUuid" | "readers" | "registry"
+    "jobsDir" | "clock" | "logger" | "newUuid" | "readers" | "registry" | "openPage"
   >;
   readonly signal?: AbortSignal | undefined;
   readonly recordPlanningEvent?: OpContext["recordPlanningEvent"];
@@ -148,9 +149,15 @@ export function createOpContext<Args>(input: {
       return input.env.readers({
         registry: input.env.registry,
         policy,
+        blocked: blockedSites(input.rig),
         ...(input.signal === undefined ? {} : { signal: input.signal }),
       });
     },
+    openPage: (url, options) =>
+      input.env.openPage(url, {
+        ...options,
+        ...(input.signal === undefined ? {} : { signal: input.signal }),
+      }),
     recordPlanningEvent: input.recordPlanningEvent ?? (() => {}),
   };
 }
@@ -337,7 +344,8 @@ async function runTasks<Args>(
       tasks: tasks.map((task) => ({ taskId: task.id, scope: task.scope })),
     });
     if (op.describePlan !== undefined && env.onPlan !== undefined) {
-      env.onPlan(op.describePlan(ctx, tasks, settings.budgetUsd));
+      const lines = op.describePlan(ctx, tasks, settings.budgetUsd);
+      if (lines.length > 0) env.onPlan(lines);
     }
   } catch (cause) {
     planError = (cause as Error).message;

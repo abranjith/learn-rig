@@ -40,19 +40,20 @@ export interface RunnerEnv {
   readonly platform: AgentPlatform;
   /** Opens the source readers for one task (default: `createSourceReaders`). */
   readonly readers: (
-    setup: Pick<SourceReaderSetup, "registry" | "policy" | "signal">,
+    setup: Pick<SourceReaderSetup, "registry" | "policy" | "blocked" | "signal">,
   ) => TaskSourceReaders;
   /** Starts the page tool for one attempt of an open-web op (default: `startPageTool`). */
   readonly pageTool: (
     setup: Pick<PageToolOptions, "signal" | "onPage" | "blocked">,
   ) => Promise<PageToolHandle>;
   /**
-   * Opens any public page, to check one the agent proposed (default: `openWebPage` with
-   * `ANY_PUBLIC_HOST`).
+   * Opens a public page, to check one an agent proposed or the learner planned (default:
+   * `openWebPage`, on `ANY_PUBLIC_HOST` unless `domains` names sites).
    */
   readonly openPage: (
     url: string,
-    options: Pick<WebReaderOptions, "blocked" | "signal">,
+    options: Pick<WebReaderOptions, "blocked" | "signal"> &
+      Partial<Pick<WebReaderOptions, "domains">>,
   ) => Promise<WebPageRead>;
   /** Stops the job: running agents are aborted, queued tasks cancelled. */
   readonly signal?: AbortSignal;

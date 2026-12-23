@@ -9,11 +9,13 @@ export function hostAllowed(host: string, domains: readonly string[]): boolean {
 
 /**
  * Defense in depth (plan §6): every recorded source must be one the rig's policy allows. The
- * agent sandbox enforces this before the run; this gate checks the result after it.
+ * agent sandbox enforces this before the run; this gate checks the result after it. A site the
+ * learner blocked is refused for records and planned pages alike, also below an approved site.
  */
 export const sourcePolicyGate: Gate = (rig) => {
   const out: Diagnostic[] = [];
   const policy = rig.manifest.sourcePolicy;
+  const blocked = rig.research?.avoid ?? [];
   for (const content of rig.content.values()) {
     for (const record of content.sources) {
       const via = record.via;
@@ -25,7 +27,17 @@ export const sourcePolicyGate: Gate = (rig) => {
         } catch {
           host = undefined;
         }
-        if (host === undefined || !hostAllowed(host, policy.web.domains)) {
+        if (host !== undefined && hostAllowed(host, blocked)) {
+          out.push(
+            error(
+              "source.policy.blocked",
+              record.file,
+              `${base}.url`,
+              `${host} is blocked for this course`,
+              rig.locate(record.file, ["records", record.index, "via", "url"]),
+            ),
+          );
+        } else if (host === undefined || !hostAllowed(host, policy.web.domains)) {
           out.push(
             error(
               "source.policy.domain",
@@ -49,6 +61,20 @@ export const sourcePolicyGate: Gate = (rig) => {
             ),
           );
         }
+      }
+    }
+    for (const { via, file, index } of content.planned) {
+      const host = via.type === "web" && URL.canParse(via.url) ? new URL(via.url).hostname : "";
+      if (hostAllowed(host, blocked)) {
+        out.push(
+          error(
+            "source.policy.blocked",
+            file,
+            `planned[${index}].via.url`,
+            `${host} is blocked for this course`,
+            rig.locate(file, ["planned", index, "via", "url"]),
+          ),
+        );
       }
     }
   }

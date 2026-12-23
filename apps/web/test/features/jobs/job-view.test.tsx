@@ -163,6 +163,33 @@ it.each([
     "rig research paper --track one --track two",
   ],
   ["plan-edit", { edits: [{ type: "contract-range", range: "^1.3.0" }] }, "rig research paper"],
+  ["revise", { note: "More wind", noResearch: true }, 'rig revise paper --no-research "More wind"'],
+  ...(
+    [
+      [{ type: "remove-topic", topic: "soil" }, "--remove-topic soil"],
+      [{ type: "remove-chapter", chapter: "stems" }, "--remove-chapter stems"],
+      [
+        { type: "order-topics", chapter: "roots", topics: ["water", "soil"] },
+        '--order-topics "roots=water,soil"',
+      ],
+      [{ type: "order-chapters", chapters: ["b", "a"] }, '--order-chapters "b,a"'],
+      [{ type: "drop-depth", chapter: "roots", level: "L2" }, '--drop-depth "roots=L2"'],
+      [{ type: "order-parts", parts: ["b", "a"] }, '--order-parts "b,a"'],
+      [{ type: "remove-part", part: "extra" }, "--remove-part extra"],
+      [{ type: "block-site", site: "www.example.org" }, "--block-site www.example.org"],
+      [{ type: "allow-site", site: "www.example.org" }, "--allow-site www.example.org"],
+      [
+        { type: "add-page", topic: "soil", url: "https://www.example.org/a?b=$c" },
+        '--add-page "soil=https://www.example.org/a?b=\\$c"',
+      ],
+      [
+        { type: "remove-page", topic: "soil", url: "https://www.example.org/a" },
+        '--remove-page "soil=https://www.example.org/a"',
+      ],
+    ] as const
+  ).map(
+    ([edit, flags]) => ["plan-edit", { edits: [edit] }, `rig plan edit paper ${flags}`] as const,
+  ),
 ] as const)("describes the CLI form of %s", (op, args, command) => {
   expect(cliCommand("paper", op, args)).toBe(command);
 });

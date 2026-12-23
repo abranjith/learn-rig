@@ -20,6 +20,8 @@ export interface StartPageCheck {
 export interface StartPageCheckOptions {
   /** `learn-rig/<version>`: nothing personal. */
   readonly userAgent: string;
+  /** Sites the learner blocked: a page that redirects to one is refused too. */
+  readonly blocked?: readonly string[];
   readonly fetch?: typeof fetch;
   readonly signal?: AbortSignal;
 }
@@ -35,6 +37,7 @@ export async function checkStartPages(
     const read = await readWebSource(url, {
       domains: policy.web.domains,
       userAgent: options.userAgent,
+      ...(options.blocked === undefined ? {} : { blocked: options.blocked }),
       ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     });

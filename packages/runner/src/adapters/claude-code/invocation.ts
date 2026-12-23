@@ -26,6 +26,11 @@ export const CLAUDE_TOOLS = {
   /** Write rules for the workspace. Verified on 2.1.327 (absolute forms did not match). */
   workspaceWriteRules: ["Edit(./**)"],
   webFetchRule: (domain: string) => `WebFetch(domain:${domain})`,
+  /** Two rules: the first matches only the host itself, the second only hosts below it. */
+  webFetchDenyRules: (domain: string) => [
+    `WebFetch(domain:${domain})`,
+    `WebFetch(domain:*.${domain})`,
+  ],
   webSearchRule: "WebSearch",
   mcpRule: (serverId: string) => `mcp__${serverId}`,
   mcpToolPrefix: (serverId: string) => `mcp__${serverId}__`,
@@ -210,6 +215,8 @@ export function buildClaudeInvocation(
   if (profile.web.open) {
     // Its address rules aren't documented; the page tool is the only way to a page.
     argv.push(CLAUDE_TOOLS.webFetch);
+  } else if (tools.includes(CLAUDE_TOOLS.webFetch)) {
+    argv.push(...(profile.web.deniedDomains ?? []).flatMap(CLAUDE_TOOLS.webFetchDenyRules));
   }
   for (const source of profile.localSources) {
     argv.push("--add-dir", source.root);

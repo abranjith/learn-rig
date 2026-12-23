@@ -201,7 +201,7 @@ Rules for every task:
 
 ### TASK-001: Site rules, and blocked sites enforced everywhere
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Read FEAT-024's real names for planned sources, site requests, the research notes, the page-check result and event. Where they differ from section 8, use the real ones and correct section 8.
   - Add `packages/contract/src/plan/sites.ts`:
     - `siteFromInput(text): { site: string } | { problem: string }`, rule 1.
@@ -209,21 +209,21 @@ Rules for every task:
     - `blockedSites(rig): readonly string[]`, empty without `research.yaml`.
   - `sourcePolicyGate` reports `source.policy.blocked` for a source record or planned page on a blocked site. A planned page on a site that is only **not yet approved** is not an error: it is waiting.
   - The starting-page rule in `gates/manifest.ts` reports `startPage.blocked`.
-  - Give `createSourceReaders` a `blocked` list. Every read, and every redirect, must pass `siteAllowed`. A refusal uses the existing `not_allowed` problem with the text "blocked for this course". Pass `blockedSites(head)` at every call site.
+  - Give `createSourceReaders` a `blocked` list. Every read, and every redirect, must pass `siteAllowed`. A refusal uses the reader's existing `avoided_site` problem with the text "blocked for this course". Pass `blockedSites(head)` at every call site.
   - Agent profile: FEAT-024 adds `web.deniedDomains` for open-web runs. Use it in every run: `buildSandboxProfile` fills it from the blocked list and drops covered entries from `fetchDomains`. When the profile grants the agent's own web tool, the Claude Code adapter adds `WebFetch(domain:<site>)` and `WebFetch(domain:*.<site>)` to the denied tools for each entry. Both are needed: the first matches only the host itself, the second only hosts below it. Keep the `WebFetch` names inside the adapter.
   - Add an opt-in live isolation case ("a blocked host below an approved host is refused") and a pending row in `packages/runner/src/adapters/claude-code/ISOLATION.md`. Do not run it without the user's consent: it uses their allowance.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - `sites.test.ts`: the whole table in section 2 with neutral hosts (`example.org`, `www.example.org`, `lab.example.org`); `badexample.org` is not covered by `example.org`; case and trailing dot; URL input; IP address, `localhost`, port and path refused.
   - Gates: a record on a blocked host under an approved parent, a planned page on a blocked site, a starting page on one, a planned page on a waiting site with no error, and a rig without `research.yaml` with unchanged results. `aws-mini`, `spanish-mini` and `swimming-mini` stay valid.
   - Readers: a blocked host is refused without a request, and so is a redirect from an approved host to a blocked one.
   - Profile and invocation: snapshots for Windows and POSIX with one blocked site; no deny rule when the web tool isn't granted; output unchanged when nothing is blocked.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the source policy in `docs/features/rig_contract.md` and the sandbox in `docs/features/agent_adapter.md`.
+- [x] **Documentation Update**: Invoke **Document** update mode for the source policy in `docs/features/rig_contract.md` and the sandbox in `docs/features/agent_adapter.md`.
 - **Verify**: `pnpm verify:lite` passes. In a scratch rig that approves `example.org` and blocks `lab.example.org`, a source record on `lab.example.org` makes `rig validate` report `source.policy.blocked`.
 - **Depends on**: None
 
 ### TASK-002: Remove and reorder topics and chapters with `rig plan edit`
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Add `planEditSchema` and `planEditRequestSchema` with the four edits of this task, and add the same edits to `planEditArgsSchema`; later tasks add theirs.
   - `packages/contract/src/plan/edits.ts`: `applyPlanEdits(rig, edits, pages?)` returns `{ problems, notes, next }`. It works on copies, applies edits in order, and lets each edit see the result of the ones before it. It reports every problem, not only the first. An edit with a problem is skipped so that later ones can still be checked. `next` is present only without problems. `checkPlanEdits(rig, edits)` returns only the problems it can find without opening a page.
   - **Remove a topic:** refuse for an overview or challenge topic, for the chapter's last concept topic, and when the folder holds a lesson. Otherwise drop the topic, delete **every** file under `nodes/<topic>/`, and replace it in other topics' `requires` with its own prerequisites, without duplicates. Report each changed prerequisite.
@@ -236,18 +236,18 @@ Rules for every task:
   - `rig plan edit <rig>` with `--remove-topic <id>`, `--remove-chapter <id>`, `--order-topics <chapter>=<id,id,…>` and `--order-chapters <id,id,…>`. All flags can be repeated, and **the order on the command line is the order of the edits**: collect them into one shared array. Values with `=` are split at the first one. Also `--json`, `--dry-run` and the Git flags of other ops without an agent.
   - `rig plan <rig>` and `rig plan edit <rig>` can live side by side in Commander 15, but shared options such as `--json` are taken by `plan` unless **both** the root program and `plan` call `enablePositionalOptions()`. A course whose id is `edit` must be addressed by its path; say so in the help text.
   - Output: one line per change, then warnings, then "Undo with `rig revert <job-id>`". With no flags: exit 2 and a list of the edits. `--json` prints the usual job result, with `planReport` set to `{ notes }`. `--dry-run` prints the same lines and changes nothing.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - Contract: each edit alone; each refusal code; a chain of removed prerequisites; a removed chapter used by one part alone, by a part with several chapters and by a part without `tracks`; a mixed list; a list whose second edit depends on the first; two bad edits both reported; input objects not changed.
   - Writer: comments, key order and untouched files stay byte for byte the same.
   - Op (Git): one commit; **a removed topic leaves no folder behind** and `node.folder.orphan` isn't reported; **a list with one bad edit changes nothing**; `rig revert` restores every file exactly; a course on an older range is raised once and not again by the next edit; the job log names op, version and edits.
   - CLI: flags in mixed order arrive in that order; `rig plan <rig> --json` and `rig plan edit <rig> --json` both work; every existing command still parses.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md`, `docs/usage.md` and the op list in `docs/architecture.md`.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md`, `docs/usage.md` and the op list in `docs/architecture.md`.
 - **Verify**: In a scratch proposed course, `rig plan edit <rig> --remove-topic a --order-topics c=…` makes one commit, `rig validate` is clean, `nodes/a` is gone, and `rig revert <job-id>` brings it back.
 - **Depends on**: TASK-001
 
 ### TASK-003: Edit depth and build order
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Add `drop-depth`, `order-parts` and `remove-part`, with `--drop-depth <chapter>=<level>`, `--order-parts <id,id,…>` and `--remove-part <id>`. The rules live in `packages/contract/src/plan/parts.ts`.
   - **Drop a depth** removes that depth **and every deeper one** for the chapter, because a deeper lesson needs the one before it. Report which depths went. For each affected lesson, comparison (`bridgesOnly`) and flashcard part:
     - With a `tracks` list, take the chapter off it. Remove the part if the list becomes empty.
@@ -257,28 +257,28 @@ Rules for every task:
   - **Order and removal of parts**, before approval: any part, as long as the first part still writes `L0` lessons. After approval: only parts that have **not started**. Started means `phaseStates` reports `done` or `partial`, or a done count above zero. Started parts keep their position relative to each other, and no unstarted part may be placed before a started one.
   - A shared check finds parts that need lessons no earlier part writes and that aren't written yet. An edit is refused with `plan.parts.order` only for a problem it **adds**; a problem that was already there doesn't block an unrelated edit. Run it once on the final state, so a list may pass through an invalid order.
   - Removing a part warns which lessons or practice the course will no longer build.
-- [ ] **Unit Tests**: parts with and without `tracks`; dropping `L1` when `L1` and `L2` are planned; a depth that isn't planned; `L0` refused; a comparison part, a flashcard part and a challenge part at the dropped depth; the free id when the first choice is taken; `L2` moved before `L1` refused; two order edits that are only valid together; an existing problem that doesn't block; on an approved course a done, a partial and an unstarted part; the first-part rule. Op (Git): drop a depth, then undo.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md` and `docs/usage.md`.
+- [x] **Unit Tests**: parts with and without `tracks`; dropping `L1` when `L1` and `L2` are planned; a depth that isn't planned; `L0` refused; a comparison part, a flashcard part and a challenge part at the dropped depth; the free id when the first choice is taken; `L2` moved before `L1` refused; two order edits that are only valid together; an existing problem that doesn't block; on an approved course a done, a partial and an unstarted part; the first-part rule. Op (Git): drop a depth, then undo.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md` and `docs/usage.md`.
 - **Verify**: After `--drop-depth c=L1`, `rig plan <rig>` shows only `L0` for that chapter, its challenge is still planned, other chapters are unchanged and `rig validate` is clean.
 - **Depends on**: TASK-002
 
 ### TASK-004: Block and allow sites
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Add `block-site` and `allow-site`, with `--block-site <site>` and `--allow-site <site>`, following section 2 step by step.
   - `records-in-use.ts`: `recordsInUse(rig)` returns, per topic folder, the record ids in use and the lessons that name them. Cover every place where the contract lets a file name a source record, and every folder, retired topics included. The runner's `citedRecords` covers active topics only, so it isn't enough here. Share the walk with the existing citation gate if that keeps the code smaller.
   - Blocking works on a course without `research.yaml`: create the file and raise the range in the same commit.
   - Text of the refusal: name the site, list the lessons (topic title and depth), and say what to do: remove the site's pages from the plan, rewrite those lessons, then block the site.
   - Text after blocking a host below an approved one: "`example.org` is still allowed." After allowing a site, say that it includes every site below it.
   - Repeating a block or allow that is already in place is not an error. It says so and makes no commit.
-- [ ] **Unit Tests**: every step of block and allow; the three-host table through the edits; a cited record on an active and on a retired topic, for each kind of citation; unused records removed and used ones kept; a starting page removed; topics left without a source listed; allow under a blocked parent refused; allow, then block, of the same site in one list; planned pages not restored by allow. Op (Git): block on an approved course, then `rig validate` clean; blocking a **cited** site on an approved course changes nothing and lists the lessons; undo restores pages, records and sites.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md` (replace the limitation "To change the source policy, edit `rig.yaml` by hand" for sites; it still holds for local and MCP sources), `docs/features/rig_contract.md` and `docs/usage.md`.
+- [x] **Unit Tests**: every step of block and allow; the three-host table through the edits; a cited record on an active and on a retired topic, for each kind of citation; unused records removed and used ones kept; a starting page removed; topics left without a source listed; allow under a blocked parent refused; allow, then block, of the same site in one list; planned pages not restored by allow. Op (Git): block on an approved course, then `rig validate` clean; blocking a **cited** site on an approved course changes nothing and lists the lessons; undo restores pages, records and sites.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md` (replace the limitation "To change the source policy, edit `rig.yaml` by hand" for sites; it still holds for local and MCP sources), `docs/features/rig_contract.md` and `docs/usage.md`.
 - **Verify**: With `example.org` approved and pages planned on two hosts below it, blocking one removes only its pages, and `rig validate` is clean. `rig plan` shows the block.
 - **Depends on**: TASK-002
 
 ### TASK-005: Add and remove pages
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Add `add-page` and `remove-page`, with `--add-page <topic>=<url>` and `--remove-page <topic>=<url>`.
   - The URL follows the starting-page rules (`startPageProblem`): https, no user name, no port, at most 2,000 characters. The fragment is removed. The stored form is `new URL(url).href`, which also encodes quotes and spaces.
   - `open-pages.ts`: `openPages(pages, readers, { log })` opens each distinct address once, four at a time (`p-limit`, as `refresh/check.ts` does). It tries again once after a timeout or a failed connection. It returns an `OpenedPage` or a problem per address and writes one page-check event per page to the job log.
@@ -288,14 +288,14 @@ Rules for every task:
   - `remove-page` matches the stored address or the address given, without its fragment. Warn when the topic has no source left.
   - On an approved course, a page on a site that isn't approved is saved but its site **waits**. The output says "Run `rig approve <rig>` to allow `www.example.org`." Adding `--allow-site` in the same call approves it at once.
   - `--dry-run` checks the edits but opens nothing, and says so.
-- [ ] **Unit Tests**: a redirect stores the final address; a redirect to a blocked site refused; a private address, a PDF, a 404 and a page with too little text; two bad pages both reported and nothing written; a duplicate after a redirect; the title fallback; retry once and only once; one event per page; the same address for two topics opened once; `=` inside a URL; removal by original and final address; add and remove on an approved course; the waiting message, and no message with `--allow-site`.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md`, `docs/features/runner_op_pipeline.md` (job log) and `docs/usage.md`.
+- [x] **Unit Tests**: a redirect stores the final address; a redirect to a blocked site refused; a private address, a PDF, a 404 and a page with too little text; two bad pages both reported and nothing written; a duplicate after a redirect; the title fallback; retry once and only once; one event per page; the same address for two topics opened once; `=` inside a URL; removal by original and final address; add and remove on an approved course; the waiting message, and no message with `--allow-site`.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md`, `docs/features/runner_op_pipeline.md` (job log) and `docs/usage.md`.
 - **Verify**: With a test web server behind the injected `fetch`, one call that adds a good and a bad page exits 1, names the bad one and leaves the repository unchanged. The good page alone is saved with its title.
 - **Depends on**: TASK-004
 
 ### TASK-006: Approve a researched plan
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `approvedSitesFor(rig)` in `plan/sites.ts` implements the approval formula. A host that fails `hostnameSchema` is returned as a problem.
   - **Which plans count as researched:** the course has at least one planned source, or `research.yaml` holds anything besides blocked sites. A course made with `--no-research`, or proposed before this version, approves as today.
   - `checkRepo` of `approve` refuses with exit 3 when an active concept or overview topic of a researched plan has no planned source. List them all, grouped by chapter, with the three ways out: add a page, remove the topic, or `rig revise`. Challenge topics are exempt: a challenge is written from the chapter's lessons. A file or MCP source counts as a source.
@@ -304,31 +304,31 @@ Rules for every task:
   - Otherwise write the approved sites and `status: approved` in one commit. `rig.yaml` is edited only when the list changes. Raise the op's version.
   - Before opening pages, print how many there are. After success, print the sites that were added, and that each includes the sites below it.
   - `--dry-run` lists the sites that would be approved and the topics without a source. It opens nothing.
-- [ ] **Unit Tests**: the formula with an existing learner-named site, planned pages, records, starting pages and a block below an approved parent; order of old and new entries; all three `usms.org`-shaped hosts listed; refusal for two topics in two chapters; the challenge exemption; a topic with only a local source accepted; a `--no-research` course and an older proposed course approve with unchanged `rig.yaml`; one failing page among several named and nothing written; a page now redirecting to a host outside the approved sites fails; each address opened once; undo restores `proposed` and the old sites.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md` (approve) and `docs/usage.md`.
+- [x] **Unit Tests**: the formula with an existing learner-named site, planned pages, records, starting pages and a block below an approved parent; order of old and new entries; all three `usms.org`-shaped hosts listed; refusal for two topics in two chapters; the challenge exemption; a topic with only a local source accepted; a `--no-research` course and an older proposed course approve with unchanged `rig.yaml`; one failing page among several named and nothing written; a page now redirecting to a host outside the approved sites fails; each address opened once; undo restores `proposed` and the old sites.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md` (approve) and `docs/usage.md`.
 - **Verify**: A researched scratch plan with one topic lacking a source exits 3 and names it. After removing that topic, approve makes one commit, and every planned page's host is in `sourcePolicy.web.domains`.
 - **Depends on**: TASK-005
 
 ### TASK-007: Approve waiting sites, and existing courses
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `waitingSites(rig)` returns the hosts of planned pages that aren't allowed yet, with the topics that use them. Use it for `rig plan` too if FEAT-024 has its own version, so there is one rule.
   - On an approved course, `rig approve` applies the waiting sites and a pending change set, either alone or both together in one commit. It opens only the planned pages on waiting sites. A page of a topic the change set retires is ignored; a renamed topic's folder moves as today.
   - Topics without a source don't block approval here: the course may be older than research. List them as a note.
   - With nothing to do: today's message, exit 0, no commit.
   - The `emptyMessage`, dry run and output of `apps/cli/src/commands/approve.ts` learn the new case.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - **Approval keeps sites that written lessons cite**, also for records only a retired topic holds and for records no lesson uses any more.
   - **`rig research` followed by `rig approve` on an approved course**, with the scripted agent: the sites wait after research and are approved afterwards; lessons are untouched.
   - **The contract range is raised once** across a research run, a plan edit and an approval on a course that started at `^1.0.0`.
   - A change set and waiting sites together; a failing waiting page changes neither; nothing to approve; undo.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md` and `docs/usage.md`.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md` and `docs/usage.md`.
 - **Verify**: On a copy of `aws-mini` with a planned page on a new site, `rig plan` lists the site as waiting, `rig approve` adds it, and running it again says there is nothing to approve.
 - **Depends on**: TASK-006
 
 ### TASK-008: `rig revise` researches a proposed plan
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Add `noResearch?: boolean` to `reviseArgsSchema` and `--no-research` to the command.
   - **Proposed plan, default:** the revise run uses the open-web profile (learn-rig's page tool and web search, no local folder, no MCP). It rewrites the outline and may update the research notes, including the agent's questions. FEAT-024's cleanup of dropped and renamed topics applies. The capabilities now depend on the arguments and the course's state, so use FEAT-024's per-run capabilities rather than the op's fixed field.
   - **Nothing private in the open run.** The staged files must leave out planned sources that come from local folders or MCP, with their titles and reasons. The prompt may say how many a topic has, not what they are.
@@ -340,39 +340,39 @@ Rules for every task:
   - If research fails after the outline was saved, keep the outline, exit 1 and name the `rig research` command that continues. The output lists the jobs in the order to undo them, newest first.
   - **Approved course:** unchanged. A pending change set, no open web (FEAT-030 changes this).
   - Update `packages/runner/skills/revise/SKILL.md` and raise the skill's and op's versions. Keep the `learn-rig-voice` block.
-- [ ] **Unit Tests** (scripted agent):
+- [x] **Unit Tests** (scripted agent):
   - Profile table: proposed, proposed with `--no-research`, approved. Open web only in the first; never together with local folders or MCP; the test that only three ops may ask for open web still passes.
   - A planted title and reason of a local planned source appear nowhere in the staged files or the prompt.
   - A note that adds a topic researches just that topic; a note that asks for other sources researches the requested one; a note that only renames researches nothing and keeps the sources; an unknown id is sent back; a removed blocked entry is restored; a failed research run keeps the outline; `--no-research` behaves as before.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md` (revise), `docs/features/runner_op_pipeline.md`, `docs/features/agent_adapter.md` and `docs/usage.md`.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/rig_designer.md` (revise), `docs/features/runner_op_pipeline.md`, `docs/features/agent_adapter.md` and `docs/usage.md`.
 - **Verify**: `pnpm verify:lite` passes. With the scripted agent, `rig revise <rig> "add a topic on X"` ends with the new topic holding a planned source, under one parent job. Do not run it with a real agent without asking the user.
 - **Depends on**: TASK-006
 
 ### TASK-009: `plan-edit` through the server's job API
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Add `plan-edit` to `JOB_OPS` and `jobRequestSchema` with `planEditRequestSchema`, and `noResearch` through the revise schema.
   - `buildJobArgv`: `plan edit <rig path>` and one flag per edit in list order, always as `--flag=value`. Page addresses are sent as `new URL(url).href`. Add `--no-research` for revise. Reject NUL characters anywhere inside the edits: today's check only looks at top-level strings.
   - Before starting a process, run `checkPlanEdits` on the cached course through the existing `check` hook of `JobRunner.start`. Problems give `409 plan_edit_refused` with one issue per problem: path `args.edits.<index>`, its code and message. API issues hold only `path` and `message` today, so add an optional `code` to that shape in the contract and in `ApiError`. The CLI checks again on the committed course, which stays the authority.
   - After the job, the catalog refresh that already follows a job with commits makes the change visible. A `revise` of a proposed plan is now a parent job, whose own log has no commits: always refresh the course when a `revise` task ends.
   - Web: `cliCommand` prints the matching command, and `opLabel` gets the label "Change the plan" in `apps/web/src/copy/activity.ts`. No other app work.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - Server: a valid list starts one process with the exact tokens. Without starting a process: a missing token, a foreign origin, an unknown edit type, an extra key, FEAT-024's range edit, a path in place of the course id or a topic id, a NUL in a URL, 51 edits and too much text (`422`, or today's status for the first two); an unknown course (today's status); an edit for an unknown topic and a cited site (`409` with the index).
   - `job-argv.test.ts`: one row per edit type and one mixed row, parsed by the real CLI back to the same edits, with a URL holding `=`, `&`, `%22` and `%20`.
   - The longest allowed list stays under the Windows limit together with a long course path.
   - Web: `cliCommand` output for each edit type.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/local_server.md` (allowed ops, `plan_edit_refused`).
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/local_server.md` (allowed ops, `plan_edit_refused`).
 - **Verify**: The server tests pass, and a `plan-edit` job posted to a running `rig serve` on a scratch course appears in the task history with one commit and can be undone there.
 - **Depends on**: TASK-005, TASK-008
 
 ### TASK-010: The whole flow on the command line
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `apps/cli/test/plan-flow.test.ts` (Git, scripted agent, injected `fetch`): `rig new` with research → `rig plan` → a mixed `rig plan edit` → `rig revise` → an approval refused for a topic without a source → a page added → `rig approve` → an unstarted part reordered → a waiting site approved → each job undone, newest first, until the first plan is back.
   - Read every new message once more against `learn-rig-voice`: names the thing, says what happened, says what to do next.
   - In `.spec-lite/TODO.md`, close the item about a command to edit a course's source policy for sites, and leave local and MCP sources as an open item. Note on the in-shell topic-list editor item that the command line half is done (FEAT-028 closes it).
-- [ ] **Unit Tests**: the flow above; after each step `rig validate` is clean and the working tree has no leftovers.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/usage.md` (shaping and approving a plan) and `docs/architecture.md`.
+- [x] **Unit Tests**: the flow above; after each step `rig validate` is clean and the working tree has no leftovers.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/usage.md` (shaping and approving a plan) and `docs/architecture.md`.
 - **Verify**: `pnpm verify` passes in full, run alone.
 - **Depends on**: TASK-003, TASK-007, TASK-008, TASK-009
 
@@ -462,6 +462,13 @@ From FEAT-024:
 - Capabilities chosen per run instead of once per op: `capabilitiesFor(args)` and `policyFor(ctx, policy)`.
 - `rig revise` on a proposed plan moves the sources of renamed topics and deletes the folders of dropped ones.
 
+Checked against the code in TASK-001. Everything above holds, except:
+
+- The reader already refuses a blocked site, with the code `avoided_site` instead of `not_allowed`.
+- FEAT-024's `waitingSites` returns only host names; TASK-007 adds the topics.
+- `page_checked` could be written only from an agent task's own check; TASK-005 opens it.
+- `capabilitiesFor(args)` doesn't see the course's state; TASK-008 adds it.
+
 If FEAT-024 stores the sites to avoid in another shape, keep its shape and adapt `blockedSites` only.
 
 ## 9. Decisions, deviations and open questions
@@ -488,15 +495,15 @@ No question blocks the start of implementation.
 
 ## 11. State Tracking
 
-- [ ] TASK-001: Site rules, and blocked sites enforced everywhere
-- [ ] TASK-002: Remove and reorder topics and chapters with `rig plan edit`
-- [ ] TASK-003: Edit depth and build order
-- [ ] TASK-004: Block and allow sites
-- [ ] TASK-005: Add and remove pages
-- [ ] TASK-006: Approve a researched plan
-- [ ] TASK-007: Approve waiting sites, and existing courses
-- [ ] TASK-008: `rig revise` researches a proposed plan
-- [ ] TASK-009: `plan-edit` through the server's job API
-- [ ] TASK-010: The whole flow on the command line
+- [x] TASK-001: Site rules, and blocked sites enforced everywhere
+- [x] TASK-002: Remove and reorder topics and chapters with `rig plan edit`
+- [x] TASK-003: Edit depth and build order
+- [x] TASK-004: Block and allow sites
+- [x] TASK-005: Add and remove pages
+- [x] TASK-006: Approve a researched plan
+- [x] TASK-007: Approve waiting sites, and existing courses
+- [x] TASK-008: `rig revise` researches a proposed plan
+- [x] TASK-009: `plan-edit` through the server's job API
+- [x] TASK-010: The whole flow on the command line
 
 Legend: [ ] Not started | [/] In progress | [x] Completed

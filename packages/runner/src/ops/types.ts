@@ -122,7 +122,17 @@ export interface OpContext<Args = unknown> {
   readonly signal?: AbortSignal | undefined;
   /** Opens readers with the committed source policy. The caller closes the readers. */
   readonly openSourceReaders: () => TaskSourceReaders;
-  readonly recordPlanningEvent: (event: Extract<JobLogDraft, { type: "source_checked" }>) => void;
+  /**
+   * Opens a public page with learn-rig's own reader. `blocked` sites are never contacted; with
+   * `domains`, only those sites are read.
+   */
+  readonly openPage: (
+    url: string,
+    options: { readonly blocked: readonly string[]; readonly domains?: readonly string[] },
+  ) => Promise<WebPageRead>;
+  readonly recordPlanningEvent: (
+    event: Extract<JobLogDraft, { type: "source_checked" | "page_checked" }>,
+  ) => void;
 }
 
 /** The files and prompt of one staged agent task. */
@@ -285,10 +295,10 @@ export interface AgentOpDefinition<Args = unknown> extends OpBase<Args> {
   readonly mode: "agent";
   /** The most this op may use; `capabilitiesFor` chooses per run. Read it with `capabilitiesOf`. */
   readonly capabilities: OpCapabilities;
-  capabilitiesFor?(args: Args): OpCapabilities;
+  capabilitiesFor?(ctx: Pick<OpContext<Args>, "args" | "head">): OpCapabilities;
   /** Narrows the course's source policy for this run. Read it with `effectivePolicy`. */
   policyFor?(ctx: Pick<OpContext<Args>, "args" | "head">, policy: SourcePolicy): SourcePolicy;
-  /** Sites an open run never contacts (default: the course's `research.avoid`). */
+  /** Sites the run never contacts (default: the course's `research.avoid`). */
   avoidedSites?(ctx: Pick<OpContext<Args>, "args" | "head">): readonly string[];
   /**
    * Checks an attempt's output beyond the pure gates; the only place that opens the pages an

@@ -49,6 +49,27 @@ export function lessonTopics(curriculum: Curriculum | undefined): LessonTopic[] 
     );
 }
 
+/**
+ * True for a course that was researched: it has a planned source, or its research notes hold
+ * anything besides blocked sites. An older course, or one made without research, is not.
+ */
+export function isResearched(rig: Pick<Rig, "curriculum" | "content" | "research">): boolean {
+  const { leftOut = [], references = [], questions = [] } = rig.research ?? {};
+  return (
+    leftOut.length + references.length + questions.length > 0 ||
+    lessonTopics(rig.curriculum).some(
+      ({ node }) => (rig.content.get(node.id)?.planned.length ?? 0) > 0,
+    )
+  );
+}
+
+/** The lesson topics without any planned source, in curriculum order. */
+export function topicsWithoutSource(rig: Pick<Rig, "curriculum" | "content">): LessonTopic[] {
+  return lessonTopics(rig.curriculum).filter(
+    ({ node }) => (rig.content.get(node.id)?.planned.length ?? 0) === 0,
+  );
+}
+
 /** Ids of the lesson topics with fewer than two counted sources, in curriculum order. */
 export function shortTopics(rig: Pick<Rig, "curriculum" | "content">): string[] {
   return lessonTopics(rig.curriculum)

@@ -52,7 +52,7 @@ const op: AgentOpDefinition<Args> = {
     webSearch: false,
     openWeb: false,
   },
-  capabilitiesFor: ({ open }) => ({ ...op.capabilities, sources: !open, openWeb: open }),
+  capabilitiesFor: ({ args: { open } }) => ({ ...op.capabilities, sources: !open, openWeb: open }),
   policyFor: ({ args }, policy) =>
     args.open ? policy : { ...policy, web: { domains: [], search: false } },
   avoidedSites: () => ["example.net"],
@@ -386,7 +386,12 @@ describe("access chosen per run", { timeout: 60_000 }, () => {
         },
       },
     );
-    expect(adapter.calls[0]?.profile.web).toEqual({ fetchDomains: [], search: false, open: false });
+    expect(adapter.calls[0]?.profile.web).toEqual({
+      fetchDomains: [],
+      search: false,
+      open: false,
+      deniedDomains: ["example.net"],
+    });
     expect(adapter.calls[0]?.profile.localSources).toHaveLength(1);
     expect(policies.length).toBeGreaterThan(0);
     for (const policy of policies) expect(policy.web).toEqual({ domains: [], search: false });

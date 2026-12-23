@@ -3,8 +3,9 @@ import type { SourceRegistry } from "@learn-rig/contract/node";
 import type { AgentOpDefinition, LocalFolder, OpCapabilities, OpContext } from "./types.js";
 
 /**
- * What one job of an agent op may use. An op may choose per run (`research` has an open and a
- * closed run), so everything that grants access asks here, never `op.capabilities` itself.
+ * What one job of an agent op may use. An op may choose per run, from its arguments and the
+ * committed course (`research` has an open and a closed run, and so does `revise`), so everything
+ * that grants access asks here, never `op.capabilities` itself.
  */
 
 type AccessOp<Args> = Pick<
@@ -15,8 +16,8 @@ type AccessOp<Args> = Pick<
 /** What `policyFor` and `avoidedSites` see: also known before the job starts. */
 export type AccessContext<Args> = Pick<OpContext<Args>, "args" | "head">;
 
-export function capabilitiesOf<Args>(op: AccessOp<Args>, args: Args): OpCapabilities {
-  return op.capabilitiesFor?.(args) ?? op.capabilities;
+export function capabilitiesOf<Args>(op: AccessOp<Args>, ctx: AccessContext<Args>): OpCapabilities {
+  return op.capabilitiesFor?.(ctx) ?? op.capabilities;
 }
 
 /** The course's own policy: the rig's at HEAD, else the op's (an op that creates the rig). */
@@ -43,7 +44,7 @@ export function localFolders<Args>(
   ctx: AccessContext<Args>,
   registry: SourceRegistry,
 ): LocalFolder[] {
-  if (!capabilitiesOf(op, ctx.args).sources) {
+  if (!capabilitiesOf(op, ctx).sources) {
     return [];
   }
   return (effectivePolicy(op, ctx)?.local ?? []).flatMap((id) => {
@@ -52,7 +53,7 @@ export function localFolders<Args>(
   });
 }
 
-/** Sites the learner doesn't want: an open-web run never contacts them. */
+/** Sites the learner blocked: no run contacts them. */
 export function avoidedSites<Args>(op: AccessOp<Args>, ctx: AccessContext<Args>): string[] {
   return [...(op.avoidedSites?.(ctx) ?? ctx.head?.research?.avoid ?? [])];
 }

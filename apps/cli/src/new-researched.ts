@@ -1,21 +1,19 @@
-import { type CoursePlan, coursePlan, newArgsSchema, type Rig } from "@learn-rig/contract";
+import { type CoursePlan, coursePlan, newArgsSchema } from "@learn-rig/contract";
 import {
   type GitConsent,
-  hasOwnSources,
   type JobResult,
   newLogArgs,
   newOp,
   type ParentJobResult,
   RESEARCH_BUDGET_USD,
-  researchOp,
   runParentJob,
 } from "@learn-rig/runner";
-import { notesFailure } from "./commands/research.js";
 import { levelsLine, loadRigAt, planText } from "./course-text.js";
 import { formatProposals } from "./curriculum-print.js";
 import type { CliIo } from "./main.js";
-import { errorFor, type OpFlags, prepareOpRun, refusable, withCliErrors } from "./op-command.js";
+import { errorFor, type OpFlags, prepareOpRun, withCliErrors } from "./op-command.js";
 import { formatJobSummary } from "./progress.js";
+import { runResearchSteps } from "./research-steps.js";
 
 /**
  * `rig new` with research (FEAT-024): one parent job that writes the outline, finds sources for
@@ -47,14 +45,6 @@ export function laterSteps(hasNotes: boolean): string {
     ...(hasNotes ? ["  match your own notes to the topics, without any web access"] : []),
     "",
   ].join("\n");
-}
-
-/** Chapters of a research job that were not saved, by title. */
-function unsaved(result: JobResult, rig: Rig | undefined): string[] {
-  const titles = new Map(rig?.curriculum?.tracks.map(({ id, title }) => [id, title]));
-  return result.tasks
-    .filter(({ status }) => status === "failed" || status === "cancelled")
-    .map(({ id }) => titles.get(id) ?? id);
 }
 
 function jsonResult(result: ParentJobResult<Steps>, plan: CoursePlan | null, dir: string) {
@@ -105,29 +95,15 @@ export async function runResearchedNew(input: ResearchedInput): Promise<void> {
         if (outline.status !== "succeeded") {
           return { status: outline.status, value: { outline } };
         }
-        const problems: string[] = [];
-        const research = await refusable(() => child(researchOp, { mode: "open" }, options));
-        const rig = await loadRigAt(dir);
-        let stopped = false;
-        if (typeof research === "string") {
-          problems.push(research, `To find the sources, run ${again}`);
-        } else {
-          say(formatJobSummary(research).trimEnd());
-          stopped = research.stop !== undefined || research.status === "cancelled";
-          if (research.status !== "succeeded") {
-            if (research.stop !== undefined) problems.push(research.stop.message);
-            const chapters = unsaved(research, rig).join(", ");
-            problems.push(
-              `These chapters have no new sources: ${chapters}. To try again, run ${again}`,
-            );
-          }
-        }
-        // The notes don't depend on what the search found; nothing starts after a stop.
-        if (!stopped && rig !== undefined && hasOwnSources(rig)) {
-          const notes = await refusable(() => child(researchOp, { mode: "notes" }, options));
-          if (typeof notes !== "string") say(formatJobSummary(notes).trimEnd());
-          problems.push(...(notesFailure(notes, rig, ref) ?? []));
-        }
+        const { problems } = await runResearchSteps({
+          child,
+          options,
+          dir,
+          ref,
+          args: {},
+          again: () => again,
+          say,
+        });
         return problems.length === 0
           ? { status: "succeeded", value: { outline } }
           : { status: "failed", value: { outline, problem: problems.join("\n") } };

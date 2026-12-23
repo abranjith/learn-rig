@@ -1,8 +1,8 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { jobSchema } from "@learn-rig/contract";
+import { apiErrorSchema, jobSchema } from "@learn-rig/contract";
 import { createJobRepository } from "@learn-rig/store";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { createPtyFactory } from "../src/jobs/pty.js";
 import { JobRunner } from "../src/jobs/runner.js";
@@ -28,6 +28,7 @@ beforeEach(async () => {
     rigCommand: { file: process.execPath, args: ["rig-entry.js"] },
     newJobId: () => `01ARZ3NDEKTSV4RRFFQ69G5FA${++id}`,
     findRig: (uuid) => context.cache.rows.find((row) => row.uuid === uuid),
+    loadedRig: (uuid) => context.cache.get(uuid)?.rig,
     refresh,
     logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
   });
@@ -114,6 +115,99 @@ it("starts a validated job with an argument array and records commits, output an
   expect((await post(`/api/jobs/${started.id}/ack`, {})).status).toBe(200);
   expect(jobs.require(started.id).decision).toBe("kept");
   expect((await post(`/api/jobs/${started.id}/ack`, {})).status).toBe(409);
+});
+
+describe("plan edits", () => {
+  const topic = "subnets-and-routing";
+  const send = (body: unknown, extra: Record<string, string | undefined> = {}) => {
+    const sent = Object.entries({ ...headers, ...extra }).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    );
+    return createApp({ port: 7317, token, jobs }).request("/api/jobs", {
+      method: "POST",
+      headers: Object.fromEntries(sent),
+      body: JSON.stringify(body),
+    });
+  };
+  const request = (edits: unknown, rig = uuid) => ({ op: "plan-edit", rig, args: { edits } });
+  const add = (url: string) => ({ type: "add-page", topic, url });
+
+  it("starts one process with a flag for each edit, in order", async () => {
+    const response = await send(
+      request([
+        { type: "allow-site", site: "new.example.org" },
+        add("https://new.example.org/a b?q=1&r=2"),
+      ]),
+    );
+    expect(response.status).toBe(202);
+    const job = jobSchema.parse(await response.json());
+    expect(fake.spawns.map(({ args }) => args)).toEqual([
+      [
+        "rig-entry.js",
+        "plan",
+        "edit",
+        context.cache.resolve(uuid).path,
+        "--allow-site=new.example.org",
+        `--add-page=${topic}=https://new.example.org/a%20b?q=1&r=2`,
+        `--job-id=${job.id}`,
+      ],
+    ]);
+  });
+
+  it.each([
+    ["an unknown edit", () => [{ type: "rename-topic", topic }]],
+    ["an extra key", () => [{ type: "remove-topic", topic, force: true }]],
+    ["learn-rig's own edit", () => [{ type: "contract-range", range: "^1.3.0" }]],
+    ["a path as a topic", () => [{ type: "remove-topic", topic: "../../rig.yaml" }]],
+    ["a NUL in an address", () => [add("https://www.example.org/\u0000")]],
+    ["no edit", () => []],
+    ["51 edits", () => Array.from({ length: 51 }, () => add("https://www.example.org/a"))],
+    [
+      "too much text",
+      () => Array.from({ length: 20 }, () => add(`https://www.example.org/${"a".repeat(1900)}`)),
+    ],
+  ])("refuses %s without starting a process", async (_name, edits) => {
+    expect((await send(request(edits()))).status).toBe(422);
+    expect(fake.spawns).toEqual([]);
+  });
+
+  it("refuses a request without the token, from another site, or for no known course", async () => {
+    const body = request([{ type: "remove-topic", topic }]);
+    expect((await send(body, { authorization: undefined })).status).toBe(401);
+    expect((await send(body, { origin: "http://other.invalid" })).status).toBe(403);
+    expect((await send(request(body.args.edits, "C:/courses/paper"))).status).toBe(422);
+    const unknown = "f0000000-0000-4000-8000-000000000000";
+    expect((await send(request(body.args.edits, unknown))).status).toBe(409);
+    expect(fake.spawns).toEqual([]);
+  });
+
+  it("names each edit the course can't take, before a process starts", async () => {
+    const response = await send(
+      request([
+        { type: "allow-site", site: "new.example.org" },
+        { type: "remove-page", topic: "nowhere", url: "https://www.example.org/a" },
+        { type: "block-site", site: "docs.aws.amazon.com" },
+      ]),
+    );
+    expect(response.status).toBe(409);
+    const { error } = apiErrorSchema.parse(await response.json());
+    expect(error.code).toBe("plan_edit_refused");
+    expect(error.issues).toEqual([
+      { path: "args.edits.1", code: "plan.topic.unknown", message: expect.any(String) },
+      { path: "args.edits.2", code: "plan.site.cited", message: expect.any(String) },
+    ]);
+    expect(fake.spawns).toEqual([]);
+    expect(jobs.list({ limit: 10 })).toEqual([]);
+  });
+
+  it("a revise always refreshes the course, because the jobs inside it make the commits", async () => {
+    const job = jobs.start({ op: "revise", rig: uuid, args: { note: "More", noResearch: true } });
+    expect(fake.spawns[0]?.args).toContain("--no-research");
+    const final = finalStatus(job.id);
+    fake.spawns[0]?.terminal.exit(0);
+    await final;
+    expect(refresh).toHaveBeenCalledWith(uuid);
+  });
 });
 
 it("handles recorded failure and a successful revert", async () => {

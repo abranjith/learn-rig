@@ -39,7 +39,7 @@ local server for the browser shell.
       Both generate structured practice from committed rig content with a no-tools profile.
     - `rig refresh` checks sources cited at HEAD before planning authoring tasks for the
       affected content.
-    - `rig approve <rig>`, `rig bridge add <rig> <bridge-id>`, `rig review <rig>` and
+    - `rig plan edit <rig>`, `rig approve <rig>`, `rig bridge add <rig> <bridge-id>`, `rig review <rig>` and
       `rig revert <job-id>` are deterministic.
 - **The local server** (`apps/server`) owns the SQLite writer, serves the built shell, provides a
   JSON API and streams job output over WebSockets.
@@ -871,7 +871,7 @@ provides the task id, shared id reservations and any structured agent output.
   reference. `collect` imposes the owned fields on the agent's `rig.yaml`, normalizes the proposed
   `curriculum.yaml`, sets `created` and `status: proposed` on kind proposals, adds the root files
   when the rig is the repository root, and turns `notes.json` into notes. Its gates are the
-  Designer gates. `capabilitiesFor(args)` chooses the run's access. With `research` it is an open
+  Designer gates. `capabilitiesFor({ args, head })` chooses the run's access. With `research` it is an open
   run: any public page except `avoidedSites`, and no private source. Without it the run is closed
   and the profile grants web search only when the interview's policy allows it.
   With research, the agent also writes `research.json`. `verify` opens each reference with
@@ -886,7 +886,14 @@ provides the task id, shared id reservations and any structured agent output.
     only these folders to the runner's own writes; the agent's output was checked before.
     Otherwise like `new`, but HEAD's owned fields are kept (`ownedFieldsFromHead`), and a kind
     proposal whose status is no longer `proposed` may not change (`designer.proposal.locked`). Gates: the
-    Designer gates;
+    Designer gates.
+    Unless `noResearch` is set, this run is **open** (`revisesOpenly`, read from the arguments and the
+    committed course): it has the open web and no private source. `rig.yaml` is staged without local and
+    MCP ids, and `src/research/revise.ts` stages `current-sources.json` (web pages, and only a count of
+    the rest) and `research.json`. The agent may answer with `research-requests.json`, a strict
+    `{ topics }`; an id that is not in the outline goes back to it. A site it adds to `avoid` is blocked
+    through `applyPlanEdits`, and one it removes is put back. `ownedFor` sets citations to required and
+    raises the range. `planReport` is `{ requested }`, the topics whose sources should change;
   - `approved`: the agent may write only `change-set.yaml`, which becomes the curriculum's
     `pendingChangeSet` (replacing any earlier one, staged as `pending-change-set.yaml`). Gates
     (`changeSetGates`): the set applies (`designer.changeSet.apply`), the applied rig passes
@@ -895,7 +902,8 @@ provides the task id, shared id reservations and any structured agent output.
 - **`research`** (agent, skill `research`, `requiresApproved: false`, `savesPartialWork`, a
   provisional budget of $3 for each chapter). It has open web access and no private sources. It plans
   one task per chapter, for the topics with fewer than two counted sources, or for every topic with
-  `redo`. `src/research/stage.ts` builds `course.json` and `topics.json`; it never stages `rig.yaml`,
+  `redo`. `rig revise` passes `topics`, exactly the ones to work on, and its `note`, which is staged as
+  `note.md`. `src/research/stage.ts` builds `course.json` and `topics.json`; it never stages `rig.yaml`,
   a local or MCP id, or the title or reason of a planned source that was not a web page. The agent
   writes `planned/<topic id>.json` files. `verify` opens each proposed page with
   `checkProposedPages`, keeps at most four new counted pages for a topic (plus two short pages and
@@ -910,13 +918,28 @@ provides the task id, shared id reservations and any structured agent output.
   list is a normal answer, and no answer at all fails the task (`no_answer`). `redactAgentContent` is
   on for this mode, so the job log holds no tool argument, result or written file.
 - **`plan-edit`** (deterministic, `requiresApproved: false`). Exact changes to a course's plan from
-  `{ edits: [...] }`. The only edit so far is `contract-range`, which raises the range in `rig.yaml`
-  with a text edit and never lowers it. Nothing to change makes no commit.
+  `{ edits: [...] }`, all or none, in one task (`exactWrites`, `writesResearchFile`).
+  `applyPlanEdits` in the contract (`src/plan/`, pure and usable in the browser) applies the edits in
+  order to a copy of the course and returns problems, notes and the next course; the op only reads and
+  writes. `checkArgs` reports every problem that shows without the network (exit 2). `apply` opens the
+  pages to add with `openPages` (`src/plan/open-pages.ts`: four at a time, each address once, one more
+  try after a timeout or a lost connection, one `page_checked` event each) and returns a page that
+  can't be used as a diagnostic on `edits[<index>]`. `planWrites` (`src/plan/write-plan.ts`) turns the
+  next course into file changes by moving the existing YAML nodes, so comments stay. `planReport` is
+  `{ notes, problems? }`. The internal edit `contract-range` raises the range in `rig.yaml` and never
+  lowers it; only learn-rig sends it. Nothing to change makes no commit.
 - **`approve`** (deterministic, `exactWrites`). `planApproval` reads the committed rig: a
   `proposed` curriculum gets only `status: approved` (every other byte kept); a pending change set
   is applied with `applyChangeSet`, and each renamed node's committed files move byte for byte to
   the new folder, so layer hashes are unchanged. A file that is not UTF-8 text is refused in
   `checkRepo` (exit 3). Nothing to approve ends skipped.
+  Sites come from `src/plan/approval.ts`. A researched plan (`isResearched`) with a sourceless topic is
+  refused in `checkRepo` (`readinessProblems`, exit 3). `apply` opens every planned page with `openPages`
+  under the **final** sites: the course's own, then the hosts in use (`approvedSitesFor`), minus the
+  blocked ones. On an approved course it settles only `waitingSites`, for the course as the change set
+  leaves it. One page that fails makes the whole job fail with nothing written; otherwise
+  `sourcePolicy.web.domains` changes in the same commit, through `planWrites`. `planReport` is
+  `{ addedSites, withoutSource, unreadable? }`.
 - **`bridge-add`** (deterministic, `requiresApproved: false`; command `rig bridge add`). It
   appends the bridge to `rig.yaml` `bridges` (`familiar` defaults to the label) and queues one
   `author` phase with `bridgesOnly: true` per level already authored, through `appendToTopLevelList` (`manifest-edit.ts`), a text edit that
@@ -1666,17 +1689,22 @@ sequenceDiagram
 ```mermaid
 flowchart LR
   Proposed["curriculum: proposed"] -->|"rig revise: Designer rewrites (owned fields kept)"| Proposed
-  Proposed -->|"rig approve: status approved"| Approved["curriculum: approved"]
+  Proposed -->|"rig approve: planned pages open, sites allowed, status approved"| Approved["curriculum: approved"]
   Approved -->|"rig revise: change set only"| Pending["approved + pendingChangeSet"]
   Pending -->|"rig revise: replaces the set"| Pending
   Pending -->|"rig approve: applyChangeSet, move renamed node folders"| Approved
   Pending -->|"rig revert job-id"| Approved
 ```
 
+- On a proposed plan, `runResearchedRevise` (`apps/cli/src/revise-researched.ts`) runs a parent job
+  `revise` with the outline, then `research` for the topics without a source and those in the outline
+  job's `planReport.requested`, then the closed notes pass. `rig new` shares these last two steps
+  (`research-steps.ts`). `--no-research` and approved courses run a single job.
 - Each step is one commit. `rig revise` prints a unified diff of `curriculum.yaml` (proposed) or
   the change list and the diff approval would make (approved), plus the Designer's notes.
 - `rig approve` prints the approved outline, the pending kind proposals and the first phase's
-  command, or the applied changes and moved folders.
+  command, or the applied changes and moved folders. It also lists the sites lessons may now read. On an
+  approved course it allows the sites that wait, with or without a change set.
 
 ### `rig status`, `rig next` and `rig author`
 
@@ -1825,12 +1853,14 @@ sequenceDiagram
 ```
 
 The server resolves the requested UUID through its catalog, validates the op and arguments,
-then launches the configured CLI in a PTY. The per-rig gate permits one running shell job per
+then launches the configured CLI in a PTY. For `plan-edit` it first tries the changes on the loaded
+rig and answers `409 plan_edit_refused`, without starting a job, when one can't apply. Each change
+becomes one `rig plan edit` flag, built by the contract's `planEditFlag`. The per-rig gate permits one running shell job per
 rig, with a maximum of four across the server. The runner's existing locks coordinate with
 CLI jobs. On cancel, the server sends Ctrl+C and allows ten seconds before killing the child.
 On exit it uses the log's `job_end` when present and otherwise derives the result from the exit
-code and cancellation state. Jobs that committed changes, plus `review` and `approve` jobs,
-refresh the affected rig. A startup import reconciles CLI and shell jobs with the job logs and
+code and cancellation state. Jobs that committed changes, plus `review`, `approve` and `revise`
+jobs, refresh the affected rig. A startup import reconciles CLI and shell jobs with the job logs and
 lock liveness.
 
 A job API client authenticates its WebSocket with the first message. The socket carries terminal

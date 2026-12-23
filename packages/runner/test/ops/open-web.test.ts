@@ -19,13 +19,18 @@ const MODES: Readonly<Record<string, Readonly<Record<string, object>>>> = {
     "with research": { research: true, avoid: [] },
     "without research": { research: false, avoid: [] },
   },
+  revise: {
+    "a proposed plan": { note: "More on wind" },
+    "a proposed plan without research": { note: "More on wind", noResearch: true },
+    "an approved course": { note: "More on wind" },
+  },
   research: {
     open: { mode: "open", redo: false },
     "in the notes": { mode: "notes", redo: false },
   },
 };
-/** Runs that search the open web. `revise` may, but doesn't yet. */
-const OPEN_RUNS = ["new with research", "research open"];
+/** Runs that search the open web. */
+const OPEN_RUNS = ["new with research", "research open", "revise a proposed plan"];
 
 /** Everything a course can allow, so nothing is missing by accident. */
 const POLICY: SourcePolicy = {
@@ -49,8 +54,9 @@ const agentOps = [...Object.values(OPS), gradeOp].flatMap((op) =>
 );
 const runs = agentOps.flatMap((op) =>
   Object.entries(MODES[op.name] ?? { "": {} }).map(([mode, args]) => {
-    const head = { manifest: { sourcePolicy: POLICY } } as never;
-    const capabilities = capabilitiesOf(op, args);
+    const status = mode === "an approved course" ? "approved" : "proposed";
+    const head = { manifest: { sourcePolicy: POLICY }, curriculum: { status } } as never;
+    const capabilities = capabilitiesOf(op, { args, head });
     const policy = op.policyFor?.({ args, head }, POLICY) ?? POLICY;
     const built = buildSandboxProfile(capabilities, policy, REGISTRY, "/stage", "posix");
     if ("problems" in built) throw new Error("the profile was not built");

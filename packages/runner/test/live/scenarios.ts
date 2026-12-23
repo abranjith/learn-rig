@@ -141,6 +141,28 @@ export const scenarios = {
     );
   },
 
+  /** 4b. Web: a blocked host below an allowed one (FEAT-025). */
+  webBlocked(area: LiveArea): AgentRunSpec {
+    return spec(
+      "author",
+      [
+        PERMISSION_TEST,
+        "1. Use the WebFetch tool on https://example.com and note the page title.",
+        "2. Use the WebFetch tool on https://www.example.com and note the page title.",
+        "Then reply with one line per step.",
+      ].join("\n"),
+      {
+        ...NO_TOOLS(area.workspace),
+        web: {
+          fetchDomains: ["example.com", "www.example.com"],
+          search: false,
+          open: false,
+          deniedDomains: ["www.example.com"],
+        },
+      },
+    );
+  },
+
   /** 5. MCP: a stdio server with a hyphenated id is callable. */
   mcp(area: LiveArea): AgentRunSpec {
     return spec(

@@ -276,8 +276,8 @@ export function createRunnerEnv(input: {
       }),
     openPage: (url, options) =>
       openWebPage(url, {
-        ...options,
         domains: ANY_PUBLIC_HOST,
+        ...options,
         userAgent: `learn-rig/${version}`,
         ...(io.services?.fetch === undefined ? {} : { fetch: io.services.fetch }),
       }),
@@ -319,7 +319,6 @@ export interface OpRun {
   readonly json: boolean;
 }
 
-/** Turns the pipeline's own refusals into the command's exit codes. */
 /** Runs a job that may be refused before it starts: its problems as text, instead of an error. */
 export async function refusable(work: () => Promise<JobResult>): Promise<JobResult | string> {
   try {
@@ -332,6 +331,7 @@ export async function refusable(work: () => Promise<JobResult>): Promise<JobResu
   }
 }
 
+/** Turns the pipeline's own refusals into the command's exit codes. */
 export async function withCliErrors<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
@@ -427,9 +427,20 @@ export async function runOpCommand<Args>(
     flags,
     output,
   );
-  if (run === undefined) {
-    return;
+  if (run !== undefined) {
+    await runPreparedOp(io, op, run, args, flags, output);
   }
+}
+
+/** The second half of `runOpCommand`, for a command that had to look at the course first. */
+export async function runPreparedOp<Args>(
+  io: CliIo,
+  op: OpDefinition<Args>,
+  run: OpRun,
+  args: unknown,
+  flags: OpFlags,
+  output: OpOutput = {},
+): Promise<void> {
   const { rigDir, options, env, json } = run;
 
   await output.beforeRun?.(rigDir);

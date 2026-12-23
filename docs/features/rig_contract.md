@@ -239,6 +239,16 @@ and the folders behind local sources are never in a rig.
   wildcard or a name without a dot (`localhost`) is rejected. `web.search` is a boolean
   (default `false`).
 
+An entry in `web.domains` covers that site and every site below it, never a parent or a sibling:
+`docs.example.com` covers `eu.docs.example.com`, not `example.com`. `www` is not special.
+
+A **blocked site** beats an approved one. The blocked sites are the `avoid` list in
+`research.yaml`, and an entry covers sites the same way. With `example.org` approved and
+`lab.example.org` blocked, `www.example.org` can be read and `lab.example.org` can't. A source
+record or planned page on a blocked site is `source.policy.blocked`; a starting page on one is
+`startPage.blocked`. `rig plan edit <rig> --block-site <site>` and `--allow-site <site>` change both
+lists for you.
+
 A key named `command`, `cmd`, `args`, `arguments`, `env`, `environment`, `url`, `server`,
 `path`, `folder`, `dir` or `cwd`, at any depth, is `sourcePolicy.forbidden`. So is any value
 that isn't a valid id or hostname. Remove it; the person running the rig registers the real
@@ -258,7 +268,7 @@ startPages:
   user name or password, and no port other than the default. At most 20 entries, all different.
   A page that breaks these rules is `schema.invalid`.
 - Each page's host must be one of `sourcePolicy.web.domains`, or a subdomain of one
-  (`startPage.domain`). A starting page grants no access of its own: it only points inside the
+  (`startPage.domain`), and not on a blocked site (`startPage.blocked`). A starting page grants no access of its own: it only points inside the
   domains the policy already allows.
 - A starting page is a place to begin reading, never a citation. Claims still cite source
   records.
@@ -637,7 +647,8 @@ records:
   (`source.path`).
 - **Policy check:** a web URL's host must equal a `sourcePolicy.web.domains` entry or be a
   subdomain of one (`source.policy.domain`); `docs.example.com.evil.net` does not match
-  `docs.example.com`. An `mcp` or `local` source id must be listed in the policy
+  `docs.example.com`. A host on a blocked site is `source.policy.blocked`, also below an approved
+  one. An `mcp` or `local` source id must be listed in the policy
   (`source.policy.id`).
 
 ### Planned sources: `planned` and `requests` in `sources.yaml`
@@ -683,7 +694,7 @@ requests:
 | `planned.duplicate`, `request.duplicate` (warnings) | The same source is planned twice for a topic, or the same site is requested twice for one depth. |
 
 A planned page on a site outside `sourcePolicy.web.domains` is not a problem: the site waits for
-approval. Topics with too few sources aren't reported either. `rig plan` shows both.
+approval. A planned page on a blocked site is one (`source.policy.blocked`). Topics with too few sources aren't reported either. `rig plan` shows both.
 
 ### Research notes: `research.yaml`
 
@@ -692,7 +703,8 @@ Contract 1.3, optional, at the rig root. Every list may be left out.
 - `leftOut` (up to 40): topics the outline leaves out, each with `title` and `why`.
 - `references` (up to 12): the main pages behind the outline, each with `url`, `title`, `why`,
   `openedAt` and, when the page states one, `published`.
-- `avoid` (up to 100): sites the learner doesn't want.
+- `avoid` (up to 100): blocked sites. No run reads them, and no source may be on one (see Source
+  policy).
 - `questions` (up to 20): what the learner should confirm.
 
 ### Citations
@@ -879,6 +891,8 @@ The report goes to stdout. With errors, `rig: <id> is not valid: N errors` also 
 | `curriculum.missing`                                                                     | There is no `curriculum.yaml`.                                                                                          |
 | `contract.incompatible`                                                                  | `contract` in `rig.yaml` excludes `1.3.0`. Nothing else is checked.                                                     |
 | `startPage.domain`                                                                       | A starting page's host is not one of the source policy's web domains (or a subdomain of one).                           |
+| `startPage.blocked`                                                                      | A starting page is on a blocked site.                                                                                   |
+| `source.policy.blocked`                                                                  | A source record or planned page is on a blocked site.                                                                   |
 | `manifest.contract.feature`                                                              | The rig uses an addition its `contract` range doesn't require: `^1.1.0` for `startPages`, `^1.3.0` for planned sources. |
 | `bridge.meta.*`, `proposal.meta.*`                                                       | Missing or invalid front matter in an overlay or a proposal (like `layer.meta.*`).                                      |
 | `phase.level.undeclared`, `phase.track.unknown`                                          | A phase names a level or track that doesn't exist.                                                                      |
