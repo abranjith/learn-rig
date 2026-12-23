@@ -104,6 +104,7 @@ function env(adapter: RunnerEnv["adapter"], overrides: Partial<RunnerEnv> = {}):
         fetch: () => Promise.reject(new Error("no network in tests")),
       }),
     pageTool: () => Promise.reject(new Error("grading never opens pages")),
+    openPage: () => Promise.reject(new Error("no web in this test")),
     skillsDir: AUTHOR_SKILLS,
     ...(adapter === undefined ? {} : { adapter }),
     ...overrides,
@@ -490,7 +491,7 @@ describe("preflight", () => {
   it("stops on an incompatible rig, a missing folder and an unavailable agent", async () => {
     const manifest = join(rigDir, "rig.yaml");
     const text = await readFile(manifest, "utf8");
-    await writeFile(manifest, text.replace("contract: ^1.1.0", "contract: ^9.0.0"));
+    await writeFile(manifest, text.replace("contract: ^1.3.0", "contract: ^9.0.0"));
     await failsWith({}, 3, "rig_unavailable", "needs a newer learn-rig");
     await writeFile(manifest, text);
     await failsWith(

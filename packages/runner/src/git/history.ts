@@ -74,6 +74,25 @@ export function findRevertOf(history: readonly RigCommit[], jobId: string): stri
   return history.find((entry) => entry.reverts.includes(jobId))?.commit;
 }
 
+/**
+ * Commits that cancel each other out: those of an undone job, and the commit that undid it. Undoing
+ * the undo brings the job back, so the newest is looked at first.
+ */
+export function undoneCommits(history: readonly RigCommit[]): Set<string> {
+  const undone = new Set<string>();
+  for (const { commit, reverts } of history) {
+    if (reverts.length > 0 && !undone.has(commit)) {
+      undone.add(commit);
+      for (const job of reverts) {
+        for (const other of findJobCommits(history, job)) {
+          undone.add(other);
+        }
+      }
+    }
+  }
+  return undone;
+}
+
 /** Rig-relative paths of the rig files the commits touched, sorted. */
 export async function touchedPaths(repo: Repo, commits: readonly string[]): Promise<string[]> {
   const prefix = repo.rigPath === "" ? "" : `${repo.rigPath}/`;
@@ -94,6 +113,23 @@ export async function touchedPaths(repo: Repo, commits: readonly string[]): Prom
     }
   }
   return [...paths].sort();
+}
+
+/** Rig-relative paths of every rig file at HEAD. */
+export async function filesAtHead(repo: Repo): Promise<string[]> {
+  const prefix = repo.rigPath === "" ? "" : `${repo.rigPath}/`;
+  const result = await runGit(
+    repo.repoRoot,
+    ["ls-tree", "-r", "-z", "--name-only", "--full-tree", "HEAD", ...rigPathspec(repo)],
+    envOf(repo),
+  );
+  if (result.exitCode !== 0) {
+    throw new Error(`git ls-tree failed: ${result.stderr.trim()}`);
+  }
+  return result.stdout
+    .split("\0")
+    .filter((path) => path !== "" && path.startsWith(prefix))
+    .map((path) => path.slice(prefix.length));
 }
 
 /** The first parent of a commit, or null for a root commit. */

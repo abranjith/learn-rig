@@ -108,7 +108,7 @@ function JobPage({ job }: { job: Job }) {
           }}
           startedAt={job.startedAt ?? undefined}
           endedAt={job.endedAt ?? undefined}
-          progress={progress && { done: progress.tasksEnded, total: progress.tasksStarted }}
+          progress={progress && { done: progress.tasksEnded, total: progress.tasksPlanned }}
           actions={
             jobPending(job.status) && (
               <Button

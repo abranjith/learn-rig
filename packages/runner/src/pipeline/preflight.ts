@@ -7,13 +7,15 @@ import {
   RIG_MANIFEST_FILE,
   type Rig,
   type RigReader,
+  type SourcePolicy,
   validateRig,
 } from "@learn-rig/contract";
 import { AgentPreflightError } from "../agent/adapter.js";
 import type { AgentInfo } from "../agent/types.js";
 import { inspectRepo, type Repo, type RepoHead } from "../git/repo.js";
 import { createGitRefReader } from "../git/rig-at-ref.js";
-import type { OpDefinition } from "../ops/types.js";
+import { capabilitiesOf, coursePolicy, effectivePolicy } from "../ops/access.js";
+import type { AgentOpDefinition, OpCapabilities, OpDefinition } from "../ops/types.js";
 import { buildSandboxProfile } from "../profile/build-profile.js";
 import type { PipelineProblem, RunnerEnv } from "./context.js";
 
@@ -43,6 +45,38 @@ function listDiagnostics(diagnostics: readonly Diagnostic[]): string {
     lines.push(`  … and ${errors.length - MAX_LISTED} more`);
   }
   return lines.join("\n");
+}
+
+/**
+ * Why this run can't get its sources: ids missing from the registry. An open run uses none of
+ * them, but the course's later runs do, so its ids are checked all the same.
+ */
+export function sourceProblems<Args>(
+  op: AgentOpDefinition<Args>,
+  args: Args,
+  rig: Rig | undefined,
+  env: Pick<RunnerEnv, "registry" | "tmpDir" | "platform">,
+): PipelineProblem[] {
+  const course = coursePolicy(op, args, rig);
+  const policy = effectivePolicy(op, { args, head: rig });
+  if (course === undefined || policy === undefined) {
+    return [];
+  }
+  const capabilities = capabilitiesOf(op, args);
+  const build = (given: OpCapabilities, from: SourcePolicy) =>
+    buildSandboxProfile(
+      given,
+      from,
+      env.registry,
+      join(env.tmpDir, "learn-rig-preflight"),
+      env.platform,
+    );
+  const profile = capabilities.openWeb
+    ? build({ ...capabilities, openWeb: false, sources: true }, course)
+    : build(capabilities, policy);
+  return "problems" in profile
+    ? profile.problems.map(({ message }) => ({ exitCode: 3, message }))
+    : [];
 }
 
 /**
@@ -142,22 +176,8 @@ export async function preflight<Args>(
   }
 
   if (op.mode === "agent") {
-    const policy =
-      rig?.manifest.sourcePolicy ??
-      (result.args === undefined ? undefined : op.sourcePolicy?.({ args: result.args }));
-    if (policy !== undefined) {
-      const profile = buildSandboxProfile(
-        op.capabilities,
-        policy,
-        env.registry,
-        join(env.tmpDir, "learn-rig-preflight"),
-        env.platform,
-      );
-      if ("problems" in profile) {
-        for (const problem of profile.problems) {
-          problems.push({ exitCode: 3, message: problem.message });
-        }
-      }
+    if (result.args !== undefined) {
+      problems.push(...sourceProblems(op, result.args, rig, env));
     }
     if (env.adapter === undefined) {
       problems.push({

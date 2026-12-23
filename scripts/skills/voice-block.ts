@@ -1,4 +1,13 @@
-export const voiceOps = ["new", "revise", "author", "quiz", "assess", "refresh", "grade"] as const;
+export const voiceOps = [
+  "new",
+  "revise",
+  "author",
+  "quiz",
+  "assess",
+  "refresh",
+  "grade",
+  "research",
+] as const;
 export const voicePath = "skills/learn-rig-voice/references/content-voice.md";
 const start = "<!-- learn-rig-voice:start -->",
   end = "<!-- learn-rig-voice:end -->";

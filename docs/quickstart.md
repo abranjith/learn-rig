@@ -49,7 +49,7 @@ Build, then run the `rig` command:
 ```text
 $ pnpm build
 $ pnpm rig --version
-rig 0.0.0 (contract 1.2.0)
+rig 0.0.0 (contract 1.3.0)
 $ pnpm rig validate fixtures/rigs/aws-mini
 aws-mini (72b1b4b8-a232-4270-87ad-a64eb202e625): valid
 ```
@@ -70,38 +70,46 @@ initial commit. The first invocation also creates the learn-rig home and its con
 
 ```text
 $ pnpm rig new tea-brewing --topic "brewing tea" --goal "brew a good pot of green tea" --compare "making coffee" --web en.wikipedia.org --git-init --dry-run
+Your answers may appear in web searches.
 would create the rig tea-brewing with:
   topic: brewing tea
   goal: brew a good pot of green tea
   compare with: making coffee
-  sources: local [], mcp [], web [en.wikipedia.org], search off
-dry run: new 1.1.0 on <home>\rigs\tea-brewing (job 01M9SGWY4VWY6C8R0BCTFP22XF)
+  sites to look at first: en.wikipedia.org
+  sites to avoid: none
+  your own notes: none
+dry run: new 1.2.0 on <home>\rigs\tea-brewing (job 01M9SGWY4VWY6C8R0BCTFP22XF)
 agent: claude-code 2.1.346
 settings: concurrency 2, budget $3.00 per task, model the agent's default
 gates: rig loader, contract gates, id stability against HEAD, citations against the sources recorded in the task, new gates
 task design (rig)
-  may write: rig.yaml, curriculum.yaml, proposals/*.md, README.md, LICENSE, .gitignore
+  may write: rig.yaml, curriculum.yaml, proposals/*.md, research.yaml, README.md, LICENSE, .gitignore
   ...
 note: would create <home>\rigs\tea-brewing
 note: would run git init in <home>\rigs\tea-brewing
 no problems: a real run would start
+Then, in jobs of their own:
+  find sources on the web for each chapter of the outline, up to $3.00 for each
 ```
 
 (Abridged: the `...` stands for the agent invocation lines.)
 
 ### 2. Create the rig
 
-Run the same command without `--dry-run`. This runs the Designer agent, so it uses your Claude
-Code account (budget: $3 per task by default):
+Run the same command without `--dry-run`. An agent searches the web for how the subject is taught
+and writes the outline. Then it looks for sources for every topic, one chapter at a time. This uses
+your Claude Code account, up to $3 for the outline and $3 for each chapter by default. Your answers
+may appear in web searches. To write only an outline, without research, add `--no-research`.
 
 ```sh
 pnpm rig new tea-brewing --topic "brewing tea" --goal "brew a good pot of green tea" --compare "making coffee" --web en.wikipedia.org --git-init
 ```
 
 At a terminal you can leave out any flag and answer the question instead; only the topic is
-required. When it finishes, it prints the job id, `Created the rig at <folder> (commit <hash>)`,
-the **proposed topic list**, the levels and mentor, any notes from the Designer, and the next
-step. (This walkthrough's real-run output isn't shown here, because it depends on the agent.)
+required. When it finishes, it prints `Created the course at <folder>`, the **plan** (every topic
+with its sources, and what needs your attention), the levels and mentor, and the next step. To see
+the plan again, run `pnpm rig plan tea-brewing`. If some sources could not be found, the course
+stays, and `pnpm rig research tea-brewing` tries again. (This walkthrough's real-run output isn't shown here, because it depends on the agent.)
 
 ### 3. Ask for changes (optional)
 

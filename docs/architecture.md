@@ -111,7 +111,7 @@ All of them are `private`, `"type": "module"` and MIT-licensed.
 
 | Package               | Folder              | What it contains today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@learn-rig/contract` | `packages/contract` | Rig Contract (`CONTRACT_VERSION = "1.2.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig` / `parseManifest`, the validation gates (`validateRig`), the job log schema, op argument schemas, `setFrontMatterFields`, the curriculum helpers `applyChangeSet`, `curriculumOutline` and `describeChange` (`src/curriculum/`), the coverage and phase helpers (`src/coverage/`), the grade schemas (`schemas/grade.ts`), the pure grade helpers `checkGrade`, `scoreGrade` and `buildGradeResult` (`src/grade/`), and the calibration schema and gate. Browser-safe main entry; Node-only helpers (file reader, OS path rules, source registry schema) in the `./node` subpath.                                                                                                                                           |
+| `@learn-rig/contract` | `packages/contract` | Rig Contract (`CONTRACT_VERSION = "1.3.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig` / `parseManifest`, the validation gates (`validateRig`), the job log schema, op argument schemas, `setFrontMatterFields`, the curriculum helpers `applyChangeSet`, `curriculumOutline` and `describeChange` (`src/curriculum/`), the coverage and phase helpers (`src/coverage/`), the grade schemas (`schemas/grade.ts`), the pure grade helpers `checkGrade`, `scoreGrade` and `buildGradeResult` (`src/grade/`), and the calibration schema and gate. Browser-safe main entry; Node-only helpers (file reader, OS path rules, source registry schema) in the `./node` subpath.                                                                                                                                           |
 | `@learn-rig/runner`   | `packages/runner`   | The git layer (rig reader, repository checks, commits, trailers, history, consent-only `git init`), the agent-neutral boundary (`src/agent/`) and the Claude Code adapter (`src/adapters/claude-code/`), and the op pipeline: `runJob` / `dryRunJob`, the ops registry (`OPS`: `new`, `revise`, `approve`, `bridge-add`, `author`, `quiz`, `assess`, `refresh`, `review`, `revert`), the Designer's helpers (`src/designer/`), the Author's helpers (`src/author/`), new-rig folder preparation (`src/new-rig/`), the sandbox profile builder, runner-assigned ids, the source recorder and replay checks, locks, the job log and op skill loading (`skills/`: `new`, `revise`, `author`, `quiz`, `assess`, `refresh`, `grade`). The read-only `grade` op runs outside the commit pipeline (`src/grade/`: `runGradeJob`, `runCalibration` and their dry runs). |
 | `@learn-rig/store`    | `packages/store`    | Home and library resolution, locked config writes, rig discovery and registration, SQLite migrations, catalog, derived content index, settings, job-log import, flag reads and the arena's scenario attempts and rounds (`src/arena/`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `@learn-rig/ui`       | `packages/ui`       | Design system: tokens and light/dark themes, theme runtime (`ThemeProvider`, `getThemeTokens`), per-rig accent, icon registry, owned shadcn/ui components, learning patterns, Storybook. See [Design system](features/design_system.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -254,12 +254,17 @@ flowchart TD
   port (`startPageSchema` in `ids.ts`). The manifest gate adds `startPage.domain` (a page's host
   must be one of the source policy's web domains) and `manifest.contract.feature` (a rig that
   sets the field must declare a range that excludes 1.0.x). Every 1.0 rig is still valid.
-- **Rig Contract 1.2 (FEAT-012).** `CONTRACT_VERSION` is `1.2.0`. `loadRig` reads
+- **Rig Contract 1.2 (FEAT-012).** `loadRig` reads
   `calibration/<scenario>.yaml` (`schemas/calibration.ts`, at most 20 hand-graded cases, each
   with one text per template section and the rubric properties it meets) into
   `Rig.calibration`. Problems in these files, from the loader or the `calibration` gate, are
   always warnings, so a bad calibration file never blocks learning; `rig grade --calibrate`
   treats them as errors.
+- **Rig Contract 1.3 (FEAT-024).** `CONTRACT_VERSION` is `1.3.0`. `sources.yaml` gains `planned`
+  and `requests` (`NodeContent.planned`, `NodeContent.requests`), and `research.yaml` becomes
+  `Rig.research`. `Rig.researchFields` names the additions a rig's files use, also when empty or
+  invalid, for the range rule in the manifest gate. `plannedGate` checks planned sources, and
+  `curriculum/planned.ts` counts them.
 - **Grades (FEAT-012).** `schemas/grade.ts` defines the answer limits, the agent's structured
   output (`gradeAgentOutputSchema`), the stored `GradeResult`, the `--followup` file and the
   `--out` outcome (a grade, or a failure code). `src/grade/` holds the pure helpers:
@@ -831,6 +836,7 @@ deterministic op adds `apply()`. Both return a `TaskOutput`:
 
 - `writes`, a map from path to content, or `null` to delete;
 - `proposedSources` and optional `staleSources`, which identifies records that require a fresh read;
+- `proposed`, what the agent proposed for the op's own check (`verify`), never written itself;
 - `practiceIds` when collection appends to or reconciles practice pools;
 - `message`;
 - `reverts`, for the revert op;
@@ -852,9 +858,12 @@ provides the task id, shared id reservations and any structured agent output.
   - An unknown track or node is exit 2. Nothing to review gives a skipped task, and the CLI prints
     "nothing to review in <scope>".
 - **`revert`** (deterministic). It sets `requiresApproved: false`, `requiresValidHead: false`,
-  `idStability: false`, `exactWrites`, `mayRemoveRig`, `writesAnyNode` and `writesRootFiles`.
+  `idStability: false`, `exactWrites`, `mayRemoveRig`, `writesAnyNode`, `writesRootFiles` and
+  `writesResearchFile`.
   `planRevert` reads the branch history and returns one task that restores each touched path; see
-  the `rig revert` data flow below.
+  the `rig revert` data flow below. Commits of a job that was undone, and the commit that undid it,
+  cancel out (`undoneCommits`), so jobs on the same files are undone one after another. Undoing the
+  job that made the course is refused while files of later jobs would stay behind.
 - **`new`** (agent, skill `new`, `createsRig`, `writesRootFiles`, `requiresApproved: false`,
   budget $3). It plans one `design` task with the runner-owned fields fixed for every attempt
   (`ownedFieldsForNew`, with a uuid from `newUuid`). It stages `interview.json` (answers, source
@@ -862,10 +871,20 @@ provides the task id, shared id reservations and any structured agent output.
   reference. `collect` imposes the owned fields on the agent's `rig.yaml`, normalizes the proposed
   `curriculum.yaml`, sets `created` and `status: proposed` on kind proposals, adds the root files
   when the rig is the repository root, and turns `notes.json` into notes. Its gates are the
-  Designer gates. The capabilities include web search, which the profile grants only when the
-  interview's policy allows it.
+  Designer gates. `capabilitiesFor(args)` chooses the run's access. With `research` it is an open
+  run: any public page except `avoidedSites`, and no private source. Without it the run is closed
+  and the profile grants web search only when the interview's policy allows it.
+  With research, the agent also writes `research.json`. `verify` opens each reference with
+  `checkProposedPages` and writes `research.yaml` (`writesResearchFile`; the agent writing that file
+  itself is `write.outside-scope`). A reference that fails is a soft problem: the next attempt gets
+  the agent's own files back (`progress`, with a `retryNote` in the prompt) and the outline is saved
+  whatever happens to the references.
 - **`revise`** (agent, skill `revise`, budget $3). Its mode follows the HEAD curriculum:
-  - `proposed`: like `new`, but HEAD's owned fields are kept (`ownedFieldsFromHead`), and a kind
+  - `proposed`: `verify` makes topic folders follow the outline (`planFolders` in
+    `designer/renames.ts`): it moves those named in the agent's `renames.json`, mapped through
+    `VerifyInput.assignments`, and deletes those of dropped topics. `VerifyResult.folders` opens
+    only these folders to the runner's own writes; the agent's output was checked before.
+    Otherwise like `new`, but HEAD's owned fields are kept (`ownedFieldsFromHead`), and a kind
     proposal whose status is no longer `proposed` may not change (`designer.proposal.locked`). Gates: the
     Designer gates;
   - `approved`: the agent may write only `change-set.yaml`, which becomes the curriculum's
@@ -873,6 +892,26 @@ provides the task id, shared id reservations and any structured agent output.
     (`changeSetGates`): the set applies (`designer.changeSet.apply`), the applied rig passes
     `validateRig` against HEAD and the Designer curriculum rules, and no active node requires a
     node the set retires (`node.requires.retired`, an error here).
+- **`research`** (agent, skill `research`, `requiresApproved: false`, `savesPartialWork`, a
+  provisional budget of $3 for each chapter). It has open web access and no private sources. It plans
+  one task per chapter, for the topics with fewer than two counted sources, or for every topic with
+  `redo`. `src/research/stage.ts` builds `course.json` and `topics.json`; it never stages `rig.yaml`,
+  a local or MCP id, or the title or reason of a planned source that was not a web page. The agent
+  writes `planned/<topic id>.json` files. `verify` opens each proposed page with
+  `checkProposedPages`, keeps at most four new counted pages for a topic (plus two short pages and
+  one page for each comparison) and writes `planned` into each topic's `sources.yaml`. A topic that
+  is still short is the soft problem `research.topic.short`. A chapter with no usable page ends as
+  `failed` with `no_sources`.
+  With `mode: "notes"` the same op is a **closed** run (`src/research/notes.ts`): `capabilitiesFor`
+  gives it the course's local and MCP sources, and `policyFor` takes away every web domain and search,
+  so neither the agent nor learn-rig's readers can open a page. The agent matches notes to the topics
+  of a chapter. `verify` requires that each one was read in the run (`readMatches`), reads it again and
+  adds up to four to the topic. A refused note is the soft problem `research.notes.invalid`; an empty
+  list is a normal answer, and no answer at all fails the task (`no_answer`). `redactAgentContent` is
+  on for this mode, so the job log holds no tool argument, result or written file.
+- **`plan-edit`** (deterministic, `requiresApproved: false`). Exact changes to a course's plan from
+  `{ edits: [...] }`. The only edit so far is `contract-range`, which raises the range in `rig.yaml`
+  with a text edit and never lowers it. Nothing to change makes no commit.
 - **`approve`** (deterministic, `exactWrites`). `planApproval` reads the committed rig: a
   `proposed` curriculum gets only `status: approved` (every other byte kept); a pending change set
   is applied with `applyChangeSet`, and each renamed node's committed files move byte for byte to
@@ -918,7 +957,7 @@ writes to the rig.
 Shared by `new` and `revise`:
 
 - **Owned fields (`owned-fields.ts`).** The runner owns the contract range (`contractRangeFor`:
-  `^1.1.0` when there are starting pages, else `^1.0.0`), uuid, id, license, citation mode (`optional` when the
+  `^1.3.0` with research, `^1.1.0` when there are starting pages, else `^1.0.0`), uuid, id, license, citation mode (`optional` when the
   policy names no source, else `required`), the learner's answers, bridges (one from the "compare
   with" answer), the source policy, `startPages` and `ops`. `imposeOwnedFields` sets them over the
   agent's `rig.yaml` after every attempt through the YAML Document API, so an agent can neither
@@ -992,6 +1031,15 @@ active scenarios and uses the same level readiness rule as `rig assess`. A phase
 `partial`, `pending`, `waiting` for required layers, or `unsupported` when its op is absent from
 the runner's registry.
 
+### Course plan (`packages/contract/src/curriculum/plan.ts`)
+
+`coursePlan(rig)` is pure and browser-safe. It returns a `CoursePlan` (`coursePlanSchema`): the size,
+the topics that need attention, chapters with each topic's depths, sources and requests, what was left
+out, references, questions, sites and parts. `plannedSites` groups the hosts of planned pages: hosts
+belong together when one is a subdomain of another listed host, ignoring `www.`. `waitingSites` lists
+the hosts the source policy doesn't cover. `rig plan` prints it (`apps/cli/src/plan-print.ts`), with
+control characters removed from every value.
+
 ### New rig folders and git init (`src/new-rig/prepare.ts`, `src/git/init.ts`)
 
 - `planRigFolder(dir, { gitInit, env, flagGiven })` reads only. The folder must be absent or
@@ -1021,7 +1069,12 @@ the runner's registry.
 - `search` is `capabilities.webSearch && policy.web.search`.
 - With `capabilities.openWeb` the result is `web: { fetchDomains: [], search: true, open: true }`, and
   the rig's sources are left out whatever its policy names. `openWeb` together with `sources` is a
-  mistake in the op and throws `ProfileBuildError`. No op sets `openWeb` yet.
+  mistake in the op and throws `ProfileBuildError`.
+- **Open and closed runs.** `new` with research and `research` in open mode are the only open runs.
+  Everything else is closed. An op with both kinds chooses per run with `capabilitiesFor` and
+  `policyFor`; read them through `ops/access.ts`. `localFolders` gives a closed run's `stage` the
+  learner's folders, and always gives an open run none. `test/ops/open-web.test.ts` lists every op and
+  mode, so a new one has to be added there on purpose.
 - An id that is not in the registry is `source_missing`, and one registered as the other type is
   `source_type_mismatch`. Both are exit 3, and the message names the `rig sources add` command to
   run.
@@ -1583,6 +1636,7 @@ sequenceDiagram
   Cmd->>User: confirm new registry sources (or --yes)
   Cmd->>Store: save the confirmed sources
   Cmd->>Prep: prepareRigFolder (mkdir, git init only with consent)
+  Note over Cmd,Op: with research, runResearchedNew runs both jobs under one parent job
   Cmd->>Op: run the job (createsRig: unborn branch allowed)
   Op->>Designer: interview.json, rig.yaml skeleton, start-pages.md, reference/
   Designer-->>Op: rig.yaml, curriculum.yaml, proposals/, notes.json
@@ -1590,9 +1644,16 @@ sequenceDiagram
   alt job made no commit
     Cmd->>Prep: cleanupRigFolder (removes only what it created)
   else
-    Op-->>User: outline, levels, mentor, proposals, Designer notes, next step
+    opt with research
+      Cmd->>Op: researchOp, one commit per chapter
+    end
+    Op-->>User: plan or outline, levels, mentor, proposals, next step
   end
 ```
+
+- With research, `new-researched.ts` uses `runParentJob`: the outline is one child job and the
+  sources are the next. The parent's log keeps no answer (`newLogArgs`). A step that fails leaves the
+  earlier commits, and the command exits with 1. `prepareOpRun` runs the shared checks once.
 
 - Every check that can refuse runs before the first question, and nothing is saved or created
   until every answer is in and confirmed. Confirmed sources stay in the registry if the job
@@ -1942,6 +2003,7 @@ erDiagram
   every event has `v: 1`, `jobId` (a ULID), `at` and `seq`. The event types are:
   - `job_start`: op, version, origin `cli` or `shell`, rig `{uuid?, id?, path}`, args, agent,
     model, concurrency, budget;
+  - `job_plan`: the id and scope of every planned task, once planning is done; totals come from it;
   - `source_checked` records each cited source's refresh planning result and carries either its
     current hash or a read problem.
   - task events: `task_start`, `agent_event`, `ids_assigned`, `source_recorded` (with `hash` and

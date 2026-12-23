@@ -10,8 +10,8 @@ export interface AgentAttemptInput {
   readonly taskId: string;
   readonly attempt: number;
   /**
-   * Keep agent text, structured output, written file content and tool results out of the job
-   * log (no-tools ops, and ops that ask for it).
+   * Keep agent text, structured output, tool arguments and tool results out of the job log
+   * (no-tools ops, and ops that ask for it). Which tool was used on what file or address stays.
    */
   readonly redact: boolean;
   readonly signal: AbortSignal;
@@ -24,6 +24,8 @@ export type AgentAttemptResult =
       readonly code: AgentErrorCode;
       readonly message: string;
       readonly resetsAt?: string;
+      /** What happened before the failure. */
+      readonly events: readonly AgentEvent[];
       readonly costUsd: number;
     };
 
@@ -33,14 +35,15 @@ export type AgentAttemptResult =
  */
 export async function runAgentAttempt(input: AgentAttemptInput): Promise<AgentAttemptResult> {
   const { adapter, spec, log, taskId, attempt, redact } = input;
+  const seen: AgentEvent[] = [];
   async function* logged(events: AsyncIterable<AgentEvent>): AsyncGenerator<AgentEvent> {
     for await (const event of events) {
+      seen.push(event);
       if (!redact || event.type !== "text") {
         let loggedEvent: AgentEvent = event;
         if (redact && event.type === "structured_output") loggedEvent = { ...event, value: null };
-        if (redact && event.type === "tool_call" && event.tool.kind === "file_write") {
-          loggedEvent = { ...event, input: null };
-        }
+        // A search pattern, a server's arguments or a written file can quote what was read.
+        if (redact && event.type === "tool_call") loggedEvent = { ...event, input: null };
         if (redact && event.type === "tool_result") {
           loggedEvent = {
             ...event,
@@ -58,7 +61,7 @@ export async function runAgentAttempt(input: AgentAttemptInput): Promise<AgentAt
     run = await collectRun(logged(adapter.run(spec, input.signal)));
   } catch (cause) {
     if (cause instanceof AgentProtocolError) {
-      return { ok: false, code: "protocol", message: cause.message, costUsd: 0 };
+      return { ok: false, code: "protocol", message: cause.message, events: seen, costUsd: 0 };
     }
     throw cause;
   }
@@ -83,6 +86,7 @@ export async function runAgentAttempt(input: AgentAttemptInput): Promise<AgentAt
       code: err?.code ?? "agent_failed",
       message: err?.message ?? "the agent run failed",
       ...(err?.resetsAt === undefined ? {} : { resetsAt: err.resetsAt }),
+      events: seen,
       costUsd,
     };
   }

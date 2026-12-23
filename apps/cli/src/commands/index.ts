@@ -8,9 +8,11 @@ import { registerConfig } from "./config.js";
 import { registerGrade } from "./grade.js";
 import { registerNew } from "./new.js";
 import { registerNext } from "./next.js";
+import { registerPlan } from "./plan.js";
 import { registerQuiz } from "./quiz.js";
 import { registerRefresh } from "./refresh.js";
 import { registerRemove } from "./remove.js";
+import { registerResearch } from "./research.js";
 import { registerRevert } from "./revert.js";
 import { registerReview } from "./review.js";
 import { registerRevise } from "./revise.js";
@@ -28,6 +30,8 @@ export const defaultRegistrars: readonly CommandRegistrar[] = [
   registerRemove,
   registerServe,
   registerNew,
+  registerPlan,
+  registerResearch,
   registerReview,
   registerRevert,
   registerRevise,

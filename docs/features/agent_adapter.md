@@ -72,8 +72,8 @@ prompt (used for grading and quizzes later).
 
 #### Open web
 
-> **Status:** no op asks for the open web yet. The capability is ready for the research step that
-> finds sources for a new course.
+Only the steps that plan a course ask for it: `rig new` while it writes the outline, and
+`rig research` while it looks for sources. No lesson is ever written in such a run.
 
 A page on the open web can hold instructions meant for the agent. So a run that may open any page
 is kept away from anything private:

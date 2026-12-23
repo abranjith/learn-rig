@@ -56,7 +56,7 @@
 - [ ] `rig serve --reindex-on-change`: optional file watcher that rebuilds a rig's index when its files change; the MVP rebuilds only at startup, after shell jobs and on demand (discovered during: FEAT-008 spec)
 - [ ] In-shell topic-list editor (MVP edits the proposed curriculum in an external editor or via `rig revise`) (discovered during: planning FEAT-005/FEAT-009)
 - [ ] "Another analogy" button: generate an alternative analogy for a block on demand (discovered during: planning bridges and analogies)
-- [ ] `rig show <rig>`: print a rig's topic-list outline and any pending change set at any time, not only after `rig new` / `revise` / `approve` (discovered during: FEAT-005 spec)
+- [x] `rig show <rig>`: print a rig's topic-list outline and any pending change set at any time, not only after `rig new` / `revise` / `approve` (discovered during: FEAT-005 spec) — done as `rig plan` in FEAT-024 TASK-007
 - [ ] Image block kind: rig-local images only (no remote URLs, which act as tracking pixels), with alt text required; Contract v1 rejects images (discovered during: FEAT-002 spec)
 - [ ] Overlays that grow with each level: let deeper `rig author` levels append mapping rows to a bridge overlay without rewriting earlier rows (FEAT-006 writes an overlay once, D3) (discovered during: FEAT-006 spec)
 - [x] Move the reader's step or scroll mode from `localStorage` into `learner_setting`, so it follows the learner across browsers (discovered during: FEAT-009 spec, D11) — done in FEAT-019 TASK-007
@@ -105,6 +105,7 @@
 - [ ] Run `pnpm test:live` at the end of all features, including the two open-web cases (case 9) that have never run, and record the results in `packages/runner/src/adapters/claude-code/ISOLATION.md`. If the long page arrives as an error, lower `PAGE_TOOL_MAX_CHARS`. Uses the Claude allowance: ask first (discovered during: FEAT-023 TASK-008, deferred by the user on 2026-12-23)
 - [ ] Check with the live isolation test whether lesson and refresh runs can read Claude Code's built-in list of preapproved documentation sites without those sites being approved for the course; deny them or record the result in `ISOLATION.md` (discovered during: FEAT-025 spec)
 - [ ] Clean up staging folders that a killed command-line run leaves in the OS temp folder; for `rig new` they hold the interview answers (discovered during: FEAT-029 spec, DEVIATION 3)
+- [ ] In a language course, the research agent fills the familiar side with pages that teach the learner's own language to foreigners; tell the `research` skill to add a familiar-side page only when it explains a difference the learner needs, then check with a real run (discovered during: FEAT-024 TASK-012)
 
 ## Performance
 

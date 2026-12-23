@@ -16,6 +16,8 @@ describe("newArgsSchema", () => {
       topic: "Knots",
       dir: DIR,
       license: "CC-BY-4.0",
+      research: false,
+      avoid: [],
       sources: { local: [], mcp: [], web: { domains: [], search: false } },
     });
   });
@@ -29,6 +31,8 @@ describe("newArgsSchema", () => {
       time: "10 minutes a day",
       compare: { familiar: "Sewing", id: "sewing", label: "Sewing" },
       license: "CC0-1.0",
+      research: true,
+      avoid: ["forum.example.com"],
       sources: { local: ["notes"], mcp: ["docs"], web: { domains: ["example.org"], search: true } },
       dir: "D:\\rigs\\demo",
     };

@@ -292,6 +292,7 @@ export const job = sqliteTable(
     decision: text({ enum: jobDecisionValues }),
     decidedAt: integer({ mode: "timestamp_ms" }),
     revertJobId: text().references((): AnySQLiteColumn => job.id, restrict),
+    parentJobId: text().references((): AnySQLiteColumn => job.id, restrict),
     startedAt: integer({ mode: "timestamp_ms" }),
     endedAt: integer({ mode: "timestamp_ms" }),
     createdAt: integer({ mode: "timestamp_ms" }).notNull(),
@@ -307,6 +308,7 @@ export const job = sqliteTable(
       sql`status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'interrupted')`,
     ),
     check("job_decision_check", sql`decision IN ('pending', 'kept', 'reverted')`),
+    index("job_parent_job_id_idx").on(t.parentJobId),
     index("idx_job_created").on(t.createdAt),
     index("idx_job_rig_created").on(t.rigUuid, t.createdAt),
     check(

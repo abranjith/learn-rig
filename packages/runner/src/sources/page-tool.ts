@@ -34,6 +34,8 @@ const PATH = "/mcp";
 export interface PageToolOptions {
   /** `learn-rig/<version>`: nothing personal. */
   readonly userAgent: string;
+  /** Sites the learner doesn't want: never contacted. */
+  readonly blocked?: readonly string[];
   /** Tests only. */
   readonly fetch?: typeof fetch;
   /** Closes the tool when it aborts. */
@@ -144,6 +146,7 @@ export async function startPageTool(options: PageToolOptions): Promise<PageToolH
         domains: ANY_PUBLIC_HOST,
         userAgent: options.userAgent,
         signal: stop.signal,
+        ...(options.blocked === undefined ? {} : { blocked: options.blocked }),
         ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
       });
       options.onPage?.({ url, read });

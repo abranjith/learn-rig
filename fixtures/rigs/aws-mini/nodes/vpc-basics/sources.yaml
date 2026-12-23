@@ -38,3 +38,38 @@ records:
       url: https://learn.microsoft.com/azure/virtual-network/virtual-networks-overview
     fetchedAt: 2026-12-10T12:00:00Z
     hash: sha256:a52f9d1ffb2ba0fcfeb7fcd8007b412bea44cede07df086a74679e801306a284
+planned:
+  - id: vpc-overview
+    via:
+      type: web
+      tool: web
+      url: https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html
+    title: What is Amazon VPC?
+    mediaType: text/html
+    why: The official introduction, with every part of a VPC on one page.
+    openedAt: 2026-12-23T10:15:00Z
+    chars: 6840
+  - id: route-tables
+    via:
+      type: mcp
+      source: aws-docs
+      tool: read_documentation
+      args:
+        url: https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html
+    title: Configure route tables
+    mediaType: text/markdown
+    why: Explains the local route and how a subnet picks its table.
+    openedAt: 2026-12-23T10:16:00Z
+    chars: 9120
+  - id: azure-virtual-networks
+    via:
+      type: web
+      tool: web
+      url: https://learn.microsoft.com/azure/virtual-network/virtual-networks-overview
+    title: What is Azure Virtual Network?
+    mediaType: text/html
+    why: The familiar side of the comparison, at the same depth.
+    openedAt: 2026-12-23T10:17:00Z
+    published: "2025-07-30"
+    chars: 8450
+    bridge: azure

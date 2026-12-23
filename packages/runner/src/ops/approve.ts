@@ -34,13 +34,17 @@ export type ApprovalPlan =
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** Reads a committed rig file exactly (BOM and line endings kept); throws when not UTF-8. */
-async function readExact(repo: Repo, commit: string, path: string): Promise<string | undefined> {
+export async function readExact(
+  repo: Repo,
+  commit: string,
+  path: string,
+): Promise<string | undefined> {
   const bytes = await readBlob(repo, commit, path);
   return bytes === undefined ? undefined : utf8.decode(bytes);
 }
 
 /** The files to move for each rename: every committed file under `nodes/<from>/`. */
-function movesFor(
+export function movesFor(
   rig: Rig,
   renames: readonly { readonly from: string; readonly to: string }[],
 ): { from: string; to: string }[] {

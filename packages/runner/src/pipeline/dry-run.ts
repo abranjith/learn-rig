@@ -5,6 +5,7 @@ import { AgentPreflightError } from "../agent/adapter.js";
 import type { AgentInfo, AgentInvocationDescription } from "../agent/types.js";
 import { findRepoRoot } from "../git/rig-at-ref.js";
 import { describeFolderPlan, planRigFolder } from "../new-rig/prepare.js";
+import { avoidedSites, capabilitiesOf, effectivePolicy, localFolders } from "../ops/access.js";
 import type { OpDefinition, TaskPlan } from "../ops/types.js";
 import { buildSandboxProfile } from "../profile/build-profile.js";
 import { loadSkill } from "../skills/load.js";
@@ -16,7 +17,7 @@ import {
   type RunnerEnv,
 } from "./context.js";
 import { checkPlan, createOpContext, jobSettings } from "./job.js";
-import { type PreflightResult, preflight } from "./preflight.js";
+import { type PreflightResult, preflight, sourceProblems } from "./preflight.js";
 import { buildRunSpec } from "./task.js";
 
 export interface DryRunTask {
@@ -61,6 +62,9 @@ function mayWrite(op: OpDefinition<unknown>, task: TaskPlan): string[] {
   const out =
     op.writesAnyNode === true ? ["nodes/*/**"] : task.nodes.map((node) => `nodes/${node}/**`);
   out.push("rig.yaml", "curriculum.yaml", "proposals/*.md");
+  if (op.writesResearchFile === true) {
+    out.push("research.yaml");
+  }
   if (op.writesRootFiles === true) {
     out.push("README.md", "LICENSE", ".gitignore");
   }
@@ -120,21 +124,7 @@ async function newRigPreflight<Args>(
   let agent: AgentInfo | undefined;
   if (op.mode === "agent") {
     if (parsed.success) {
-      const policy = op.sourcePolicy?.({ args: parsed.data });
-      if (policy !== undefined) {
-        const profile = buildSandboxProfile(
-          op.capabilities,
-          policy,
-          env.registry,
-          join(env.tmpDir, "learn-rig-preflight"),
-          env.platform,
-        );
-        if ("problems" in profile) {
-          problems.push(
-            ...profile.problems.map((p) => ({ exitCode: 3 as const, message: p.message })),
-          );
-        }
-      }
+      problems.push(...sourceProblems(op, parsed.data, undefined, env));
     }
     if (env.adapter === undefined) {
       problems.push({
@@ -165,6 +155,7 @@ async function newRigPreflight<Args>(
  * The dry run (plan §5, the dry-run flag): preflight (every problem, not just the first), the planned
  * tasks, the agent invocation each would start with, the paths each may write and the gates
  * that would run. Takes no lock, creates no staging folder, writes no job log and no file.
+ * `settledFirst` holds the problems the caller removes before the real run; they don't count.
  */
 export async function dryRunJob<Args>(
   op: OpDefinition<Args>,
@@ -172,6 +163,7 @@ export async function dryRunJob<Args>(
   rawArgs: unknown,
   options: JobOptions,
   env: RunnerEnv,
+  settledFirst: readonly string[] = [],
 ): Promise<DryRunResult> {
   const problems: PipelineProblem[] = [];
   if (options.jobId !== undefined && !ulidSchema.safeParse(options.jobId).success) {
@@ -189,7 +181,7 @@ export async function dryRunJob<Args>(
   const pre = fresh
     ? await newRigPreflight(op, rigDir, rawArgs, options, env, notes)
     : await preflight(op, rigDir, rawArgs, env);
-  problems.push(...pre.problems);
+  problems.push(...pre.problems.filter(({ message }) => !settledFirst.includes(message)));
   const rig = pre.rig;
 
   let settings: DryRunResult["settings"];
@@ -247,20 +239,20 @@ export async function dryRunJob<Args>(
         scope: task.scope,
         mayWrite: mayWrite(op as OpDefinition<unknown>, task),
       };
-      const policy =
-        rig?.manifest.sourcePolicy ?? (op.mode === "agent" ? op.sourcePolicy?.(ctx) : undefined);
+      const policy = op.mode === "agent" ? effectivePolicy(op, ctx) : undefined;
       if (op.mode === "agent" && policy !== undefined && env.adapter !== undefined) {
         const stagingPath = join(env.tmpDir, `learn-rig-${jobId}-${task.id}-XXXXXX`);
         entry.stagingPath = stagingPath;
         const built = buildSandboxProfile(
-          op.capabilities,
+          capabilitiesOf(op, ctx.args),
           policy,
           env.registry,
           stagingPath,
           env.platform,
+          { deniedDomains: avoidedSites(op, ctx) },
         );
         if ("profile" in built) {
-          const staged = await op.stage(ctx, task);
+          const staged = await op.stage(ctx, task, undefined, localFolders(op, ctx, env.registry));
           if (staged.problem !== undefined) {
             notes.push(`${task.id}: ${staged.problem.code}: ${staged.problem.message}`);
             tasks.push(entry);

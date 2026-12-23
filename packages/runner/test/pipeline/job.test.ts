@@ -146,7 +146,11 @@ describe("runJob: a task from preflight to commit", { timeout: 60_000 }, () => {
     const types = logOf(result.jobId).map((event) => event.type);
     expect(types[0]).toBe("job_start");
     expect(types.at(-1)).toBe("job_end");
+    expect(logOf(result.jobId).filter((event) => event.type === "job_plan")).toMatchObject([
+      { tasks: [{ taskId: `pool-${NODE}`, scope: `node:${NODE}/practice` }] },
+    ]);
     const order = [
+      "job_plan",
       "task_start",
       "agent_event",
       "usage",

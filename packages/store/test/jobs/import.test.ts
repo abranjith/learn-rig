@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseJobLog } from "@learn-rig/contract";
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   createJobRepository,
   importJobLogs,
@@ -63,6 +63,27 @@ it("summarizes final, cancelled and interrupted logs and tolerates an incomplete
   }
   expect(summarizeJobLog(parseJobLog(start(first)).events)?.final).toBeUndefined();
   expect(summarizeJobLog(parseJobLog(end(first)).events)).toBeUndefined();
+});
+
+it("counts every planned task, and a retried task once", () => {
+  const task = (seq: number, taskId: string, attempt: number) =>
+    event(first, seq, { type: "task_start", taskId, scope: `node:${taskId}`, attempt });
+  const ended = event(first, 8, { type: "task_end", taskId: "one", status: "succeeded" });
+  const plan = event(first, 1, {
+    type: "job_plan",
+    tasks: ["one", "two", "three"].map((taskId) => ({ taskId, scope: `node:${taskId}` })),
+  });
+  const progress = (lines: string[]) =>
+    summarizeJobLog(parseJobLog(`${lines.join("\n")}\n`).events)?.progress;
+  const work = [task(2, "one", 1), task(3, "one", 2), task(4, "two", 1), ended];
+  expect(progress([start(first), plan])).toMatchObject({ tasksPlanned: 3, tasksStarted: 0 });
+  expect(progress([start(first), plan, ...work])).toMatchObject({
+    tasksPlanned: 3,
+    tasksStarted: 2,
+    tasksEnded: 1,
+  });
+  // A log from before `job_plan`: only what was seen.
+  expect(progress([start(first), ...work])).toMatchObject({ tasksPlanned: 2, tasksStarted: 2 });
 });
 
 it("a web_page event changes nothing in the summary", () => {
@@ -132,6 +153,71 @@ it("reconciles live, interrupted, committed and reverted jobs across repeated im
     db.close();
     await rm(folder, { recursive: true, force: true });
   }
+});
+
+describe("a job with a parent", () => {
+  let folder: string;
+  let db: ReturnType<typeof openDatabase>;
+  const child = (id: string, parent: string) =>
+    [
+      event(id, 0, {
+        type: "job_start",
+        op: "research",
+        opVersion: "1",
+        origin: "cli",
+        rig: { path: "paper", uuid },
+        parent,
+        args: {},
+        concurrency: 1,
+      }),
+      end(id),
+    ].join("\n");
+  const parentOf = (id: string) => createJobRepository(db, clock).getJob(id)?.parentJobId;
+  const log = (id: string, text: string) => writeFile(join(folder, `${id}.jsonl`), text);
+  const sync = () => importJobLogs(db, { jobsDir: folder, clock, live: new Set() });
+  const parentLog = [start(first, "new"), end(first, "succeeded", uuid)].join("\n");
+
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), "learn-rig-parents-"));
+    db = openDatabase(folder);
+    db.sqlite
+      .prepare(
+        "INSERT INTO rig (uuid, human_id, title, last_known_path, availability, first_seen_at, updated_at) VALUES (?, 'paper', 'Paper', '/paper', 'available', 0, 0)",
+      )
+      .run(uuid);
+  });
+  afterEach(async () => {
+    db.close();
+    await rm(folder, { recursive: true, force: true });
+  });
+
+  it.each([
+    ["parent written first", [first, second, third]],
+    ["children written first", [third, second, first]],
+  ])("is linked whatever the order of the files (%s)", async (_name, order) => {
+    for (const id of order) await log(id, id === first ? parentLog : child(id, first));
+    expect((await sync()).imported).toBe(3);
+    expect([first, second, third].map(parentOf)).toEqual([null, first, first]);
+    expect((await sync()).imported).toBe(0);
+  });
+
+  it("is linked on a later import when the parent's log appears", async () => {
+    await log(second, child(second, first));
+    await sync();
+    expect(parentOf(second)).toBeNull();
+    await log(first, parentLog);
+    expect((await sync()).imported).toBe(2);
+    expect(parentOf(second)).toBe(first);
+    expect((await sync()).imported).toBe(0);
+  });
+
+  it("never links a job to itself or to another child", async () => {
+    await log(first, child(first, first));
+    await log(second, child(second, first));
+    await log(third, child(third, second));
+    await sync();
+    expect([first, second, third].map(parentOf)).toEqual([null, first, null]);
+  });
 });
 
 it("recognizes local and foreign locks while ignoring stale or malformed ones", async () => {

@@ -126,7 +126,7 @@ const SHELL = '<html><body><div id="root"></div><script src="/app.js"></script><
 describe("rig new", { timeout: 60_000 }, () => {
   it("with every flag and --git-init: asks nothing, commits the rig and prints the outline", async () => {
     const s = setup();
-    const result = await rig(["new", "knots", ...FLAGS, "--git-init"], {
+    const result = await rig(["new", "knots", "--no-research", ...FLAGS, "--git-init"], {
       homedir: s.homedir,
       env: s.env,
       services: { adapter: designer() },
@@ -158,7 +158,7 @@ describe("rig new", { timeout: 60_000 }, () => {
 
   it("--json prints the job result with the notes", async () => {
     const s = setup();
-    const result = await rig(["new", "knots", ...FLAGS, "--git-init", "--json"], {
+    const result = await rig(["new", "knots", "--no-research", ...FLAGS, "--git-init", "--json"], {
       homedir: s.homedir,
       env: s.env,
       services: { adapter: designer() },
@@ -171,7 +171,10 @@ describe("rig new", { timeout: 60_000 }, () => {
 
   it("without a topic and without a terminal: exit 2 naming the flag", async () => {
     const s = setup();
-    const result = await rig(["new", "knots", "--git-init"], { homedir: s.homedir, env: s.env });
+    const result = await rig(["new", "knots", "--no-research", "--git-init"], {
+      homedir: s.homedir,
+      env: s.env,
+    });
     expect(result.code).toBe(2);
     expect(result.err).toContain("--topic");
     expect(existsSync(join(s.library, "knots"))).toBe(false);
@@ -194,7 +197,7 @@ describe("rig new", { timeout: 60_000 }, () => {
             ? "Weekends"
             : "",
     });
-    const result = await rig(["new", "knots"], {
+    const result = await rig(["new", "knots", "--no-research"], {
       homedir: s.homedir,
       env: s.env,
       prompter,
@@ -212,11 +215,14 @@ describe("rig new", { timeout: 60_000 }, () => {
 
   it("--compare declares one bridge", async () => {
     const s = setup();
-    const result = await rig(["new", "knots", ...FLAGS, "--compare", "Azure", "--git-init"], {
-      homedir: s.homedir,
-      env: s.env,
-      services: { adapter: designer() },
-    });
+    const result = await rig(
+      ["new", "knots", "--no-research", ...FLAGS, "--compare", "Azure", "--git-init"],
+      {
+        homedir: s.homedir,
+        env: s.env,
+        services: { adapter: designer() },
+      },
+    );
     expect(result.code).toBe(0);
     const manifest = parse(readFileSync(join(s.library, "knots", "rig.yaml"), "utf8"));
     expect(manifest.bridges).toEqual([{ id: "azure", label: "Azure", familiar: "Azure" }]);
@@ -228,7 +234,7 @@ describe("rig new", { timeout: 60_000 }, () => {
     await rig(["config", "path"], { homedir: s.homedir, env: s.env });
     const before = s.config();
     const refused = await rig(
-      ["new", "knots", ...FLAGS, "--local", `notes=${notes}`, "--git-init"],
+      ["new", "knots", "--no-research", ...FLAGS, "--local", `notes=${notes}`, "--git-init"],
       {
         homedir: s.homedir,
         env: s.env,
@@ -241,7 +247,16 @@ describe("rig new", { timeout: 60_000 }, () => {
     expect(existsSync(join(s.library, "knots"))).toBe(false);
 
     const added = await rig(
-      ["new", "knots", ...FLAGS, "--local", `notes=${notes}`, "--yes", "--git-init"],
+      [
+        "new",
+        "knots",
+        "--no-research",
+        ...FLAGS,
+        "--local",
+        `notes=${notes}`,
+        "--yes",
+        "--git-init",
+      ],
       { homedir: s.homedir, env: s.env, services: { adapter: designer() } },
     );
     expect(added.err).toBe("");
@@ -259,10 +274,13 @@ describe("rig new", { timeout: 60_000 }, () => {
     const a = tempDir("learn-rig-notes-");
     const b = tempDir("learn-rig-notes-");
     await rig(["sources", "add", "notes", "--local", a], { homedir: s.homedir, env: s.env });
-    const result = await rig(["new", "knots", ...FLAGS, "--local", `notes=${b}`, "--git-init"], {
-      homedir: s.homedir,
-      env: s.env,
-    });
+    const result = await rig(
+      ["new", "knots", "--no-research", ...FLAGS, "--local", `notes=${b}`, "--git-init"],
+      {
+        homedir: s.homedir,
+        env: s.env,
+      },
+    );
     expect(result.code).toBe(2);
     expect(result.err).toContain("already registered");
   });
@@ -276,6 +294,7 @@ describe("rig new", { timeout: 60_000 }, () => {
       [
         "new",
         "knots",
+        "--no-research",
         ...FLAGS,
         "--local",
         `notes=${notes}`,
@@ -297,7 +316,11 @@ describe("rig new", { timeout: 60_000 }, () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "mine.txt"), "x");
     const prompter = user({});
-    const result = await rig(["new", "knots"], { homedir: s.homedir, env: s.env, prompter });
+    const result = await rig(["new", "knots", "--no-research"], {
+      homedir: s.homedir,
+      env: s.env,
+      prompter,
+    });
     expect(result.code).toBe(2);
     expect(prompter.asked).toEqual([]);
     expect(readdirSync(dir)).toEqual(["mine.txt"]);
@@ -306,7 +329,7 @@ describe("rig new", { timeout: 60_000 }, () => {
   it("no git identity: exit 3 before any question", async () => {
     const s = setup();
     const prompter = user({});
-    const result = await rig(["new", "knots", "--git-init"], {
+    const result = await rig(["new", "knots", "--no-research", "--git-init"], {
       homedir: s.homedir,
       env: isolatedGitEnv(false),
       prompter,
@@ -317,7 +340,10 @@ describe("rig new", { timeout: 60_000 }, () => {
 
   it("outside any repository with neither flag nor terminal: exit 3 naming the flag", async () => {
     const s = setup();
-    const result = await rig(["new", "knots", ...FLAGS], { homedir: s.homedir, env: s.env });
+    const result = await rig(["new", "knots", "--no-research", ...FLAGS], {
+      homedir: s.homedir,
+      env: s.env,
+    });
     expect(result.code).toBe(3);
     expect(result.err).toContain("--git-init");
     expect(result.err).toContain("rig config set git-init always");
@@ -329,7 +355,11 @@ describe("rig new", { timeout: 60_000 }, () => {
     await rig(["config", "path"], { homedir: s.homedir, env: s.env });
     const before = s.config();
     const prompter = user({});
-    const result = await rig(["new", "knots"], { homedir: s.homedir, env: s.env, prompter });
+    const result = await rig(["new", "knots", "--no-research"], {
+      homedir: s.homedir,
+      env: s.env,
+      prompter,
+    });
     expect(result.code).toBe(3);
     expect(prompter.asked).toHaveLength(1);
     expect(prompter.asked[0]).toContain("is not inside a git repository");
@@ -341,7 +371,7 @@ describe("rig new", { timeout: 60_000 }, () => {
     const s = setup();
     await rig(["config", "set", "git-init", "always"], { homedir: s.homedir, env: s.env });
     const prompter = user({});
-    const result = await rig(["new", "knots", ...FLAGS, "--license", "CC0-1.0"], {
+    const result = await rig(["new", "knots", "--no-research", ...FLAGS, "--license", "CC0-1.0"], {
       homedir: s.homedir,
       env: s.env,
       prompter,
@@ -357,13 +387,16 @@ describe("rig new", { timeout: 60_000 }, () => {
     const project = tempDir("learn-rig-project-");
     await execa("git", ["init", "-q"], { cwd: project, env: s.env });
     const prompter = user({});
-    const result = await rig(["new", "knots", ...FLAGS, "--in", "rigs", "--web", "example.org"], {
-      homedir: s.homedir,
-      env: s.env,
-      cwd: project,
-      prompter,
-      services: { adapter: designer() },
-    });
+    const result = await rig(
+      ["new", "knots", "--no-research", ...FLAGS, "--in", "rigs", "--web", "example.org"],
+      {
+        homedir: s.homedir,
+        env: s.env,
+        cwd: project,
+        prompter,
+        services: { adapter: designer() },
+      },
+    );
     expect(result.err).toBe("");
     expect(result.code).toBe(0);
     expect(prompter.asked.some((q) => q.includes("git repository"))).toBe(false);
@@ -378,7 +411,16 @@ describe("rig new", { timeout: 60_000 }, () => {
     await rig(["config", "path"], { homedir: s.homedir, env: s.env });
     const before = s.config();
     const result = await rig(
-      ["new", "knots", ...FLAGS, "--local", `notes=${notes}`, "--git-init", "--dry-run"],
+      [
+        "new",
+        "knots",
+        "--no-research",
+        ...FLAGS,
+        "--local",
+        `notes=${notes}`,
+        "--git-init",
+        "--dry-run",
+      ],
       { homedir: s.homedir, env: s.env, services: { adapter: designer() } },
     );
     expect(result.err).toBe("");
@@ -394,11 +436,14 @@ describe("rig new", { timeout: 60_000 }, () => {
   it("--url: the fragment is removed, the host is added exactly, and startPages is written", async () => {
     const s = setup();
     const net = web({ [START]: { body: PAGE_TEXT } });
-    const result = await rig(["new", "knots", ...FLAGS, "--url", `${START}#intro`, "--git-init"], {
-      homedir: s.homedir,
-      env: s.env,
-      services: { adapter: designer(), fetch: net.fetch },
-    });
+    const result = await rig(
+      ["new", "knots", "--no-research", ...FLAGS, "--url", `${START}#intro`, "--git-init"],
+      {
+        homedir: s.homedir,
+        env: s.env,
+        services: { adapter: designer(), fetch: net.fetch },
+      },
+    );
     expect(result.err).toBe("");
     expect(result.code).toBe(0);
     expect(net.asked).toEqual([START]);
@@ -414,7 +459,17 @@ describe("rig new", { timeout: 60_000 }, () => {
     const s = setup();
     const net = web({ [START]: { body: PAGE_TEXT } });
     const result = await rig(
-      ["new", "knots", ...FLAGS, "--web", "example.org", "--url", START, "--git-init"],
+      [
+        "new",
+        "knots",
+        "--no-research",
+        ...FLAGS,
+        "--web",
+        "example.org",
+        "--url",
+        START,
+        "--git-init",
+      ],
       { homedir: s.homedir, env: s.env, services: { adapter: designer(), fetch: net.fetch } },
     );
     expect(result.code).toBe(0);
@@ -430,11 +485,14 @@ describe("rig new", { timeout: 60_000 }, () => {
   ])("--url %s: exit 2 before anything is fetched or created", async (url, words) => {
     const s = setup();
     const net = web({});
-    const result = await rig(["new", "knots", ...FLAGS, "--url", url, "--git-init"], {
-      homedir: s.homedir,
-      env: s.env,
-      services: { adapter: designer(), fetch: net.fetch },
-    });
+    const result = await rig(
+      ["new", "knots", "--no-research", ...FLAGS, "--url", url, "--git-init"],
+      {
+        homedir: s.homedir,
+        env: s.env,
+        services: { adapter: designer(), fetch: net.fetch },
+      },
+    );
     expect(result.code).toBe(2);
     expect(result.err).toContain(words);
     expect(net.asked).toEqual([]);
@@ -451,7 +509,19 @@ describe("rig new", { timeout: 60_000 }, () => {
       [pdf]: { type: "application/pdf", body: "%PDF" },
     });
     const result = await rig(
-      ["new", "knots", ...FLAGS, "--url", START, "--url", app, "--url", pdf, "--git-init"],
+      [
+        "new",
+        "knots",
+        "--no-research",
+        ...FLAGS,
+        "--url",
+        START,
+        "--url",
+        app,
+        "--url",
+        pdf,
+        "--git-init",
+      ],
       { homedir: s.homedir, env: s.env, services: { adapter: designer(), fetch: net.fetch } },
     );
     expect(result.code).toBe(2);
@@ -470,7 +540,7 @@ describe("rig new", { timeout: 60_000 }, () => {
     const net = web({ [START]: { body: PAGE_TEXT }, [app]: { body: SHELL } });
     const prompter = user({ confirm: (message) => message.startsWith("Drop") });
     const result = await rig(
-      ["new", "knots", ...FLAGS, "--url", START, "--url", app, "--git-init"],
+      ["new", "knots", "--no-research", ...FLAGS, "--url", START, "--url", app, "--git-init"],
       {
         homedir: s.homedir,
         env: s.env,
@@ -490,12 +560,15 @@ describe("rig new", { timeout: 60_000 }, () => {
     const s = setup();
     const net = web({ [START]: { body: SHELL } });
     const prompter = user({ confirm: () => false });
-    const result = await rig(["new", "knots", ...FLAGS, "--url", START, "--git-init"], {
-      homedir: s.homedir,
-      env: s.env,
-      prompter,
-      services: { adapter: designer(), fetch: net.fetch },
-    });
+    const result = await rig(
+      ["new", "knots", "--no-research", ...FLAGS, "--url", START, "--git-init"],
+      {
+        homedir: s.homedir,
+        env: s.env,
+        prompter,
+        services: { adapter: designer(), fetch: net.fetch },
+      },
+    );
     expect(result.code).toBe(2);
     expect(existsSync(join(s.library, "knots"))).toBe(false);
   });
@@ -518,7 +591,7 @@ describe("rig new", { timeout: 60_000 }, () => {
               })()
             : "",
     });
-    const result = await rig(["new", "knots"], {
+    const result = await rig(["new", "knots", "--no-research"], {
       homedir: s.homedir,
       env: s.env,
       prompter,
@@ -535,7 +608,7 @@ describe("rig new", { timeout: 60_000 }, () => {
     const s = setup();
     const net = web({ [START]: { body: PAGE_TEXT } });
     const result = await rig(
-      ["new", "knots", ...FLAGS, "--url", START, "--git-init", "--dry-run"],
+      ["new", "knots", "--no-research", ...FLAGS, "--url", START, "--git-init", "--dry-run"],
       { homedir: s.homedir, env: s.env, services: { adapter: designer(), fetch: net.fetch } },
     );
     expect(result.err).toBe("");
@@ -551,7 +624,16 @@ describe("rig new", { timeout: 60_000 }, () => {
     const s = setup();
     const notes = tempDir("learn-rig-notes-");
     const result = await rig(
-      ["new", "knots", ...FLAGS, "--local", `notes=${notes}`, "--yes", "--git-init"],
+      [
+        "new",
+        "knots",
+        "--no-research",
+        ...FLAGS,
+        "--local",
+        `notes=${notes}`,
+        "--yes",
+        "--git-init",
+      ],
       { homedir: s.homedir, env: s.env, services: { adapter: designer({ bad: true }) } },
     );
     expect(result.code).toBe(1);

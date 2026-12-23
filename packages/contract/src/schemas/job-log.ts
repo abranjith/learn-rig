@@ -50,6 +50,8 @@ export const jobLogEventSchema = z.discriminatedUnion("type", [
     op: contentIdSchema,
     opVersion: z.string().min(1).max(32),
     origin: jobOriginSchema,
+    /** The job this one belongs to. */
+    parent: ulidSchema.optional(),
     rig: z.strictObject({
       uuid: rigUuidSchema.optional(),
       id: z.string().min(1).max(64).optional(),
@@ -60,6 +62,12 @@ export const jobLogEventSchema = z.discriminatedUnion("type", [
     model: z.string().min(1).max(200).optional(),
     concurrency: z.number().int().min(1).max(8),
     maxBudgetUsd: z.number().positive().optional(),
+  }),
+  /** Every planned task, written once when planning is done. Totals come from it. */
+  z.strictObject({
+    ...base,
+    type: z.literal("job_plan"),
+    tasks: z.array(z.strictObject({ taskId, scope: z.string().min(1).max(256) })),
   }),
   z.strictObject({
     ...base,
@@ -105,6 +113,28 @@ export const jobLogEventSchema = z.discriminatedUnion("type", [
     result: z.enum(["unchanged", "changed", "unreadable"]),
     hash: contentHashSchema.optional(),
     problem: z.strictObject({ code: z.string().min(1), message: z.string().min(1) }).optional(),
+  }),
+  /** A page or note learn-rig opened, or refused to open, to check a proposed source. */
+  z.strictObject({
+    ...base,
+    type: z.literal("page_checked"),
+    taskId,
+    attempt,
+    /** Absent for a main reference of the outline. */
+    topic: contentIdSchema.optional(),
+    /** As the agent gave it. */
+    via: sourceViaSchema,
+    /** Web only, when the page was opened. */
+    finalUrl: z.string().min(1).max(2048).optional(),
+    /** Every host contacted or refused, in order; empty for notes. */
+    hosts: z.array(z.string().min(1).max(253)).max(6),
+    result: z.enum(["readable", "refused"]),
+    thin: z.boolean().optional(),
+    chars: count.optional(),
+    /** Set when the result is `refused`. */
+    problem: z
+      .strictObject({ code: z.string().min(1), message: z.string().min(1).max(2000) })
+      .optional(),
   }),
   z.strictObject({
     ...base,

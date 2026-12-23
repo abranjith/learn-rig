@@ -58,14 +58,23 @@ export function cliCommand(rigId: string, op: string, args: Record<string, unkno
       "--submission",
       "<file>",
     ].join(" ");
-  } else command.push(quote(op), quote(rigId));
+  }
+  // `rig research` makes this change itself; no command of its own runs it.
+  else if (op === "plan-edit") command.push("research", quote(rigId));
+  // The folder may not exist yet, so the course is named by the id that was asked for.
+  else if (op === "new") command.push("new", quote(String(args.id ?? rigId)));
+  else command.push(quote(op), quote(rigId));
   function addOption(key: string, value: unknown) {
     if (typeof value === "string" || typeof value === "number")
       command.push(flag(key), quote(String(value)));
   }
   if (Object.hasOwn(valueOptions, op))
     for (const key of valueOptions[op] ?? []) addOption(key, args[key]);
-  if ((op === "author" || op === "assess") && Array.isArray(args.tracks)) {
+  if (op === "new") {
+    for (const site of Array.isArray(args.avoid) ? args.avoid : []) addOption("avoid", site);
+    if (args.research === false) command.push("--no-research");
+  }
+  if (["author", "assess", "research"].includes(op) && Array.isArray(args.tracks)) {
     for (const track of args.tracks) addOption("track", track);
   }
   if (op === "author" || op === "refresh")
@@ -73,7 +82,7 @@ export function cliCommand(rigId: string, op: string, args: Record<string, unkno
   if (op === "review" && args.bridges === false) command.push("--no-bridges");
   const flags = jobFlagsSchema.safeParse(args.flags).data;
   if (flags) {
-    if (["next", "author", "assess", "quiz", "refresh", "revise", "new"].includes(op)) {
+    if (["next", "author", "assess", "quiz", "refresh", "revise", "new", "research"].includes(op)) {
       for (const key of ["model", "maxBudgetUsd", "concurrency"] as const)
         addOption(key, flags[key]);
     }

@@ -201,6 +201,15 @@ describe("reading pages", () => {
     ]);
   });
 
+  it("never contacts a blocked site, also after a redirect", async () => {
+    const fetch = vi.fn(web);
+    const { read } = await connect(await start({ blocked: ["example.org"], fetch }));
+    for (const url of ["https://www.example.org/new", "https://docs.example.com/old"]) {
+      expect(await read(url)).toMatchObject({ isError: true });
+    }
+    expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(["https://docs.example.com/old"]);
+  });
+
   it("opens at most four pages at once", async () => {
     const waiting: (() => void)[] = [];
     let most = 0;

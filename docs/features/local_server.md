@@ -185,6 +185,8 @@ Send `{}` as the JSON body for Cancel, Keep, and Revert. Cancel requires a runni
 
 Send `Authorization: Bearer <session-token>` and use the job's ULID for `:id`. The server applies the usual localhost and origin checks and imports recent CLI job records before looking up the job.
 
+A job started by another one, such as the research jobs of `rig new`, has that job's ID in `parentJobId`; otherwise it is `null`. The list returns parents and children as separate jobs. When a parent's log is imported after its children, the link is added then.
+
 The response includes `jobId`, `rig` with its UUID and human-readable ID, a `commits` array in job order, and `totals` for commits, files, added lines, and deleted lines. Each commit includes its SHA, scope, timestamp, and a subject of up to 200 characters. A recorded commit that Git can no longer find has `state: "missing"` and an empty `files` array. `onBranch` indicates whether the commit is reachable from the repository's current `HEAD`.
 
 Each file entry includes its path relative to the rig folder, its previous path for an in-rig rename, the type of change, line counts, and text diff hunks when available. The server reads Git without modifying the repository and limits each diff to files inside the catalog's rig folder. A job with an available rig and zero recorded commits returns `200` with an empty `commits` array.

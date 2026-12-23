@@ -28,6 +28,7 @@ describe("isRigFile and the messages", () => {
   it.each([
     ["rig.yaml", true],
     ["curriculum.yaml", true],
+    ["research.yaml", true],
     ["README.md", true],
     ["LICENSE", true],
     [".gitignore", true],

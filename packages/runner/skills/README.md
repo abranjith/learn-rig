@@ -38,10 +38,11 @@ Rules:
 - **Ids are suggested, never assigned.** The runner assigns new node and practice-item ids, and
   keeps the ids of unchanged items.
 
-The Designer uses `new` and `revise`. The `author` and `refresh` skills share
+The Designer uses `new` and `revise`. `research` finds sources for the topics of a chapter; it
+reads the open web, so nothing from the learner's own notes is ever staged for it. The `author` and `refresh` skills share
 lesson and practice output formats. The `quiz` and `assess` skills get their
 context in the prompt and return structured practice output without tools.
 
 ## Learner voice
 
-Copy the [content rules](../../../skills/learn-rig-voice/references/content-voice.md) verbatim between the learn-rig-voice markers after the first heading in new, revise, author, quiz, assess, refresh and grade. Never edit a copy in place. When the source changes, update all seven blocks and bump each skill and its op definition together. Run `pnpm check skills` to check every copy.
+Copy the [content rules](../../../skills/learn-rig-voice/references/content-voice.md) verbatim between the learn-rig-voice markers after the first heading in new, revise, author, quiz, assess, refresh, grade and research. Never edit a copy in place. When the source changes, update all eight blocks and bump each skill and its op definition together. Run `pnpm check skills` to check every copy.

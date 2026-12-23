@@ -19,6 +19,7 @@ const job: Job = {
   decision: null,
   decidedAt: null,
   revertJobId: null,
+  parentJobId: null,
   startedAt: 1,
   endedAt: null,
   createdAt: 1,

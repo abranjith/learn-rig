@@ -1,9 +1,12 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { open, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  CURRICULUM_FILE,
+  type JobLogEvent,
   NODES_DIR,
   parseJobLog,
+  RESEARCH_FILE,
   type RevertArgs,
   RIG_MANIFEST_FILE,
   revertArgsSchema,
@@ -12,13 +15,16 @@ import {
 import { parse as parseYaml } from "yaml";
 import {
   describeCommits,
+  filesAtHead,
   findJobCommits,
   findRevertOf,
   laterChanges,
   parentOf,
+  type RigCommit,
   readBlob,
   rigHistory,
   touchedPaths,
+  undoneCommits,
 } from "../git/history.js";
 import type { Repo } from "../git/repo.js";
 import { jobLogPath } from "../job/log.js";
@@ -51,10 +57,62 @@ function short(commit: string): string {
   return commit.slice(0, 7);
 }
 
+function isCourseFile(path: string): boolean {
+  return (
+    path === CURRICULUM_FILE ||
+    path === RESEARCH_FILE ||
+    path.startsWith(`${NODES_DIR}/`) ||
+    path.startsWith("proposals/")
+  );
+}
+
+/**
+ * Why undoing the job that made the course must wait: files of later jobs would stay behind
+ * without a `rig.yaml`, and no gate can check what is no longer a course.
+ */
+async function strandedFiles(
+  repo: Repo,
+  jobId: string,
+  history: readonly RigCommit[],
+  job: Pick<RevertPlan, "commits" | "restore">,
+): Promise<OpProblem | undefined> {
+  const { commits, restore } = job;
+  if (restore[RIG_MANIFEST_FILE] !== null) {
+    return undefined;
+  }
+  const left = (await filesAtHead(repo)).filter(
+    (path) => isCourseFile(path) && restore[path] !== null,
+  );
+  if (left.length === 0) {
+    return undefined;
+  }
+  const later = new Set(
+    await laterChanges(repo, commits[0] ?? "HEAD", left, [...commits, ...undoneCommits(history)]),
+  );
+  const entries = history.filter(({ commit }) => later.has(commit));
+  const jobs = new Set(entries.flatMap((entry) => entry.jobs));
+  const byHand = entries.filter((entry) => entry.jobs.length === 0).map(({ commit }) => commit);
+  return {
+    exitCode: 3,
+    message: [
+      `job ${jobId} made this course, and ${left.length} other course ${left.length === 1 ? "file" : "files"} would stay behind without it`,
+      ...(jobs.size === 0
+        ? []
+        : ["undo these jobs first, newest first:", ...[...jobs].map((id) => `  rig revert ${id}`)]),
+      ...(byHand.length === 0
+        ? []
+        : [
+            "these commits were made by hand; undo them with git:",
+            ...(await describeCommits(repo, byHand, MAX_LISTED)),
+          ]),
+    ].join("\n"),
+  };
+}
+
 /**
  * Works out a revert, or why it is refused: the job has no commits on this branch (exit 2), it
- * was reverted already (3), later commits changed its files (3), or a file it changed was not
- * UTF-8 text before (3).
+ * was reverted already (3), later commits changed its files (3), a file it changed was not
+ * UTF-8 text before (3), or it made the course and files of later jobs would stay behind (3).
  */
 export async function planRevert(
   repo: Repo,
@@ -82,7 +140,9 @@ export async function planRevert(
     };
   }
   const paths = await touchedPaths(repo, commits);
-  const later = await laterChanges(repo, first, paths, commits);
+  // What was undone since left every file as it was before.
+  const undone = undoneCommits(history);
+  const later = await laterChanges(repo, first, paths, [...commits, ...undone]);
   if (later.length > 0) {
     return {
       problems: [
@@ -110,6 +170,10 @@ export async function planRevert(
         message: `cannot restore ${path}: it was not UTF-8 text before the job; restore it by hand with \`git checkout ${short(base ?? "")} -- ${path}\``,
       });
     }
+  }
+  const stranded = await strandedFiles(repo, jobId, history, { commits, restore });
+  if (stranded !== undefined) {
+    problems.push(stranded);
   }
   return problems.length > 0
     ? { problems }
@@ -144,6 +208,7 @@ export const revertOp: DeterministicOpDefinition<RevertArgs> = {
   mayRemoveRig: true,
   writesAnyNode: true,
   writesRootFiles: true,
+  writesResearchFile: true,
   async checkRepo({ args, repo }) {
     return (await planRevert(repo, args.job)).problems;
   },
@@ -190,9 +255,53 @@ async function uuidAt(rigDir: string): Promise<string | undefined> {
   }
 }
 
+/** The first line of a job log as an event, without reading a long log. */
+async function firstEvent(path: string): Promise<JobLogEvent | undefined> {
+  const file = await open(path, "r");
+  try {
+    const { buffer, bytesRead } = await file.read(Buffer.alloc(64 * 1024), 0, 64 * 1024, 0);
+    const line = buffer.toString("utf8", 0, bytesRead).split("\n", 1)[0] ?? "";
+    return parseJobLog(`${line}\n`).events[0];
+  } finally {
+    await file.close();
+  }
+}
+
+/** The jobs a parent job started that made commits, newest first; undefined when it has none. */
+async function childJobs(
+  jobsDir: string,
+  jobId: string,
+): Promise<{ readonly id: string; readonly op: string; readonly commits: number }[] | undefined> {
+  const names = await readdir(jobsDir).catch(() => []);
+  // A child starts after its parent, so its ULID sorts after it.
+  const later = names.filter((name) => name.endsWith(".jsonl") && name > `${jobId}.jsonl`);
+  const children = [];
+  for (const name of later.sort().reverse()) {
+    const path = join(jobsDir, name);
+    const start = await firstEvent(path).catch(() => undefined);
+    if (start?.type === "job_start" && start.parent === jobId) {
+      const { events } = parseJobLog(await readFile(path, "utf8"));
+      const commits = events.filter((event) => event.type === "commit").length;
+      children.push({ id: start.jobId, op: start.op, commits });
+    }
+  }
+  return children.length === 0 ? undefined : children.filter((child) => child.commits > 0);
+}
+
+/** Why a job that only started other jobs is not undone, with the command for each of them. */
+function parentRefusal(jobId: string, children: { id: string; op: string }[]): string {
+  return children.length === 0
+    ? `job ${jobId} only started other jobs, and none of them made a commit; there is nothing to undo`
+    : [
+        `job ${jobId} started other jobs, which are undone one at a time, newest first:`,
+        ...children.map((child) => `  rig revert ${child.id}   (${child.op})`),
+      ].join("\n");
+}
+
 /**
  * Finds the rig a job ran on: the folder its job log names, when that folder still holds the
- * same rig (same uuid); else `rigDir` (the rig flag, already resolved). Neither → exit 2.
+ * same rig (same uuid); else `rigDir` (the rig flag, already resolved). Neither → exit 2. Also
+ * exit 2 for a job that only started other jobs (`runParentJob`): those are undone one by one.
  */
 export async function locateRevertRig(input: {
   readonly jobsDir: string;
@@ -211,6 +320,12 @@ export async function locateRevertRig(input: {
     const event = parsed.events.find((e) => e.type === "job_start");
     if (event?.type === "job_start") {
       start = event.rig;
+    }
+    if (!parsed.events.some((e) => e.type === "commit")) {
+      const children = await childJobs(jobsDir, jobId);
+      if (children !== undefined) {
+        throw new PipelineError(2, [parentRefusal(jobId, children)]);
+      }
     }
   }
   if (!preferRigDir && start !== undefined && existsSync(start.path)) {

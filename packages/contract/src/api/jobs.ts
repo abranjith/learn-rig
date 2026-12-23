@@ -82,6 +82,9 @@ export const jobListQuerySchema = z.strictObject({
 });
 const time = z.number().int();
 export const jobProgressSchema = z.object({
+  /** Every task of the job, also those that haven't started. */
+  tasksPlanned: z.number().int().nonnegative(),
+  /** Tasks that started, each counted once however often it was retried. */
   tasksStarted: z.number().int().nonnegative(),
   tasksEnded: z.number().int().nonnegative(),
   costUsd: z.number().nonnegative(),
@@ -99,6 +102,8 @@ export const jobSchema = z.object({
   decision: z.enum(["pending", "kept", "reverted"]).nullable(),
   decidedAt: time.nullable(),
   revertJobId: ulidSchema.nullable(),
+  /** The job this one belongs to, such as the `rig new` that started it. */
+  parentJobId: ulidSchema.nullable(),
   startedAt: time.nullable(),
   endedAt: time.nullable(),
   createdAt: time,

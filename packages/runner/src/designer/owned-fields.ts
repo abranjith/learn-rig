@@ -2,6 +2,9 @@ import type { BridgeDef, Manifest, NewArgs, SourcePolicy } from "@learn-rig/cont
 import { isMap, isSeq, parseDocument } from "yaml";
 import { toContentId } from "../ids/slug.js";
 
+/** Planned sources need this version of the Rig Contract. */
+export const PLANNED_SINCE = "1.3.0";
+
 /**
  * Runner-owned manifest fields (FEAT-005 D1): identity, licensing, the learner's own answers,
  * bridges and the source policy. The Designer writes the teaching parts of `rig.yaml`; after
@@ -30,7 +33,13 @@ export interface OwnedFields {
 }
 
 /** The contract range a rig declares: the lowest that covers the fields it uses. */
-export function contractRangeFor(fields: { readonly startPages?: readonly string[] }): string {
+export function contractRangeFor(fields: {
+  readonly startPages?: readonly string[];
+  readonly research?: boolean;
+}): string {
+  if (fields.research === true) {
+    return `^${PLANNED_SINCE}`;
+  }
   return (fields.startPages?.length ?? 0) > 0 ? "^1.1.0" : "^1.0.0";
 }
 
@@ -60,18 +69,20 @@ export function bridgeFromCompare(compare: NonNullable<NewArgs["compare"]>): Bri
 
 /** The runner-owned fields of a new rig, from the interview and the injected uuid. */
 export function ownedFieldsForNew(args: NewArgs, uuid: string): OwnedFields {
+  const { research } = args;
   const sourcePolicy: SourcePolicy = {
     mcp: [...args.sources.mcp],
     local: [...args.sources.local],
-    web: { domains: [...args.sources.web.domains], search: args.sources.web.search },
+    web: { domains: [...args.sources.web.domains], search: !research && args.sources.web.search },
   };
   const { startPages } = args;
   return {
-    contract: contractRangeFor({ ...(startPages === undefined ? {} : { startPages }) }),
+    contract: contractRangeFor({ research, ...(startPages === undefined ? {} : { startPages }) }),
     uuid,
     id: args.id,
     license: args.license,
-    citations: citationModeFor(sourcePolicy),
+    // A researched course has sources for every topic, whether or not the learner named any.
+    citations: research ? "required" : citationModeFor(sourcePolicy),
     learner: {
       ...(args.goal === undefined ? {} : { goal: args.goal }),
       ...(args.prior === undefined ? {} : { prior: args.prior }),

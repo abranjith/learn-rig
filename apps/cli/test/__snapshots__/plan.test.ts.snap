@@ -1,0 +1,65 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`rig plan > shows a researched course 1`] = `
+"AWS architecture (aws-mini)
+Approved: 2 chapters, 7 topics, 3 parts, 7 lessons
+
+Needs your attention
+  Networking at a glance: no source
+  Compute at a glance: no source
+  EC2 instances: no source
+  Question for you: Do you already run containers in production? The outline assumes you do not.
+  Subnets and route tables: only one source, and 1 short page that can't count
+
+Chapter: Networking (networking)
+  - Networking at a glance (Overview)
+      The pieces of an AWS network and how they fit together.
+  - Virtual private clouds (Overview, Working knowledge)
+      Your own isolated network inside a region.
+      * What is Amazon VPC? [docs.aws.amazon.com] Opened 23 December 2026
+        The official introduction, with every part of a VPC on one page.
+      * Configure route tables [your source aws-docs] Opened 23 December 2026
+        Explains the local route and how a subnet picks its table.
+      * What is Azure Virtual Network? [learn.microsoft.com] Updated July 2025 (for the comparison with Azure)
+        The familiar side of the comparison, at the same depth.
+  - Subnets and route tables (Overview, Working knowledge)
+      Splitting a VPC across Availability Zones and steering traffic.
+      * Subnet CIDR blocks [docs.aws.amazon.com] Opened 23 December 2026
+        Shows how to size subnets and which addresses are reserved.
+      * Planning subnets [www.example.org] Updated May 2024, short page
+        A short worked example with two Availability Zones.
+      ? A lesson asked for aws.amazon.com (Working knowledge): The price of a NAT gateway per hour is published only there.
+  - Networking review (challenge)
+
+Chapter: Compute (compute)
+  - Compute at a glance (Overview)
+  - EC2 instances (Overview)
+      Virtual machines, instance types and where they live in your network.
+  - Compute review (challenge)
+
+Left out
+  Hybrid connections: VPN and Direct Connect need networking practice this small course does not build.
+
+Main references
+  AWS Well-Architected Framework: https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html
+    Shows which design questions matter for production workloads.
+  Amazon VPC User Guide: https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html
+    Its table of contents gives the order of the networking topics.
+
+Sites
+  docs.aws.amazon.com: 2 topics
+  example.org: 1 topic, waiting for approval: www.example.org
+  learn.microsoft.com: 1 topic
+
+Sites to avoid
+  forum.example.com
+
+Sites lessons asked for
+  aws.amazon.com
+
+Build order
+  1. Overview of every topic: 5 lessons, 5 done
+  2. Working knowledge of networking: 2 lessons, 1 done
+  3. Networking reviews: practice
+"
+`;

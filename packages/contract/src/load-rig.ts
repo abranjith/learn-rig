@@ -20,7 +20,9 @@ import type {
   LoadResult,
   NodeContent,
   OverlayEntry,
+  PlannedEntry,
   PracticeItem,
+  RequestEntry,
   Rig,
   SourceEntry,
 } from "./model.js";
@@ -37,8 +39,22 @@ import {
 } from "./schemas/manifest.js";
 import { practiceFileSchema, practiceItemSchema } from "./schemas/practice.js";
 import { proposalFrontMatterSchema } from "./schemas/proposal.js";
-import { sourceRecordSchema, sourcesFileSchema } from "./schemas/sources.js";
-import { CONTRACT_VERSION, CURRICULUM_FILE, RIG_MANIFEST_FILE } from "./version.js";
+import { type ResearchNotes, researchFileSchema } from "./schemas/research.js";
+import {
+  MAX_PLANNED_SOURCES,
+  MAX_SITE_REQUESTS,
+  plannedSourceSchema,
+  siteRequestSchema,
+  sourceRecordSchema,
+  sourcesFileSchema,
+} from "./schemas/sources.js";
+import {
+  CONTRACT_VERSION,
+  CURRICULUM_FILE,
+  RESEARCH_FILE,
+  type ResearchField,
+  RIG_MANIFEST_FILE,
+} from "./version.js";
 import { issuesToDiagnostics, type Locator, parseYaml } from "./yaml.js";
 
 type FileKind =
@@ -420,17 +436,52 @@ async function loadPractice(
   return items;
 }
 
+interface LoadedSources {
+  readonly records: readonly SourceEntry[];
+  readonly planned: readonly PlannedEntry[];
+  readonly requests: readonly RequestEntry[];
+  readonly fields: readonly ResearchField[];
+}
+
+/** Checks each entry of an optional list on its own, so a bad one leaves the others loaded. */
+function loadEntries<T extends object>(
+  list: { readonly file: string; readonly key: "planned" | "requests"; readonly max: number },
+  raw: readonly unknown[] | undefined,
+  schema: z.ZodType<T>,
+  locate: Locator,
+  diagnostics: Diagnostic[],
+): (T & { file: string; index: number })[] {
+  const { file, key, max } = list;
+  const out: (T & { file: string; index: number })[] = [];
+  if (raw !== undefined && raw.length > max) {
+    diagnostics.push(
+      error("schema.invalid", file, key, `at most ${max} entries are allowed`, locate([key, max])),
+    );
+  }
+  for (const [index, value] of (raw ?? []).slice(0, max).entries()) {
+    const parsed = schema.safeParse(value);
+    if (parsed.success) {
+      out.push({ ...parsed.data, file, index });
+    } else {
+      diagnostics.push(
+        ...issuesToDiagnostics(file, parsed.error.issues, locate, { prefix: [key, index] }),
+      );
+    }
+  }
+  return out;
+}
+
 function loadSources(
   file: string,
   folder: string,
   text: string,
   diagnostics: Diagnostic[],
   locators: Map<string, Locator>,
-): SourceEntry[] {
+): LoadedSources {
   const parsed = loadYamlFile(file, text, sourcesFileSchema, diagnostics, locators);
   const locate = locators.get(file);
   if (parsed === undefined || locate === undefined) {
-    return [];
+    return { records: [], planned: [], requests: [], fields: [] };
   }
   const records: SourceEntry[] = [];
   for (const [index, raw] of parsed.records.entries()) {
@@ -443,7 +494,24 @@ function loadSources(
     }
     records.push({ ...record.data, file, folder, index });
   }
-  return records;
+  return {
+    records,
+    planned: loadEntries(
+      { file, key: "planned", max: MAX_PLANNED_SOURCES },
+      parsed.planned,
+      plannedSourceSchema,
+      locate,
+      diagnostics,
+    ),
+    requests: loadEntries(
+      { file, key: "requests", max: MAX_SITE_REQUESTS },
+      parsed.requests,
+      siteRequestSchema,
+      locate,
+      diagnostics,
+    ),
+    fields: (["planned", "requests"] as const).filter((key) => parsed[key] !== undefined),
+  };
 }
 
 function loadProposal(
@@ -477,6 +545,8 @@ interface MutableContent {
   overlays: OverlayEntry[];
   practice: PracticeItem[];
   sources: SourceEntry[];
+  planned: PlannedEntry[];
+  requests: RequestEntry[];
 }
 
 /**
@@ -542,11 +612,34 @@ export async function loadRig(reader: RigReader): Promise<LoadResult> {
     );
   }
 
+  const researchFields = new Set<ResearchField>();
+  let research: ResearchNotes | undefined;
+  if (files.includes(RESEARCH_FILE)) {
+    researchFields.add("research");
+    if (readable.has(RESEARCH_FILE)) {
+      research = loadYamlFile(
+        RESEARCH_FILE,
+        await reader.read(RESEARCH_FILE),
+        researchFileSchema,
+        diagnostics,
+        locators,
+      );
+    }
+  }
+
   const content = new Map<string, MutableContent>();
   const folderOf = (folder: string): MutableContent => {
     let entry = content.get(folder);
     if (entry === undefined) {
-      entry = { folder, layers: [], overlays: [], practice: [], sources: [] };
+      entry = {
+        folder,
+        layers: [],
+        overlays: [],
+        practice: [],
+        sources: [],
+        planned: [],
+        requests: [],
+      };
       content.set(folder, entry);
     }
     return entry;
@@ -615,11 +708,17 @@ export async function loadRig(reader: RigReader): Promise<LoadResult> {
           ...(await loadPractice(path, kind.folder, text, diagnostics, locators)),
         );
         break;
-      case "sources":
-        folderOf(kind.folder).sources.push(
-          ...loadSources(path, kind.folder, text, diagnostics, locators),
-        );
+      case "sources": {
+        const folder = folderOf(kind.folder);
+        const loadedSources = loadSources(path, kind.folder, text, diagnostics, locators);
+        folder.sources.push(...loadedSources.records);
+        folder.planned.push(...loadedSources.planned);
+        folder.requests.push(...loadedSources.requests);
+        for (const field of loadedSources.fields) {
+          researchFields.add(field);
+        }
         break;
+      }
       case "proposal":
         proposals.push(loadProposal(path, text, diagnostics, locators));
         break;
@@ -645,6 +744,8 @@ export async function loadRig(reader: RigReader): Promise<LoadResult> {
     content: new Map<string, NodeContent>(content),
     proposals,
     calibration,
+    ...(research === undefined ? {} : { research }),
+    researchFields,
     files,
     locate: (file, path) => locators.get(file)?.(path),
   };

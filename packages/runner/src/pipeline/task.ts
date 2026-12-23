@@ -27,20 +27,23 @@ import {
 } from "../git/repo.js";
 import { createGitRefReader } from "../git/rig-at-ref.js";
 import type { Trailers } from "../git/trailers.js";
-import { assignIds } from "../ids/assign.js";
+import { type AssignResult, assignIds } from "../ids/assign.js";
 import type { IdReservations } from "../ids/reserve.js";
 import type { JobLog, JobLogDraft } from "../job/log.js";
 import type { LockInfo } from "../locks/lock-file.js";
 import { withRepoLock } from "../locks/repo-lock.js";
+import { avoidedSites, capabilitiesOf, effectivePolicy, localFolders } from "../ops/access.js";
 import {
   type AgentOpDefinition,
   type OpContext,
   type OpDefinition,
   type TaskOutput,
   type TaskPlan,
+  type VerifyResult,
   validateWrites,
 } from "../ops/types.js";
 import { buildSandboxProfile } from "../profile/build-profile.js";
+import type { OpenedPage } from "../research/check-proposed.js";
 import { startPagesFiles } from "../sources/check-pages.js";
 import { observeReads } from "../sources/observe.js";
 import {
@@ -115,20 +118,47 @@ export interface TaskResult {
 /** What the next attempt is told about the last one. */
 export interface Feedback {
   readonly diagnostics: readonly Diagnostic[];
+  /** Some of the work passed and was kept, so the next attempt only gets the rest. */
+  readonly continuing?: boolean;
+  /** The op's own sentence on what the folder holds now. */
+  readonly note?: string;
   readonly agentError?: { readonly code: string; readonly message: string };
 }
 
+/** Why the job was stopped, when an agent's usage limit did it: what passed is still saved. */
+export class UsageLimitStop extends Error {
+  override readonly name = "UsageLimitStop";
+}
+
+/** True when a usage limit, and not the user, stopped the job. */
+function stoppedByLimit(job: Pick<JobRun<never>, "signal" | "env">): boolean {
+  return job.env.signal?.aborted !== true && job.signal.reason instanceof UsageLimitStop;
+}
+
+/** What a task remembers between its attempts, for the op's own check. */
+interface TaskState {
+  readonly observed: ObservedRead[];
+  readonly opened: OpenedPage[];
+  /** One read per address and task. */
+  readonly pages: Map<string, Promise<WebPageRead>>;
+  progress?: unknown;
+}
+
+/** What an attempt left in its staging folder. */
+interface Collected {
+  readonly output: TaskOutput;
+  readonly observed: readonly ObservedRead[];
+}
+
 type AttemptOutcome =
-  | {
-      readonly kind: "output";
-      readonly output: TaskOutput;
-      readonly observed: readonly ObservedRead[];
-    }
+  | ({ readonly kind: "output" } & Collected)
   | {
       readonly kind: "agent_error";
       readonly code: AgentErrorCode;
       readonly message: string;
       readonly resetsAt?: string;
+      /** What the run finished before it failed (`savesPartialWork`). */
+      readonly partial?: Collected;
     }
   | { readonly kind: "stage_error"; readonly problem: Diagnostic }
   | { readonly kind: "invalid"; readonly diagnostics: readonly Diagnostic[] }
@@ -137,6 +167,17 @@ type AttemptOutcome =
 const SOURCES_FILE = /^nodes\/([^/]+)\/sources\.yaml$/;
 const MAX_FEEDBACK = 50;
 
+/** Agent failures after which finished work is still good. Never an isolation violation. */
+const PARTIAL_CODES: ReadonlySet<AgentErrorCode> = new Set([
+  "budget_exceeded",
+  "max_turns",
+  "timeout",
+  "structured_output_missing",
+  "protocol",
+  "agent_failed",
+  "usage_limited",
+]);
+
 /** The retry section appended to the prompt: the gate problems and the agent error, if any. */
 export function feedbackSection(feedback: Feedback): string {
   const lines = [
@@ -144,7 +185,11 @@ export function feedbackSection(feedback: Feedback): string {
     "",
     "## Problems found in your previous attempt",
     "",
-    "The runner checked what you produced last time and found the problems below. This folder holds a fresh copy of the task; do the task again and fix them.",
+    feedback.note !== undefined
+      ? `The runner checked what you produced last time and found the problems below. ${feedback.note}`
+      : feedback.continuing === true
+        ? "The runner checked what you produced last time and kept what passed. This folder holds what is left of the task: only the topics listed here are left. The problems found were:"
+        : "The runner checked what you produced last time and found the problems below. This folder holds a fresh copy of the task; do the task again and fix them.",
     "",
   ];
   if (feedback.agentError !== undefined) {
@@ -317,15 +362,9 @@ function webPageEvent(
       };
 }
 
-/**
- * The source policy an agent op runs under: the rig's at HEAD, else the op's own (an op that
- * creates the rig, FEAT-005). Undefined for a deterministic op or when neither exists.
- */
+/** The source policy an agent op runs under; undefined for a deterministic op. */
 function policyOf<Args>(job: JobRun<Args>): SourcePolicy | undefined {
-  if (job.rig !== undefined) {
-    return job.rig.manifest.sourcePolicy;
-  }
-  return job.op.mode === "agent" ? job.op.sourcePolicy?.(job.ctx) : undefined;
+  return job.op.mode === "agent" ? effectivePolicy(job.op, job.ctx) : undefined;
 }
 
 /** Runs the agent once in a fresh staging folder and collects what it produced. */
@@ -336,10 +375,13 @@ async function agentAttempt<Args>(
   attempt: number,
   budgetUsd: number,
   feedback: Feedback | undefined,
+  state: TaskState,
 ): Promise<{ outcome: AttemptOutcome; costUsd: number }> {
   const { env, ctx, log } = job;
   const adapter = env.adapter;
   const policy = policyOf(job);
+  const capabilities = capabilitiesOf(op, ctx.args);
+  const denied = avoidedSites(op, ctx);
   if (adapter === undefined || policy === undefined) {
     return {
       outcome: {
@@ -358,16 +400,19 @@ async function agentAttempt<Args>(
       logger: env.logger,
     },
     async (dir) => {
-      const staged = await op.stage(ctx, task);
+      const staged = await op.stage(ctx, task, state.progress, localFolders(op, ctx, env.registry));
       if (staged.problem !== undefined) {
         return { outcome: { kind: "stage_error", problem: staged.problem }, costUsd: 0 };
       }
-      // Source-enabled ops receive the rig’s starting pages as reading hints.
+      // Source-enabled ops receive the rig’s starting pages as reading hints, if they may read any.
+      const readsPages = capabilities.sources && policy.web.domains.length > 0;
       await writeStagedFiles(dir, {
-        ...startPagesFiles(op.capabilities.sources ? ctx.head?.manifest.startPages : undefined),
+        ...startPagesFiles(readsPages ? ctx.head?.manifest.startPages : undefined),
         ...staged.files,
       });
-      const built = buildSandboxProfile(op.capabilities, policy, env.registry, dir, env.platform);
+      const built = buildSandboxProfile(capabilities, policy, env.registry, dir, env.platform, {
+        deniedDomains: denied,
+      });
       if ("problems" in built) {
         return {
           outcome: {
@@ -383,18 +428,28 @@ async function agentAttempt<Args>(
       }
       const profile: AgentSandboxProfile = built.profile;
       const promptOnly =
-        !op.capabilities.sources &&
-        !op.capabilities.files.read &&
-        !op.capabilities.files.write &&
-        !op.capabilities.webSearch &&
-        !op.capabilities.openWeb;
-      const redact = promptOnly || op.redactAgentContent === true;
+        !capabilities.sources &&
+        !capabilities.files.read &&
+        !capabilities.files.write &&
+        !capabilities.webSearch &&
+        !capabilities.openWeb;
+      const { redactAgentContent } = op;
+      const redact =
+        promptOnly ||
+        (typeof redactAgentContent === "function"
+          ? redactAgentContent(ctx.args)
+          : redactAgentContent === true);
       let pageTool: PageToolHandle | undefined;
       if (profile.web.open) {
         try {
           pageTool = await env.pageTool({
             signal: job.signal,
-            onPage: (page) => log.write(webPageEvent(task.id, attempt, page)),
+            ...(denied.length === 0 ? {} : { blocked: denied }),
+            onPage: (page) => {
+              const { url, read } = page;
+              state.opened.push({ url, ...("problem" in read ? {} : { finalUrl: read.finalUrl }) });
+              log.write(webPageEvent(task.id, attempt, page));
+            },
           });
         } catch (cause) {
           const code = job.signal.aborted ? "aborted" : "agent_failed";
@@ -411,7 +466,10 @@ async function agentAttempt<Args>(
             instructions: job.instructions,
             profile,
             budgetUsd,
-            feedback,
+            feedback:
+              feedback === undefined || staged.retryNote === undefined
+                ? feedback
+                : { ...feedback, note: staged.retryNote },
             timeoutMs: env.agentTimeoutMs,
             pageTool: pageTool?.endpoint,
           }),
@@ -424,31 +482,50 @@ async function agentAttempt<Args>(
       } finally {
         await pageTool?.close();
       }
+      const { costUsd } = attemptResult;
+      const events = attemptResult.ok ? attemptResult.run.events : attemptResult.events;
+      const structured = attemptResult.ok ? attemptResult.run.structuredOutput : undefined;
+      const observed = observeReads(events, profile, env.platform);
+      state.observed.push(...observed.reads);
+      const collect = () =>
+        op.collect(ctx, task, {
+          dir,
+          reservations: job.reservations,
+          taskId: task.id,
+          ...(structured === undefined ? {} : { output: structured.value }),
+          read: (path) => readStagedFile(dir, path),
+        });
       if (!attemptResult.ok) {
+        const { code, message, resetsAt } = attemptResult;
+        const mayKeep = PARTIAL_CODES.has(code) || (code === "aborted" && stoppedByLimit(job));
+        let partial: Collected | undefined;
+        if (op.savesPartialWork === true && mayKeep) {
+          try {
+            partial = { output: await collect(), observed: observed.reads };
+          } catch (cause) {
+            env.logger.debug(
+              { taskId: task.id, reason: (cause as Error).message },
+              "nothing usable was left behind by the failed run",
+            );
+          }
+        }
         return {
           outcome: {
             kind: "agent_error",
-            code: attemptResult.code,
-            message: attemptResult.message,
-            ...(attemptResult.resetsAt === undefined ? {} : { resetsAt: attemptResult.resetsAt }),
+            code,
+            message,
+            ...(resetsAt === undefined ? {} : { resetsAt }),
+            ...(partial === undefined ? {} : { partial }),
           },
-          costUsd: attemptResult.costUsd,
+          costUsd,
         };
       }
-      const { run, costUsd } = attemptResult;
-      const observed = observeReads(run.events, profile, env.platform);
       for (const ignored of observed.ignored) {
         env.logger.debug({ taskId: task.id, ...ignored }, "tool call is not a source read");
       }
       let output: TaskOutput;
       try {
-        output = await op.collect(ctx, task, {
-          dir,
-          reservations: job.reservations,
-          taskId: task.id,
-          ...(run.structuredOutput === undefined ? {} : { output: run.structuredOutput.value }),
-          read: (path) => readStagedFile(dir, path),
-        });
+        output = await collect();
       } catch (cause) {
         return {
           outcome: {
@@ -471,6 +548,11 @@ async function agentAttempt<Args>(
 }
 
 interface CheckedOutput {
+  /** The output as the op's own check left it. */
+  readonly output: TaskOutput;
+  /** Problems worth another attempt; warnings when there is none. */
+  readonly soft?: readonly Diagnostic[];
+  readonly empty?: VerifyResult["empty"];
   readonly writes: Readonly<Record<string, string | null>>;
   readonly diagnostics: readonly Diagnostic[];
   readonly recordedSourceIds?: ReadonlyMap<string, ReadonlySet<string>>;
@@ -478,8 +560,82 @@ interface CheckedOutput {
 }
 
 /**
- * Turns a task's output into the writes to commit, and checks them: paths, ids, sources (agent
- * ops), then every gate on the rig as it would be.
+ * A signal for the op's own check: the user's stop ends it, a usage limit doesn't, because the
+ * check costs no agent budget and saves what was already paid for.
+ */
+function checkSignal<Args>(job: JobRun<Args>): { signal: AbortSignal; done: () => void } {
+  const stop = new AbortController();
+  const onAbort = () => {
+    if (!stoppedByLimit(job)) {
+      stop.abort(job.signal.reason);
+    }
+  };
+  const user = () => stop.abort(job.env.signal?.reason);
+  if (job.signal.aborted) {
+    onAbort();
+  }
+  job.signal.addEventListener("abort", onAbort, { once: true });
+  job.env.signal?.addEventListener("abort", user, { once: true });
+  return {
+    signal: stop.signal,
+    done() {
+      job.signal.removeEventListener("abort", onAbort);
+      job.env.signal?.removeEventListener("abort", user);
+    },
+  };
+}
+
+/** Runs the op's own check; a check that breaks is a problem with the output. */
+async function verifyOutput<Args>(
+  job: JobRun<Args>,
+  op: AgentOpDefinition<Args>,
+  task: TaskPlan,
+  attempt: number,
+  { output, assignments }: AssignResult,
+  policy: SourcePolicy,
+  state: TaskState,
+): Promise<VerifyResult> {
+  const { env, ctx, log } = job;
+  if (op.verify === undefined) {
+    return { output };
+  }
+  const avoid = avoidedSites(op, ctx);
+  const { signal, done } = checkSignal(job);
+  const readers = env.readers({ registry: env.registry, policy, signal });
+  try {
+    return await op.verify(ctx, task, {
+      output,
+      assignments,
+      attempt,
+      progress: state.progress,
+      observed: state.observed,
+      opened: state.opened,
+      avoid,
+      readers,
+      openPage: (url) => {
+        let page = state.pages.get(url);
+        if (page === undefined) {
+          page = env.openPage(url, { blocked: avoid, signal });
+          state.pages.set(url, page);
+        }
+        return page;
+      },
+      log: (event) => {
+        log.write(event);
+      },
+    });
+  } catch (cause) {
+    const message = `the output could not be checked: ${(cause as Error).message}`;
+    return { output, diagnostics: [error("output.invalid", ".", ROOT_FIELD, message)] };
+  } finally {
+    done();
+    await readers.close();
+  }
+}
+
+/**
+ * Turns a task's output into the writes to commit, and checks them: paths, ids, the op's own
+ * check and sources (agent ops), then every gate on the rig as it would be.
  */
 async function checkOutput<Args>(
   job: JobRun<Args>,
@@ -487,6 +643,7 @@ async function checkOutput<Args>(
   attempt: number,
   output: TaskOutput,
   observed: readonly ObservedRead[],
+  state: TaskState,
 ): Promise<CheckedOutput> {
   const { op, env, ctx, log } = job;
   const diagnostics: Diagnostic[] = [
@@ -508,7 +665,7 @@ async function checkOutput<Args>(
     }
   }
   if (diagnostics.some((d) => d.severity === "error")) {
-    return { writes: output.writes, diagnostics };
+    return { output, writes: output.writes, diagnostics };
   }
 
   // Exact writes (a revert) restore committed ids as they were.
@@ -546,10 +703,29 @@ async function checkOutput<Args>(
           }),
     });
   }
-  const writes: Record<string, string | null> = { ...assigned.output.writes };
+  const policy = policyOf(job);
+  let verified: VerifyResult = { output: assigned.output };
+  let writable = task;
+  if (op.mode === "agent" && op.verify !== undefined && policy !== undefined) {
+    verified = await verifyOutput(job, op, task, attempt, assigned, policy, state);
+    state.progress = verified.progress ?? state.progress;
+    writable = { ...task, nodes: [...task.nodes, ...(verified.folders ?? [])] };
+    diagnostics.push(
+      ...(verified.diagnostics ?? []),
+      ...validateWrites(verified.output.writes, writable, op),
+    );
+  }
+  const result = {
+    output: verified.output,
+    ...(verified.soft === undefined ? {} : { soft: verified.soft }),
+    ...(verified.empty === undefined ? {} : { empty: verified.empty }),
+  };
+  const writes: Record<string, string | null> = { ...verified.output.writes };
+  if (diagnostics.some((d) => d.severity === "error")) {
+    return { ...result, writes, diagnostics };
+  }
 
   let recordedSourceIds: Map<string, Set<string>> | undefined;
-  const policy = policyOf(job);
   // Without a rig at HEAD, the recorder runs only when the agent proposed node sources.
   const proposedAny = Object.values(assigned.output.proposedSources ?? {}).some(
     (records) => records.length > 0,
@@ -558,7 +734,7 @@ async function checkOutput<Args>(
   const staleSourceIds = new Map(Object.entries(stale).map(([node, ids]) => [node, new Set(ids)]));
   if (
     op.mode === "agent" &&
-    op.capabilities.sources &&
+    capabilitiesOf(op, ctx.args).sources &&
     policy !== undefined &&
     (job.rig !== undefined || proposedAny)
   ) {
@@ -627,7 +803,7 @@ async function checkOutput<Args>(
         ]),
       );
     }
-    diagnostics.push(...validateWrites(writes, task, op));
+    diagnostics.push(...validateWrites(writes, writable, op));
   }
 
   const gate = await runGates(op, ctx, task, createOverlayReader(job.headReader, writes), {
@@ -637,6 +813,7 @@ async function checkOutput<Args>(
   });
   diagnostics.push(...gate.diagnostics);
   return {
+    ...result,
     writes,
     diagnostics,
     staleSourceIds,
@@ -652,10 +829,10 @@ async function checkOutput<Args>(
 async function commitWrites<Args>(
   job: JobRun<Args>,
   task: TaskPlan,
-  output: TaskOutput,
   checked: CheckedOutput,
 ): Promise<string | null> {
   const { op, repo, ctx } = job;
+  const { output } = checked;
   const paths = Object.keys(checked.writes);
   const trailers: Trailers = {
     "Rig-Op": op.name,
@@ -719,17 +896,29 @@ async function commitWrites<Args>(
   });
 }
 
+/** Soft problems as the next attempt sees them, or as a saved output reports them. */
+function withSeverity(
+  diagnostics: readonly Diagnostic[],
+  severity: Diagnostic["severity"],
+): Diagnostic[] {
+  return diagnostics.map((d) => ({ ...d, severity }));
+}
+
 /**
  * One task from start to commit (plan §7 "The op pipeline"), with up to two retries for agent
- * ops: each retry gets the gate errors (or the agent error) as feedback. Never throws for
- * content problems; the result says what happened. A failed task leaves the rig unchanged.
+ * ops: each retry gets the gate errors (or the agent error) as feedback. An output with only soft
+ * problems is kept, and saved when no later attempt does better. Never throws for content
+ * problems; the result says what happened. A failed task leaves the rig unchanged.
  */
 export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<TaskResult> {
   const { op, log, env } = job;
   const maxAttempts = op.mode === "agent" ? MAX_AGENT_ATTEMPTS : 1;
+  const state: TaskState = { observed: [], opened: [], pages: new Map() };
   let spent = 0;
   let attempts = 0;
   let feedback: Feedback | undefined;
+  /** The latest output whose only problems were soft. */
+  let kept: CheckedOutput | undefined;
 
   const end = (
     status: TaskStatus,
@@ -750,18 +939,92 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
     return { id: task.id, scope: task.scope, status, attempts, costUsd: spent, ...extra };
   };
 
+  const logGates = (diagnostics: readonly Diagnostic[]) => {
+    const counts = countDiagnostics(diagnostics);
+    log.write({
+      type: "gate_result",
+      taskId: task.id,
+      attempt: attempts,
+      ok: counts.errors === 0,
+      errors: counts.errors,
+      warnings: counts.warnings,
+      diagnostics: diagnostics.slice(0, JOB_LOG_MAX_DIAGNOSTICS),
+    });
+    return counts;
+  };
+
+  /** Commits an output that passed. `failure` is why the run behind it ended early, if it did. */
+  const save = async (
+    checked: CheckedOutput,
+    failure: { error?: { code: string; message: string }; stop?: TaskStop } = {},
+  ): Promise<TaskResult> => {
+    const stop = failure.stop === undefined ? {} : { stop: failure.stop };
+    logGates([...checked.diagnostics, ...withSeverity(checked.soft ?? [], "warning")]);
+    const notes =
+      (checked.output.notes?.length ?? 0) > 0 ? { notes: checked.output.notes ?? [] } : {};
+    if (Object.keys(checked.writes).length === 0) {
+      if (failure.stop !== undefined && failure.error !== undefined) {
+        return end("failed", { error: failure.error, ...stop });
+      }
+      if (checked.empty !== undefined) {
+        const also =
+          failure.error === undefined
+            ? ""
+            : `; the run also failed (${failure.error.code}): ${failure.error.message}`;
+        const { code, message } = checked.empty;
+        return end("failed", { error: { code, message: `${message}${also}` } });
+      }
+      return end("skipped", { ...notes, ...stop });
+    }
+
+    // A task already committing finishes; one that has not started its commit is cancelled,
+    // unless only a usage limit stopped the job and the op saves what passed.
+    const goesOn = op.mode === "agent" && op.savesPartialWork === true && stoppedByLimit(job);
+    if (job.signal.aborted && !goesOn) {
+      return end("cancelled", {
+        error: { code: "aborted", message: "the job was stopped before this task committed" },
+      });
+    }
+    let sha: string | null;
+    try {
+      sha = await commitWrites(job, task, checked);
+    } catch (cause) {
+      return end("failed", {
+        error: { code: "commit", message: (cause as Error).message },
+        ...stop,
+      });
+    }
+    if (sha === null) {
+      return end("skipped", { ...notes, ...stop });
+    }
+    log.write({
+      type: "commit",
+      taskId: task.id,
+      sha,
+      scope: task.scope,
+      committedAt: env.clock().toISOString(),
+      paths: Object.keys(checked.writes).map((path) => repoPath(job.repo, path)),
+    });
+    return end("succeeded", { commit: sha, ...notes, ...stop });
+  };
+
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     if (job.signal.aborted) {
-      return end("cancelled", {
-        error: { code: "aborted", message: "the job was stopped before this task finished" },
-      });
+      return kept !== undefined && stoppedByLimit(job)
+        ? save(kept)
+        : end("cancelled", {
+            error: { code: "aborted", message: "the job was stopped before this task finished" },
+          });
+    }
+    const left = job.budgetUsd - spent;
+    if (kept !== undefined && left < MIN_ATTEMPT_BUDGET_USD) {
+      return save(kept);
     }
     attempts = attempt;
     log.write({ type: "task_start", taskId: task.id, scope: task.scope, attempt });
 
     let outcome: AttemptOutcome;
     if (op.mode === "agent") {
-      const left = job.budgetUsd - spent;
       if (left < MIN_ATTEMPT_BUDGET_USD) {
         return end("failed", {
           error: {
@@ -770,7 +1033,7 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
           },
         });
       }
-      const result = await agentAttempt(job, op, task, attempt, left, feedback);
+      const result = await agentAttempt(job, op, task, attempt, left, feedback, state);
       spent += result.costUsd;
       outcome = result.outcome;
     } else {
@@ -781,10 +1044,16 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
       }
     }
 
+    const canRetry = () =>
+      attempt < maxAttempts &&
+      job.budgetUsd - spent >= MIN_ATTEMPT_BUDGET_USD &&
+      !job.signal.aborted;
+
     if (outcome.kind === "stage_error") {
-      return end("failed", {
-        error: { code: outcome.problem.code, message: outcome.problem.message },
-      });
+      const { code, message } = outcome.problem;
+      return kept === undefined
+        ? end("failed", { error: { code, message } })
+        : save(kept, { error: { code, message } });
     }
     if (outcome.kind === "stop") {
       return end("failed", {
@@ -793,48 +1062,76 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
       });
     }
     if (outcome.kind === "agent_error") {
-      const { code, message } = outcome;
-      if (code === "aborted") {
+      const { code, message, partial } = outcome;
+      if (code === "aborted" && !stoppedByLimit(job)) {
         return end("cancelled", { error: { code, message } });
       }
       const policy = AGENT_ERROR_POLICY[code];
+      let stop: TaskStop | undefined;
       if (code === "usage_limited" || code === "isolation_violation" || policy.precondition) {
-        const stop: TaskStop = {
+        stop = {
           code,
           message: stopMessage(code, message, outcome.resetsAt),
           exitCode: policy.precondition ? 3 : 1,
           ...(outcome.resetsAt === undefined ? {} : { resetsAt: outcome.resetsAt }),
         };
-        return end("failed", { error: { code, message }, stop });
+        if (code !== "usage_limited") {
+          return end("failed", { error: { code, message }, stop });
+        }
       }
-      if (policy.retryable && attempt < maxAttempts) {
+      const failure = { error: { code, message }, ...(stop === undefined ? {} : { stop }) };
+      let found: readonly Diagnostic[] = [];
+      if (partial !== undefined) {
+        const checked = await checkOutput(
+          job,
+          task,
+          attempt,
+          partial.output,
+          partial.observed,
+          state,
+        );
+        if (checked.diagnostics.some((d) => d.severity === "error")) {
+          logGates([...checked.diagnostics, ...withSeverity(checked.soft ?? [], "error")]);
+        } else if ((checked.soft?.length ?? 0) === 0) {
+          return save(checked, failure);
+        } else {
+          kept = checked;
+          found = withSeverity(checked.soft ?? [], "error");
+        }
+      }
+      if (stop === undefined && policy.retryable && attempt < maxAttempts && !job.signal.aborted) {
         log.write({ type: "retry", taskId: task.id, attempt, reason: code });
-        feedback = { diagnostics: [], agentError: { code, message } };
+        feedback = {
+          diagnostics: found,
+          agentError: { code, message },
+          continuing: state.progress !== undefined,
+        };
         continue;
       }
-      return end("failed", { error: { code, message } });
+      if (kept !== undefined) {
+        return save(kept, failure);
+      }
+      return code === "aborted" ? end("cancelled", failure) : end("failed", failure);
     }
 
-    const checked =
+    const checked: CheckedOutput =
       outcome.kind === "invalid"
-        ? { writes: {}, diagnostics: outcome.diagnostics }
-        : await checkOutput(job, task, attempt, outcome.output, outcome.observed);
-    const counts = countDiagnostics(checked.diagnostics);
-    log.write({
-      type: "gate_result",
-      taskId: task.id,
-      attempt,
-      ok: counts.errors === 0,
-      errors: counts.errors,
-      warnings: counts.warnings,
-      diagnostics: checked.diagnostics.slice(0, JOB_LOG_MAX_DIAGNOSTICS),
-    });
-    if (counts.errors > 0) {
-      const errors = checked.diagnostics.filter((d) => d.severity === "error");
+        ? { output: { writes: {}, message: "" }, writes: {}, diagnostics: outcome.diagnostics }
+        : await checkOutput(job, task, attempt, outcome.output, outcome.observed, state);
+    const errors = checked.diagnostics.filter((d) => d.severity === "error");
+    const soft = withSeverity(checked.soft ?? [], "error");
+    if (errors.length > 0) {
+      const counts = logGates([...checked.diagnostics, ...soft]);
       if (attempt < maxAttempts) {
         log.write({ type: "retry", taskId: task.id, attempt, reason: "gates" });
-        feedback = { diagnostics: errors };
+        feedback = {
+          diagnostics: [...errors, ...soft],
+          continuing: state.progress !== undefined,
+        };
         continue;
+      }
+      if (kept !== undefined) {
+        return save(kept);
       }
       const first = errors[0];
       return end("failed", {
@@ -844,38 +1141,14 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
         },
       });
     }
-    const notes =
-      outcome.kind === "output" && (outcome.output.notes?.length ?? 0) > 0
-        ? { notes: outcome.output.notes ?? [] }
-        : {};
-    if (outcome.kind !== "output" || Object.keys(checked.writes).length === 0) {
-      return end("skipped", notes);
+    if (soft.length > 0 && canRetry()) {
+      kept = checked;
+      logGates([...checked.diagnostics, ...soft]);
+      log.write({ type: "retry", taskId: task.id, attempt, reason: "gates" });
+      feedback = { diagnostics: soft, continuing: state.progress !== undefined };
+      continue;
     }
-
-    // A task already committing finishes; one that has not started its commit is cancelled.
-    if (job.signal.aborted) {
-      return end("cancelled", {
-        error: { code: "aborted", message: "the job was stopped before this task committed" },
-      });
-    }
-    let sha: string | null;
-    try {
-      sha = await commitWrites(job, task, outcome.output, checked);
-    } catch (cause) {
-      return end("failed", { error: { code: "commit", message: (cause as Error).message } });
-    }
-    if (sha === null) {
-      return end("skipped", notes);
-    }
-    log.write({
-      type: "commit",
-      taskId: task.id,
-      sha,
-      scope: task.scope,
-      committedAt: env.clock().toISOString(),
-      paths: Object.keys(checked.writes).map((path) => repoPath(job.repo, path)),
-    });
-    return end("succeeded", { commit: sha, ...notes });
+    return save(checked);
   }
   // Unreachable: every attempt returns or continues, and the last cannot continue.
   return end("failed", { error: { code: "attempts", message: "no attempts left" } });

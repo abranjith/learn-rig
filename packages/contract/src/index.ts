@@ -12,6 +12,8 @@ export {
   type ChangeSetRename,
 } from "./curriculum/apply-change-set.js";
 export { curriculumOutline, describeChange } from "./curriculum/outline.js";
+export * from "./curriculum/plan.js";
+export * from "./curriculum/planned.js";
 export * from "./diagnostics.js";
 export { budgetsGate } from "./gates/budgets.js";
 export { calibrationGate, scenarioItems } from "./gates/calibration.js";
@@ -28,7 +30,8 @@ export { idStabilityGate } from "./gates/id-stability.js";
 export { kindsGate } from "./gates/kinds.js";
 export { layerShapeGate, MAX_BEATS, MIN_BEATS } from "./gates/layer-shape.js";
 export { linksGate } from "./gates/links.js";
-export { manifestGate } from "./gates/manifest.js";
+export { manifestGate, rangeExcludesBefore } from "./gates/manifest.js";
+export { plannedGate } from "./gates/planned.js";
 export { MIN_FOLLOW_UPS, practiceGate } from "./gates/practice.js";
 export { proposalsGate } from "./gates/proposals.js";
 export { hostAllowed, sourcePolicyGate } from "./gates/source-policy.js";
@@ -80,7 +83,9 @@ export * from "./schemas/lock.js";
 export * from "./schemas/manifest.js";
 export * from "./schemas/practice.js";
 export * from "./schemas/proposal.js";
+export * from "./schemas/research.js";
 export * from "./schemas/sources.js";
 export { GATES, validateRig } from "./validate.js";
 export * from "./version.js";
+export * from "./web-address.js";
 export { parseYaml } from "./yaml.js";

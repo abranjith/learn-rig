@@ -86,6 +86,11 @@ function inputsFor(op: OpCase): { capabilities: OpCapabilities; policy: SourcePo
       return { capabilities: NO_TOOL_CAPABILITIES, policy: policy({ local: ["notes"] }) };
     case "research":
       return { capabilities: OPEN, policy: policy({ local: ["notes"], mcp: ["docs-source"] }) };
+    case "research-notes":
+      return {
+        capabilities: { ...RW, webSearch: false },
+        policy: policy({ local: ["notes"], mcp: ["docs-source"] }),
+      };
   }
 }
 

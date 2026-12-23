@@ -28,7 +28,7 @@ pnpm build
 
 ```text
 $ pnpm rig --version
-rig 0.0.0 (contract 1.2.0)
+rig 0.0.0 (contract 1.3.0)
 ```
 
 `-v` works too. The output shows the CLI version and the version of the contract it was built
@@ -57,6 +57,10 @@ Commands:
   serve [options]                serve the learn-rig shell on this computer
   new [options] <id>             design a new rig: a short interview, then a
                                  proposed profile and topic list
+  plan [options] <rig>           show a course's outline, sources, sites and
+                                 build order
+  research [options] <rig>       find sources for the topics that need them, on
+                                 the web and in your own notes
   review [options] <rig>         mark the draft layers and bridge overlays in a
                                  scope reviewed, in one commit (learner flags
                                  are kept)
@@ -443,11 +447,11 @@ Every op takes these:
 
 Agent-driven commands also take these options.
 
-| Flag                     | What it does                                                                                                                                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--model <model>`        | The model the agent uses (default: the rig's setting, else the agent's own).                                                                                                                           |
-| `--concurrency <n>`      | Tasks run at once, 1–8 (default: the rig's setting, else 2).                                                                                                                                           |
-| `--max-budget-usd <usd>` | Spending limit per task in US dollars, shared by the task's attempts. Uses the rig's setting, or defaults to $3 for `new` and `revise`, $0.25 for `quiz`, and $1 for `author`, `assess` and `refresh`. |
+| Flag                     | What it does                                                                                                                                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--model <model>`        | The model the agent uses (default: the rig's setting, else the agent's own).                                                                                                                                       |
+| `--concurrency <n>`      | Tasks run at once, 1–8 (default: the rig's setting, else 2).                                                                                                                                                       |
+| `--max-budget-usd <usd>` | Spending limit per task in US dollars, shared by the task's attempts. Uses the rig's setting, or defaults to $3 for `new`, `revise` and `research`, $0.25 for `quiz`, and $1 for `author`, `assess` and `refresh`. |
 
 ### Rigs outside a git repository
 
@@ -600,29 +604,45 @@ a walkthrough.
 
 ```text
 rig new <id> [--in <dir>] [--topic <text>] [--goal <text>] [--prior <text>] [--time <text>]
-  [--compare <familiar>] [--license <id>] [--web <domain>]… [--search | --no-search]
-  [--local <id>=<dir>]… [--mcp <id>]… [--url <https-url>]… [--yes] [op flags]
+  [--compare <familiar>] [--license <id>] [--web <domain>]… [--avoid <domain>]…
+  [--local <id>=<dir>]… [--mcp <id>]… [--url <https-url>]… [--yes]
+  [--no-research [--search]] [op flags]
 ```
 
-`rig new` asks a short interview, then runs the Designer agent. The rig goes in
-`<library>/<id>`, or `<dir>/<id>` with `--in <dir>`; that folder must not exist yet, or must be
+`rig new` asks a short interview, then works in steps, each a job of its own:
+
+1. **The outline.** The Designer agent searches the web for how the subject is taught, then writes
+   the teaching profile and the topic list.
+2. **The sources.** An agent looks for at least two web pages for every topic, chapter by chapter
+   (see [Find sources](#find-sources-rig-research)).
+3. **Your notes,** when you gave folders or MCP servers. An agent matches them to the topics,
+   without any web access.
+
+When it ends you see the whole plan: every topic with its sources. **Your answers may appear in web
+searches**, so leave out anything you want to keep private. Your own notes are never given to an
+agent that searches the web. With `--no-research` only the first step runs, without open web
+access.
+
+The rig goes in `<library>/<id>`, or `<dir>/<id>` with `--in <dir>`; that folder must not exist yet, or must be
 empty (exit 2 otherwise). The id is lowercase letters and digits joined by single hyphens.
 
-| Flag                       | Meaning                                                                                   |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| `--in <dir>`               | Create the rig in this folder instead of the library.                                     |
-| `--topic <text>`           | What to learn. Required without a terminal.                                               |
-| `--goal <text>`            | What you want to be able to do.                                                           |
-| `--prior <text>`           | What you already know.                                                                    |
-| `--time <text>`            | How much time you have.                                                                   |
-| `--compare <familiar>`     | Something you already know, to compare new ideas with. It becomes the rig's first bridge. |
-| `--license <id>`           | The content license (default `CC-BY-4.0`).                                                |
-| `--web <domain>`           | A web domain the rig may read, as a bare hostname (repeatable).                           |
-| `--search` / `--no-search` | Allow web search to find pages, or not (the default).                                     |
-| `--local <id>=<dir>`       | A folder of your notes, registered under the id if it is new (repeatable).                |
-| `--mcp <id>`               | An MCP source already in your registry (repeatable).                                      |
-| `--url <https-url>`        | A page to start reading from (repeatable); see [Starting pages](#starting-pages---url).   |
-| `--yes`                    | Add new sources to your registry without asking.                                          |
+| Flag                       | Meaning                                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `--in <dir>`               | Create the rig in this folder instead of the library.                                                          |
+| `--topic <text>`           | What to learn. Required without a terminal.                                                                    |
+| `--goal <text>`            | What you want to be able to do.                                                                                |
+| `--prior <text>`           | What you already know.                                                                                         |
+| `--time <text>`            | How much time you have.                                                                                        |
+| `--compare <familiar>`     | Something you already know, to compare new ideas with. It becomes the rig's first bridge.                      |
+| `--license <id>`           | The content license (default `CC-BY-4.0`).                                                                     |
+| `--web <domain>`           | A site you trust, as a bare hostname (repeatable). Research looks there first, and lessons may read it.        |
+| `--avoid <domain>`         | A site research must not open, search result or not (repeatable). It is saved with the course.                 |
+| `--no-research`            | Write the outline without searching the web for how to teach it, and find no sources.                          |
+| `--search` / `--no-search` | With `--no-research`: allow web search to find pages, or not (the default). With research they change nothing. |
+| `--local <id>=<dir>`       | A folder of your notes, registered under the id if it is new (repeatable).                                     |
+| `--mcp <id>`               | An MCP source already in your registry (repeatable).                                                           |
+| `--url <https-url>`        | A page to start reading from (repeatable); see [Starting pages](#starting-pages---url).                        |
+| `--yes`                    | Add new sources to your registry without asking.                                                               |
 
 It also takes every [common flag](#common-flags), including `--git-init` / `--no-git-init` and
 the agent flags.
@@ -644,32 +664,52 @@ agent, and creates nothing:
 
 ```text
 $ pnpm rig new tea-brewing --in <work> --topic "brewing tea" --local tea-notes=<notes-folder> --git-init --dry-run
+Your answers may appear in web searches.
 would create the rig tea-brewing with:
   topic: brewing tea
-  sources: local [tea-notes], mcp [], web [], search off
+  sites to look at first: none
+  sites to avoid: none
+  your own notes: tea-notes
 would add these sources to your source registry:
   tea-notes  local  <notes-folder>
-dry run: new 1.1.0 on <work>\tea-brewing (job 01M9SGT4V4TQYWK531VBJF5AV8)
+dry run: new 1.2.0 on <work>\tea-brewing (job 01M9SGT4V4TQYWK531VBJF5AV8)
 agent: claude-code 2.1.346
 settings: concurrency 2, budget $3.00 per task, model the agent's default
 gates: rig loader, contract gates, id stability against HEAD, citations against the sources recorded in the task, new gates
 task design (rig)
-  may write: rig.yaml, curriculum.yaml, proposals/*.md, README.md, LICENSE, .gitignore
+  may write: rig.yaml, curriculum.yaml, proposals/*.md, research.yaml, README.md, LICENSE, .gitignore
   ...
 note: would create <work>\tea-brewing
 note: would run git init in <work>\tea-brewing
 no problems: a real run would start
+Then, in jobs of their own:
+  find sources on the web for each chapter of the outline, up to $3.00 for each
+  match your own notes to the topics, without any web access
 ```
 
 (Abridged: the `...` stands for the staging folder and the agent invocation.)
 
-A real run prints the job progress and summary, then `Created the rig at <folder> (commit
-<hash>)`, the proposed topic list, the levels and mentor, any kind proposals, the Designer's
-notes (suggested web domains and questions; they are never applied for you), and:
+A real run prints the progress and summary of each step, then `Created the course at <folder>`, the
+plan (as [`rig plan`](#see-the-plan-rig-plan) prints it), the levels and mentor, any kind proposals
+and the next step:
 
 ```text
-Next: read <folder>/curriculum.yaml, then ask for changes with `rig revise <rig> "<note>"` or approve it with `rig approve <rig>`.
+Next: ask for changes with `rig revise <rig> "<note>"`, or approve the topics with `rig approve <rig>`. To see this plan again, run `rig plan <rig>`.
 ```
+
+- **The outline is saved first.** When a chapter's sources can't be saved, or you stop the run, the
+  course and everything finished stay. The command names the chapters and exits with 1. Run
+  `rig research <rig>` to continue.
+- **A topic with fewer than two sources isn't a failure.** The plan lists it under what needs your
+  attention.
+- **The spending limit** is $3 for the outline, and $3 for each chapter in each later step, unless you set
+  `--max-budget-usd`.
+- **`--json`** prints one object: `{jobId, op, opVersion, rig, status, exitCode, costUsd, jobs, plan}`.
+  `jobs` holds the result of each step, `costUsd` is their sum, and `plan` is the course plan, or
+  `null` when no course was created. With `--no-research` it is the result of the one job.
+
+With `--no-research`, the command prints the proposed topic list instead of the plan, and the
+Designer's notes (suggested web domains and questions; they are never applied for you).
 
 Errors (on stderr):
 
@@ -678,6 +718,7 @@ Errors (on stderr):
 | `"Tea_Brewing" is not a valid rig id: use lowercase letters and digits joined by single hyphens`                                                                                | 2    |
 | `the topic is required: pass --topic <text> (and optionally --goal, --prior, --time, --compare)`                                                                                | 2    |
 | `--web: "https://x.org" is not a domain; give a bare hostname such as docs.example.com`                                                                                         | 2    |
+| `--avoid needs research; leave out --avoid or --no-research`                                                                                                                    | 2    |
 | `pass --yes to add these sources, or add them first with` `` `rig sources add` ``                                                                                               | 2    |
 | `<folder> is not inside a git repository. …` (see [Rigs outside a git repository](#rigs-outside-a-git-repository))                                                              | 3    |
 | ``the rig's source policy names the mcp source "<id>", which is not in your source registry; add it with `rig sources add <id> --mcp-command <program> (or --mcp-url <url>)` `` | 3    |
@@ -724,6 +765,58 @@ See [Starting pages](features/rig_designer.md#starting-pages---url) for the deta
 [Rig Contract](features/rig_contract.md) for the `startPages` field (it makes the rig declare
 `contract: ^1.1.0`).
 
+### See the plan: `rig plan`
+
+```text
+rig plan <rig> [--json]
+```
+
+`rig plan` shows a course's plan at any time. It reads the files as they are, starts no agent and
+changes nothing. From top to bottom you see:
+
+1. the title, "Proposed" or "Approved", and the size;
+2. **Needs your attention**: topics without sources, questions for you, and topics with only one;
+3. every chapter with its topics, their depths, and each source with its site, its age and why it
+   was chosen;
+4. what was left out, and the main references behind the outline;
+5. the sites, with the number of topics that use each one. "Waiting for approval" marks a site
+   the course may not read yet;
+6. the build order;
+7. a change to the topics that waits for `rig approve`, when there is one.
+
+A source's age is "Updated May 2024" when the page states a date, otherwise the day learn-rig
+opened it. `--json` prints the same plan as one object. A course whose files don't load exits
+with 1 and lists the problems.
+
+### Find sources: `rig research`
+
+```text
+rig research <rig> [--track <id>…] [--model <model>] [--concurrency <n>]
+             [--max-budget-usd <usd>] [--dry-run] [--json]
+```
+
+`rig research` searches the web for pages the lessons can be written from. It works on proposed and
+approved courses. It never changes the topics, the lessons or the sites the course may read.
+
+- **Without `--track`** it looks only at topics with fewer than two sources. When there are none, it
+  says so and exits with 0.
+- **`--track <id>`** researches every topic of that chapter again; repeat the flag for more
+  chapters. New pages replace the earlier web pages of a topic. Sources from your own notes stay,
+  and so do the earlier pages of a topic when nothing good was found.
+- **Your own notes come last.** When the course names folders or MCP servers of yours, a second job
+  matches them to the topics of the same chapters, without any web access. A topic gets up to four.
+  When nothing fits, nothing is added. With `--track`, new matches replace the earlier ones.
+- **Topic titles and summaries may appear in web searches.** The command says so before it starts.
+- **One commit for each chapter.** A course made with an older version of the rig format first gets
+  one small commit that raises its `contract` range. To undo both, revert the research job first.
+- **At the end** it lists each chapter, the topics that still need sources, and the sites that wait
+  for approval. Lessons can read a site only when the course's source policy names it.
+- **Exit codes:** 0 when every chapter was saved, also when some topics need more sources; 1 when a
+  chapter failed or your notes could not be matched, with the command to try again; 2 for an unknown chapter.
+
+`--dry-run` lists the range change and the chapters of each job, and runs nothing. `--json` prints
+`{ jobs, shortTopics, waitingSites }`.
+
 ### Change the design: `rig revise`
 
 ```text
@@ -758,6 +851,8 @@ rig approve <rig> [--json] [--dry-run] [--git-init | --no-git-init]
   with the outline, any open kind proposals, and `Next:` with the command for the first phase.
 - **A pending change set** is applied and removed: `Applied the change set ("<note>"):` with the
   changes, and `moved nodes/<old>/ to nodes/<new>/` for each renamed node.
+- **A warning lists planned sites the course can't read yet.** Approval doesn't add them to the
+  source policy. To read them now, add their hosts under `sourcePolicy.web.domains` in `rig.yaml`.
 - **Nothing to approve** makes no commit and exits 0.
 
 ```text

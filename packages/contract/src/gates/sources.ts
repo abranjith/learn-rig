@@ -1,4 +1,5 @@
 import { type Diagnostic, error } from "../diagnostics.js";
+import { isSearchTool } from "../web-address.js";
 import type { Gate } from "./context.js";
 
 /** True for a relative path inside a source folder: forward slashes, no `..`, not absolute. */
@@ -55,7 +56,7 @@ export const sourcesGate: Gate = (rig) => {
           const { field, line } = at("via", "url");
           out.push(error("source.url", record.file, field, "web sources must use https", line));
         }
-        if (/search/i.test(via.tool)) {
+        if (isSearchTool(via.tool)) {
           const { field, line } = at("via", "tool");
           out.push(
             error(

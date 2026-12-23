@@ -149,6 +149,20 @@ it.each([
   ],
   ["revert", { job: id }, `rig revert ${id}`],
   ["new", {}, "rig new paper"],
+  // The log leaves out the topic, goal and prior knowledge.
+  [
+    "new",
+    { id: "tea", license: "CC-BY-4.0", research: true, avoid: ["forum.example"], startPages: [] },
+    "rig new tea --license CC-BY-4.0 --avoid forum.example",
+  ],
+  ["new", { id: "tea", research: false }, "rig new tea --no-research"],
+  ["research", { mode: "open", redo: false }, "rig research paper"],
+  [
+    "research",
+    { mode: "notes", tracks: ["one", "two"], redo: true },
+    "rig research paper --track one --track two",
+  ],
+  ["plan-edit", { edits: [{ type: "contract-range", range: "^1.3.0" }] }, "rig research paper"],
 ] as const)("describes the CLI form of %s", (op, args, command) => {
   expect(cliCommand("paper", op, args)).toBe(command);
 });

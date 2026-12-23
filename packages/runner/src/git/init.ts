@@ -32,6 +32,7 @@ export function isRigFile(path: string): boolean {
   return (
     path === "rig.yaml" ||
     path === "curriculum.yaml" ||
+    path === "research.yaml" ||
     path === "README.md" ||
     path === "LICENSE" ||
     path === ".gitignore" ||

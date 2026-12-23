@@ -102,7 +102,12 @@ interface RunningJob {
   exiting: boolean;
 }
 
-const emptyProgress = () => ({ tasksStarted: 0, tasksEnded: 0, costUsd: 0 });
+const emptyProgress = () => ({
+  tasksPlanned: 0,
+  tasksStarted: 0,
+  tasksEnded: 0,
+  costUsd: 0,
+});
 
 function serialize(row: JobRecord, progress?: Job["progress"]): Job {
   return {

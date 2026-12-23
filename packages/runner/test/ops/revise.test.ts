@@ -1,8 +1,8 @@
 // @module-tag git
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
 import type { AgentEventDraft } from "../../src/agent/types.js";
 import { planRigFolder, prepareRigFolder } from "../../src/new-rig/prepare.js";
 import { approveOp } from "../../src/ops/approve.js";
@@ -237,6 +237,200 @@ describe("revise on a proposed topic list", { timeout: 90_000 }, () => {
   });
 });
 
+/** A committed proposed course whose topics have planned sources, and a page about teaching. */
+async function researchedRig(): Promise<void> {
+  await proposedRig();
+  const manifest = join(rigDir, "rig.yaml");
+  writeFileSync(
+    manifest,
+    readFileSync(manifest, "utf8").replace(/^contract: .*$/m, 'contract: "^1.3.0"'),
+  );
+  const planned = (topic: string) => ({
+    title: `About ${topic}`,
+    via: { type: "web", tool: "page", url: `https://knots.example.org/${topic}` },
+    why: `SECRET-REASON for ${topic}`,
+    id: "page",
+    openedAt: NOW.toISOString(),
+    mediaType: "text/html",
+    chars: 5000,
+  });
+  for (const topic of ["overhand", "figure-eight"]) {
+    mkdirSync(join(rigDir, "nodes", topic), { recursive: true });
+    writeFileSync(
+      join(rigDir, "nodes", topic, "sources.yaml"),
+      stringify({ records: [], planned: [planned(topic)] }),
+    );
+  }
+  writeFileSync(join(rigDir, "research.yaml"), stringify({ references: [] }));
+  await git("add", "-A");
+  await git("commit", "-qm", "sources");
+}
+
+const FIGURE_EIGHT = / {6}- id: figure-eight\n[\s\S]*?requires: \[overhand\]\n/;
+/** The outline with one topic under a new id, and perhaps another one gone. */
+const renamedTo = (id: string, text = DESIGN_CURRICULUM) =>
+  text.replace("id: overhand", `id: ${id}`).replaceAll("requires: [overhand]", `requires: [${id}]`);
+
+interface Edit {
+  readonly curriculum: string;
+  readonly renames?: unknown;
+  readonly files?: Readonly<Record<string, string>>;
+}
+
+/** A Designer that makes one edit per attempt, and the last one again after that. */
+function revising(...edits: Edit[]) {
+  let turn = 0;
+  const seen: string[] = [];
+  const made = envFor((ws) => {
+    const edit = edits[Math.min(turn++, edits.length - 1)] as Edit;
+    seen.push(ws.spec.prompt);
+    ws.write("curriculum.yaml", edit.curriculum);
+    if (edit.renames !== undefined) {
+      const { renames } = edit;
+      ws.write("renames.json", typeof renames === "string" ? renames : JSON.stringify(renames));
+    }
+    for (const [path, text] of Object.entries(edit.files ?? {})) {
+      ws.write(path, text);
+    }
+    return [usageEvent(0.1)];
+  });
+  return { ...made, seen };
+}
+const revise = (env: ReturnType<typeof envFor>["env"]) =>
+  runJob(reviseOp, rigDir, { note: "Change the topics." }, {}, env);
+const sources = (topic: string) => join(rigDir, "nodes", topic, "sources.yaml");
+
+describe("revise on a researched outline: sources follow their topics", { timeout: 90_000 }, () => {
+  it("moves a renamed topic's files, removes a dropped topic's, and undoes both", async () => {
+    await researchedRig();
+    const before = readFileSync(sources("overhand"), "utf8");
+    const dropped = readFileSync(sources("figure-eight"), "utf8");
+    const count = await commitCount();
+    const { env } = revising({
+      curriculum: renamedTo("stopper-knot", DESIGN_CURRICULUM.replace(FIGURE_EIGHT, "")),
+      renames: [{ from: "overhand", to: "stopper-knot" }],
+    });
+    const result = await revise(env);
+    expect(result.status).toBe("succeeded");
+    expect(await commitCount()).toBe(count + 1);
+    expect(readFileSync(sources("stopper-knot"), "utf8")).toBe(before);
+    expect(existsSync(join(rigDir, "nodes", "overhand"))).toBe(false);
+    expect(existsSync(join(rigDir, "nodes", "figure-eight"))).toBe(false);
+    expect(result.tasks[0]?.notes?.join("\n")).toMatch(
+      /Removed with its saved sources: .+ \(figure-eight\)/,
+    );
+    expect(result.tasks[0]?.notes?.join("\n")).not.toContain("(overhand)");
+
+    const undone = await runJob(revertOp, rigDir, { job: result.jobId }, {}, env);
+    expect(undone.status).toBe("succeeded");
+    expect(readFileSync(sources("overhand"), "utf8")).toBe(before);
+    expect(readFileSync(sources("figure-eight"), "utf8")).toBe(dropped);
+    expect(existsSync(join(rigDir, "nodes", "stopper-knot"))).toBe(false);
+  });
+
+  it("follows the id learn-rig gives the topic when it changes the agent's", async () => {
+    await researchedRig();
+    const { env } = revising({
+      curriculum: renamedTo("Stopper_Knot"),
+      renames: [{ from: "overhand", to: "Stopper_Knot" }],
+    });
+    expect((await revise(env)).status).toBe("succeeded");
+    expect(existsSync(sources("stopper-knot"))).toBe(true);
+    expect(existsSync(sources("overhand"))).toBe(false);
+  });
+
+  it("keeps the files of a topic whose title or chapter changes", async () => {
+    await researchedRig();
+    const { env } = revising({
+      curriculum: DESIGN_CURRICULUM.replace(/(id: overhand\n\s+title: ).*/, "$1Another title"),
+    });
+    expect((await revise(env)).status).toBe("succeeded");
+    expect((await git("show", "--name-only", "--format=", "HEAD")).trim()).toBe("curriculum.yaml");
+  });
+
+  it.each<[string, Edit, string]>([
+    [
+      "two topics that swap names",
+      {
+        curriculum: DESIGN_CURRICULUM,
+        renames: [
+          { from: "overhand", to: "figure-eight" },
+          { from: "figure-eight", to: "overhand" },
+        ],
+      },
+      "is still in curriculum.yaml",
+    ],
+    [
+      "a topic that never existed",
+      { curriculum: DESIGN_CURRICULUM, renames: [{ from: "nowhere", to: "overhand" }] },
+      "is not a topic of the committed course",
+    ],
+    [
+      "a new id that is not in the outline",
+      { curriculum: renamedTo("stopper-knot"), renames: [{ from: "overhand", to: "gone" }] },
+      "`gone` is not a topic in curriculum.yaml",
+    ],
+    [
+      "the id of another topic",
+      {
+        curriculum: DESIGN_CURRICULUM.replace(FIGURE_EIGHT, "").replace(
+          "id: overhand",
+          "id: figure-eight",
+        ),
+        renames: [{ from: "overhand", to: "figure-eight" }],
+      },
+      "was already the id of another topic",
+    ],
+    [
+      "two renames of one topic",
+      {
+        curriculum: renamedTo("stopper-knot"),
+        renames: [
+          { from: "overhand", to: "stopper-knot" },
+          { from: "overhand", to: "stopper-knot" },
+        ],
+      },
+      "two renames name the same topic",
+    ],
+    [
+      "a file with another shape",
+      { curriculum: DESIGN_CURRICULUM, renames: "{ not json" },
+      "renames.json must be a JSON list",
+    ],
+  ])("refuses %s, and the agent can correct it", async (_name, wrong, message) => {
+    await researchedRig();
+    const { env, seen } = revising(wrong, {
+      curriculum: renamedTo("stopper-knot"),
+      renames: [{ from: "overhand", to: "stopper-knot" }],
+    });
+    const result = await revise(env);
+    expect(result.status).toBe("succeeded");
+    expect(result.tasks[0]?.attempts).toBe(2);
+    expect(seen[1]).toContain("designer.renames.invalid");
+    expect(seen[1]).toContain(message);
+    expect(existsSync(sources("stopper-knot"))).toBe(true);
+  });
+
+  it("still refuses a topic file the agent writes, and never shows it the sources", async () => {
+    await researchedRig();
+    let staged = "";
+    const { env } = envFor((ws) => {
+      staged += readdirSync(ws.dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"))
+        .join("\n");
+      mkdirSync(join(ws.dir, "nodes", "overhand"), { recursive: true });
+      ws.write("nodes/overhand/sources.yaml", "records: []\n");
+      return [usageEvent(0.1)];
+    });
+    const result = await revise(env);
+    expect(result.status).toBe("failed");
+    expect(JSON.stringify(result.tasks)).toContain("write.outside-scope");
+    expect(staged).not.toContain("SECRET-REASON");
+    expect(staged).not.toContain("knots.example.org");
+  });
+});
+
 describe("revise on an approved topic list", { timeout: 90_000 }, () => {
   it("stores the change set as the pending set, with runner ids; approve applies it", async () => {
     await approvedRig();
@@ -375,7 +569,7 @@ describe("withPendingChangeSet", () => {
 
 describe("the revise skill", () => {
   it("loads at the op's version", async () => {
-    const skill = await loadSkill("revise", "1.1.0", SKILLS_DIR);
+    const skill = await loadSkill("revise", "1.2.0", SKILLS_DIR);
     expect(skill.instructions).toContain("change-set.yaml");
   });
 });

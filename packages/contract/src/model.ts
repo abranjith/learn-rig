@@ -7,7 +7,9 @@ import type { LayerFrontMatter, OverlayFrontMatter } from "./schemas/front-matte
 import type { Manifest } from "./schemas/manifest.js";
 import type { PracticeItemEnvelope } from "./schemas/practice.js";
 import type { ProposalFrontMatter } from "./schemas/proposal.js";
-import type { SourceRecord } from "./schemas/sources.js";
+import type { ResearchNotes } from "./schemas/research.js";
+import type { PlannedSource, SiteRequest, SourceRecord } from "./schemas/sources.js";
+import type { ResearchField } from "./version.js";
 
 /** A layer file, parsed. Hashes and counts are computed by the loader, never stored. */
 export interface Layer extends LayerBody {
@@ -54,6 +56,15 @@ export interface SourceEntry extends SourceRecord {
   readonly index: number;
 }
 
+/** A planned source with where it was found. */
+export interface PlannedEntry extends PlannedSource {
+  readonly file: string;
+  readonly index: number;
+}
+
+/** A site request with where it was found. */
+export type RequestEntry = SiteRequest & { readonly file: string; readonly index: number };
+
 /** Everything found in one `nodes/<folder>/` folder. */
 export interface NodeContent {
   readonly folder: string;
@@ -61,6 +72,9 @@ export interface NodeContent {
   readonly overlays: readonly OverlayEntry[];
   readonly practice: readonly PracticeItem[];
   readonly sources: readonly SourceEntry[];
+  /** Sources the topic's lessons should use; never citations. */
+  readonly planned: readonly PlannedEntry[];
+  readonly requests: readonly RequestEntry[];
 }
 
 export interface KindProposal {
@@ -85,6 +99,10 @@ export interface Rig {
   readonly proposals: readonly KindProposal[];
   /** Hand-graded sample answers for `rig grade --calibrate`; never shown to learners. */
   readonly calibration: readonly CalibrationFile[];
+  /** `research.yaml`; undefined when it is missing or invalid. */
+  readonly research?: ResearchNotes | undefined;
+  /** Additions of Rig Contract 1.3 the rig's files use, also when empty or invalid. */
+  readonly researchFields: ReadonlySet<ResearchField>;
   /** Every rig-relative file path the reader listed. */
   readonly files: readonly string[];
   /** Line of a path inside a YAML file (`rig.yaml`, `curriculum.yaml`, `practice.yaml`, …). */

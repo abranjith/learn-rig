@@ -24,6 +24,7 @@ export function summarizeProgress(events: readonly JobLogEvent[]) {
   const retried = new Map<string, number>();
   const commits = new Set<string>();
   let costUsd = 0;
+  let planned: number | undefined;
   let end: Pick<Extract<JobLogEvent, { type: "job_end" }>, "status" | "exitCode"> | undefined;
   let lastSeq = -1;
   for (const event of events) {
@@ -32,6 +33,10 @@ export function summarizeProgress(events: readonly JobLogEvent[]) {
     if (event.type === "job_end") {
       end = { status: event.status, exitCode: event.exitCode };
       costUsd = event.costUsd ?? costUsd;
+      continue;
+    }
+    if (event.type === "job_plan") {
+      planned = event.tasks.length;
       continue;
     }
     if (!("taskId" in event)) continue;
@@ -103,7 +108,9 @@ export function summarizeProgress(events: readonly JobLogEvent[]) {
   return {
     tasks: rows,
     job: {
-      tasksStarted: rows.length,
+      // Logs written before `job_plan` existed only show the tasks seen so far.
+      tasksPlanned: planned ?? rows.length,
+      tasksStarted: rows.filter(({ attempt }) => attempt > 0).length,
       tasksEnded: rows.filter(({ state }) => state !== "running").length,
       commits: commits.size,
       costUsd,

@@ -72,10 +72,16 @@ describe("loadSkill", () => {
   });
 });
 
-it.each(["new", "revise", "author", "quiz", "assess", "refresh", "grade"])(
-  "loads learner-facing %s at 1.1.0",
-  async (op) => {
-    const skill = await loadSkill(op, "1.1.0", SKILLS_DIR);
-    expect(skill.instructions).toContain("<!-- learn-rig-voice:start -->");
-  },
-);
+it.each([
+  ["new", "1.2.0"],
+  ["revise", "1.2.0"],
+  ["research", "1.0.0"],
+  ["author", "1.1.0"],
+  ["quiz", "1.1.0"],
+  ["assess", "1.1.0"],
+  ["refresh", "1.1.0"],
+  ["grade", "1.1.0"],
+])("loads learner-facing %s at %s", async (op, version) => {
+  const skill = await loadSkill(op, version, SKILLS_DIR);
+  expect(skill.instructions).toContain("<!-- learn-rig-voice:start -->");
+});

@@ -206,6 +206,7 @@ Runner jobs: those the server starts (`origin = 'shell'`) and those imported fro
 | `decision` | `TEXT` | nullable, `CHECK IN ('pending','kept','reverted')` | `NULL` | Changes-view outcome. `NULL` when the job made no commits; `pending` until Keep or Revert. |
 | `decided_at` | `INTEGER` | nullable | `NULL` | When Keep or Revert happened. |
 | `revert_job_id` | `TEXT` | nullable, `FK → job.id` | `NULL` | The `revert` job that undid this one. |
+| `parent_job_id` | `TEXT` | nullable, `FK → job.id` | `NULL` | The job this one belongs to, such as the `rig new` that started a research job. From the log's job-start event. One level only: a child never has children. Added by migration `0004_job_parent` (FEAT-024), an in-place `ALTER TABLE … ADD COLUMN` like `0003`; schema version 5. |
 | `started_at` | `INTEGER` | nullable | `NULL` | Process start. |
 | `ended_at` | `INTEGER` | nullable | `NULL` | Process end. |
 | `created_at` | `INTEGER` | `NOT NULL` | — | Record creation (queue time, or import time for CLI jobs). |
@@ -365,6 +366,7 @@ Options: `tokenize = 'unicode61 remove_diacritics 2'` (accent-insensitive, neede
 | `job` | `scenario_round` | `1:0..1` | `scenario_round.job_id` (nullable) | `RESTRICT` | The `grade` job that graded the round. |
 | `rig` | `job` | `1:N` | `job.rig_uuid` (nullable) | `RESTRICT` | Jobs per rig. |
 | `job` | `job` | `1:0..1` (self) | `job.revert_job_id` (nullable) | `RESTRICT` | The revert job that undid a job. |
+| `job` | `job` | `1:N` (self) | `job.parent_job_id` (nullable) | `RESTRICT` | The jobs that belong to a parent job. |
 | `job` | `job_commit` | `1:N` | `job_commit.job_id` | `CASCADE` | A job's commits. |
 | `rig` | `idx_track` · `idx_node` · `idx_id_alias` · `idx_bridge` · `idx_practice_item` | `1:N` | `<table>.rig_uuid` | `CASCADE` | Derived index rows. |
 | `idx_track` | `idx_node` | `1:N` | `idx_node (rig_uuid, track_id)` | `CASCADE` | Nodes in a track. |
@@ -394,6 +396,7 @@ SQLite does **not** index foreign-key child columns automatically. PKs and `UNIQ
 | `scenario_submission` | `idx_scenario_submission_rig_item` | `rig_uuid, scenario_item_id, created_at` | B-tree | Attempt history per boss; latest attempt. |
 | `scenario_round` | `idx_scenario_round_job` | `job_id` `WHERE job_id IS NOT NULL` | Partial B-tree | Store the grade when the `grade` job finishes. |
 | `job` | `idx_job_created` | `created_at` | B-tree | Job history, newest first. |
+| `job` | `job_parent_job_id_idx` | `parent_job_id` | B-tree | The children of a job. |
 | `job` | `idx_job_rig_created` | `rig_uuid, created_at` | B-tree | Job history per rig (rig home). |
 | `idx_node` | `idx_idx_node_track` | `rig_uuid, track_id, position` | B-tree | Map and track listing in order. |
 | `idx_prerequisite` | `idx_idx_prerequisite_requires` | `rig_uuid, requires_node_id` | B-tree | Reverse edges ("what does this unlock"), for suggested next nodes. |

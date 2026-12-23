@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import type { Clock, LearnerDatabase } from "../db/open.js";
 import { job, jobCommit, rig } from "../db/schema.js";
 
@@ -64,6 +64,12 @@ export function createJobRepository(database: LearnerDatabase, clock: Clock) {
         .where(eq(job.id, target))
         .run().changes > 0
     );
+  }
+
+  function canBeParent(parent: string, child: string): boolean {
+    if (parent === child) return false;
+    const row = db.select({ of: job.parentJobId }).from(job).where(eq(job.id, parent)).get();
+    return row !== undefined && row.of === null;
   }
 
   return {
@@ -171,6 +177,7 @@ export function createJobRepository(database: LearnerDatabase, clock: Clock) {
           prior.opVersion === input.opVersion &&
           prior.op === input.op &&
           prior.origin === input.origin &&
+          prior.parentJobId === input.parentJobId &&
           JSON.stringify(prior.args) === JSON.stringify(input.args) &&
           JSON.stringify(commitsFor(input.id)) === JSON.stringify(commits)
         )
@@ -187,6 +194,18 @@ export function createJobRepository(database: LearnerDatabase, clock: Clock) {
         return true;
       })();
     },
+    /** Sets a job's parent when it has none. One level only: a child never has children. */
+    linkParent(id: string, parent: string): boolean {
+      if (!canBeParent(parent, id)) return false;
+      return (
+        db
+          .update(job)
+          .set({ parentJobId: parent, updatedAt: current() })
+          .where(and(eq(job.id, id), isNull(job.parentJobId)))
+          .run().changes > 0
+      );
+    },
+    canBeParent,
     interruptMissing(live: ReadonlySet<string>): void {
       for (const row of db
         .select({ id: job.id })

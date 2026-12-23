@@ -1,22 +1,94 @@
-import { expect, it } from "vitest";
+import type { SourcePolicy } from "@learn-rig/contract";
+import type { SourceRegistry } from "@learn-rig/contract/node";
+import { describe, expect, it } from "vitest";
 import { OPEN_WEB_OPS } from "../../src/agent/types.js";
+import { capabilitiesOf, localFolders } from "../../src/ops/access.js";
 import { gradeOp } from "../../src/ops/grade.js";
 import { OPS } from "../../src/ops/registry.js";
+import type { AgentOpDefinition } from "../../src/ops/types.js";
+import { buildSandboxProfile } from "../../src/profile/build-profile.js";
 
-/** Every op with an agent, and whether it asks for the open web. */
-const asking = [...Object.values(OPS), gradeOp].flatMap((op) =>
-  "capabilities" in op && op.capabilities.openWeb ? [op] : [],
+/**
+ * What every agent op may reach, in every mode. A new op, or a mode an op chooses its access by,
+ * must be added here on purpose.
+ */
+
+/** The modes of ops that choose their access per run. */
+const MODES: Readonly<Record<string, Readonly<Record<string, object>>>> = {
+  new: {
+    "with research": { research: true, avoid: [] },
+    "without research": { research: false, avoid: [] },
+  },
+  research: {
+    open: { mode: "open", redo: false },
+    "in the notes": { mode: "notes", redo: false },
+  },
+};
+/** Runs that search the open web. `revise` may, but doesn't yet. */
+const OPEN_RUNS = ["new with research", "research open"];
+
+/** Everything a course can allow, so nothing is missing by accident. */
+const POLICY: SourcePolicy = {
+  local: ["my-notes"],
+  mcp: ["my-server"],
+  web: { domains: ["docs.example.com"], search: true },
+};
+const added = { addedAt: "2026-12-12T00:00:00.000Z" };
+const REGISTRY: SourceRegistry = {
+  "my-notes": { type: "local", root: "/sources/notes", ...added },
+  "my-server": {
+    type: "mcp",
+    readTools: [],
+    server: { id: "my-server", transport: "stdio", command: "notes", args: [], env: {} },
+    ...added,
+  },
+};
+
+const agentOps = [...Object.values(OPS), gradeOp].flatMap((op) =>
+  "capabilities" in op ? [op as unknown as AgentOpDefinition<object>] : [],
+);
+const runs = agentOps.flatMap((op) =>
+  Object.entries(MODES[op.name] ?? { "": {} }).map(([mode, args]) => {
+    const head = { manifest: { sourcePolicy: POLICY } } as never;
+    const capabilities = capabilitiesOf(op, args);
+    const policy = op.policyFor?.({ args, head }, POLICY) ?? POLICY;
+    const built = buildSandboxProfile(capabilities, policy, REGISTRY, "/stage", "posix");
+    if ("problems" in built) throw new Error("the profile was not built");
+    const folders = localFolders(op, { args, head }, REGISTRY);
+    return { run: `${op.name} ${mode}`.trim(), op, capabilities, folders, ...built };
+  }),
 );
 
-it("only the ops that propose a plan may ever ask for the open web", () => {
-  expect(OPEN_WEB_OPS).toEqual(["new", "revise", "research"]);
-  for (const op of asking) {
-    expect(OPEN_WEB_OPS).toContain(op.name);
-    expect(op.capabilities.sources, op.name).toBe(false);
-  }
-});
+describe("what a run may reach", () => {
+  it("every op that chooses its access per run is in the table", () => {
+    const choosing = agentOps.filter((op) => op.capabilitiesFor !== undefined);
+    expect(choosing.map(({ name }) => name).sort()).toEqual(Object.keys(MODES).sort());
+  });
 
-// FEAT-024 is the first user; it changes this list.
-it("no op asks for it yet", () => {
-  expect(asking.map((op) => op.name)).toEqual([]);
+  it("only these runs search the open web, and only planning ops may ever do", () => {
+    expect(OPEN_WEB_OPS).toEqual(["new", "revise", "research"]);
+    const open = runs.filter(({ capabilities }) => capabilities.openWeb);
+    expect(open.map(({ run }) => run).sort()).toEqual(OPEN_RUNS);
+    for (const { op } of open) {
+      expect(OPEN_WEB_OPS).toContain(op.name);
+    }
+  });
+
+  it.each(runs)("$run never has the open web and a private source", (entry) => {
+    const { profile, capabilities, folders } = entry;
+    const isPrivate =
+      profile.localSources.length + profile.mcpServers.length + folders.length > 0 ||
+      capabilities.sources;
+    expect(profile.web.open && isPrivate).toBe(false);
+    if (profile.web.open) {
+      expect(profile.web.fetchDomains).toEqual([]);
+    }
+  });
+
+  it("the run in the learner's notes has no web at all", () => {
+    const notes = runs.find(({ run }) => run === "research in the notes");
+    expect(notes?.profile.web).toEqual({ fetchDomains: [], search: false, open: false });
+    expect(notes?.profile.localSources).toHaveLength(1);
+    expect(notes?.profile.mcpServers).toHaveLength(1);
+  });
 });

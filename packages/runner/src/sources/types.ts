@@ -35,6 +35,7 @@ export type ReadProblemCode =
   | "not_text"
   | "not_utf8"
   | "not_allowed"
+  | "avoided_site"
   | "private_address"
   | "redirect"
   | "http_status"

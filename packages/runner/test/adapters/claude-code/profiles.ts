@@ -38,7 +38,8 @@ export type OpCase =
   | "refresh"
   | "quiz"
   | "grade"
-  | "research";
+  | "research"
+  | "research-notes";
 export const OPS: readonly OpCase[] = [
   "new",
   "revise",
@@ -48,6 +49,7 @@ export const OPS: readonly OpCase[] = [
   "quiz",
   "grade",
   "research",
+  "research-notes",
 ];
 
 function profileFor(op: OpCase, platform: AgentPlatform): AgentSandboxProfile {
@@ -90,13 +92,21 @@ function profileFor(op: OpCase, platform: AgentPlatform): AgentSandboxProfile {
         files: { read: true, write: true },
         web: { fetchDomains: [], search: true, open: true },
       };
+    // The learner's own sources, and nothing on the web.
+    case "research-notes":
+      return {
+        ...noTools,
+        files: { read: true, write: true },
+        localSources: [{ id: "notes", root: p.source }],
+        mcpServers: [MCP],
+      };
   }
 }
 
 export function specFor(op: OpCase, platform: AgentPlatform): AgentRunSpec {
   const noTools = op === "quiz" || op === "grade";
   return {
-    op,
+    op: op === "research-notes" ? "research" : op,
     opVersion: "1.0.0",
     prompt: PROMPT,
     instructions: `placeholder skill text for ${op}`,

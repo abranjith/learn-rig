@@ -40,6 +40,9 @@ export interface InterviewFlags {
   readonly mcp: readonly string[];
   readonly url: readonly string[];
   readonly yes?: boolean;
+  /** Research the outline on the web (`rig new` without `--no-research`). */
+  readonly research?: boolean;
+  readonly avoid?: readonly string[];
 }
 
 /** A source the interview adds to the user's registry. */
@@ -64,7 +67,12 @@ export interface InterviewInput {
   readonly registry: SourceRegistry;
   readonly cwd: string;
   readonly now?: () => Date;
+  /** Prints a line between the questions. */
+  readonly say?: (line: string) => void;
 }
+
+/** Said before the first question whose answer a search may repeat. */
+export const ANSWERS_NOTICE = "Your answers may appear in web searches.";
 
 /** An empty answer is no answer. */
 function answer(value: string | undefined): string | undefined {
@@ -81,11 +89,11 @@ function checkId(id: string, what: string): string {
   return id;
 }
 
-function checkDomain(domain: string): string {
+function checkDomain(domain: string, flag = "--web"): string {
   const value = domain.trim().toLowerCase();
   if (!hostnameSchema.safeParse(value).success) {
     throw new UsageError(
-      `--web: "${domain}" is not a domain; give a bare hostname such as docs.example.com`,
+      `${flag}: "${domain}" is not a domain; give a bare hostname such as docs.example.com`,
     );
   }
   return value;
@@ -127,6 +135,7 @@ class Sources {
   readonly local = new Set<string>();
   readonly mcp = new Set<string>();
   readonly domains = new Set<string>();
+  readonly avoid = new Set<string>();
   readonly pages: string[] = [];
   /** Domains that only a starting page brought in. */
   readonly pageDomains: string[] = [];
@@ -203,6 +212,21 @@ class Sources {
     this.mcp.add(id);
   }
 
+  addAvoided(domain: string): void {
+    this.avoid.add(checkDomain(domain, "--avoid"));
+  }
+
+  /** A site can't be both; a page there would be refused by the learner's own choice. */
+  checkAvoided(): void {
+    for (const domain of this.domains) {
+      if (hostAllowed(domain, [...this.avoid])) {
+        throw new UsageError(
+          `${domain} is both a site to use and a site to avoid; remove one of them`,
+        );
+      }
+    }
+  }
+
   addDomain(domain: string): void {
     this.domains.add(checkDomain(domain));
   }
@@ -233,8 +257,26 @@ class Sources {
   }
 }
 
-/** Asks for sources at the prompt: registered ones, new folders and servers, web access. */
-async function askSources(prompter: Prompter, registry: SourceRegistry, sources: Sources) {
+/** With research: sites to prefer and to avoid, pages to start from, then the learner's notes. */
+async function askResearchSources(
+  prompter: Prompter,
+  registry: SourceRegistry,
+  sources: Sources,
+): Promise<void> {
+  const trusted = await prompter.input("Sites you already trust? (comma-separated, optional)");
+  for (const domain of list(trusted)) {
+    sources.addDomain(domain);
+  }
+  const avoided = await prompter.input("Sites to avoid? (comma-separated, optional)");
+  for (const domain of list(avoided)) {
+    sources.addAvoided(domain);
+  }
+  await askPages(prompter, sources);
+  await askOwnSources(prompter, registry, sources);
+}
+
+/** Asks for the learner's own sources: registered ones, new folders and servers. */
+async function askOwnSources(prompter: Prompter, registry: SourceRegistry, sources: Sources) {
   const registered = Object.entries(registry).sort(([a], [b]) => (a < b ? -1 : 1));
   if (registered.length > 0) {
     const chosen = await prompter.checkbox(
@@ -273,6 +315,11 @@ async function askSources(prompter: Prompter, registry: SourceRegistry, sources:
     }
     await sources.addNewMcp(id, command, args, env);
   }
+}
+
+/** Asks for sources at the prompt without research: the learner's own, then web access. */
+async function askSources(prompter: Prompter, registry: SourceRegistry, sources: Sources) {
+  await askOwnSources(prompter, registry, sources);
   for (const domain of list(
     await prompter.input("Web domains the rig may read (comma-separated, optional):"),
   )) {
@@ -326,6 +373,14 @@ export async function runInterview(input: InterviewInput): Promise<InterviewResu
       "the topic is required: pass --topic <text> (and optionally --goal, --prior, --time, --compare)",
     );
   }
+  const research = flags.research === true;
+  const avoid = flags.avoid ?? [];
+  if (!research && avoid.length > 0) {
+    throw new UsageError("--avoid needs research; leave out --avoid or --no-research");
+  }
+  if (research) {
+    input.say?.(ANSWERS_NOTICE);
+  }
   const goal = await ask(flags.goal, "What is your goal? (optional)");
   const prior = await ask(flags.prior, "What do you already know about it? (optional)");
   const time = await ask(flags.time, "How much time do you have? (optional)");
@@ -354,21 +409,28 @@ export async function runInterview(input: InterviewInput): Promise<InterviewResu
   for (const domain of flags.web) {
     sources.addDomain(domain);
   }
+  for (const domain of avoid) {
+    sources.addAvoided(domain);
+  }
   for (const page of flags.url) {
     sources.addPage(page);
   }
+  // Research always searches, and lessons never do, so the flag means nothing there.
+  const searchFlag = research ? undefined : flags.search;
   const anySourceFlag =
     flags.local.length > 0 ||
     flags.mcp.length > 0 ||
     flags.web.length > 0 ||
     flags.url.length > 0 ||
-    flags.search !== undefined;
-  if (flags.search !== undefined) {
-    sources.search = flags.search;
+    avoid.length > 0 ||
+    searchFlag !== undefined;
+  if (searchFlag !== undefined) {
+    sources.search = searchFlag;
   }
   if (!anySourceFlag && prompter !== undefined) {
-    await askSources(prompter, input.registry, sources);
+    await (research ? askResearchSources : askSources)(prompter, input.registry, sources);
   }
+  sources.checkAvoided();
 
   return {
     args: {
@@ -380,6 +442,8 @@ export async function runInterview(input: InterviewInput): Promise<InterviewResu
       ...(compare === undefined ? {} : { compare: { familiar: compare } }),
       ...(license === undefined ? {} : { license }),
       sources: sources.toArgs(),
+      ...(research ? { research: true } : {}),
+      ...(sources.avoid.size === 0 ? {} : { avoid: [...sources.avoid] }),
       ...(sources.pages.length === 0 ? {} : { startPages: [...sources.pages] }),
     },
     additions: [...sources.additions].map(([id, entry]) => ({ id, entry })),

@@ -139,6 +139,25 @@ const EVERY_EVENT: JobLogEvent[] = [
     mediaType: "text/html",
     chars: 6840,
   },
+  {
+    ...base,
+    seq: 13,
+    type: "job_plan",
+    tasks: [{ taskId: "vpc-basics", scope: "node:vpc-basics/L0" }],
+  },
+  {
+    ...base,
+    seq: 14,
+    type: "page_checked",
+    taskId: "networking",
+    attempt: 1,
+    topic: "vpc-basics",
+    via: { type: "web", tool: "web", url: "https://docs.example.com/old" },
+    finalUrl: "https://www.example.org/",
+    hosts: ["docs.example.com", "www.example.org"],
+    result: "refused",
+    problem: { code: "home_page", message: "it ended at the site's home page" },
+  },
 ];
 
 const toText = (events: readonly unknown[]) => events.map((e) => `${JSON.stringify(e)}\n`).join("");
@@ -206,6 +225,32 @@ describe("jobLogEventSchema", () => {
     expect(jobLogEventSchema.safeParse(hops(6)).success).toBe(true);
     expect(jobLogEventSchema.safeParse(hops(7)).success).toBe(false);
     expect(jobLogEventSchema.safeParse({ ...page, address: "192.0.2.1" }).success).toBe(false);
+  });
+
+  it("job_start takes a parent job's id, and refuses anything else", () => {
+    const start = EVERY_EVENT[0];
+    expect(jobLogEventSchema.safeParse(start).success).toBe(true);
+    expect(jobLogEventSchema.safeParse({ ...start, parent: JOB }).success).toBe(true);
+    expect(jobLogEventSchema.safeParse({ ...start, parent: "the-parent" }).success).toBe(false);
+  });
+
+  it("page_checked: a readable note has no topic, final address or hosts to give", () => {
+    const {
+      finalUrl: _url,
+      problem: _problem,
+      topic: _topic,
+      ...rest
+    } = EVERY_EVENT[14] as Extract<JobLogEvent, { type: "page_checked" }>;
+    const note = {
+      ...rest,
+      via: { type: "local", source: "notes", path: "a.md" },
+      hosts: [],
+      result: "readable",
+      thin: false,
+      chars: 90,
+    };
+    expect(jobLogEventSchema.safeParse(note).success).toBe(true);
+    expect(jobLogEventSchema.safeParse({ ...note, result: "unknown" }).success).toBe(false);
   });
 
   it("keeps at most 50 diagnostics", () => {

@@ -236,6 +236,7 @@ function env(script: (prompt: string) => AgentEventDraft[]): RunnerEnv & {
         fetch: () => Promise.reject(new Error("no network in tests")),
       }),
     pageTool: () => Promise.reject(new Error("grading never opens pages")),
+    openPage: () => Promise.reject(new Error("no web in this test")),
     skillsDir: AUTHOR_SKILLS,
     adapter: createScriptedAdapter({ script: (spec) => script(spec.prompt) }),
   };

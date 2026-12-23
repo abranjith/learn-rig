@@ -3,11 +3,15 @@ import { join } from "node:path";
 import {
   CURRICULUM_FILE,
   curriculumSchema,
+  error,
   FrontMatterEditError,
   manifestSchema,
   type NewArgs,
   newArgsSchema,
+  RESEARCH_FILE,
+  type ResearchReference,
   RIG_MANIFEST_FILE,
+  ROOT_FIELD,
   type SourcePolicy,
   setFrontMatterFields,
 } from "@learn-rig/contract";
@@ -28,8 +32,14 @@ import {
   ROOT_FILE_NAMES,
   readmeText,
 } from "../designer/root-files.js";
+import { checkProposedPages } from "../research/check-proposed.js";
+import {
+  parseDesignerResearch,
+  RESEARCH_NOTES_FILE,
+  researchFileText,
+} from "../research/references.js";
 import { START_PAGES_FILE, startPagesFiles } from "../sources/check-pages.js";
-import type { AgentOpDefinition, OpContext, TaskOutput, TaskPlan } from "./types.js";
+import type { AgentOpDefinition, OpContext, TaskOutput, TaskPlan, VerifyResult } from "./types.js";
 
 /**
  * `new` (FEAT-005): the Designer. One agent task turns the interview into a proposed rig:
@@ -53,6 +63,14 @@ function ownedOf(task: TaskPlan): OwnedFields {
 
 /** The interview as the agent sees it: answers, source ids and domains; no paths or commands. */
 export function interviewFor(args: NewArgs, owned: OwnedFields): string {
+  // A run with the open web never gets a private id, not even the names of the learner's sources.
+  const reading = args.research
+    ? {
+        research: true,
+        preferredSites: owned.sourcePolicy.web.domains,
+        ...(args.avoid.length === 0 ? {} : { avoidSites: args.avoid }),
+      }
+    : { sources: owned.sourcePolicy };
   const interview = {
     id: args.id,
     topic: args.topic,
@@ -61,7 +79,7 @@ export function interviewFor(args: NewArgs, owned: OwnedFields): string {
     ...(args.time === undefined ? {} : { time: args.time }),
     ...(owned.bridges.length === 0 ? {} : { bridges: owned.bridges }),
     license: owned.license,
-    sources: owned.sourcePolicy,
+    ...reading,
     ...(owned.startPages === undefined ? {} : { startPages: owned.startPages }),
   };
   return `${JSON.stringify(interview, null, 2)}\n`;
@@ -125,14 +143,40 @@ async function rootFiles(
   return out;
 }
 
+/** What the agent sees of the owned fields: an open run learns no id of a private source. */
+function shownOwned(args: NewArgs, owned: OwnedFields): OwnedFields {
+  return args.research
+    ? { ...owned, sourcePolicy: { ...owned.sourcePolicy, mcp: [], local: [] } }
+    : owned;
+}
+
+/** The agent's own files of an attempt, for the next one, and the references that passed. */
+interface NewProposed {
+  readonly files: Readonly<Record<string, string>>;
+}
+interface NewProgress extends NewProposed {
+  readonly references: readonly ResearchReference[];
+}
+
+/** References an outline needs to rest on. */
+const MIN_REFERENCES = 2;
+
+/** What a job log keeps of the interview: never the learner's own answers. */
+export function newLogArgs(args: NewArgs): Record<string, unknown> {
+  const { topic: _t, goal: _g, prior: _p, time: _m, compare: _c, ...rest } = args;
+  return rest;
+}
+
 export const newOp: AgentOpDefinition<NewArgs> = {
   name: "new",
-  version: "1.1.0",
+  version: "1.2.0",
   mode: "agent",
   argsSchema: newArgsSchema,
+  logArgs: newLogArgs,
   requiresApproved: false,
   createsRig: true,
   writesRootFiles: true,
+  writesResearchFile: true,
   defaultBudgetUsd: 3,
   // Web search is granted only when the interview's policy allows it (the sandbox profile).
   capabilities: {
@@ -141,36 +185,57 @@ export const newOp: AgentOpDefinition<NewArgs> = {
     webSearch: true,
     openWeb: false,
   },
+  capabilitiesFor(args) {
+    return args.research
+      ? { ...newOp.capabilities, sources: false, webSearch: true, openWeb: true }
+      : newOp.capabilities;
+  },
+  avoidedSites: ({ args }) => args.avoid,
   skill: "new",
   sourcePolicy(ctx): SourcePolicy {
     const { sources } = ctx.args;
     return {
       mcp: [...sources.mcp],
       local: [...sources.local],
-      web: { domains: [...sources.web.domains], search: sources.web.search },
+      web: {
+        domains: [...sources.web.domains],
+        search: !ctx.args.research && sources.web.search,
+      },
     };
   },
   async planTasks(ctx) {
     const data: NewTaskData = { owned: ownedFieldsForNew(ctx.args, ctx.newUuid()) };
     return [{ id: "design", scope: "rig", nodes: [], data }];
   },
-  async stage(ctx, task) {
-    const owned = ownedOf(task);
+  async stage(ctx, task, progress) {
+    const { research } = ctx.args;
+    const owned = shownOwned(ctx.args, ownedOf(task));
+    const earlier = (progress as NewProgress | undefined)?.files;
     return {
       files: {
         [INTERVIEW_FILE]: interviewFor(ctx.args, owned),
         [RIG_MANIFEST_FILE]: manifestSkeleton(owned),
         ...startPagesFiles(owned.startPages),
         ...designerReference(),
+        ...earlier,
       },
+      ...(earlier === undefined
+        ? {}
+        : {
+            retryNote:
+              "This folder holds the files you wrote. Fix the problems and keep everything else as it is.",
+          }),
       prompt: [
         `Design a new rig for the topic in ${INTERVIEW_FILE}, following your instructions.`,
-        `Complete ${RIG_MANIFEST_FILE}, write ${CURRICULUM_FILE} and ${NOTES_FILE}, and write`,
+        `Complete ${RIG_MANIFEST_FILE}, write ${CURRICULUM_FILE} and ${research ? RESEARCH_NOTES_FILE : NOTES_FILE}, and write`,
         "proposals/<id>.md only when no registered kind can carry an exercise the rig needs.",
         "The formats are in reference/format.md and the registered kinds in reference/kinds.md.",
         ...(owned.startPages === undefined
           ? []
           : [`Start reading at the pages in ${START_PAGES_FILE}.`]),
+        ...(research
+          ? ["Research is on: look at how others teach the subject before you write the outline."]
+          : []),
       ].join("\n"),
     };
   },
@@ -178,7 +243,14 @@ export const newOp: AgentOpDefinition<NewArgs> = {
     const owned = ownedOf(task);
     const writes: Record<string, string> = {
       ...(await stagedFiles(staging, {
-        skip: [RIG_MANIFEST_FILE, CURRICULUM_FILE, INTERVIEW_FILE, NOTES_FILE, START_PAGES_FILE],
+        skip: [
+          RIG_MANIFEST_FILE,
+          CURRICULUM_FILE,
+          INTERVIEW_FILE,
+          NOTES_FILE,
+          START_PAGES_FILE,
+          ...(ctx.args.research ? [RESEARCH_NOTES_FILE] : []),
+        ],
         skipDirs: ["reference", "proposals"],
       })),
     };
@@ -212,7 +284,8 @@ export const newOp: AgentOpDefinition<NewArgs> = {
     }
 
     const created = ctx.now().toISOString().slice(0, 10);
-    for (const [path, text] of Object.entries(await stagedProposals(staging))) {
+    const proposals = await stagedProposals(staging);
+    for (const [path, text] of Object.entries(proposals)) {
       try {
         writes[path] = setFrontMatterFields(text, { created, status: "proposed" });
       } catch (cause) {
@@ -228,6 +301,22 @@ export const newOp: AgentOpDefinition<NewArgs> = {
       Object.assign(writes, await rootFiles(ctx, manifestOut, curriculumOut));
     }
 
+    if (ctx.args.research) {
+      const files: Record<string, string> = { ...proposals };
+      for (const [path, text] of [
+        [RIG_MANIFEST_FILE, manifestText],
+        [CURRICULUM_FILE, curriculumText],
+        [RESEARCH_NOTES_FILE, await staging.read(RESEARCH_NOTES_FILE)],
+      ] as const) {
+        if (text !== undefined) {
+          files[path] = text;
+        }
+      }
+      const proposed: NewProposed = { files };
+      return { writes, message: ctx.args.id, proposed };
+    }
+    const stray = writes[RESEARCH_FILE] !== undefined;
+
     const notes = parseDesignerNotes(await staging.read(NOTES_FILE));
     if (notes.warning !== undefined) {
       ctx.logger.warn({ taskId: task.id }, `ignored the Designer's notes: ${notes.warning}`);
@@ -236,6 +325,90 @@ export const newOp: AgentOpDefinition<NewArgs> = {
       writes,
       message: ctx.args.id,
       ...(notes.lines.length === 0 ? {} : { notes: notes.lines }),
+      ...(stray
+        ? {
+            diagnostics: [
+              error(
+                "write.outside-scope",
+                RESEARCH_FILE,
+                ROOT_FIELD,
+                "this task may not write this file",
+              ),
+            ],
+          }
+        : {}),
+    };
+  },
+  /** With research: checks the references of the outline and writes `research.yaml`. */
+  async verify(ctx, task, input): Promise<VerifyResult> {
+    if (!ctx.args.research) {
+      return { output: input.output };
+    }
+    const { files } = input.output.proposed as NewProposed;
+    const notes = parseDesignerResearch(files[RESEARCH_NOTES_FILE]);
+    const checked = await checkProposedPages({
+      taskId: task.id,
+      attempt: input.attempt,
+      proposed: notes.references,
+      opened: input.opened,
+      avoid: input.avoid,
+      openPage: input.openPage,
+      clock: ctx.now,
+      log: input.log,
+    });
+    const references = new Map(
+      ((input.progress as NewProgress | undefined)?.references ?? []).map((reference) => [
+        reference.url,
+        reference,
+      ]),
+    );
+    for (const { source } of checked.readable) {
+      if (source.via.type === "web") {
+        const { title, why, openedAt, published } = source;
+        references.set(source.via.url, {
+          url: source.via.url,
+          title,
+          why,
+          openedAt,
+          ...(published === undefined ? {} : { published }),
+        });
+      }
+    }
+    const reasons = [
+      ...(notes.problem === undefined ? [] : [notes.problem]),
+      ...checked.refused.map(
+        ({ url, problem }) =>
+          `${url.slice(0, 250)}: ${problem.message.slice(0, 250).replace(/\.$/, "")}`,
+      ),
+    ].slice(0, 6);
+    const missing = MIN_REFERENCES - references.size;
+    const progress: NewProgress = { files, references: [...references.values()] };
+    const { proposed: _proposed, ...output } = input.output;
+    return {
+      output: {
+        ...output,
+        writes: {
+          ...output.writes,
+          [RESEARCH_FILE]: researchFileText({
+            leftOut: notes.leftOut,
+            references: progress.references,
+            avoid: ctx.args.avoid,
+            questions: notes.questions,
+          }),
+        },
+      },
+      soft:
+        missing <= 0
+          ? []
+          : [
+              error(
+                "research.references.short",
+                RESEARCH_FILE,
+                "references",
+                `the outline needs ${missing} more ${missing === 1 ? "reference" : "references"} you opened and read; add ${missing === 1 ? "it" : "them"} to ${RESEARCH_NOTES_FILE}.${reasons.map((reason) => ` ${reason}.`).join("")}`,
+              ),
+            ],
+      progress,
     };
   },
   gates(_ctx, _task, rig) {

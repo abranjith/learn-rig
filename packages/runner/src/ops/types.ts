@@ -2,6 +2,7 @@ import {
   CURRICULUM_FILE,
   type Diagnostic,
   error,
+  RESEARCH_FILE,
   RIG_MANIFEST_FILE,
   type Rig,
   ROOT_FIELD,
@@ -13,8 +14,11 @@ import type { Repo } from "../git/repo.js";
 import type { IdAssignment, IdReservations } from "../ids/reserve.js";
 import type { JobLogDraft } from "../job/log.js";
 import type { Logger } from "../job/logger.js";
+import type { OpenedPage } from "../research/check-proposed.js";
+import type { WebPageRead } from "../sources/read-web.js";
 import type { TaskSourceReaders } from "../sources/readers.js";
-import type { ProposedSourceRecord } from "../sources/types.js";
+import type { SourceReaders } from "../sources/record.js";
+import type { ObservedRead, ProposedSourceRecord } from "../sources/types.js";
 
 /**
  * An op (plan §4 "Op"): a named, versioned operation on a rig. The pipeline runs every op the
@@ -67,6 +71,11 @@ export interface TaskOutput {
   readonly proposedSources?: Readonly<Record<string, readonly ProposedSourceRecord[]>>;
   /** Node id to source records that need a read before they can be cited again. */
   readonly staleSources?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * What the agent proposed, for the op's own check (`verify`), which turns it into writes. It is
+   * never written itself.
+   */
+  readonly proposed?: unknown;
   /** Id changes from reconciling an explicitly scoped practice pool. */
   readonly practiceIds?: {
     readonly kept: readonly string[];
@@ -117,10 +126,18 @@ export interface OpContext<Args = unknown> {
 }
 
 /** The files and prompt of one staged agent task. */
+/** A folder of the learner's own, by its source id. */
+export interface LocalFolder {
+  readonly id: string;
+  readonly root: string;
+}
+
 export interface StagedTask {
   /** Staging-relative path → content, written into the agent's workspace. */
   readonly files: Readonly<Record<string, string>>;
   readonly prompt: string;
+  /** On a retry: what this folder holds and what to do, instead of the general sentence. */
+  readonly retryNote?: string;
   /** A task that cannot be staged fails before an agent runs. */
   readonly problem?: Diagnostic;
   /** Staging-relative file in which the agent writes its proposed source records (JSON). */
@@ -159,6 +176,11 @@ interface OpBase<Args> {
   readonly version: string;
   readonly argsSchema: z.ZodType<Args>;
   /**
+   * The arguments `job_start` keeps (default: all of them). Leaves out what the learner wrote
+   * about themselves.
+   */
+  logArgs?(args: Args): Record<string, unknown>;
+  /**
    * False only for ops that make or fix a curriculum (`new`, `revise`, `approve`, `revert`), and
    * `bridge-add`, which changes only `rig.yaml` (FEAT-005 D7).
    */
@@ -176,6 +198,8 @@ interface OpBase<Args> {
   readonly defaultBudgetUsd?: number;
   /** May write `README.md`, `LICENSE` and `.gitignore` at the rig root (`new` only). */
   readonly writesRootFiles?: boolean;
+  /** May write `research.yaml`: only an op with a single task (`new`, `revert`), so tasks never conflict. */
+  readonly writesResearchFile?: boolean;
   /** May write any node folder (ops that create nodes). */
   readonly writesAnyNode?: boolean;
   /**
@@ -215,13 +239,71 @@ interface OpBase<Args> {
   describeDryRun?(ctx: OpContext<Args>, tasks: readonly TaskPlan[]): Promise<readonly string[]>;
 }
 
+/** What the op's own check of an attempt sees. */
+export interface VerifyInput {
+  /** The collected output, with its final ids. */
+  readonly output: TaskOutput;
+  /** The ids the runner gave to what the agent named, so a check can follow the agent's ids. */
+  readonly assignments: readonly IdAssignment[];
+  readonly attempt: number;
+  /** What the last `verify` of this task returned as `progress`. */
+  readonly progress?: unknown;
+  /** The reads the agent made in this task, over all its attempts. */
+  readonly observed: readonly ObservedRead[];
+  /** The addresses the agent opened with the page tool in this task, over all its attempts. */
+  readonly opened: readonly OpenedPage[];
+  readonly avoid: readonly string[];
+  /** Opens a public page, once per address and task. Never contacts an avoided site. */
+  readonly openPage: (url: string) => Promise<WebPageRead>;
+  /** Reads the run's own local and MCP sources. */
+  readonly readers: SourceReaders;
+  readonly log: (event: Extract<JobLogDraft, { type: "page_checked" }>) => void;
+}
+
+export interface VerifyResult {
+  /** The output to save. */
+  readonly output: TaskOutput;
+  /**
+   * Topic folders the check itself moves or deletes, besides the task's own. The agent's output
+   * was already checked against the task, so this never lets the agent write there.
+   */
+  readonly folders?: readonly string[];
+  /** Problems that fail the attempt, like gate errors. */
+  readonly diagnostics?: readonly Diagnostic[];
+  /**
+   * Problems worth another attempt, but not worth losing the output for: without attempts or
+   * budget left they become warnings and the output is saved.
+   */
+  readonly soft?: readonly Diagnostic[];
+  /** Handed to the next attempt's `stage` and `verify`: what passed and need not be redone. */
+  readonly progress?: unknown;
+  /** The task's error when no attempt left anything to save. */
+  readonly empty?: { readonly code: string; readonly message: string };
+}
+
 export interface AgentOpDefinition<Args = unknown> extends OpBase<Args> {
   readonly mode: "agent";
+  /** The most this op may use; `capabilitiesFor` chooses per run. Read it with `capabilitiesOf`. */
   readonly capabilities: OpCapabilities;
+  capabilitiesFor?(args: Args): OpCapabilities;
+  /** Narrows the course's source policy for this run. Read it with `effectivePolicy`. */
+  policyFor?(ctx: Pick<OpContext<Args>, "args" | "head">, policy: SourcePolicy): SourcePolicy;
+  /** Sites an open run never contacts (default: the course's `research.avoid`). */
+  avoidedSites?(ctx: Pick<OpContext<Args>, "args" | "head">): readonly string[];
+  /**
+   * Checks an attempt's output beyond the pure gates; the only place that opens the pages an
+   * agent proposed. Runs after ids are assigned, before the gates.
+   */
+  verify?(ctx: OpContext<Args>, task: TaskPlan, input: VerifyInput): Promise<VerifyResult>;
+  /**
+   * Also collect and verify what a run left behind when it ended early (a budget, a time or a
+   * usage limit, an agent error), and save what passed. Never after the user's own stop.
+   */
+  readonly savesPartialWork?: boolean;
   /** Folder name under `packages/runner/skills/`. */
   readonly skill: string;
-  /** Keep source text and generated prose out of per-step job log events. */
-  readonly redactAgentContent?: boolean;
+  /** Keep source text and generated prose out of per-step job log events, always or per run. */
+  readonly redactAgentContent?: boolean | ((args: Args) => boolean);
   /** Structured output the agent must return (exported with `z.toJSONSchema()`). */
   readonly outputSchema?: z.ZodType;
   outputSchemaFor?(args: Args): z.ZodType | undefined;
@@ -230,7 +312,16 @@ export interface AgentOpDefinition<Args = unknown> extends OpBase<Args> {
    * without it needs a committed rig.
    */
   sourcePolicy?(ctx: Pick<OpContext<Args>, "args">): SourcePolicy;
-  stage(ctx: OpContext<Args>, task: TaskPlan): Promise<StagedTask>;
+  /**
+   * `progress` is what the last `verify` of this task returned, on a retry. `folders` are the
+   * local sources this run may read: always none for a run with open web access.
+   */
+  stage(
+    ctx: OpContext<Args>,
+    task: TaskPlan,
+    progress?: unknown,
+    folders?: readonly LocalFolder[],
+  ): Promise<StagedTask>;
   collect(ctx: OpContext<Args>, task: TaskPlan, staging: StagingResult): Promise<TaskOutput>;
 }
 
@@ -274,7 +365,7 @@ function badPath(path: string): string | undefined {
 export function validateWrites(
   writes: Readonly<Record<string, string | null>>,
   task: TaskPlan,
-  op: Pick<OpBase<unknown>, "writesRootFiles" | "writesAnyNode">,
+  op: Pick<OpBase<unknown>, "writesRootFiles" | "writesAnyNode" | "writesResearchFile">,
 ): Diagnostic[] {
   const out: Diagnostic[] = [];
   const nodes = new Set(task.nodes);
@@ -299,6 +390,7 @@ export function validateWrites(
     const allowed =
       path === RIG_MANIFEST_FILE ||
       path === CURRICULUM_FILE ||
+      (op.writesResearchFile === true && path === RESEARCH_FILE) ||
       (parts[0] === "proposals" && parts.length === 2 && path.endsWith(".md")) ||
       (op.writesRootFiles === true && ROOT_FILES.has(path)) ||
       (parts[0] === "nodes" &&

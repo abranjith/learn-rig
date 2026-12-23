@@ -14,6 +14,8 @@ const labels: Readonly<Record<string, string>> = {
   quiz: activityCopy.addPractice,
   revert: activityCopy.undo,
   new: activityCopy.createCourse,
+  research: activityCopy.findSources,
+  "plan-edit": activityCopy.changePlan,
   grade: activityCopy.checkAnswer,
 };
 const outcomes: Readonly<Record<number, string>> = {

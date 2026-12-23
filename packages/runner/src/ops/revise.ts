@@ -25,15 +25,25 @@ import {
   ownedFieldsFromHead,
 } from "../designer/owned-fields.js";
 import { designerReference } from "../designer/reference.js";
+import { parseRenames, planFolders, RENAMES_FILE, type Renames } from "../designer/renames.js";
 import { START_PAGES_FILE } from "../sources/check-pages.js";
+import { readExact } from "./approve.js";
 import { INTERVIEW_FILE, NOTES_FILE } from "./new.js";
-import type { AgentOpDefinition, OpContext, TaskOutput, TaskPlan } from "./types.js";
+import type {
+  AgentOpDefinition,
+  OpContext,
+  TaskOutput,
+  TaskPlan,
+  VerifyInput,
+  VerifyResult,
+} from "./types.js";
 
 /**
  * `revise` (FEAT-005): the Designer again, following the learner's note.
  *
  * - **proposed** topic list: the agent rewrites the teaching parts of `rig.yaml`, the curriculum
- *   and new proposals; the runner keeps every runner-owned field at its HEAD value.
+ *   and new proposals; the runner keeps every runner-owned field at its HEAD value. It also
+ *   moves the folders of renamed topics and removes those of dropped ones (`renames.json`).
  * - **approved** topic list: nothing learner-facing changes now. The agent writes a change set,
  *   which becomes the curriculum's `pendingChangeSet` (replacing any earlier one) and takes
  *   effect at `rig approve`. Gates check that it applies cleanly, so approval never fails.
@@ -145,6 +155,7 @@ async function collectProposed(
         INTERVIEW_FILE,
         NOTES_FILE,
         NOTE_FILE,
+        RENAMES_FILE,
         START_PAGES_FILE,
       ],
       skipDirs: ["reference", "proposals"],
@@ -203,11 +214,51 @@ async function collectProposed(
   if (notes.warning !== undefined) {
     ctx.logger.warn({ taskId: task.id }, `ignored the Designer's notes: ${notes.warning}`);
   }
+  const read = parseRenames(await staging.read(RENAMES_FILE));
+  if (read.problem !== undefined) {
+    diagnostics.push(read.problem);
+  }
   return {
     writes,
+    proposed: read.renames,
     message: "proposed",
     ...(notes.lines.length === 0 ? {} : { notes: notes.lines }),
     ...(diagnostics.length === 0 ? {} : { diagnostics }),
+  };
+}
+
+/** Moves and removes topic folders so that they match the new outline (proposed mode). */
+async function followTopics(
+  ctx: OpContext<ReviseArgs>,
+  { output, assignments }: VerifyInput,
+): Promise<VerifyResult> {
+  const curriculumText = output.writes[CURRICULUM_FILE] ?? (await ctx.readHead(CURRICULUM_FILE));
+  if (curriculumText === undefined || ctx.headCommit === null) {
+    return { output };
+  }
+  const plan = planFolders({
+    head: headRig(ctx),
+    curriculumText,
+    renames: output.proposed as Renames,
+    assignments,
+  });
+  const writes: Record<string, string | null> = { ...output.writes };
+  for (const path of plan.deletes) {
+    writes[path] = null;
+  }
+  for (const { from, to } of plan.moves) {
+    const text = await readExact(ctx.repo, ctx.headCommit, from);
+    if (text === undefined) {
+      throw new Error(`${from} is missing at HEAD`);
+    }
+    writes[from] = null;
+    writes[to] = text;
+  }
+  const notes = [...(output.notes ?? []), ...plan.notes];
+  return {
+    output: { ...output, writes, ...(notes.length === 0 ? {} : { notes }) },
+    folders: plan.folders,
+    diagnostics: plan.diagnostics,
   };
 }
 
@@ -378,7 +429,7 @@ function strandedRequires(before: Curriculum, after: Curriculum): Diagnostic[] {
 
 export const reviseOp: AgentOpDefinition<ReviseArgs> = {
   name: "revise",
-  version: "1.1.0",
+  version: "1.2.0",
   mode: "agent",
   argsSchema: reviseArgsSchema,
   requiresApproved: false,
@@ -449,6 +500,9 @@ export const reviseOp: AgentOpDefinition<ReviseArgs> = {
     return modeOf(task) === "approved"
       ? collectApproved(ctx, task, staging)
       : collectProposed(ctx, task, staging);
+  },
+  async verify(ctx, task, input) {
+    return modeOf(task) === "proposed" ? followTopics(ctx, input) : { output: input.output };
   },
   gates(ctx, task, rig) {
     return modeOf(task) === "approved" ? changeSetGates(rig, ctx.head) : designerGates(rig);

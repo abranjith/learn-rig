@@ -39,6 +39,8 @@ export const activityCopy = {
   approveOutline: "Approve outline",
   changeOutline: "Change outline",
   createCourse: "Create course",
+  findSources: "Find sources",
+  changePlan: "Change the plan",
   checkAnswer: "Check answer",
   theTaskCompleted: "The task completed.",
   theTaskFailed: "The task failed.",

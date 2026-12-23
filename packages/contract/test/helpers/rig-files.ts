@@ -46,6 +46,17 @@ export function edit(files: RigFiles, path: string, from: string | RegExp, to: s
   return { ...files, [path]: next };
 }
 
+/** aws-mini as it was before Rig Contract 1.3: no planned sources, requests or research notes. */
+export function withoutResearch(files: RigFiles): RigFiles {
+  const { "research.yaml": _research, ...rest } = files;
+  return Object.fromEntries(
+    Object.entries(rest).map(([path, text]) => [
+      path,
+      path.endsWith("/sources.yaml") ? text.replace(/^(?:planned|requests):[\s\S]*$/m, "") : text,
+    ]),
+  );
+}
+
 export interface Checked {
   readonly result: LoadResult;
   /** Loader and gate diagnostics together. */

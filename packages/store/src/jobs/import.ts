@@ -19,11 +19,18 @@ export function summarizeJobLog(events: readonly JobLogEvent[]) {
   const start = events.find((event) => event.type === "job_start");
   if (!start) return undefined;
   const commits: JobCommit[] = [];
-  const progress = { tasksStarted: 0, tasksEnded: 0, costUsd: 0 };
+  let planned: number | undefined;
+  const seen = new Set<string>();
+  const started = new Set<string>();
+  const ended = new Set<string>();
+  let costUsd = 0;
   let final: Extract<JobLogEvent, { type: "job_end" }> | undefined;
   const own = events.filter(({ jobId }) => jobId === start.jobId);
   for (const event of own) {
     switch (event.type) {
+      case "job_plan":
+        planned = event.tasks.length;
+        break;
       case "commit":
         commits.push({
           sha: event.sha,
@@ -32,25 +39,34 @@ export function summarizeJobLog(events: readonly JobLogEvent[]) {
         });
         break;
       case "task_start":
-        progress.tasksStarted++;
+        seen.add(event.taskId);
+        started.add(event.taskId);
         break;
       case "task_end":
-        progress.tasksEnded++;
+        seen.add(event.taskId);
+        ended.add(event.taskId);
         break;
       case "usage":
-        progress.costUsd += event.costUsd ?? 0;
+        costUsd += event.costUsd ?? 0;
         break;
       case "job_end":
         final = event;
         break;
     }
   }
-  if (final) progress.costUsd = final.costUsd;
+  const progress = {
+    // Logs written before `job_plan` existed only show the tasks that started or ended.
+    tasksPlanned: planned ?? seen.size,
+    tasksStarted: started.size,
+    tasksEnded: ended.size,
+    costUsd: final?.costUsd ?? costUsd,
+  };
   return {
     id: start.jobId,
     op: start.op,
     opVersion: start.opVersion,
     origin: start.origin,
+    parent: start.parent,
     rigUuid: final?.rigUuid ?? start.rig.uuid,
     args: start.args,
     commits,
@@ -89,10 +105,15 @@ export async function importJobLogs(
   );
   // A new CLI job acquires its lock before writing its first event.
   const running = typeof live === "function" ? await live() : live;
-  for (const file of files) {
-    if (!file.isFile() || !file.name.endsWith(".jsonl")) continue;
-    const id = file.name.slice(0, -6);
-    if (!ulidSchema.safeParse(id).success || activeShell?.has(id)) continue;
+  // Ids sort by start time, so a parent is imported before its children.
+  const ids = files
+    .filter((file) => file.isFile() && file.name.endsWith(".jsonl"))
+    .map((file) => file.name.slice(0, -6))
+    .filter((id) => ulidSchema.safeParse(id).success)
+    .sort();
+  const added = new Set<string>();
+  for (const id of ids) {
+    if (activeShell?.has(id)) continue;
     const prior = repo.getJob(id);
     if (prior && isFinalJob(prior.status) && prior.rigUuid !== null) continue;
     const parsed = await readJobEvents(jobsDir, id);
@@ -117,6 +138,10 @@ export async function importJobLogs(
         origin: summary.origin,
         args: summary.args,
         rigUuid: catalog?.uuid ?? null,
+        parentJobId:
+          summary.parent !== undefined && repo.canBeParent(summary.parent, id)
+            ? summary.parent
+            : null,
         status,
         exitCode: summary.final?.exitCode ?? null,
         startedAt: summary.startedAt,
@@ -126,6 +151,15 @@ export async function importJobLogs(
       summary.commits,
     );
     if (changed) imported++;
+    if (!prior) added.add(id);
+  }
+  // A parent's log can appear after its children were imported. Only then are their logs read
+  // again: they are the jobs without a parent that started after it.
+  const [oldest] = added;
+  for (const id of oldest === undefined ? [] : ids.filter((id) => id > oldest)) {
+    if (added.has(id) || repo.getJob(id)?.parentJobId !== null) continue;
+    const parent = summarizeJobLog((await readJobEvents(jobsDir, id))?.events ?? [])?.parent;
+    if (parent !== undefined && added.has(parent) && repo.linkParent(id, parent)) imported++;
   }
   repo.interruptMissing(new Set([...running, ...(activeShell ?? [])]));
   const reverts = db

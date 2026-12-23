@@ -7,10 +7,12 @@ import {
   humanIdSchema,
   levelIdSchema,
   MAX_START_PAGES,
+  semverRangeSchema,
   startPageSchema,
   ulidSchema,
 } from "../ids.js";
 import { assessKindSchema } from "../schemas/manifest.js";
+import { MAX_AVOIDED_SITES } from "../schemas/research.js";
 
 /**
  * Argument schemas of the runner's ops (FEAT-004 D2). They live in the contract so the server
@@ -169,10 +171,29 @@ export const newArgsSchema = z
       .array(z.string().transform(withoutFragment).pipe(startPageSchema))
       .max(MAX_START_PAGES)
       .optional(),
+    /**
+     * Research the outline on the open web (FEAT-024). `sources.web.domains` then holds the
+     * sites the learner prefers, and web search needs no permission of its own.
+     */
+    research: z.boolean().default(false),
+    /** Sites the learner doesn't want pages from; only with `research`. */
+    avoid: z.array(hostnameSchema).max(MAX_AVOIDED_SITES).default([]),
     /** The rig folder (`<library or --in>/<id>`), absolute. */
     dir: absolutePathSchema,
   })
   .superRefine((args, ctx) => {
+    if (!args.research && args.avoid.length > 0) {
+      ctx.addIssue({ code: "custom", path: ["avoid"], message: "sites to avoid need research" });
+    }
+    for (const domain of args.sources.web.domains) {
+      if (hostAllowed(domain, args.avoid)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["avoid"],
+          message: `${domain} is both a site to use and a site to avoid`,
+        });
+      }
+    }
     for (const [index, page] of (args.startPages ?? []).entries()) {
       const host = new URL(page).hostname;
       if (!hostAllowed(host, args.sources.web.domains)) {
@@ -212,6 +233,29 @@ export const gradeArgsSchema = z.union([
 export type GradeArgs = z.infer<typeof gradeArgsSchema>;
 export type GradeRoundArgs = Extract<GradeArgs, { round: 1 | 2 }>;
 export type CalibrateArgs = Extract<GradeArgs, { calibrate: true }>;
+
+/**
+ * `rig research <rig> [--track <id>…]` (FEAT-024). `open` searches the web; `notes` reads the
+ * learner's own sources without any web access.
+ */
+export const researchArgsSchema = z.strictObject({
+  mode: z.enum(["open", "notes"]).default("open"),
+  /** Chapters to work on; absent for every chapter. */
+  tracks: z.array(contentIdSchema).min(1).max(100).optional(),
+  /** Research every topic of the chapters again, not only the ones that need sources. */
+  redo: z.boolean().default(false),
+});
+export type ResearchArgs = z.infer<typeof researchArgsSchema>;
+
+/** One exact change to a course's plan. Later features add their own to this union. */
+export const planEditSchema = z.discriminatedUnion("type", [
+  /** Raises the range of the Rig Contract the course declares; never lowers it. */
+  z.strictObject({ type: z.literal("contract-range"), range: semverRangeSchema }),
+]);
+export type PlanEdit = z.infer<typeof planEditSchema>;
+
+export const planEditArgsSchema = z.strictObject({ edits: z.array(planEditSchema).min(1).max(50) });
+export type PlanEditArgs = z.infer<typeof planEditArgsSchema>;
 
 /** `rig approve <rig>`: no arguments. */
 export const approveArgsSchema = z.strictObject({});

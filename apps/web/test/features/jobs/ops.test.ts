@@ -106,4 +106,7 @@ it.each([
   ["review", "Mark as checked"],
   ["grade", "Check answer"],
   ["revert", "Undo"],
+  ["new", "Create course"],
+  ["research", "Find sources"],
+  ["plan-edit", "Change the plan"],
 ])("names %s", (op, label) => expect(opLabel(op)).toBe(label));

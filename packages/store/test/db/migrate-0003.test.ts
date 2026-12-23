@@ -44,8 +44,7 @@ it("adds lesson_mode to a version-3 database and keeps the other settings", () =
   versionThreeDatabase();
   const db = openDatabase(home);
   try {
-    expect(SCHEMA_VERSION).toBe(4);
-    expect(db.sqlite.pragma("user_version", { simple: true })).toBe(4);
+    expect(db.sqlite.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
     expect(
       db.sqlite
         .prepare("SELECT theme, is_calm_mode, day_starts_at_hour, lesson_mode FROM learner_setting")

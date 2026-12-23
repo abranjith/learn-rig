@@ -10,7 +10,7 @@ Early development. These features exist today:
 
 - **Workspace foundation** (FEAT-001): a pnpm monorepo of seven strict-ESM TypeScript packages,
   with lint, typecheck, tests, repository rule checks, build and CI.
-- **Rig Contract** (FEAT-002): the format of a rig folder (contract 1.2.0), a registry of 11 content and
+- **Rig Contract** (FEAT-002): the format of a rig folder (contract 1.3.0), a registry of 11 content and
   practice kinds, three sample courses in `fixtures/rigs/` (`aws-mini`, `spanish-mini`,
   `swimming-mini`), and `rig validate`, which checks a rig folder against the contract without
   an LLM.

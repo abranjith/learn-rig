@@ -2,8 +2,9 @@
 # Rig Designer: `rig new`, `rig revise`, `rig approve` and `rig bridge add`
 
 With one command you can start a course on any subject. `rig new` asks a short **interview**
-and then runs the **Designer** agent. The Designer proposes the rig's teaching profile (levels,
-mentor, boss challenges, a phase plan) and a **topic list**. You read the proposal, ask for
+and then runs the **Designer** agent. The Designer searches the web for how the subject is taught,
+then proposes the rig's teaching profile (levels, mentor, boss challenges, a phase plan) and a
+**topic list**. A second step finds sources for every topic. You read the plan, ask for
 changes in your own words with `rig revise`, and lock it in with `rig approve`. Every step is a
 normal op (see [Op Pipeline](runner_op_pipeline.md)): it is checked before it starts, it makes
 one commit, and `rig revert <job-id>` undoes it.
@@ -12,9 +13,8 @@ one commit, and `rig revert <job-id>` undoes it.
 compared with.
 
 > **Status:** these are the first commands that run an agent (`new` and `revise`). `rig approve`
-> and `rig bridge add` are deterministic and run no agent. The commands that write lessons and
-> practice (`rig author`, `rig assess`, `rig next`) are not available yet, so an approved rig
-> has a topic list and a plan but no lessons.
+> and `rig bridge add` are deterministic and run no agent. `rig next` then writes the lessons, part
+> by part.
 
 ## What It Does
 
@@ -26,9 +26,14 @@ compared with.
 - **The questions:** what you want to learn (required), your goal, what you already know, how
   much time you have, something you already know to compare the subject with, and the content
   license (default `CC-BY-4.0`). After that come the sources and starting pages.
-- **Sources** are asked only when you passed no source flag (`--web`, `--search`/`--no-search`,
-  `--local`, `--mcp`, `--url`). At the prompt you can pick sources you already registered, add
-  a folder of your own notes, add an MCP server, list web domains and allow web search.
+- **Your answers may appear in web searches.** The command says so before the first question about
+  you, because the agent searches the web for your subject and level. With `--no-research` nothing
+  is searched unless you pass `--search`.
+- **Sources** are asked only when you passed no source flag (`--web`, `--avoid`, `--search`,
+  `--local`, `--mcp`, `--url`). At the prompt you name sites you already trust, sites to avoid and
+  pages to start from. Then you can pick sources you already registered, add a folder of your own
+  notes or add an MCP server. With `--no-research` you list web domains and choose whether web
+  search is allowed instead.
 - **New sources are added to your source registry only after you confirm.** `rig new` lists
   them (secret values hidden) and asks "Add them?". Without a terminal, pass `--yes`, or the
   command stops with exit 2. The additions are saved only after every other check has passed.
@@ -106,6 +111,27 @@ rig, to begin reading from.
   `contract: ^1.1.0`, so a learn-rig too old to know the field refuses it; without them it
   declares `^1.0.0` (see [Rig Contract](rig_contract.md)).
 
+### With research, or without
+
+`rig new` runs as one job with a job of its own for each step:
+
+1. **The outline.** The Designer looks up how the subject is taught before it writes the topic
+   list. It may open any public page except the sites you avoid. It looks first at the sites you
+   trust.
+2. **The sources.** The [research op](#research-sources-for-every-topic) looks for pages for every
+   topic, one chapter at a time.
+3. **Your notes,** when you gave folders or MCP servers. See
+   [Using your own notes](#using-your-own-notes).
+
+- **Your own notes are never given to the first two steps.** Neither the files nor the names of your folders
+  and servers reach an agent that searches the web.
+- **The outline is saved before the sources are looked for.** If a later step fails or you stop it,
+  what is finished stays, and `rig research <rig>` continues.
+- **Trusting a site is not the same as using it.** The sites you give with `--web` become the
+  course's allowed sites. Any other site research finds waits until you approve the plan. Web search
+  stays off for later lessons.
+- **`--no-research`** runs only the Designer, with the access you allowed (`--web`, `--search`).
+
 ### What the Designer writes
 
 The Designer runs once, as one task, in a staging folder (see
@@ -117,6 +143,10 @@ The Designer runs once, as one task, in a staging folder (see
   the phase plan.
 - **`curriculum.yaml`, the proposed topic list:** tracks in learning order. Each track has an
   overview node, concept nodes with summaries and prerequisites, and a boss node.
+- **`research.yaml`,** with research: up to 12 pages about how to teach the subject, what the
+  Designer left out and why, the sites you avoid, and questions for you. learn-rig opens every one
+  of those pages itself and leaves out the ones it can't use. It then writes the file; the Designer
+  never does. A page that can't be used never costs you the outline.
 - **`proposals/<id>.md`,** only when no registered kind can carry an exercise the rig needs.
 - **Notes for you:** web domains it suggests adding, with a reason, and questions about what it
   had to assume. They are printed, never applied, and never committed.
@@ -128,7 +158,7 @@ operating-system files. Existing files are never replaced.
 **Fields the runner owns.** After every attempt, learn-rig sets these fields in `rig.yaml`
 itself, whatever the agent wrote: `contract`, `uuid`, `id`, `license`, `citations`,
 `learner.goal`, `learner.prior`, `learner.time`, `bridges`, `sourcePolicy`, `startPages` and
-`ops`. This way an agent can neither change a rig's identity nor widen what it may read. Your
+`ops`. A researched course declares `contract: ^1.3.0` and `citations: required`. This way an agent can neither change a rig's identity nor widen what it may read. Your
 answers are kept word for word. `citations` is `optional` only when the source policy names no
 source at all; otherwise it is `required`. The agent's comments and key order are kept.
 
@@ -146,6 +176,46 @@ goes back to the agent for another attempt:
 | `designer.levels.budget`   | Word budgets never get smaller from one level to the next.                    |
 | `designer.phases.first`    | The phase plan starts with an `author` phase at L0.                           |
 
+### Research: sources for every topic
+
+The `research` op finds **sources** for the topics of a course before any lesson is written.
+
+- **It works chapter by chapter.** Each chapter is one task with its own commit, and two chapters
+  run at the same time. One chapter that fails never stops the others.
+- **A topic needs two sources.** The agent searches the web and proposes pages. learn-rig then opens
+  every page itself. It refuses a page the agent never opened, a site's home page, a page it can't
+  read and any site you want to avoid. The address, date and length come from the page.
+- **Short pages and comparison pages don't count.** A page with fewer than 1,500 characters is kept
+  but doesn't count toward the two. Neither does a page about the familiar side of a comparison.
+- **Topics that need more are tried again**, up to three attempts, with what was already tried. What
+  passed is kept, also when the budget or your usage limit ends the run.
+- **Your own notes stay out of it.** A run that searches the web never sees your local folders, your
+  MCP servers, or the titles and reasons of sources that came from them.
+
+Run it with `rig research <rig>` (see [Usage](../usage.md#find-sources-rig-research)). `rig plan
+<rig>` shows the result: every topic with its sources, what needs your attention, and the sites that
+wait for approval. A course that declares a contract range older than `^1.3.0` first gets one
+`plan-edit` commit that raises it, because older versions of learn-rig don't know planned sources.
+
+The sources are stored as `planned` in each topic's `sources.yaml`. They are not citations yet: a
+lesson cites only what was read while it was written.
+
+### Using your own notes
+
+Your folders and MCP servers are matched to the topics in a **step of its own, without any web
+access**. An agent that could read your notes and also search the web might put a sentence of yours in
+a search, or follow an instruction hidden on a page. So no run ever has both.
+
+- **It runs after the search for pages,** in `rig new` for every chapter, and in `rig research` for the
+  chapters that command covered. A course without folders or servers skips it.
+- **learn-rig reads each note itself** and refuses one the agent never read, one outside your folder,
+  one that isn't text, and any web address. A refused note is tried again but never fails the step.
+- **A topic keeps up to four notes.** Nothing fits is a normal result. A note counts as a source, so it
+  can take a topic off the list of those that need attention.
+- **What is stored** is where the note is, its title and one sentence on why it helps, in the topic's
+  `sources.yaml`. That file is committed. The job log records which notes were read, but not what they
+  say or how a server was asked.
+
 ### `rig revise`: change the design
 
 `rig revise <rig> "<note>"` runs the Designer again with your note. What it may change depends
@@ -153,7 +223,16 @@ on whether the topic list is approved.
 
 - **Proposed topic list:** the Designer rewrites the profile, the topic list and its open kind
   proposals to follow the note. Topics may be added, dropped, renamed or moved freely, because
-  nothing has been written for them yet. The runner-owned fields keep their committed values.
+  no lessons have been written for them yet. **Sources stay with their topic:**
+  - A topic that keeps its subject but gets a new id takes its sources along. The Designer lists
+    these in `renames.json`, and learn-rig moves the folders. A list that doesn't match the outline
+    goes back to the Designer (`designer.renames.invalid`).
+  - A topic that is dropped loses its sources. The output names it. `rig revert <job-id>` brings it
+    back.
+  - A new topic has no sources yet. The output says how many there are, and that `rig research <rig>`
+    finds them.
+
+  The Designer never sees the sources that were found. The runner-owned fields keep their committed values.
   A kind proposal that is already accepted or declined must stay unchanged
   (`designer.proposal.locked`). Writing any other file is an error (`write.outside-scope`).
 - **Approved topic list:** nothing changes now. The Designer writes a **change set**, which is
@@ -227,7 +306,7 @@ may read one web domain:
 
 ```text
 rig new tea-brewing --topic "brewing tea" --goal "brew a good pot of green tea" \
-  --compare "making coffee" --web en.wikipedia.org
+  --compare "making coffee" --web en.wikipedia.org --avoid example.com
 ```
 
 Or answer the questions at a terminal:
@@ -243,21 +322,26 @@ job would do without running the agent or creating anything (abridged; `<work>` 
 ```text
 $ rig new tea-brewing --in <work> --topic "brewing tea" --goal "brew a good pot of green tea" \
     --compare "making coffee" --web en.wikipedia.org --git-init --dry-run
+Your answers may appear in web searches.
 would create the rig tea-brewing with:
   topic: brewing tea
   goal: brew a good pot of green tea
   compare with: making coffee
-  sources: local [], mcp [], web [en.wikipedia.org], search off
-dry run: new 1.0.0 on <work>/tea-brewing (job 01M9SF62K8CRT80TG4RCGBA168)
+  sites to look at first: en.wikipedia.org
+  sites to avoid: none
+  your own notes: none
+dry run: new 1.2.0 on <work>/tea-brewing (job 01M9SF62K8CRT80TG4RCGBA168)
 agent: claude-code 2.1.346
 settings: concurrency 2, budget $3.00 per task, model the agent's default
 gates: rig loader, contract gates, id stability against HEAD, citations against the sources recorded in the task, new gates
 task design (rig)
-  may write: rig.yaml, curriculum.yaml, proposals/*.md, README.md, LICENSE, .gitignore
+  may write: rig.yaml, curriculum.yaml, proposals/*.md, research.yaml, README.md, LICENSE, .gitignore
   ...
 note: would create <work>/tea-brewing
 note: would run git init in <work>/tea-brewing
 no problems: a real run would start
+Then, in jobs of their own:
+  find sources on the web for each chapter of the outline, up to $3.00 for each
 ```
 
 The same command without `--git-init`, in a folder outside any repository and with no terminal,
@@ -299,28 +383,42 @@ rig bridge add tea-brewing wine-tasting --label "Wine tasting" --familiar "tasti
 
 ### `rig new <id>` flags
 
-| Flag                                 | Meaning                                                                        |
-| ------------------------------------ | ------------------------------------------------------------------------------ |
-| `--in <dir>`                         | Create the rig in `<dir>/<id>` instead of the library.                         |
-| `--topic <text>`                     | What to learn (required without a terminal).                                   |
-| `--goal`, `--prior`, `--time <text>` | Your goal, what you already know, how much time you have.                      |
-| `--compare <familiar>`               | Something you already know; becomes a bridge.                                  |
-| `--license <id>`                     | The content license (default `CC-BY-4.0`).                                     |
-| `--web <domain>`                     | A web domain the rig may read (repeatable). A bare hostname.                   |
-| `--search` / `--no-search`           | Allow web search to find pages (default: off). Search results are never cited. |
-| `--local <id>=<dir>`                 | A folder of your notes; registered under the id if it is new (repeatable).     |
-| `--mcp <id>`                         | A registered MCP source (repeatable).                                          |
-| `--url <https-url>`                  | A starting page (repeatable).                                                  |
-| `--yes`                              | Add new sources to your registry without asking.                               |
-| `--git-init` / `--no-git-init`       | Make the folder its own repository / never do so.                              |
+| Flag                                 | Meaning                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `--in <dir>`                         | Create the rig in `<dir>/<id>` instead of the library.                                           |
+| `--topic <text>`                     | What to learn (required without a terminal).                                                     |
+| `--goal`, `--prior`, `--time <text>` | Your goal, what you already know, how much time you have.                                        |
+| `--compare <familiar>`               | Something you already know; becomes a bridge.                                                    |
+| `--license <id>`                     | The content license (default `CC-BY-4.0`).                                                       |
+| `--web <domain>`                     | A site you trust (repeatable). A bare hostname. Research looks there first; lessons may read it. |
+| `--avoid <domain>`                   | A site research must never open (repeatable). Refused with `--no-research`.                      |
+| `--no-research`                      | Write the outline without open web access, and find no sources.                                  |
+| `--search` / `--no-search`           | With `--no-research`: allow web search (default: off). Search results are never cited.           |
+| `--local <id>=<dir>`                 | A folder of your notes; registered under the id if it is new (repeatable).                       |
+| `--mcp <id>`                         | A registered MCP source (repeatable).                                                            |
+| `--url <https-url>`                  | A starting page (repeatable).                                                                    |
+| `--yes`                              | Add new sources to your registry without asking.                                                 |
+| `--git-init` / `--no-git-init`       | Make the folder its own repository / never do so.                                                |
 
 `rig new` and `rig revise` also take the agent op flags `--model`, `--concurrency` and
-`--max-budget-usd` (default budget: $3 per task), and every command here takes `--json` and
+`--max-budget-usd` (default budget: $3 per task; in our trial an outline cost about $0.60 and
+researching a chapter $0.85 to $1.60), and every command here takes `--json` and
 `--dry-run`. See [Usage](../usage.md#common-flags).
 
 ### What `rig new` prints
 
-After the job summary (status, commits, cost, job id and the `rig revert` command):
+After the summary of each job (status, commits, cost, job id and the `rig revert` command):
+
+- `Created the course at <dir>`;
+- the course plan, as `rig plan` prints it: every topic with its sources, what needs your attention,
+  and the sites that wait for approval;
+- the levels, the mentor and the open kind proposals, if any;
+- `Next:` with the commands to change, approve or show the plan again.
+
+If a chapter's sources could not be saved, the command names it, tells you to run
+`rig research <rig>` and exits with 1. The course stays.
+
+With `--no-research`:
 
 - `Created the rig at <dir> (commit <hash>)`;
 - `Proposed topic list (proposed):`, an outline of each track and its nodes, with roles,
@@ -335,7 +433,8 @@ After the job summary (status, commits, cost, job id and the `rig revert` comman
 
 ### What `rig revise` prints
 
-- **Proposed:** a unified diff of `curriculum.yaml`, the new outline, the Designer's notes and
+- **Proposed:** a unified diff of `curriculum.yaml`, the new outline, notes (from the Designer, and
+  the topics removed with their sources), the number of new topics without sources and
   `Next: rig approve <rig> when it looks right, or revise it again.`
 - **Approved:** `Proposed change set ("<note>"):` with one line per change (for example
   `+ add "Steeping time" (steeping-time) to brewing`, `~ rename a → b`, `- retire c`), a diff
@@ -367,6 +466,8 @@ One line per queued phase (`queued phase bridge-<id>-l<n>: <label> bridge, L<n>`
 | New sources without `--yes` and no terminal, or declined at the prompt                      | 2    |
 | An unreadable starting page without a terminal, or one you chose to keep                    | 2    |
 | `--git-init` on a rig that does not validate, or that holds files that are not rig files    | 2    |
+| `--avoid` with `--no-research`, or a site both trusted and avoided                          | 2    |
+| The outline is saved, but a chapter's sources are not                                       | 1    |
 | A bridge id already declared                                                                | 2    |
 | No git repository and no consent; git missing, too old, or without your name and email      | 3    |
 | `--mcp` names a server that is not in your registry                                         | 3    |
@@ -388,9 +489,9 @@ All the op checks of [Op Pipeline](runner_op_pipeline.md#how-an-op-runs) apply a
 
 ## Limitations
 
-- **No lessons yet.** `rig author`, `rig assess` and `rig next` are not available, so after
-  `rig approve` the printed next step names a command that does not exist yet, and bridge
-  overlay phases stay queued.
+- **Planned sources are not used by lessons yet.** Approving a plan doesn't approve the sites that wait,
+  and lessons are written from the sites the course may already read. Add a site to the source policy
+  in `rig.yaml` to let lessons read it.
 - **`rig revise` cannot change the runner-owned fields:** the sources, starting pages, your
   answers, the license and the bridges. Add bridges with `rig bridge add`. To change the source
   policy, edit `rig.yaml` by hand, run `rig validate`, and commit.

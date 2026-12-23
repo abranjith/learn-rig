@@ -20,3 +20,29 @@ records:
       url: https://learn.microsoft.com/azure/virtual-network/virtual-networks-udr-overview
     fetchedAt: 2026-12-10T12:00:00Z
     hash: sha256:dbb6181095c9427269d000f8cace4f0ab9cfd081f04422198c7455933358d174
+planned:
+  - id: subnet-sizing
+    via:
+      type: web
+      tool: web
+      url: https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html
+    title: Subnet CIDR blocks
+    mediaType: text/html
+    why: Shows how to size subnets and which addresses are reserved.
+    openedAt: 2026-12-23T10:18:00Z
+    chars: 5210
+  - id: subnet-notes
+    via:
+      type: web
+      tool: web
+      url: https://www.example.org/notes/subnets
+    title: Planning subnets
+    mediaType: text/html
+    why: A short worked example with two Availability Zones.
+    openedAt: 2026-12-23T10:19:00Z
+    published: "2024-05-01"
+    chars: 1320
+requests:
+  - site: aws.amazon.com
+    reason: The price of a NAT gateway per hour is published only there.
+    depth: L1

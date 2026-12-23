@@ -31,6 +31,7 @@ export {
   type OwnedFields,
   ownedFieldsForNew,
   ownedFieldsFromHead,
+  PLANNED_SINCE,
 } from "./designer/owned-fields.js";
 export { designerReference } from "./designer/reference.js";
 export {
@@ -134,6 +135,7 @@ export {
   prepareRigFolder,
   type RigFolderPlan,
 } from "./new-rig/prepare.js";
+export { avoidedSites, capabilitiesOf, effectivePolicy } from "./ops/access.js";
 export {
   type ApprovalPlan,
   approveOp,
@@ -151,10 +153,23 @@ export {
 } from "./ops/bridge-add.js";
 export { type GradeOpDefinition, gradeOp } from "./ops/grade.js";
 export { appendToTopLevelList } from "./ops/manifest-edit.js";
-export { INTERVIEW_FILE, interviewFor, manifestSkeleton, NOTES_FILE, newOp } from "./ops/new.js";
+export {
+  INTERVIEW_FILE,
+  interviewFor,
+  manifestSkeleton,
+  NOTES_FILE,
+  newLogArgs,
+  newOp,
+} from "./ops/new.js";
+export { planEditOp, setContractRange } from "./ops/plan-edit.js";
 export { quizOp } from "./ops/quiz.js";
 export { refreshOp } from "./ops/refresh.js";
 export { getOp, OPS } from "./ops/registry.js";
+export {
+  RESEARCH_BUDGET_USD,
+  researchOp,
+  researchRangeProblem,
+} from "./ops/research.js";
 export { locateRevertRig, planRevert, type RevertPlan, revertOp } from "./ops/revert.js";
 export { draftsInScope, reviewOp, reviewScope } from "./ops/review.js";
 export {
@@ -180,6 +195,8 @@ export {
   type StagingResult,
   type TaskOutput,
   type TaskPlan,
+  type VerifyInput,
+  type VerifyResult,
   validateWrites,
 } from "./ops/types.js";
 export {
@@ -196,6 +213,13 @@ export {
 export { type DryRunResult, type DryRunTask, dryRunJob } from "./pipeline/dry-run.js";
 export { generatedFor } from "./pipeline/generated.js";
 export { type JobResult, type JobStatus, runJob } from "./pipeline/job.js";
+export {
+  type ParentJobInput,
+  type ParentJobResult,
+  parentLockPath,
+  type RunChild,
+  runParentJob,
+} from "./pipeline/parent-job.js";
 export type { TaskResult, TaskStatus, TaskStop } from "./pipeline/task.js";
 export {
   buildSandboxProfile,
@@ -205,6 +229,17 @@ export {
 export { checkSources, type SourceCheck } from "./refresh/check.js";
 export { checkRefreshScope, citedRecords } from "./refresh/cited.js";
 export { describeRefresh, type RefreshReport, refreshReport } from "./refresh/report.js";
+export {
+  type CheckedPage,
+  type CheckedPages,
+  type CheckProposedInput,
+  checkProposedPages,
+  type OpenedPage,
+  type ProposedPage,
+  plainLine,
+  type RefusedPage,
+} from "./research/check-proposed.js";
+export { hasOwnSources } from "./research/notes.js";
 export { loadSkill, SKILLS_DIR } from "./skills/load.js";
 export {
   checkStartPages,
@@ -244,6 +279,7 @@ export {
   type TaskSourceReaders,
 } from "./sources/readers.js";
 export { recordSources, type SourceReaders } from "./sources/record.js";
+export { setPlannedSources, withPlannedIds } from "./sources/sources-file.js";
 export {
   type ObservedRead,
   type ProposedSourceRecord,

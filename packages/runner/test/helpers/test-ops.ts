@@ -350,6 +350,7 @@ export function testEnv(
         fetch: () => Promise.reject(new Error("no network in tests")),
       }),
     pageTool: () => Promise.reject(new Error("no page tool in this test")),
+    openPage: () => Promise.reject(new Error("no web in this test")),
     gitEnv: temp.env,
     skillsDir: TEST_SKILLS_DIR,
     ...overrides,

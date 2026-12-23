@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { humanIdSchema, type Manifest, RIG_MANIFEST_FILE } from "@learn-rig/contract";
+import { humanIdSchema, RIG_MANIFEST_FILE } from "@learn-rig/contract";
 import type { SourceRegistry } from "@learn-rig/contract/node";
 import {
   checkStartPages,
@@ -22,6 +22,7 @@ import {
   updateConfig,
 } from "@learn-rig/store";
 import type { Command } from "commander";
+import { levelsLine, loadRigAt } from "../course-text.js";
 import { formatOutline, formatProposals } from "../curriculum-print.js";
 import { PreconditionError, UsageError } from "../errors.js";
 import { askGitConsent, resolveGitInit } from "../git-consent.js";
@@ -35,6 +36,7 @@ import {
   type SourceAddition,
 } from "../interview.js";
 import { type CliIo, readCliVersion } from "../main.js";
+import { laterSteps, runResearchedNew } from "../new-researched.js";
 import {
   addOpOptions,
   canPrompt,
@@ -45,15 +47,17 @@ import {
 } from "../op-command.js";
 import type { Prompter } from "../prompts.js";
 import { collect } from "../source-entry.js";
-import { loadRigAt } from "./approve.js";
 
 /** The flags of `rig new`. */
-export interface NewFlags extends OpFlags, Omit<InterviewFlags, "web" | "local" | "mcp" | "url"> {
+export interface NewFlags
+  extends OpFlags,
+    Omit<InterviewFlags, "web" | "local" | "mcp" | "url" | "avoid"> {
   readonly in?: string;
   readonly web: string[];
   readonly local: string[];
   readonly mcp: string[];
   readonly url: string[];
+  readonly avoid: string[];
 }
 
 /** Stops on the folder plan's problems: exit 2 when any is a usage problem, else 3. */
@@ -71,13 +75,6 @@ function rigRef(dir: string, libraryDir: string, id: string): string {
     return id;
   }
   return /\s/.test(dir) ? JSON.stringify(dir) : dir;
-}
-
-/** One line on the levels: label and word budget of each. */
-export function levelsLine(manifest: Manifest): string {
-  return `Levels: ${manifest.levels
-    .map((level, index) => `L${index} ${level.label} (${level.wordBudget} words)`)
-    .join(", ")}`;
 }
 
 /** What `rig new` prints after the Designer's commit. */
@@ -124,7 +121,13 @@ function describeInterview(interview: InterviewResult): string[] {
     lines.push(`compare with: ${args.compare.familiar}`);
   }
   const sources = args.sources;
-  if (sources !== undefined) {
+  if (sources !== undefined && args.research === true) {
+    lines.push(
+      `sites to look at first: ${(sources.web?.domains ?? []).join(", ") || "none"}`,
+      `sites to avoid: ${(args.avoid ?? []).join(", ") || "none"}`,
+      `your own notes: ${[...(sources.local ?? []), ...(sources.mcp ?? [])].join(", ") || "none"}`,
+    );
+  } else if (sources !== undefined) {
     lines.push(
       `sources: local [${(sources.local ?? []).join(", ")}], mcp [${(sources.mcp ?? []).join(", ")}], web [${(sources.web?.domains ?? []).join(", ")}], search ${sources.web?.search === true ? "allowed" : "off"}`,
     );
@@ -241,9 +244,16 @@ export function registerNew(program: Command, io: CliIo): void {
       "something the learner already knows, to compare new ideas with",
     )
     .option("--license <id>", "the content license (default CC-BY-4.0)")
-    .option("--web <domain>", "a web domain the rig may read (repeatable)", collect, [])
-    .option("--search", "allow web search to find pages")
-    .option("--no-search", "do not allow web search (the default)")
+    .option(
+      "--web <domain>",
+      "a site you trust: research looks there first, and lessons may read it (repeatable)",
+      collect,
+      [],
+    )
+    .option("--avoid <domain>", "a site research must not use (repeatable)", collect, [])
+    .option("--no-research", "write the outline without searching the web for how to teach it")
+    .option("--search", "with --no-research: allow web search to find pages")
+    .option("--no-search", "with --no-research: do not allow web search (the default)")
     .option(
       "--local <id=dir>",
       "a folder of your notes, registered under the id if it is new (repeatable)",
@@ -317,10 +327,16 @@ export function registerNew(program: Command, io: CliIo): void {
       ...(prompter === undefined ? {} : { prompter }),
       registry: config.sources,
       cwd: io.cwd,
+      say: write,
     });
     if (answers.pageDomains.length > 0) {
       write(
         `Web domains added for your starting pages: ${answers.pageDomains.join(", ")} (the rig may read any page on them)`,
+      );
+    }
+    if (answers.args.research === true && flags.search !== undefined) {
+      write(
+        "--search and --no-search change nothing here: research always searches the web, and lessons never do. They work with --no-research.",
       );
     }
     const interview = await checkPages(io, answers, prompter, write);
@@ -341,7 +357,14 @@ export function registerNew(program: Command, io: CliIo): void {
       const extraSources: SourceRegistry = Object.fromEntries(
         interview.additions.map(({ id: sourceId, entry }) => [sourceId, entry]),
       );
-      await runOpCommand(io, newOp, async () => dir, args, flags, { gitConsent, extraSources });
+      const { local = [], mcp = [] } = args.sources ?? {};
+      await runOpCommand(io, newOp, async () => dir, args, flags, {
+        gitConsent,
+        extraSources,
+        ...(args.research === true
+          ? { afterDryRun: async () => laterSteps(local.length + mcp.length > 0) }
+          : {}),
+      });
       return;
     }
 
@@ -360,10 +383,14 @@ export function registerNew(program: Command, io: CliIo): void {
     const prepared: PreparedRigFolder = await prepareRigFolder(plan, { env: gitEnv });
     const ref = rigRef(dir, ctx.library.path, id);
     try {
-      await runOpCommand(io, newOp, async () => dir, args, flags, {
-        gitConsent,
-        afterSuccess: (rigDir, result) => createdSummary(rigDir, ref, result),
-      });
+      if (args.research === true) {
+        await runResearchedNew({ io, dir, ref, args, flags, gitConsent });
+      } else {
+        await runOpCommand(io, newOp, async () => dir, args, flags, {
+          gitConsent,
+          afterSuccess: (rigDir, result) => createdSummary(rigDir, ref, result),
+        });
+      }
     } catch (cause) {
       const committed = existsSync(join(dir, RIG_MANIFEST_FILE));
       for (const warning of await cleanupRigFolder(prepared, { committed })) {

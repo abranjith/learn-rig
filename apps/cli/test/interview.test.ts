@@ -316,3 +316,92 @@ describe("starting pages", () => {
     expect(result.pageDomains).toEqual([]);
   });
 });
+
+describe("the interview with research", () => {
+  const ask = async (
+    answers: Parameters<typeof queued>[0],
+    flags: Partial<InterviewFlags> = {},
+  ) => {
+    const prompter = queued(answers);
+    const order: string[] = [];
+    const recorded: Prompter = {
+      ...prompter,
+      input: (message, options) => {
+        order.push(message);
+        return prompter.input(message, options);
+      },
+    };
+    const result = await runInterview({
+      id: "knots",
+      flags: { ...NO_FLAGS, research: true, ...flags },
+      prompter: recorded,
+      registry: {},
+      cwd: "/",
+      say: (line) => order.push(line),
+    });
+    return { result, order };
+  };
+
+  it("says that answers may be searched before it asks for the goal, then asks for sites", async () => {
+    const { result, order } = await ask({
+      input: [
+        "Tying knots",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "good.example.org",
+        "Bad.example.net, ads.example.com",
+        "https://start.example.com/a",
+      ],
+    });
+    expect(order).toEqual([
+      "What do you want to learn?",
+      "Your answers may appear in web searches.",
+      "What is your goal? (optional)",
+      "What do you already know about it? (optional)",
+      "How much time do you have? (optional)",
+      "Compare it with something you already know? (optional, for example a related subject)",
+      "Content license:",
+      "Sites you already trust? (comma-separated, optional)",
+      "Sites to avoid? (comma-separated, optional)",
+      "Specific pages to start from? (one URL per line, optional)",
+      "Another page? (empty to finish)",
+    ]);
+    expect(result.args).toMatchObject({
+      research: true,
+      avoid: ["bad.example.net", "ads.example.com"],
+      startPages: ["https://start.example.com/a"],
+      sources: { web: { domains: ["good.example.org", "start.example.com"], search: false } },
+    });
+  });
+
+  it("says it once when every answer is a flag", async () => {
+    const lines: string[] = [];
+    const flags = { ...NO_FLAGS, topic: "Knots", goal: "Sail", research: true };
+    const input = { id: "knots", registry: {}, cwd: "/", say: (line: string) => lines.push(line) };
+    await runInterview({ ...input, flags });
+    expect(lines).toEqual(["Your answers may appear in web searches."]);
+    const without = await runInterview({ ...input, flags: { ...flags, research: false } });
+    expect(lines).toHaveLength(1);
+    expect(without.args).not.toHaveProperty("research");
+  });
+
+  it("refuses contradictions with exit 2", async () => {
+    const topic = { topic: "Knots" };
+    await expect(
+      ask({}, { ...topic, research: false, avoid: ["a.example"] }),
+    ).rejects.toMatchObject({ exitCode: 2, message: expect.stringContaining("--no-research") });
+    for (const more of [
+      { web: ["docs.example.org"] },
+      { url: ["https://docs.example.org/page"] },
+    ]) {
+      await expect(ask({}, { ...topic, ...more, avoid: ["example.org"] })).rejects.toMatchObject({
+        exitCode: 2,
+        message: expect.stringContaining("both a site to use and a site to avoid"),
+      });
+    }
+    await expect(ask({}, { ...topic, avoid: ["https://x.example"] })).rejects.toThrow(/--avoid:/);
+  });
+});

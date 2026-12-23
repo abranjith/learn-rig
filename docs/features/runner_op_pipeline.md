@@ -273,6 +273,21 @@ When the rig becomes its own repository:
   errors. A task gets **up to 3 attempts**; each retry tells the agent which errors to fix.
   Errors the agent can retry (`agent_failed`, `structured_output_missing`, `timeout`) also use
   an attempt.
+- **The op's own check.** An op can check an attempt itself, after ids are assigned and before the
+  gates. This is the only place where learn-rig opens the pages an agent proposed as sources. It
+  opens each address once per task, at most four at a time. A page is refused when it isn't https,
+  is a list of search results, is on a site you want to avoid (`avoided_site`), was never opened by
+  the agent (`not_opened`), ends at a site's home page (`home_page`), or can't be read. The final
+  address, the length and the publication day come from the page itself. Each result is logged as
+  `page_checked`.
+- **Soft problems.** The op's check can report a problem that is worth another attempt but not worth
+  losing the output for. While attempts and budget remain, the task tries again and only gets what is
+  left. Otherwise the problem becomes a warning and the output is saved. If a later attempt does no
+  better, learn-rig saves the last output whose only problems were soft.
+- **Partial work.** Some ops also save what a run finished before it ended early: on a used-up budget,
+  too many turns, a timeout, missing structured output, a protocol error or an agent failure. A usage
+  limit still stops the job, but the running tasks save what passed first. Your own stop and an
+  isolation violation save nothing.
 - **Notes for you.** An op can return lines for the user (the Designer's suggested web domains
   and questions, for example). They appear in the command's output and in the `--json`
   result's `tasks[].notes`, never in the job log.
@@ -322,6 +337,22 @@ When the rig becomes its own repository:
 - **An isolation violation** (the agent started with something outside its profile) stops the
   job the same way. Exit 1.
 - **A login problem (`auth_required`)** stops the job. Exit 3.
+
+#### Jobs that start other jobs
+
+Some commands do several jobs in a row under one **parent job**. The parent has its own id and
+log, but it makes no commits and holds no rig lock. Each child is an ordinary job, with its own
+log, budget, rig lock and commits, and names its parent in `job_start`.
+
+- **Alive.** While it runs, the parent holds `<home>/locks/job-<parent-id>.lock`, also between
+  two children. learn-rig uses that file to tell a running parent from one that was cut off.
+- **Cost.** The parent's `job_end` has the summed cost of its children and 0 commits.
+- **Failure.** The command decides whether to go on after a child fails.
+- **Stopping.** Ctrl+C stops the running child, starts no other, and ends the parent as
+  `cancelled`.
+- **Job id.** An id set by the app's server is the parent's. Children get new ids.
+- **Undo.** `rig revert <parent-id>` lists its children and changes nothing. Undo them one at a
+  time, newest first.
 
 ## How to Use It
 
@@ -515,18 +546,21 @@ A revert is itself a job, with its own id.
 
 **When it refuses:**
 
-| Situation                                                  | Message                                                                                                                 | Exit |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---- |
-| Not a job id                                               | `"<arg>" is not a job id (a 26-character ULID)`                                                                         | 2    |
-| No job log and no `--rig`                                  | `there is no job log for <id>; pass --rig <rig> to name the rig it ran on`                                              | 2    |
-| The logged rig folder is gone and no `--rig`               | `job <id> ran on the rig at <path>, which is no longer there; pass --rig <rig>`                                         | 2    |
-| The job has no commits on the current branch               | `job <id> made no commits to this rig on the current branch (not found on this branch); check out the branch it ran on` | 2    |
-| Already reverted                                           | `job <id> was already reverted by <sha>`                                                                                | 3    |
-| Later commits changed the same files (up to 10 are listed) | `files job <id> changed were changed again by later commits: … revert those first, or undo the job by hand with git`    | 3    |
-| A file the job changed was not UTF-8 text before it        | `cannot restore <path>: it was not UTF-8 text before the job; restore it by hand with git checkout <sha> -- <path>`     | 3    |
+| Situation                                                   | Message                                                                                                                 | Exit |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---- |
+| Not a job id                                                | `"<arg>" is not a job id (a 26-character ULID)`                                                                         | 2    |
+| No job log and no `--rig`                                   | `there is no job log for <id>; pass --rig <rig> to name the rig it ran on`                                              | 2    |
+| The logged rig folder is gone and no `--rig`                | `job <id> ran on the rig at <path>, which is no longer there; pass --rig <rig>`                                         | 2    |
+| The job only started other jobs                             | `job <id> started other jobs, which are undone one at a time, newest first: …` (one `rig revert` command per child)     | 2    |
+| The job has no commits on the current branch                | `job <id> made no commits to this rig on the current branch (not found on this branch); check out the branch it ran on` | 2    |
+| Already reverted                                            | `job <id> was already reverted by <sha>`                                                                                | 3    |
+| Later commits changed the same files (up to 10 are listed)  | `files job <id> changed were changed again by later commits: … revert those first, or undo the job by hand with git`    | 3    |
+| The job made the course, and files of later jobs would stay | `job <id> made this course, and <n> other course files would stay behind without it`, then the jobs to undo first       | 3    |
+| A file the job changed was not UTF-8 text before it         | `cannot restore <path>: it was not UTF-8 text before the job; restore it by hand with git checkout <sha> -- <path>`     | 3    |
 
 Later commits that touch **other** files, including files outside the rig in a parent
-repository, don't block a revert.
+repository, don't block a revert. Neither do later jobs that were undone with `rig revert`, so you can
+undo jobs on the same files one after another, newest first.
 
 **Undoing a job by hand with git.** When `rig revert` refuses because of later commits, you can
 either revert those later commits first (with `rig revert` if they are jobs too) and try again,
@@ -561,22 +595,24 @@ Every op run that gets past preflight and the rig lock writes `<home>/jobs/<job-
 (a dry run writes none), one JSON object per line, written as it happens. The job id is a 26-character ULID, so logs sort by start time. Every
 line has `v` (1), `jobId`, `at` (UTC time), `seq` and `type`:
 
-| `type`              | What it records                                                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `job_start`         | Op and version, `origin` (`cli` or `shell`), the rig (`uuid`, `id`, `path`), arguments, agent, model, concurrency, and budget. |
-| `task_start`        | Task id, scope and attempt number.                                                                                             |
-| `agent_event`       | Each agent event (tool results cut to 2,048 characters). Never the prompt.                                                     |
-| `ids_assigned`      | Suggested ids and the ids learn-rig assigned.                                                                                  |
-| `source_recorded`   | A recorded source: node, record id, how it was read, its hash and the normalization version.                                   |
-| `source_checked`    | Refresh planning result for a cited record, with node, record ID, read locator and the new hash or a read problem.             |
-| `source_unrecorded` | A cited source that could not be recorded, and why.                                                                            |
-| `web_page`          | A page the agent opened through the page tool in an open-web run: every host that was contacted or refused, and the result.    |
-| `gate_result`       | Whether the gates passed, error and warning counts, and the first 50 diagnostics.                                              |
-| `retry`             | Why a task is retried: `gates` or an agent error code.                                                                         |
-| `usage`             | Tokens and cost of an attempt.                                                                                                 |
-| `commit`            | The commit's sha, scope, time and repository-relative paths.                                                                   |
-| `task_end`          | `succeeded`, `failed`, `cancelled` or `skipped`, with the error.                                                               |
-| `job_end`           | `succeeded`, `failed` or `cancelled`, the exit code, the number of commits and the cost (and `rigUuid` for a new rig).         |
+| `type`              | What it records                                                                                                                                                 |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `job_start`         | Op and version, `origin` (`cli` or `shell`), the rig (`uuid`, `id`, `path`), arguments, agent, model, concurrency, budget, and `parent`, the job it belongs to. |
+| `job_plan`          | Every planned task with its id and scope, once planning is done. Task totals come from it, so a retry never counts twice.                                       |
+| `task_start`        | Task id, scope and attempt number.                                                                                                                              |
+| `agent_event`       | Each agent event (tool results cut to 2,048 characters). Never the prompt.                                                                                      |
+| `ids_assigned`      | Suggested ids and the ids learn-rig assigned.                                                                                                                   |
+| `source_recorded`   | A recorded source: node, record id, how it was read, its hash and the normalization version.                                                                    |
+| `source_checked`    | Refresh planning result for a cited record, with node, record ID, read locator and the new hash or a read problem.                                              |
+| `source_unrecorded` | A cited source that could not be recorded, and why.                                                                                                             |
+| `web_page`          | A page the agent opened through the page tool in an open-web run: every host that was contacted or refused, and the result.                                     |
+| `page_checked`      | A page or note learn-rig opened, or refused to open, to check a source the agent proposed: every host, the result and why it was refused.                       |
+| `gate_result`       | Whether the gates passed, error and warning counts, and the first 50 diagnostics.                                                                               |
+| `retry`             | Why a task is retried: `gates` or an agent error code.                                                                                                          |
+| `usage`             | Tokens and cost of an attempt.                                                                                                                                  |
+| `commit`            | The commit's sha, scope, time and repository-relative paths.                                                                                                    |
+| `task_end`          | `succeeded`, `failed`, `cancelled` or `skipped`, with the error.                                                                                                |
+| `job_end`           | `succeeded`, `failed` or `cancelled`, the exit code, the number of commits and the cost (and `rigUuid` for a new rig).                                          |
 
 For author attempts that log question reconciliation, `ids_assigned.practice` lists the
 `kept`, `retired` and `added` question ids.

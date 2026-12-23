@@ -1,0 +1,372 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`coursePlan > describes a course without planned sources 1`] = `
+{
+  "attention": [],
+  "avoid": [],
+  "chapters": [
+    {
+      "id": "freestyle-breathing",
+      "title": "Freestyle breathing",
+      "topics": [
+        {
+          "depths": [
+            "L0",
+          ],
+          "id": "breathing-overview",
+          "requests": [],
+          "role": "overview",
+          "sources": [],
+          "title": "Why freestyle feels breathless",
+        },
+        {
+          "depths": [
+            "L0",
+          ],
+          "id": "exhale-underwater",
+          "requests": [],
+          "role": "concept",
+          "sources": [],
+          "summary": "Empty your lungs before you turn to breathe.",
+          "title": "Breathe out under water",
+        },
+        {
+          "depths": [
+            "L0",
+          ],
+          "id": "side-breathing",
+          "requests": [],
+          "role": "concept",
+          "sources": [],
+          "summary": "Turn with your body and keep one goggle in the water.",
+          "title": "Breathe to the side",
+        },
+        {
+          "depths": [],
+          "id": "breathing-boss",
+          "requests": [],
+          "role": "boss",
+          "sources": [],
+          "title": "Plan your first open-water swim",
+        },
+      ],
+    },
+  ],
+  "id": "swimming-mini",
+  "leftOut": [],
+  "parts": [
+    {
+      "done": 3,
+      "id": "l0-all",
+      "lessons": 3,
+      "op": "author",
+      "title": "Overview of every topic",
+    },
+  ],
+  "pendingChangeSet": false,
+  "questions": [],
+  "references": [],
+  "referencesShort": false,
+  "researched": false,
+  "sites": [],
+  "size": {
+    "chapters": 1,
+    "lessons": 3,
+    "parts": 1,
+    "topics": 4,
+  },
+  "status": "approved",
+  "title": "Freestyle swimming",
+  "uuid": "961bdf88-39d4-47ad-939b-e842f6cd7125",
+}
+`;
+
+exports[`coursePlan > describes a researched course 1`] = `
+{
+  "attention": [
+    {
+      "reason": "no-source",
+      "thin": 0,
+      "title": "Networking at a glance",
+      "topic": "networking-overview",
+    },
+    {
+      "reason": "no-source",
+      "thin": 0,
+      "title": "Compute at a glance",
+      "topic": "compute-overview",
+    },
+    {
+      "reason": "no-source",
+      "thin": 0,
+      "title": "EC2 instances",
+      "topic": "instance-basics",
+    },
+    {
+      "reason": "one-source",
+      "thin": 1,
+      "title": "Subnets and route tables",
+      "topic": "subnets-and-routing",
+    },
+  ],
+  "avoid": [
+    "forum.example.com",
+  ],
+  "chapters": [
+    {
+      "id": "networking",
+      "title": "Networking",
+      "topics": [
+        {
+          "depths": [
+            "L0",
+          ],
+          "id": "networking-overview",
+          "requests": [],
+          "role": "overview",
+          "sources": [],
+          "summary": "The pieces of an AWS network and how they fit together.",
+          "title": "Networking at a glance",
+        },
+        {
+          "depths": [
+            "L0",
+            "L1",
+          ],
+          "id": "vpc-basics",
+          "requests": [],
+          "role": "concept",
+          "sources": [
+            {
+              "chars": 6840,
+              "id": "vpc-overview",
+              "mediaType": "text/html",
+              "openedAt": "2026-12-23T10:15:00Z",
+              "title": "What is Amazon VPC?",
+              "via": {
+                "tool": "web",
+                "type": "web",
+                "url": "https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html",
+              },
+              "why": "The official introduction, with every part of a VPC on one page.",
+            },
+            {
+              "chars": 9120,
+              "id": "route-tables",
+              "mediaType": "text/markdown",
+              "openedAt": "2026-12-23T10:16:00Z",
+              "title": "Configure route tables",
+              "via": {
+                "args": {
+                  "url": "https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html",
+                },
+                "source": "aws-docs",
+                "tool": "read_documentation",
+                "type": "mcp",
+              },
+              "why": "Explains the local route and how a subnet picks its table.",
+            },
+            {
+              "bridge": "azure",
+              "chars": 8450,
+              "id": "azure-virtual-networks",
+              "mediaType": "text/html",
+              "openedAt": "2026-12-23T10:17:00Z",
+              "published": "2025-07-30",
+              "title": "What is Azure Virtual Network?",
+              "via": {
+                "tool": "web",
+                "type": "web",
+                "url": "https://learn.microsoft.com/azure/virtual-network/virtual-networks-overview",
+              },
+              "why": "The familiar side of the comparison, at the same depth.",
+            },
+          ],
+          "summary": "Your own isolated network inside a region.",
+          "title": "Virtual private clouds",
+        },
+        {
+          "depths": [
+            "L0",
+            "L1",
+          ],
+          "id": "subnets-and-routing",
+          "requests": [
+            {
+              "depth": "L1",
+              "reason": "The price of a NAT gateway per hour is published only there.",
+              "site": "aws.amazon.com",
+            },
+          ],
+          "role": "concept",
+          "sources": [
+            {
+              "chars": 5210,
+              "id": "subnet-sizing",
+              "mediaType": "text/html",
+              "openedAt": "2026-12-23T10:18:00Z",
+              "title": "Subnet CIDR blocks",
+              "via": {
+                "tool": "web",
+                "type": "web",
+                "url": "https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html",
+              },
+              "why": "Shows how to size subnets and which addresses are reserved.",
+            },
+            {
+              "chars": 1320,
+              "id": "subnet-notes",
+              "mediaType": "text/html",
+              "openedAt": "2026-12-23T10:19:00Z",
+              "published": "2024-05-01",
+              "title": "Planning subnets",
+              "via": {
+                "tool": "web",
+                "type": "web",
+                "url": "https://www.example.org/notes/subnets",
+              },
+              "why": "A short worked example with two Availability Zones.",
+            },
+          ],
+          "summary": "Splitting a VPC across Availability Zones and steering traffic.",
+          "title": "Subnets and route tables",
+        },
+        {
+          "depths": [],
+          "id": "networking-boss",
+          "requests": [],
+          "role": "boss",
+          "sources": [],
+          "title": "Networking review",
+        },
+      ],
+    },
+    {
+      "id": "compute",
+      "title": "Compute",
+      "topics": [
+        {
+          "depths": [
+            "L0",
+          ],
+          "id": "compute-overview",
+          "requests": [],
+          "role": "overview",
+          "sources": [],
+          "title": "Compute at a glance",
+        },
+        {
+          "depths": [
+            "L0",
+          ],
+          "id": "instance-basics",
+          "requests": [],
+          "role": "concept",
+          "sources": [],
+          "summary": "Virtual machines, instance types and where they live in your network.",
+          "title": "EC2 instances",
+        },
+        {
+          "depths": [],
+          "id": "compute-boss",
+          "requests": [],
+          "role": "boss",
+          "sources": [],
+          "title": "Compute review",
+        },
+      ],
+    },
+  ],
+  "id": "aws-mini",
+  "leftOut": [
+    {
+      "title": "Hybrid connections",
+      "why": "VPN and Direct Connect need networking practice this small course does not build.",
+    },
+  ],
+  "parts": [
+    {
+      "done": 5,
+      "id": "l0-all",
+      "lessons": 5,
+      "op": "author",
+      "title": "Overview of every topic",
+    },
+    {
+      "done": 1,
+      "id": "l1-networking",
+      "lessons": 2,
+      "op": "author",
+      "title": "Working knowledge of networking",
+    },
+    {
+      "done": 0,
+      "id": "networking-bosses",
+      "lessons": 1,
+      "op": "assess",
+      "title": "Networking reviews",
+    },
+  ],
+  "pendingChangeSet": false,
+  "questions": [
+    "Do you already run containers in production? The outline assumes you do not.",
+  ],
+  "references": [
+    {
+      "openedAt": "2026-12-23T10:05:00Z",
+      "title": "AWS Well-Architected Framework",
+      "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html",
+      "why": "Shows which design questions matter for production workloads.",
+    },
+    {
+      "openedAt": "2026-12-23T10:06:00Z",
+      "title": "Amazon VPC User Guide",
+      "url": "https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html",
+      "why": "Its table of contents gives the order of the networking topics.",
+    },
+  ],
+  "referencesShort": false,
+  "researched": true,
+  "sites": [
+    {
+      "hosts": [
+        {
+          "approved": true,
+          "host": "docs.aws.amazon.com",
+        },
+      ],
+      "name": "docs.aws.amazon.com",
+      "topics": 2,
+    },
+    {
+      "hosts": [
+        {
+          "approved": false,
+          "host": "www.example.org",
+        },
+      ],
+      "name": "example.org",
+      "topics": 1,
+    },
+    {
+      "hosts": [
+        {
+          "approved": true,
+          "host": "learn.microsoft.com",
+        },
+      ],
+      "name": "learn.microsoft.com",
+      "topics": 1,
+    },
+  ],
+  "size": {
+    "chapters": 2,
+    "lessons": 7,
+    "parts": 3,
+    "topics": 7,
+  },
+  "status": "approved",
+  "title": "AWS architecture",
+  "uuid": "72b1b4b8-a232-4270-87ad-a64eb202e625",
+}
+`;

@@ -115,6 +115,35 @@ async function userCommit(path: string, content: string | Uint8Array, message: s
   await temp.git("commit", "-q", "-m", message);
 }
 
+/** A course that a job made, in the folder of a larger repository; returns the job's id. */
+async function createRig(): Promise<string> {
+  await setUp("parent-repo", { commit: false });
+  await rm(temp.rigDir, { recursive: true, force: true });
+  mkdirSync(temp.rigDir, { recursive: true });
+  await temp.git("add", "-A");
+  await temp.git("commit", "-q", "-m", "project");
+  const created = await runJob(
+    createOp,
+    temp.rigDir,
+    {
+      // Ops never write hand-graded calibration files (FEAT-012 D9).
+      writes: Object.fromEntries(
+        Object.entries(fixtureFiles("swimming-mini")).filter(
+          ([path]) => !path.startsWith("calibration/"),
+        ),
+      ),
+    },
+    {},
+    testEnv(temp, dirs),
+  );
+  expect(created).toMatchObject({ exitCode: 0, commits: 1 });
+  return created.jobId;
+}
+
+/** The job behind the last commit. */
+const lastJob = async () =>
+  (await temp.git("log", "-1", "--format=%(trailers:key=Rig-Job,valueonly)")).trim();
+
 async function repoOf(): Promise<Repo> {
   const inspection = await inspectRepo(temp.rigDir, { env: temp.env });
   if (inspection.repo === undefined) {
@@ -181,6 +210,24 @@ describe("rig revert", { timeout: 60_000 }, () => {
     expect(await revert(job)).toMatchObject({ exitCode: 0, commits: 1 });
     expect(await rigTree("HEAD")).toBe(await rigTree(before));
     expect(readFileSync(join(temp.repoRoot, "src", "app.txt"), "utf8")).toBe("app v2\n");
+  });
+
+  it("undoes jobs on the same file one after another, newest first", async () => {
+    await setUp();
+    const original = read(EXHALE);
+    const first = await touch({ [EXHALE]: `${original}# one\n` });
+    const second = await touch({ [EXHALE]: `${original}# one\n# two\n` });
+    expect((await revertError(first)).exitCode).toBe(3);
+
+    const undone = (await revert(second)).jobId;
+    expect(await planRevert(await repoOf(), first)).toMatchObject({ problems: [] });
+    // Undoing the undo brings the second job's change back, so it is in the way again.
+    await revert(undone);
+    expect(read(EXHALE)).toContain("# two");
+    expect((await revertError(first)).message).toContain("changed again by later commits");
+    await revert(await lastJob());
+    expect((await revert(first)).exitCode).toBe(0);
+    expect(read(EXHALE)).toBe(original);
   });
 
   it("refuses to revert a job twice (exit 3)", async () => {
@@ -269,30 +316,31 @@ describe("rig revert", { timeout: 60_000 }, () => {
   });
 
   it("undoes the job that created the rig: the rig folder is left empty in git", async () => {
-    await setUp("parent-repo", { commit: false });
-    await rm(temp.rigDir, { recursive: true, force: true });
-    mkdirSync(temp.rigDir, { recursive: true });
-    await temp.git("add", "-A");
-    await temp.git("commit", "-q", "-m", "project");
-    const created = await runJob(
-      createOp,
-      temp.rigDir,
-      {
-        // Ops never write hand-graded calibration files (FEAT-012 D9).
-        writes: Object.fromEntries(
-          Object.entries(fixtureFiles("swimming-mini")).filter(
-            ([path]) => !path.startsWith("calibration/"),
-          ),
-        ),
-      },
-      {},
-      testEnv(temp, dirs),
-    );
-    expect(created).toMatchObject({ exitCode: 0, commits: 1 });
-
-    expect(await revert(created.jobId)).toMatchObject({ exitCode: 0, commits: 1 });
+    const created = await createRig();
+    expect(await revert(created)).toMatchObject({ exitCode: 0, commits: 1 });
     expect(await temp.git("ls-tree", "-r", "HEAD", "--", "rigs")).toBe("");
     expect(await temp.git("status", "--porcelain")).toBe("");
+  });
+
+  it("refuses to undo the job that made the course while other files would stay", async () => {
+    const created = await createRig();
+    const more = "proposals/second.md";
+    const job = await touch({ [more]: read(PROPOSAL).replace("id: practice-log", "id: second") });
+    await userCommit("nodes/side-breathing/mine.txt", "mine", "my own file");
+
+    const both = await revertError(created);
+    expect(both).toMatchObject({ exitCode: 3 });
+    expect(both.message).toContain("2 other course files would stay behind");
+    expect(both.message).toContain(`rig revert ${job}`);
+    expect(both.message).toContain("my own file");
+    expect((await revert(job)).exitCode).toBe(0);
+
+    const one = await revertError(created);
+    expect(one.message).toContain("1 other course file would stay behind");
+    expect(one.message).not.toContain("rig revert");
+    await temp.git("revert", "--no-edit", "HEAD~1");
+    expect(await revert(created)).toMatchObject({ exitCode: 0, commits: 1 });
+    expect(await temp.git("ls-tree", "-r", "HEAD", "--", "rigs")).toBe("");
   });
 
   it("runs the gates on the result: a revert that would leave an invalid rig fails", async () => {

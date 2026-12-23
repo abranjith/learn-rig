@@ -251,6 +251,7 @@ it("generates new questions once everything is answered and refetches when the j
     decision: null,
     decidedAt: null,
     revertJobId: null,
+    parentJobId: null,
     startedAt: 100,
     endedAt: 200,
     createdAt: 100,

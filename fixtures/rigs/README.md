@@ -5,10 +5,12 @@ Small, hand-written rigs that prove the Rig Contract works for very different su
 
 | Rig | Subject | What it proves |
 |---|---|---|
-| `aws-mini` | A technical subject | The richest rig: two levels, an `azure` bridge, every block kind, scenarios on both bosses, a retired node, a retired item and aliased ids (`formerly`). No proposal. |
+| `aws-mini` | A technical subject | The richest rig: two levels, an `azure` bridge, every block kind, scenarios on both bosses, a retired node, a retired item and aliased ids (`formerly`). Planned sources, a site request and `research.yaml` (contract 1.3). No proposal. |
 | `spanish-mini` | A spoken language | An `english` bridge with false friends, choice, flashcard and scenario practice, web sources from two reference domains, and the `pronunciation-drill` kind proposal. |
 | `swimming-mini` | A physical skill | `citations: optional` with some uncited beats, a local-only source policy (`coaching-notes`), no bridges, `analogies: encouraged`, and the `practice-log` kind proposal. |
 
+- **Only `aws-mini` uses Rig Contract 1.3.** The other two stay as they were, which proves that
+  older rigs still validate.
 - **Calibration cases:** `aws-mini` and `swimming-mini` each have a `calibration/<scenario>.yaml`
   (Rig Contract 1.2) with three hand-graded answers (`strong`, `partial` at exactly the pass mark,
   and `weak` with a blank section). `rig grade <rig> --calibrate` grades them and reports the

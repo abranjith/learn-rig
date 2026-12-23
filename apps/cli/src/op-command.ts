@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { loadRig, validateRig } from "@learn-rig/contract";
 import { createFsReader, type SourceRegistry } from "@learn-rig/contract/node";
 import {
+  ANY_PUBLIC_HOST,
   createAgentAdapter,
   createJobIdFactory,
   createLogger,
@@ -14,6 +15,7 @@ import {
   type JobOptions,
   type JobResult,
   type OpDefinition,
+  openWebPage,
   PipelineError,
   previewRigFiles,
   type RunnerEnv,
@@ -63,7 +65,7 @@ export function addOpOptions(
       .option("--concurrency <n>", "tasks run at once, 1–8 (default: the rig's setting, else 2)")
       .option(
         "--max-budget-usd <usd>",
-        "spending limit per task in US dollars (default: the rig's setting, else 0.25 for quiz, 3 for new and revise, or 1)",
+        "spending limit per task in US dollars (default: the rig's setting, else 0.25 for quiz, 3 for new, revise and research, or 1)",
       );
   } else if (options.shell) {
     // The shell sends a common flag format even for ops that do not invoke an agent.
@@ -272,6 +274,14 @@ export function createRunnerEnv(input: {
         userAgent: `learn-rig/${version}`,
         ...(io.services?.fetch === undefined ? {} : { fetch: io.services.fetch }),
       }),
+    openPage: (url, options) =>
+      openWebPage(url, {
+        ...options,
+        domains: ANY_PUBLIC_HOST,
+        userAgent: `learn-rig/${version}`,
+        ...(io.services?.fetch === undefined ? {} : { fetch: io.services.fetch }),
+      }),
+    ...io.services?.openWeb,
     signal: io.signal,
     gitEnv: input.gitEnv,
     keepStaging: io.env.RIG_KEEP_STAGING === "1",
@@ -301,6 +311,102 @@ export interface OpOutput {
   readonly afterDryRun?: (rigDir: string) => Promise<string | undefined>;
 }
 
+/** What a command needs to run one or more jobs on a rig. */
+export interface OpRun {
+  readonly rigDir: string;
+  readonly options: JobOptions;
+  readonly env: RunnerEnv;
+  readonly json: boolean;
+}
+
+/** Turns the pipeline's own refusals into the command's exit codes. */
+/** Runs a job that may be refused before it starts: its problems as text, instead of an error. */
+export async function refusable(work: () => Promise<JobResult>): Promise<JobResult | string> {
+  try {
+    return await work();
+  } catch (cause) {
+    if (cause instanceof PipelineError) {
+      return cause.problems.join("\n");
+    }
+    throw cause;
+  }
+}
+
+export async function withCliErrors<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (cause) {
+    if (cause instanceof PipelineError) {
+      throw errorFor(cause.exitCode, cause.problems.join("\n"));
+    }
+    throw cause;
+  }
+}
+
+/**
+ * Resolves the rig, settles git consent and builds the runner environment, with progress lines
+ * unless the output is JSON. Undefined when the command must stop here (a dry run that described
+ * making the repository).
+ */
+export async function prepareOpRun(
+  io: CliIo,
+  op: { readonly agent: boolean; readonly createsRig?: boolean },
+  rig: string | RigLocator,
+  flags: OpFlags,
+  output: Pick<OpOutput, "gitConsent" | "extraSources"> = {},
+): Promise<OpRun | undefined> {
+  const ctx = await homeFor(io);
+  const config = await readConfig(ctx.home.path);
+  const rigDir = await withCliErrors(async () =>
+    typeof rig === "string"
+      ? await resolveRig(rig, io, config)
+      : await rig({ jobsDir: ctx.layout.jobs, resolve: (arg) => resolveRig(arg, io, config) }),
+  );
+  const gitEnv = gitEnvOf(io.env);
+  const newJobId = createJobIdFactory();
+  if (op.createsRig !== true && output.gitConsent === undefined) {
+    const proceed = await applyGitConsent({
+      io,
+      rigDir,
+      flags,
+      setting: gitInitSetting(config),
+      gitEnv,
+      newJobId,
+    });
+    if (!proceed) {
+      return undefined;
+    }
+  }
+  const json = flags.json === true;
+  return {
+    rigDir,
+    json,
+    options: {
+      ...jobOptionsFrom(flags),
+      gitConsent:
+        output.gitConsent ??
+        resolveGitInit(flags.gitInit, gitInitSetting(config), canPrompt(io, flags)),
+    },
+    env: {
+      ...createRunnerEnv({
+        io,
+        config,
+        layout: ctx.layout,
+        agent: op.agent,
+        extraSources: output.extraSources,
+        newJobId,
+        gitEnv,
+      }),
+      ...(json
+        ? {}
+        : {
+            onEvent: createProgressPrinter((line) => io.stdout.write(`${line}\n`)),
+            onPlan: (lines: readonly string[]) => io.stdout.write(`${lines.join("\n")}\n`),
+          }),
+    },
+  };
+}
+
 /**
  * Runs (or dry-runs) an op from the command line: resolves the rig, reads the config, builds
  * the runner environment (the configured agent, pino at `RIG_LOG_LEVEL`, the user's source
@@ -314,60 +420,17 @@ export async function runOpCommand<Args>(
   flags: OpFlags,
   output: OpOutput = {},
 ): Promise<void> {
-  const ctx = await homeFor(io);
-  const config = await readConfig(ctx.home.path);
-  let rigDir: string;
-  try {
-    rigDir =
-      typeof rig === "string"
-        ? await resolveRig(rig, io, config)
-        : await rig({ jobsDir: ctx.layout.jobs, resolve: (arg) => resolveRig(arg, io, config) });
-  } catch (cause) {
-    if (cause instanceof PipelineError) {
-      throw errorFor(cause.exitCode, cause.problems.join("\n"));
-    }
-    throw cause;
+  const run = await prepareOpRun(
+    io,
+    { agent: op.mode === "agent", ...(op.createsRig === true ? { createsRig: true } : {}) },
+    rig,
+    flags,
+    output,
+  );
+  if (run === undefined) {
+    return;
   }
-  const gitEnv = gitEnvOf(io.env);
-  const newJobId = createJobIdFactory();
-  if (op.createsRig !== true && output.gitConsent === undefined) {
-    const proceed = await applyGitConsent({
-      io,
-      rigDir,
-      flags,
-      setting: gitInitSetting(config),
-      gitEnv,
-      newJobId,
-    });
-    if (!proceed) {
-      return;
-    }
-  }
-  const options: JobOptions = {
-    ...jobOptionsFrom(flags),
-    gitConsent:
-      output.gitConsent ??
-      resolveGitInit(flags.gitInit, gitInitSetting(config), canPrompt(io, flags)),
-  };
-  const json = flags.json === true;
-  const printer = createProgressPrinter((line) => io.stdout.write(`${line}\n`));
-  const env: RunnerEnv = {
-    ...createRunnerEnv({
-      io,
-      config,
-      layout: ctx.layout,
-      agent: op.mode === "agent",
-      extraSources: output.extraSources,
-      newJobId,
-      gitEnv,
-    }),
-    ...(json
-      ? {}
-      : {
-          onEvent: printer,
-          onPlan: (lines: readonly string[]) => io.stdout.write(`${lines.join("\n")}\n`),
-        }),
-  };
+  const { rigDir, options, env, json } = run;
 
   await output.beforeRun?.(rigDir);
   if (flags.dryRun === true) {
@@ -383,15 +446,7 @@ export async function runOpCommand<Args>(
     return;
   }
 
-  let result: Awaited<ReturnType<typeof runJob>>;
-  try {
-    result = await runJob(op, rigDir, args, options, env);
-  } catch (cause) {
-    if (cause instanceof PipelineError) {
-      throw errorFor(cause.exitCode, cause.problems.join("\n"));
-    }
-    throw cause;
-  }
+  const result = await withCliErrors(() => runJob(op, rigDir, args, options, env));
   if (json) {
     io.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } else if (output.emptyMessage !== undefined && result.exitCode === 0 && result.commits === 0) {

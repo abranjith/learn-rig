@@ -15,6 +15,7 @@ export function jobFixture(overrides: Partial<Job> = {}): Job {
     decision: null,
     decidedAt: null,
     revertJobId: null,
+    parentJobId: null,
     exitCode: 0,
     startedAt: 10,
     endedAt: 20,

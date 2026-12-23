@@ -7,7 +7,7 @@ import {
   ulidSchema,
 } from "@learn-rig/contract";
 import pLimit from "p-limit";
-import { readHead, statusPaths } from "../git/repo.js";
+import { inspectRepo, readHead, statusPaths } from "../git/repo.js";
 import { createGitRefReader } from "../git/rig-at-ref.js";
 import { IdReservations } from "../ids/reserve.js";
 import { createJobLog, type JobLog, type JobLogDraft } from "../job/log.js";
@@ -25,7 +25,7 @@ import {
   type RunnerEnv,
 } from "./context.js";
 import { preflight } from "./preflight.js";
-import { type JobRun, runTask, type TaskResult, type TaskStop } from "./task.js";
+import { type JobRun, runTask, type TaskResult, type TaskStop, UsageLimitStop } from "./task.js";
 
 export type JobStatus = "succeeded" | "failed" | "cancelled";
 
@@ -77,7 +77,7 @@ export function jobSettings(
 }
 
 /** The uuid and human id of the rig committed at HEAD, when its manifest reads. */
-async function committedIdentity(
+async function identityAtHead(
   repo: JobRun<unknown>["repo"],
 ): Promise<{ uuid: string; id: string } | undefined> {
   const commit = (await readHead(repo)).commit;
@@ -92,6 +92,15 @@ async function committedIdentity(
   } catch {
     return undefined;
   }
+}
+
+/** The same for a folder, which may not be a rig or in a repository yet. */
+export async function committedIdentity(
+  rigDir: string,
+  gitEnv: RunnerEnv["gitEnv"],
+): Promise<{ uuid: string; id: string } | undefined> {
+  const { repo } = await inspectRepo(rigDir, gitEnv === undefined ? {} : { env: gitEnv });
+  return repo === undefined ? undefined : identityAtHead(repo);
 }
 
 /** The context an op sees (plan §4 "Op"); shared by real and dry runs. */
@@ -287,7 +296,8 @@ async function runTasks<Args>(
     opVersion: op.version,
     origin: options.origin ?? "cli",
     rig: rigInfo,
-    args: (args ?? {}) as Record<string, unknown>,
+    ...(options.parent === undefined ? {} : { parent: options.parent }),
+    args: op.logArgs?.(args) ?? ((args ?? {}) as Record<string, unknown>),
     ...(job.agent === undefined
       ? {}
       : { agent: { adapter: job.agent.adapter, version: job.agent.version } }),
@@ -322,6 +332,10 @@ async function runTasks<Args>(
   try {
     tasks = await op.planTasks(ctx);
     checkPlan(tasks);
+    log.write({
+      type: "job_plan",
+      tasks: tasks.map((task) => ({ taskId: task.id, scope: task.scope })),
+    });
     if (op.describePlan !== undefined && env.onPlan !== undefined) {
       env.onPlan(op.describePlan(ctx, tasks, settings.budgetUsd));
     }
@@ -362,7 +376,7 @@ async function runTasks<Args>(
         const result = await runTask(run, task);
         if (result.stop !== undefined && stop === undefined) {
           stop = result.stop;
-          stopper.abort();
+          stopper.abort(result.stop.code === "usage_limited" ? new UsageLimitStop() : undefined);
         }
         return result;
       }),
@@ -384,7 +398,7 @@ async function runTasks<Args>(
   const exitCode: ExitCode = stop?.exitCode ?? (status === "succeeded" ? 0 : 1);
   // An op that created the rig reports its identity, read from what it committed (FEAT-005).
   const created =
-    op.createsRig === true && commits > 0 ? await committedIdentity(job.repo) : undefined;
+    op.createsRig === true && commits > 0 ? await identityAtHead(job.repo) : undefined;
   const finalRig = created === undefined ? rigInfo : { ...created, path: rigDir };
   log.write({
     type: "job_end",

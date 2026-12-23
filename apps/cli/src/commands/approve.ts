@@ -3,24 +3,22 @@ import { join } from "node:path";
 import {
   applyChangeSet,
   CURRICULUM_FILE,
-  loadRig,
   type Manifest,
   type Rig,
+  waitingSites,
 } from "@learn-rig/contract";
-import { createFsReader } from "@learn-rig/contract/node";
 import { approveOp } from "@learn-rig/runner";
 import type { Command } from "commander";
+import { loadRigAt } from "../course-text.js";
 import { formatChanges, formatOutline, formatProposals, unifiedDiff } from "../curriculum-print.js";
 import type { CliIo } from "../main.js";
 import { addOpOptions, type OpFlags, runOpCommand } from "../op-command.js";
 
-/** Loads the rig in a folder as it is on disk; undefined when it does not load. */
-export async function loadRigAt(rigDir: string): Promise<Rig | undefined> {
-  try {
-    return (await loadRig(await createFsReader(rigDir))).rig;
-  } catch {
-    return undefined;
-  }
+/** Warns about planned sites the policy doesn't name: approval doesn't add them yet (FEAT-025). */
+function formatWaitingSites(sites: readonly string[]): string {
+  return sites.length === 0
+    ? ""
+    : `Warning: lessons can't read these planned sites yet, because the course's source policy doesn't name them:\n${sites.map((site) => `  ${site}`).join("\n")}\n`;
 }
 
 /** The command that starts the rig's first phase. */
@@ -86,6 +84,7 @@ export function registerApprove(program: Command, io: CliIo): void {
           return [
             formatOutline(after.curriculum, "Approved topic list"),
             formatProposals(after.proposals),
+            formatWaitingSites(waitingSites(after)),
             `Next: ${nextStep(after.manifest, rigArg)}`,
           ]
             .filter((part) => part !== "")

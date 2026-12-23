@@ -76,7 +76,33 @@ it("follows concurrent tasks through a failed gate, retry, commit and success", 
     },
     { taskId: "beta", state: "running", attempt: 1, costUsd: 0.5 },
   ]);
-  expect(result.job).toEqual({ tasksStarted: 2, tasksEnded: 1, commits: 1, costUsd: 0.75 });
+  expect(result.job).toEqual({
+    tasksPlanned: 2,
+    tasksStarted: 2,
+    tasksEnded: 1,
+    commits: 1,
+    costUsd: 0.75,
+  });
+});
+
+it("takes the total from the plan, before every task has started and after a retry", () => {
+  const plan = {
+    type: "job_plan",
+    tasks: ["alpha", "beta", "gamma"].map((taskId) => ({ taskId, scope: `node:${taskId}` })),
+  };
+  expect(summarizeProgress(events(plan)).job).toMatchObject({ tasksPlanned: 3, tasksStarted: 0 });
+  const result = summarizeProgress(
+    events(
+      plan,
+      start("alpha"),
+      gate(false, 1),
+      { type: "retry", taskId: "alpha", attempt: 1, reason: "gates" },
+      start("alpha", 2),
+      { type: "task_end", taskId: "gamma", status: "cancelled", attempts: 0 },
+    ),
+  );
+  expect(result.job).toMatchObject({ tasksPlanned: 3, tasksStarted: 1, tasksEnded: 1 });
+  expect(result.tasks.map(({ taskId }) => taskId)).toEqual(["alpha", "gamma"]);
 });
 
 it("a page the agent opened changes no total, no state and no cost", () => {

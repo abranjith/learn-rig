@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { CONTRACT_VERSION, ulidSchema } from "@learn-rig/contract";
-import type { AgentAdapter } from "@learn-rig/runner";
+import type { AgentAdapter, RunnerEnv } from "@learn-rig/runner";
 import { ENCODED_REVISE_ARGV, type PtyFactory } from "@learn-rig/server";
 import { HomeError } from "@learn-rig/store";
 import { Command, CommanderError } from "commander";
@@ -40,6 +40,8 @@ export interface CliIo {
 export interface CliServices {
   readonly adapter?: AgentAdapter;
   readonly fetch?: typeof fetch;
+  /** The two ways a research run reads the open web. */
+  readonly openWeb?: Pick<RunnerEnv, "pageTool" | "openPage">;
   readonly openBrowser?: (url: string) => Promise<unknown>;
   readonly pty?: PtyFactory;
 }

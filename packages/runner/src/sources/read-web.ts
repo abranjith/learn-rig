@@ -1,5 +1,6 @@
 import { hostAllowed } from "@learn-rig/contract";
 import { htmlToText, normalizeSourceText } from "./normalize.js";
+import { pageDetails } from "./page-details.js";
 import { isLocalHost } from "./public-address.js";
 import { createPublicFetch, HostCheckError, notPublicMessage } from "./public-fetch.js";
 import {
@@ -44,6 +45,8 @@ export interface WebReaderOptions {
    * `ANY_PUBLIC_HOST` only this check is skipped: https and the address checks always apply.
    */
   readonly domains: readonly string[] | typeof ANY_PUBLIC_HOST;
+  /** Sites that are refused before they are contacted, also after a redirect (with subdomains). */
+  readonly blocked?: readonly string[];
   /** `learn-rig/<version>`: nothing personal. */
   readonly userAgent: string;
   /** Tests only. The default checks every address before it connects. */
@@ -68,18 +71,27 @@ export type WebPageRead =
       readonly finalUrl: string;
       /** Lower case, without parameters. */
       readonly mediaType: string;
+      /** The title and the day of publication, when an HTML page's metadata states them. */
+      readonly title?: string;
+      readonly published?: string;
       readonly hops: readonly PageHop[];
     }
   | { readonly problem: ReadProblem; readonly hops: readonly PageHop[] };
 
 /** Why a url may not be opened, or undefined when it may. */
-function urlProblem(url: URL, domains: WebReaderOptions["domains"]): ReadProblem | undefined {
+function urlProblem(
+  url: URL,
+  { domains, blocked = [] }: Pick<WebReaderOptions, "domains" | "blocked">,
+): ReadProblem | undefined {
   const refuse = (code: ReadProblemCode, message: string): ReadProblem => ({ code, message });
   if (url.protocol !== "https:") {
     return refuse("not_allowed", `${url.href} is not https`);
   }
   if (url.username !== "" || url.password !== "") {
     return refuse("not_allowed", "a source url must not carry credentials");
+  }
+  if (hostAllowed(url.hostname, blocked)) {
+    return refuse("avoided_site", `${url.hostname} is a site the learner doesn't want to use`);
   }
   if (domains !== ANY_PUBLIC_HOST && !hostAllowed(url.hostname, domains)) {
     return refuse("not_allowed", `${url.hostname} is not among the policy's web domains`);
@@ -152,7 +164,7 @@ export async function openWebPage(url: string, options: WebReaderOptions): Promi
   let current = new URL(url);
   try {
     for (let hop = 0; ; hop += 1) {
-      const refused = urlProblem(current, options.domains);
+      const refused = urlProblem(current, options);
       if (current.hostname !== "") {
         hops.push({ host: current.hostname, contacted: refused === undefined });
       }
@@ -215,7 +227,8 @@ export async function openWebPage(url: string, options: WebReaderOptions): Promi
       if (tooLittle !== undefined && "problem" in tooLittle) {
         return { problem: tooLittle.problem, hops };
       }
-      return { text, finalUrl: current.href, mediaType, hops };
+      const details = mediaType === "text/html" ? pageDetails(decoded) : {};
+      return { text, finalUrl: current.href, mediaType, ...details, hops };
     }
   } catch (cause) {
     const last = hops.at(-1);

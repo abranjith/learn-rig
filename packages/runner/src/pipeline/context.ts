@@ -5,6 +5,7 @@ import type { AgentPlatform } from "../agent/types.js";
 import type { GitEnv } from "../git/run.js";
 import type { Logger } from "../job/logger.js";
 import type { PageToolHandle, PageToolOptions } from "../sources/page-tool.js";
+import type { WebPageRead, WebReaderOptions } from "../sources/read-web.js";
 import type { SourceReaderSetup, TaskSourceReaders } from "../sources/readers.js";
 
 /** A task's budget when neither the budget flag nor the rig's `ops.<op>` sets one (D7). */
@@ -42,7 +43,17 @@ export interface RunnerEnv {
     setup: Pick<SourceReaderSetup, "registry" | "policy" | "signal">,
   ) => TaskSourceReaders;
   /** Starts the page tool for one attempt of an open-web op (default: `startPageTool`). */
-  readonly pageTool: (setup: Pick<PageToolOptions, "signal" | "onPage">) => Promise<PageToolHandle>;
+  readonly pageTool: (
+    setup: Pick<PageToolOptions, "signal" | "onPage" | "blocked">,
+  ) => Promise<PageToolHandle>;
+  /**
+   * Opens any public page, to check one the agent proposed (default: `openWebPage` with
+   * `ANY_PUBLIC_HOST`).
+   */
+  readonly openPage: (
+    url: string,
+    options: Pick<WebReaderOptions, "blocked" | "signal">,
+  ) => Promise<WebPageRead>;
   /** Stops the job: running agents are aborted, queued tasks cancelled. */
   readonly signal?: AbortSignal;
   /** Extra environment for git (tests isolate the user's git config). */
@@ -64,6 +75,8 @@ export interface JobOptions {
   /** A job id chosen by the caller (the server, or the hidden job-id flag); a ULID. */
   readonly jobId?: string;
   readonly origin?: "cli" | "shell";
+  /** The job this one belongs to (`runParentJob`); written to `job_start`. */
+  readonly parent?: string;
   readonly model?: string;
   readonly concurrency?: number;
   readonly maxBudgetUsd?: number;

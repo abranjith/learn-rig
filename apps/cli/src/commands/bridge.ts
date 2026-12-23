@@ -1,8 +1,8 @@
 import { bridgeAddOp, describePhases, planBridge } from "@learn-rig/runner";
 import type { Command } from "commander";
+import { loadRigAt } from "../course-text.js";
 import type { CliIo } from "../main.js";
 import { addOpOptions, type OpFlags, runOpCommand } from "../op-command.js";
-import { loadRigAt } from "./approve.js";
 
 interface BridgeAddFlags extends OpFlags {
   readonly label: string;

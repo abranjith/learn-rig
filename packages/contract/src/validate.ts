@@ -9,6 +9,7 @@ import { kindsGate } from "./gates/kinds.js";
 import { layerShapeGate } from "./gates/layer-shape.js";
 import { linksGate } from "./gates/links.js";
 import { manifestGate } from "./gates/manifest.js";
+import { plannedGate } from "./gates/planned.js";
 import { practiceGate } from "./gates/practice.js";
 import { proposalsGate } from "./gates/proposals.js";
 import { sourcePolicyGate } from "./gates/source-policy.js";
@@ -25,6 +26,7 @@ export const GATES: readonly (readonly [string, Gate])[] = [
   ["practice", practiceGate],
   ["calibration", calibrationGate],
   ["sources", sourcesGate],
+  ["planned", plannedGate],
   ["bridges", bridgesGate],
   ["citations", citationsGate],
   ["source-policy", sourcePolicyGate],

@@ -1,0 +1,2101 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "e75a4442-1171-4dd9-b48c-7532db161a9c",
+  "prevId": "da4fa84b-8248-4bb5-bec7-fd3fc3c9422d",
+  "tables": {
+    "idx_bridge": {
+      "name": "idx_bridge",
+      "columns": {
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bridge_id": {
+          "name": "bridge_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "idx_bridge_rig_uuid_rig_uuid_fk": {
+          "name": "idx_bridge_rig_uuid_rig_uuid_fk",
+          "tableFrom": "idx_bridge",
+          "tableTo": "rig",
+          "columnsFrom": ["rig_uuid"],
+          "columnsTo": ["uuid"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "idx_bridge_rig_uuid_bridge_id_pk": {
+          "columns": ["rig_uuid", "bridge_id"],
+          "name": "idx_bridge_rig_uuid_bridge_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idx_bridge_bridge_id_check": {
+          "name": "idx_bridge_bridge_id_check",
+          "value": "length(bridge_id) BETWEEN 1 AND 128"
+        },
+        "idx_bridge_position_check": {
+          "name": "idx_bridge_position_check",
+          "value": "position >= 0"
+        }
+      }
+    },
+    "idx_bridge_entry": {
+      "name": "idx_bridge_entry",
+      "columns": {
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bridge_id": {
+          "name": "bridge_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'draft'"
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "file_path": {
+          "name": "file_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "idx_bridge_entry_rig_uuid_bridge_id_idx_bridge_rig_uuid_bridge_id_fk": {
+          "name": "idx_bridge_entry_rig_uuid_bridge_id_idx_bridge_rig_uuid_bridge_id_fk",
+          "tableFrom": "idx_bridge_entry",
+          "tableTo": "idx_bridge",
+          "columnsFrom": ["rig_uuid", "bridge_id"],
+          "columnsTo": ["rig_uuid", "bridge_id"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        },
+        "idx_bridge_entry_rig_uuid_node_id_idx_node_rig_uuid_node_id_fk": {
+          "name": "idx_bridge_entry_rig_uuid_node_id_idx_node_rig_uuid_node_id_fk",
+          "tableFrom": "idx_bridge_entry",
+          "tableTo": "idx_node",
+          "columnsFrom": ["rig_uuid", "node_id"],
+          "columnsTo": ["rig_uuid", "node_id"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "idx_bridge_entry_rig_uuid_node_id_bridge_id_pk": {
+          "columns": ["rig_uuid", "node_id", "bridge_id"],
+          "name": "idx_bridge_entry_rig_uuid_node_id_bridge_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idx_bridge_entry_status_check": {
+          "name": "idx_bridge_entry_status_check",
+          "value": "status IN ('draft', 'reviewed')"
+        },
+        "idx_bridge_entry_content_hash_check": {
+          "name": "idx_bridge_entry_content_hash_check",
+          "value": "length(content_hash) BETWEEN 8 AND 100"
+        }
+      }
+    },
+    "idx_id_alias": {
+      "name": "idx_id_alias",
+      "columns": {
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "entity": {
+          "name": "entity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "alias_id": {
+          "name": "alias_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "canonical_id": {
+          "name": "canonical_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "idx_id_alias_rig_uuid_rig_uuid_fk": {
+          "name": "idx_id_alias_rig_uuid_rig_uuid_fk",
+          "tableFrom": "idx_id_alias",
+          "tableTo": "rig",
+          "columnsFrom": ["rig_uuid"],
+          "columnsTo": ["uuid"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "idx_id_alias_rig_uuid_entity_alias_id_pk": {
+          "columns": ["rig_uuid", "entity", "alias_id"],
+          "name": "idx_id_alias_rig_uuid_entity_alias_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idx_id_alias_entity_check": {
+          "name": "idx_id_alias_entity_check",
+          "value": "entity IN ('node', 'item')"
+        },
+        "idx_id_alias_alias_id_check": {
+          "name": "idx_id_alias_alias_id_check",
+          "value": "length(alias_id) BETWEEN 1 AND 128"
+        },
+        "idx_id_alias_canonical_id_check": {
+          "name": "idx_id_alias_canonical_id_check",
+          "value": "canonical_id <> alias_id"
+        },
+        "idx_id_alias_canonical_id_2_check": {
+          "name": "idx_id_alias_canonical_id_2_check",
+          "value": "length(canonical_id) BETWEEN 1 AND 128"
+        }
+      }
+    },
+    "idx_layer": {
+      "name": "idx_layer",
+      "columns": {
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "level": {
+          "name": "level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'draft'"
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "word_count": {
+          "name": "word_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "beat_count": {
+          "name": "beat_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "uncited_beat_count": {
+          "name": "uncited_beat_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "generated_at": {
+          "name": "generated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "file_path": {
+          "name": "file_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "idx_layer_rig_uuid_node_id_idx_node_rig_uuid_node_id_fk": {
+          "name": "idx_layer_rig_uuid_node_id_idx_node_rig_uuid_node_id_fk",
+          "tableFrom": "idx_layer",
+          "tableTo": "idx_node",
+          "columnsFrom": ["rig_uuid", "node_id"],
+          "columnsTo": ["rig_uuid", "node_id"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "idx_layer_rig_uuid_node_id_level_pk": {
+          "columns": ["rig_uuid", "node_id", "level"],
+          "name": "idx_layer_rig_uuid_node_id_level_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idx_layer_level_check": {
+          "name": "idx_layer_level_check",
+          "value": "level BETWEEN 0 AND 4"
+        },
+        "idx_layer_status_check": {
+          "name": "idx_layer_status_check",
+          "value": "status IN ('draft', 'reviewed')"
+        },
+        "idx_layer_content_hash_check": {
+          "name": "idx_layer_content_hash_check",
+          "value": "length(content_hash) BETWEEN 8 AND 100"
+        },
+        "idx_layer_word_count_check": {
+          "name": "idx_layer_word_count_check",
+          "value": "word_count >= 0"
+        },
+        "idx_layer_beat_count_check": {
+          "name": "idx_layer_beat_count_check",
+          "value": "beat_count >= 0"
+        },
+        "idx_layer_uncited_beat_count_check": {
+          "name": "idx_layer_uncited_beat_count_check",
+          "value": "uncited_beat_count BETWEEN 0 AND beat_count"
+        }
+      }
+    },
+    "idx_node": {
+      "name": "idx_node",
+      "columns": {
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "track_id": {
+          "name": "track_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'concept'"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_retired": {
+          "name": "is_retired",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {
+        "idx_idx_node_track": {
+          "name": "idx_idx_node_track",
+          "columns": ["rig_uuid", "track_id", "position"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "idx_node_rig_uuid_rig_uuid_fk": {
+          "name": "idx_node_rig_uuid_rig_uuid_fk",
+          "tableFrom": "idx_node",
+          "tableTo": "rig",
+          "columnsFrom": ["rig_uuid"],
+          "columnsTo": ["uuid"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        },
+        "idx_node_rig_uuid_track_id_idx_track_rig_uuid_track_id_fk": {
+          "name": "idx_node_rig_uuid_track_id_idx_track_rig_uuid_track_id_fk",
+          "tableFrom": "idx_node",
+          "tableTo": "idx_track",
+          "columnsFrom": ["rig_uuid", "track_id"],
+          "columnsTo": ["rig_uuid", "track_id"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "idx_node_rig_uuid_node_id_pk": {
+          "columns": ["rig_uuid", "node_id"],
+          "name": "idx_node_rig_uuid_node_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idx_node_node_id_check": {
+          "name": "idx_node_node_id_check",
+          "value": "length(node_id) BETWEEN 1 AND 128"
+        },
+        "idx_node_role_check": {
+          "name": "idx_node_role_check",
+          "value": "role IN ('concept', 'overview', 'boss')"
+        },
+        "idx_node_position_check": {
+          "name": "idx_node_position_check",
+          "value": "position >= 0"
+        },
+        "idx_node_is_retired_check": {
+          "name": "idx_node_is_retired_check",
+          "value": "is_retired IN (0, 1)"
+        }
+      }
+    },
+    "idx_practice_item": {
+      "name": "idx_practice_item",
+      "columns": {
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "level": {
+          "name": "level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bridge_id": {
+          "name": "bridge_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_reviewable": {
+          "name": "is_reviewable",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_retired": {
+          "name": "is_retired",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "tested_beat_id": {
+          "name": "tested_beat_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "file_path": {
+          "name": "file_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_idx_practice_item_draw": {
+          "name": "idx_idx_practice_item_draw",
+          "columns": ["rig_uuid", "node_id", "level", "role"],
+          "isUnique": false,
+          "where": "is_retired = 0"
+        }
+      },
+      "foreignKeys": {
+        "idx_practice_item_rig_uuid_rig_uuid_fk": {
+          "name": "idx_practice_item_rig_uuid_rig_uuid_fk",
+          "tableFrom": "idx_practice_item",
+          "tableTo": "rig",
+          "columnsFrom": ["rig_uuid"],
+          "columnsTo": ["uuid"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        },
+        "idx_practice_item_rig_uuid_node_id_idx_node_rig_uuid_node_id_fk": {
+          "name": "idx_practice_item_rig_uuid_node_id_idx_node_rig_uuid_node_id_fk",
+          "tableFrom": "idx_practice_item",
+          "tableTo": "idx_node",
+          "columnsFrom": ["rig_uuid", "node_id"],
+          "columnsTo": ["rig_uuid", "node_id"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "idx_practice_item_rig_uuid_item_id_pk": {
+          "columns": ["rig_uuid", "item_id"],
+          "name": "idx_practice_item_rig_uuid_item_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idx_practice_item_item_id_check": {
+          "name": "idx_practice_item_item_id_check",
+          "value": "length(item_id) BETWEEN 1 AND 128"
+        },
+        "idx_practice_item_level_check": {
+          "name": "idx_practice_item_level_check",
+          "value": "level BETWEEN 0 AND 4"
+        },
+        "idx_practice_item_bridge_id_check": {
+          "name": "idx_practice_item_bridge_id_check",
+          "value": "length(bridge_id) BETWEEN 1 AND 128"
+        },
+        "idx_practice_item_role_check": {
+          "name": "idx_practice_item_role_check",
+          "value": "role IN ('follow_up', 'flashcard', 'scenario')"
+        },
+        "idx_practice_item_kind_check": {
+          "name": "idx_practice_item_kind_check",
+          "value": "length(kind) BETWEEN 1 AND 64"
+        },
+        "idx_practice_item_is_reviewable_check": {
+          "name": "idx_practice_item_is_reviewable_check",
+          "value": "is_reviewable IN (0, 1)"
+        },
+        "idx_practice_item_is_retired_check": {
+          "name": "idx_practice_item_is_retired_check",
+          "value": "is_retired IN (0, 1)"
+        },
+        "idx_practice_item_tested_beat_id_check": {
+          "name": "idx_practice_item_tested_beat_id_check",
+          "value": "length(tested_beat_id) BETWEEN 1 AND 128"
+        },
+        "idx_practice_item_content_hash_check": {
+          "name": "idx_practice_item_content_hash_check",
+          "value": "length(content_hash) BETWEEN 8 AND 100"
+        },
+        "idx_practice_item_follow_up_check": {
+          "name": "idx_practice_item_follow_up_check",
+          "value": "role <> 'follow_up' OR (level IS NOT NULL AND tested_beat_id IS NOT NULL)"
+        }
+      }
+    },
+    "idx_prerequisite": {
+      "name": "idx_prerequisite",
+      "columns": {
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "requires_node_id": {
+          "name": "requires_node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_idx_prerequisite_requires": {
+          "name": "idx_idx_prerequisite_requires",
+          "columns": ["rig_uuid", "requires_node_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "idx_prerequisite_rig_uuid_requires_node_id_idx_node_rig_uuid_node_id_fk": {
+          "name": "idx_prerequisite_rig_uuid_requires_node_id_idx_node_rig_uuid_node_id_fk",
+          "tableFrom": "idx_prerequisite",
+          "tableTo": "idx_node",
+          "columnsFrom": ["rig_uuid", "requires_node_id"],
+          "columnsTo": ["rig_uuid", "node_id"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        },
+        "idx_prerequisite_rig_uuid_node_id_idx_node_rig_uuid_node_id_fk": {
+          "name": "idx_prerequisite_rig_uuid_node_id_idx_node_rig_uuid_node_id_fk",
+          "tableFrom": "idx_prerequisite",
+          "tableTo": "idx_node",
+          "columnsFrom": ["rig_uuid", "node_id"],
+          "columnsTo": ["rig_uuid", "node_id"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "idx_prerequisite_rig_uuid_node_id_requires_node_id_pk": {
+          "columns": ["rig_uuid", "node_id", "requires_node_id"],
+          "name": "idx_prerequisite_rig_uuid_node_id_requires_node_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idx_prerequisite_requires_node_id_check": {
+          "name": "idx_prerequisite_requires_node_id_check",
+          "value": "requires_node_id <> node_id"
+        }
+      }
+    },
+    "idx_track": {
+      "name": "idx_track",
+      "columns": {
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "track_id": {
+          "name": "track_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "is_retired": {
+          "name": "is_retired",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "idx_track_rig_uuid_rig_uuid_fk": {
+          "name": "idx_track_rig_uuid_rig_uuid_fk",
+          "tableFrom": "idx_track",
+          "tableTo": "rig",
+          "columnsFrom": ["rig_uuid"],
+          "columnsTo": ["uuid"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "idx_track_rig_uuid_track_id_pk": {
+          "columns": ["rig_uuid", "track_id"],
+          "name": "idx_track_rig_uuid_track_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "idx_track_track_id_check": {
+          "name": "idx_track_track_id_check",
+          "value": "length(track_id) BETWEEN 1 AND 128"
+        },
+        "idx_track_position_check": {
+          "name": "idx_track_position_check",
+          "value": "position >= 0"
+        },
+        "idx_track_is_retired_check": {
+          "name": "idx_track_is_retired_check",
+          "value": "is_retired IN (0, 1)"
+        }
+      }
+    },
+    "job": {
+      "name": "job",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "op": {
+          "name": "op",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "op_version": {
+          "name": "op_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "args": {
+          "name": "args",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'queued'"
+        },
+        "exit_code": {
+          "name": "exit_code",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "decision": {
+          "name": "decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "revert_job_id": {
+          "name": "revert_job_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "parent_job_id": {
+          "name": "parent_job_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_job_created": {
+          "name": "idx_job_created",
+          "columns": ["created_at"],
+          "isUnique": false
+        },
+        "idx_job_rig_created": {
+          "name": "idx_job_rig_created",
+          "columns": ["rig_uuid", "created_at"],
+          "isUnique": false
+        },
+        "job_parent_job_id_idx": {
+          "name": "job_parent_job_id_idx",
+          "columns": ["parent_job_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "job_rig_uuid_rig_uuid_fk": {
+          "name": "job_rig_uuid_rig_uuid_fk",
+          "tableFrom": "job",
+          "tableTo": "rig",
+          "columnsFrom": ["rig_uuid"],
+          "columnsTo": ["uuid"],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "job_revert_job_id_job_id_fk": {
+          "name": "job_revert_job_id_job_id_fk",
+          "tableFrom": "job",
+          "tableTo": "job",
+          "columnsFrom": ["revert_job_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "job_parent_job_id_job_id_fk": {
+          "name": "job_parent_job_id_job_id_fk",
+          "tableFrom": "job",
+          "tableTo": "job",
+          "columnsFrom": ["parent_job_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "job_id_check": {
+          "name": "job_id_check",
+          "value": "length(id) = 26"
+        },
+        "job_origin_check": {
+          "name": "job_origin_check",
+          "value": "origin IN ('shell', 'cli')"
+        },
+        "job_op_check": {
+          "name": "job_op_check",
+          "value": "length(op) BETWEEN 1 AND 64"
+        },
+        "job_args_check": {
+          "name": "job_args_check",
+          "value": "json_valid(args)"
+        },
+        "job_status_check": {
+          "name": "job_status_check",
+          "value": "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'interrupted')"
+        },
+        "job_decision_check": {
+          "name": "job_decision_check",
+          "value": "decision IN ('pending', 'kept', 'reverted')"
+        },
+        "job_decision_status_check": {
+          "name": "job_decision_status_check",
+          "value": "decision IS NULL OR status IN ('succeeded','failed','cancelled','interrupted')"
+        }
+      }
+    },
+    "job_commit": {
+      "name": "job_commit",
+      "columns": {
+        "job_id": {
+          "name": "job_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sha": {
+          "name": "sha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "committed_at": {
+          "name": "committed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "job_commit_jobId_sha_unique": {
+          "name": "job_commit_jobId_sha_unique",
+          "columns": ["job_id", "sha"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "job_commit_job_id_job_id_fk": {
+          "name": "job_commit_job_id_job_id_fk",
+          "tableFrom": "job_commit",
+          "tableTo": "job",
+          "columnsFrom": ["job_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "job_commit_job_id_seq_pk": {
+          "columns": ["job_id", "seq"],
+          "name": "job_commit_job_id_seq_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "job_commit_seq_check": {
+          "name": "job_commit_seq_check",
+          "value": "seq >= 1"
+        },
+        "job_commit_sha_check": {
+          "name": "job_commit_sha_check",
+          "value": "length(sha) IN (40, 64)"
+        },
+        "job_commit_scope_check": {
+          "name": "job_commit_scope_check",
+          "value": "length(scope) <= 256"
+        }
+      }
+    },
+    "learner_setting": {
+      "name": "learner_setting",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "theme": {
+          "name": "theme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'system'"
+        },
+        "is_calm_mode": {
+          "name": "is_calm_mode",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "day_starts_at_hour": {
+          "name": "day_starts_at_hour",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 4
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "lesson_mode": {
+          "name": "lesson_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'scroll'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "learner_setting_id_check": {
+          "name": "learner_setting_id_check",
+          "value": "id = 1"
+        },
+        "learner_setting_theme_check": {
+          "name": "learner_setting_theme_check",
+          "value": "length(theme) BETWEEN 1 AND 64"
+        },
+        "learner_setting_is_calm_mode_check": {
+          "name": "learner_setting_is_calm_mode_check",
+          "value": "is_calm_mode IN (0, 1)"
+        },
+        "learner_setting_day_starts_at_hour_check": {
+          "name": "learner_setting_day_starts_at_hour_check",
+          "value": "day_starts_at_hour BETWEEN 0 AND 23"
+        },
+        "learner_setting_lesson_mode_check": {
+          "name": "learner_setting_lesson_mode_check",
+          "value": "lesson_mode IN ('scroll', 'step')"
+        }
+      }
+    },
+    "progress_event": {
+      "name": "progress_event",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "local_day": {
+          "name": "local_day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "level": {
+          "name": "level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bridge_id": {
+          "name": "bridge_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "block_id": {
+          "name": "block_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ref_event_id": {
+          "name": "ref_event_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "data_version": {
+          "name": "data_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "data": {
+          "name": "data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{}'"
+        }
+      },
+      "indexes": {
+        "idx_progress_event_rig_node_level": {
+          "name": "idx_progress_event_rig_node_level",
+          "columns": ["rig_uuid", "node_id", "level"],
+          "isUnique": false
+        },
+        "idx_progress_event_rig_item": {
+          "name": "idx_progress_event_rig_item",
+          "columns": ["rig_uuid", "item_id"],
+          "isUnique": false,
+          "where": "item_id IS NOT NULL"
+        },
+        "idx_progress_event_local_day": {
+          "name": "idx_progress_event_local_day",
+          "columns": ["local_day"],
+          "isUnique": false
+        },
+        "idx_progress_event_run": {
+          "name": "idx_progress_event_run",
+          "columns": ["run_id"],
+          "isUnique": false,
+          "where": "run_id IS NOT NULL"
+        },
+        "idx_progress_event_flags": {
+          "name": "idx_progress_event_flags",
+          "columns": ["rig_uuid", "node_id"],
+          "isUnique": false,
+          "where": "type = 'content_flagged'"
+        },
+        "idx_progress_event_ref": {
+          "name": "idx_progress_event_ref",
+          "columns": ["ref_event_id"],
+          "isUnique": false,
+          "where": "ref_event_id IS NOT NULL"
+        }
+      },
+      "foreignKeys": {
+        "progress_event_rig_uuid_rig_uuid_fk": {
+          "name": "progress_event_rig_uuid_rig_uuid_fk",
+          "tableFrom": "progress_event",
+          "tableTo": "rig",
+          "columnsFrom": ["rig_uuid"],
+          "columnsTo": ["uuid"],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "progress_event_ref_event_id_progress_event_id_fk": {
+          "name": "progress_event_ref_event_id_progress_event_id_fk",
+          "tableFrom": "progress_event",
+          "tableTo": "progress_event",
+          "columnsFrom": ["ref_event_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "progress_event_type_check": {
+          "name": "progress_event_type_check",
+          "value": "type IN ('layer_read', 'question_answered', 'layer_questions_reset', 'review_run_started', 'review_rated', 'review_run_finished', 'quest_completed', 'streak_freeze_used', 'scenario_graded', 'content_flagged', 'flag_dismissed')"
+        },
+        "progress_event_local_day_check": {
+          "name": "progress_event_local_day_check",
+          "value": "local_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        },
+        "progress_event_node_id_check": {
+          "name": "progress_event_node_id_check",
+          "value": "length(node_id) BETWEEN 1 AND 128"
+        },
+        "progress_event_level_check": {
+          "name": "progress_event_level_check",
+          "value": "level BETWEEN 0 AND 4"
+        },
+        "progress_event_item_id_check": {
+          "name": "progress_event_item_id_check",
+          "value": "length(item_id) BETWEEN 1 AND 128"
+        },
+        "progress_event_bridge_id_check": {
+          "name": "progress_event_bridge_id_check",
+          "value": "length(bridge_id) BETWEEN 1 AND 128"
+        },
+        "progress_event_block_id_check": {
+          "name": "progress_event_block_id_check",
+          "value": "length(block_id) BETWEEN 1 AND 128"
+        },
+        "progress_event_content_hash_check": {
+          "name": "progress_event_content_hash_check",
+          "value": "length(content_hash) BETWEEN 8 AND 100"
+        },
+        "progress_event_run_id_check": {
+          "name": "progress_event_run_id_check",
+          "value": "length(run_id) = 26"
+        },
+        "progress_event_data_version_check": {
+          "name": "progress_event_data_version_check",
+          "value": "data_version >= 1"
+        },
+        "progress_event_data_check": {
+          "name": "progress_event_data_check",
+          "value": "json_valid(data)"
+        },
+        "progress_event_rig_scope_check": {
+          "name": "progress_event_rig_scope_check",
+          "value": "(type IN ('review_run_started','review_run_finished','quest_completed','streak_freeze_used')) = (rig_uuid IS NULL)"
+        }
+      }
+    },
+    "review_item_state": {
+      "name": "review_item_state",
+      "columns": {
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "level": {
+          "name": "level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "item_kind": {
+          "name": "item_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fsrs_state": {
+          "name": "fsrs_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'new'"
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "stability": {
+          "name": "stability",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "difficulty": {
+          "name": "difficulty",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "elapsed_days": {
+          "name": "elapsed_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "scheduled_days": {
+          "name": "scheduled_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "learning_steps": {
+          "name": "learning_steps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "reps": {
+          "name": "reps",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "lapses": {
+          "name": "lapses",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "last_review_at": {
+          "name": "last_review_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_event_id": {
+          "name": "source_event_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_review_item_state_due": {
+          "name": "idx_review_item_state_due",
+          "columns": ["due_at"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "review_item_state_rig_uuid_rig_uuid_fk": {
+          "name": "review_item_state_rig_uuid_rig_uuid_fk",
+          "tableFrom": "review_item_state",
+          "tableTo": "rig",
+          "columnsFrom": ["rig_uuid"],
+          "columnsTo": ["uuid"],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        },
+        "review_item_state_source_event_id_progress_event_id_fk": {
+          "name": "review_item_state_source_event_id_progress_event_id_fk",
+          "tableFrom": "review_item_state",
+          "tableTo": "progress_event",
+          "columnsFrom": ["source_event_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {
+        "review_item_state_rig_uuid_item_id_pk": {
+          "columns": ["rig_uuid", "item_id"],
+          "name": "review_item_state_rig_uuid_item_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "review_item_state_item_id_check": {
+          "name": "review_item_state_item_id_check",
+          "value": "length(item_id) BETWEEN 1 AND 128"
+        },
+        "review_item_state_node_id_check": {
+          "name": "review_item_state_node_id_check",
+          "value": "length(node_id) BETWEEN 1 AND 128"
+        },
+        "review_item_state_level_check": {
+          "name": "review_item_state_level_check",
+          "value": "level BETWEEN 0 AND 4"
+        },
+        "review_item_state_item_kind_check": {
+          "name": "review_item_state_item_kind_check",
+          "value": "length(item_kind) BETWEEN 1 AND 64"
+        },
+        "review_item_state_fsrs_state_check": {
+          "name": "review_item_state_fsrs_state_check",
+          "value": "fsrs_state IN ('new', 'learning', 'review', 'relearning')"
+        },
+        "review_item_state_stability_check": {
+          "name": "review_item_state_stability_check",
+          "value": "stability >= 0"
+        },
+        "review_item_state_difficulty_check": {
+          "name": "review_item_state_difficulty_check",
+          "value": "difficulty >= 0 AND difficulty <= 10"
+        },
+        "review_item_state_elapsed_days_check": {
+          "name": "review_item_state_elapsed_days_check",
+          "value": "elapsed_days >= 0"
+        },
+        "review_item_state_scheduled_days_check": {
+          "name": "review_item_state_scheduled_days_check",
+          "value": "scheduled_days >= 0"
+        },
+        "review_item_state_learning_steps_check": {
+          "name": "review_item_state_learning_steps_check",
+          "value": "learning_steps >= 0"
+        },
+        "review_item_state_reps_check": {
+          "name": "review_item_state_reps_check",
+          "value": "reps >= 0"
+        },
+        "review_item_state_lapses_check": {
+          "name": "review_item_state_lapses_check",
+          "value": "lapses >= 0"
+        }
+      }
+    },
+    "rig": {
+      "name": "rig",
+      "columns": {
+        "uuid": {
+          "name": "uuid",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "human_id": {
+          "name": "human_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_known_path": {
+          "name": "last_known_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "discovered_via": {
+          "name": "discovered_via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "availability": {
+          "name": "availability",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "contract_version": {
+          "name": "contract_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "curriculum_status": {
+          "name": "curriculum_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "has_pending_change_set": {
+          "name": "has_pending_change_set",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "diagnostics": {
+          "name": "diagnostics",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "first_seen_at": {
+          "name": "first_seen_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "indexed_at": {
+          "name": "indexed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "rig_path_unique": {
+          "name": "rig_path_unique",
+          "columns": ["path"],
+          "isUnique": true
+        },
+        "idx_rig_human_id": {
+          "name": "idx_rig_human_id",
+          "columns": ["human_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "rig_uuid_check": {
+          "name": "rig_uuid_check",
+          "value": "length(uuid) = 36 AND uuid = lower(uuid)"
+        },
+        "rig_human_id_check": {
+          "name": "rig_human_id_check",
+          "value": "length(human_id) BETWEEN 1 AND 64"
+        },
+        "rig_title_check": {
+          "name": "rig_title_check",
+          "value": "length(title) BETWEEN 1 AND 200"
+        },
+        "rig_discovered_via_check": {
+          "name": "rig_discovered_via_check",
+          "value": "discovered_via IN ('registered', 'root', 'library')"
+        },
+        "rig_availability_check": {
+          "name": "rig_availability_check",
+          "value": "availability IN ('available', 'invalid', 'incompatible', 'missing', 'unregistered')"
+        },
+        "rig_contract_version_check": {
+          "name": "rig_contract_version_check",
+          "value": "length(contract_version) <= 32"
+        },
+        "rig_curriculum_status_check": {
+          "name": "rig_curriculum_status_check",
+          "value": "curriculum_status IN ('proposed', 'approved')"
+        },
+        "rig_has_pending_change_set_check": {
+          "name": "rig_has_pending_change_set_check",
+          "value": "has_pending_change_set IN (0, 1)"
+        },
+        "rig_diagnostics_check": {
+          "name": "rig_diagnostics_check",
+          "value": "diagnostics IS NULL OR json_valid(diagnostics)"
+        }
+      }
+    },
+    "rig_preference": {
+      "name": "rig_preference",
+      "columns": {
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "active_bridge_id": {
+          "name": "active_bridge_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "rig_preference_rig_uuid_rig_uuid_fk": {
+          "name": "rig_preference_rig_uuid_rig_uuid_fk",
+          "tableFrom": "rig_preference",
+          "tableTo": "rig",
+          "columnsFrom": ["rig_uuid"],
+          "columnsTo": ["uuid"],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "rig_preference_active_bridge_id_check": {
+          "name": "rig_preference_active_bridge_id_check",
+          "value": "length(active_bridge_id) BETWEEN 1 AND 128"
+        }
+      }
+    },
+    "scenario_round": {
+      "name": "scenario_round",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "submission_id": {
+          "name": "submission_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "round_no": {
+          "name": "round_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "answer": {
+          "name": "answer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pending'"
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "grade": {
+          "name": "grade",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "score": {
+          "name": "score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "max_score": {
+          "name": "max_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "is_passed": {
+          "name": "is_passed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "grader_op_version": {
+          "name": "grader_op_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "agent": {
+          "name": "agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "agent_version": {
+          "name": "agent_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "graded_at": {
+          "name": "graded_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "failure": {
+          "name": "failure",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_scenario_round_job": {
+          "name": "idx_scenario_round_job",
+          "columns": ["job_id"],
+          "isUnique": false,
+          "where": "job_id IS NOT NULL"
+        },
+        "scenario_round_submissionId_roundNo_unique": {
+          "name": "scenario_round_submissionId_roundNo_unique",
+          "columns": ["submission_id", "round_no"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "scenario_round_submission_id_scenario_submission_id_fk": {
+          "name": "scenario_round_submission_id_scenario_submission_id_fk",
+          "tableFrom": "scenario_round",
+          "tableTo": "scenario_submission",
+          "columnsFrom": ["submission_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "restrict"
+        },
+        "scenario_round_job_id_job_id_fk": {
+          "name": "scenario_round_job_id_job_id_fk",
+          "tableFrom": "scenario_round",
+          "tableTo": "job",
+          "columnsFrom": ["job_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "scenario_round_failure_check": {
+          "name": "scenario_round_failure_check",
+          "value": "failure IS NULL OR json_valid(failure)"
+        },
+        "scenario_round_failure_status_check": {
+          "name": "scenario_round_failure_status_check",
+          "value": "status = 'failed' OR failure IS NULL"
+        },
+        "scenario_round_round_no_check": {
+          "name": "scenario_round_round_no_check",
+          "value": "round_no IN (1, 2)"
+        },
+        "scenario_round_answer_check": {
+          "name": "scenario_round_answer_check",
+          "value": "json_valid(answer)"
+        },
+        "scenario_round_status_check": {
+          "name": "scenario_round_status_check",
+          "value": "status IN ('pending', 'grading', 'graded', 'failed')"
+        },
+        "scenario_round_grade_check": {
+          "name": "scenario_round_grade_check",
+          "value": "grade IS NULL OR json_valid(grade)"
+        },
+        "scenario_round_score_check": {
+          "name": "scenario_round_score_check",
+          "value": "score >= 0"
+        },
+        "scenario_round_max_score_check": {
+          "name": "scenario_round_max_score_check",
+          "value": "max_score > 0 AND score <= max_score"
+        },
+        "scenario_round_is_passed_check": {
+          "name": "scenario_round_is_passed_check",
+          "value": "is_passed IN (0, 1)"
+        },
+        "scenario_round_graded_check": {
+          "name": "scenario_round_graded_check",
+          "value": "status <> 'graded' OR (grade IS NOT NULL AND score IS NOT NULL AND max_score IS NOT NULL AND is_passed IS NOT NULL AND model IS NOT NULL AND graded_at IS NOT NULL)"
+        }
+      }
+    },
+    "scenario_submission": {
+      "name": "scenario_submission",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rig_uuid": {
+          "name": "rig_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scenario_item_id": {
+          "name": "scenario_item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "node_id": {
+          "name": "node_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "scenario_content_hash": {
+          "name": "scenario_content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "idx_scenario_submission_rig_item": {
+          "name": "idx_scenario_submission_rig_item",
+          "columns": ["rig_uuid", "scenario_item_id", "created_at"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "scenario_submission_rig_uuid_rig_uuid_fk": {
+          "name": "scenario_submission_rig_uuid_rig_uuid_fk",
+          "tableFrom": "scenario_submission",
+          "tableTo": "rig",
+          "columnsFrom": ["rig_uuid"],
+          "columnsTo": ["uuid"],
+          "onDelete": "restrict",
+          "onUpdate": "restrict"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "scenario_submission_finished_at_check": {
+          "name": "scenario_submission_finished_at_check",
+          "value": "finished_at IS NULL OR finished_at >= created_at"
+        },
+        "scenario_submission_scenario_item_id_check": {
+          "name": "scenario_submission_scenario_item_id_check",
+          "value": "length(scenario_item_id) BETWEEN 1 AND 128"
+        },
+        "scenario_submission_node_id_check": {
+          "name": "scenario_submission_node_id_check",
+          "value": "length(node_id) BETWEEN 1 AND 128"
+        },
+        "scenario_submission_scenario_content_hash_check": {
+          "name": "scenario_submission_scenario_content_hash_check",
+          "value": "length(scenario_content_hash) BETWEEN 8 AND 100"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

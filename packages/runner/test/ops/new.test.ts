@@ -1,7 +1,7 @@
 // @module-tag git
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { KIND_REGISTRY, parseJobLog } from "@learn-rig/contract";
+import { KIND_REGISTRY, newArgsSchema, parseJobLog } from "@learn-rig/contract";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import type { AgentEventDraft } from "../../src/agent/types.js";
@@ -20,6 +20,7 @@ import {
   type Workspace,
   workspaceAgent,
 } from "../helpers/test-ops.js";
+import { fakeWeb } from "../helpers/web.js";
 
 const UUID = "0b3f8e4c-5d6a-4b7c-8d9e-0f1a2b3c4d5e";
 const NOW = new Date("2026-12-13T10:00:00.000Z");
@@ -67,13 +68,171 @@ const committed = async (path: string) => git("show", `HEAD:${path}`);
 const logOf = (jobId: string) =>
   parseJobLog(readFileSync(jobLogPath(dirs.jobsDir, jobId), "utf8")).events;
 
+const RESEARCH = (pages: readonly string[]) =>
+  JSON.stringify({
+    leftOut: [{ title: "Splicing", why: "The goal does not need it." }],
+    references: pages.map((url) => ({ url, title: "", why: "It orders the knots." })),
+    questions: ["Rope or cord?"],
+  });
+const REFERENCES = ["https://one.example.org/course", "https://two.example.com/contents"];
+
+describe("the new op with research", { timeout: 60_000 }, () => {
+  type Attempt = (ws: Workspace, open: (url: string) => void) => AgentEventDraft[];
+  async function run(attempts: readonly Attempt[], more: Record<string, unknown> = {}) {
+    await ownFolder();
+    const web = fakeWeb();
+    const { adapter, env } = envFor((ws) =>
+      (attempts[Math.min(ws.call, attempts.length - 1)] as Attempt)(ws, (url) => web.open(ws, url)),
+    );
+    const args = { ...ARGS(), research: true, ...more };
+    const result = await runJob(newOp, rigDir, args, {}, { ...env, ...web.env });
+    return { result, adapter, web };
+  }
+  const good: Attempt = (ws, open) => {
+    REFERENCES.forEach(open);
+    return design(ws, { files: { "research.json": RESEARCH(REFERENCES) } });
+  };
+  const researchYaml = async () => parse(await committed("research.yaml"));
+
+  it("writes research.yaml and requires citations, without any source named", async () => {
+    const { result, adapter } = await run([good]);
+    expect(result).toMatchObject({ status: "succeeded", commits: 1, tasks: [{ attempts: 1 }] });
+    expect(parse(await committed("rig.yaml"))).toMatchObject({
+      contract: "^1.3.0",
+      citations: "required",
+      sourcePolicy: { mcp: [], local: [], web: { domains: [], search: false } },
+    });
+    expect(await researchYaml()).toEqual({
+      leftOut: [{ title: "Splicing", why: "The goal does not need it." }],
+      references: REFERENCES.map((url) => ({
+        url,
+        title: `Page ${new URL(url).pathname}`,
+        why: "It orders the knots.",
+        openedAt: NOW.toISOString(),
+        published: "2025-03-04",
+      })),
+      questions: ["Rope or cord?"],
+    });
+    expect(result.tasks[0]?.notes).toBeUndefined();
+    expect(adapter.calls[0]?.profile.web).toMatchObject({ open: true, search: true });
+    expect(await git("ls-files")).not.toContain("research.json");
+  });
+
+  it("keeps the ids of the learner's notes out of the run, and in the saved course", async () => {
+    const staged: string[] = [];
+    const { result, adapter } = await run(
+      [
+        (ws, open) => {
+          for (const name of readdirSync(ws.dir, { recursive: true }) as string[]) {
+            const path = join(ws.dir, name);
+            if (statSync(path).isFile()) staged.push(readFileSync(path, "utf8"));
+          }
+          return ws.call === 0 ? design(ws) : good(ws, open);
+        },
+      ],
+      {
+        sources: {
+          local: ["coaching-notes"],
+          web: { domains: ["good.example.org"], search: true },
+        },
+        avoid: ["bad.example.net"],
+      },
+    );
+    expect(result.status).toBe("succeeded");
+    expect(adapter.calls).toHaveLength(2);
+    const seen = [...staged, ...adapter.calls.map((spec) => JSON.stringify(spec))].join("\n");
+    expect(seen).not.toContain("coaching-notes");
+    expect(seen).toContain("good.example.org");
+    expect(seen).toContain("bad.example.net");
+    expect(parse(await committed("rig.yaml")).sourcePolicy).toEqual({
+      mcp: [],
+      local: ["coaching-notes"],
+      web: { domains: ["good.example.org"], search: false },
+    });
+    expect((await researchYaml()).avoid).toEqual(["bad.example.net"]);
+  });
+
+  it("asks again for a missing reference, with the agent's own files", async () => {
+    const [first = "", second = ""] = REFERENCES;
+    let resumed = "";
+    const { result, adapter } = await run([
+      (ws, open) => {
+        open(first);
+        // The second was never opened.
+        return design(ws, { files: { "research.json": RESEARCH(REFERENCES) } });
+      },
+      (ws, open) => {
+        resumed = ws.read("curriculum.yaml") + ws.read("research.json");
+        open(second);
+        return [];
+      },
+    ]);
+    expect(result).toMatchObject({ status: "succeeded", tasks: [{ attempts: 2 }] });
+    expect(resumed).toContain("figure-eight");
+    const retry = adapter.calls[1]?.prompt ?? "";
+    expect(retry).toContain("needs 1 more reference");
+    expect(retry).toContain("you proposed it without opening it");
+    expect(retry).toContain("This folder holds the files you wrote.");
+    expect(retry).not.toContain("only the topics listed here");
+    expect((await researchYaml()).references).toHaveLength(2);
+  });
+
+  it("saves the outline with a warning when references stay short", async () => {
+    const { result } = await run([
+      (ws, open) => {
+        open(REFERENCES[0] ?? "");
+        return design(ws, { files: { "research.json": RESEARCH(REFERENCES.slice(0, 1)) } });
+      },
+    ]);
+    expect(result).toMatchObject({ status: "succeeded", tasks: [{ attempts: 3 }] });
+    const gates = logOf(result.jobId).filter((event) => event.type === "gate_result");
+    expect(gates.at(-1)).toMatchObject({
+      ok: true,
+      diagnostics: [{ code: "research.references.short", severity: "warning" }],
+    });
+    expect((await researchYaml()).references).toHaveLength(1);
+  });
+
+  it("a broken research.json never costs the outline", async () => {
+    const { result } = await run([(ws) => design(ws, { files: { "research.json": "{ nope" } })]);
+    expect(result).toMatchObject({ status: "succeeded", commits: 1 });
+    expect(await researchYaml()).toEqual({ references: [] });
+  });
+
+  it("the agent can't write research.yaml itself", async () => {
+    const { result } = await run([
+      (ws, open) => {
+        good(ws, open);
+        ws.write("research.yaml", "avoid: [mine.example]\n");
+        return [];
+      },
+    ]);
+    expect((await researchYaml()).avoid).toBeUndefined();
+    expect(result.status).toBe("succeeded");
+  });
+
+  it("refuses a site that is both preferred and avoided, and avoiding without research", () => {
+    const base = { id: "knots", topic: "x", dir: "/tmp/knots" };
+    const web = { domains: ["docs.example.org"], search: false };
+    const parsed = (more: object) => newArgsSchema.safeParse({ ...base, ...more }).success;
+    expect(parsed({ research: true, avoid: ["example.org"], sources: { web } })).toBe(false);
+    expect(parsed({ research: true, avoid: ["forum.docs.example.org"], sources: { web } })).toBe(
+      true,
+    );
+    expect(parsed({ avoid: ["example.org"] })).toBe(false);
+  });
+});
+
 describe("the new op", { timeout: 60_000 }, () => {
   it("commits rig.yaml, the proposed curriculum and the root files in one commit", async () => {
     await ownFolder();
     const { env } = envFor((ws) => design(ws));
-    const result = await runJob(newOp, rigDir, ARGS(), {}, env);
+    const result = await runJob(newOp, rigDir, { ...ARGS(), goal: "Moor a boat" }, {}, env);
 
     expect(result).toMatchObject({ status: "succeeded", commits: 1 });
+    const start = JSON.stringify(logOf(result.jobId)[0]);
+    expect(start).toContain('"id":"knots"');
+    expect(start).not.toMatch(/Tying knots|Moor a boat/);
     expect(result.rig).toMatchObject({ uuid: UUID, id: "knots" });
     expect((await git("ls-files")).split("\n").sort()).toEqual([
       ".gitignore",
@@ -255,6 +414,16 @@ describe("the new op", { timeout: 60_000 }, () => {
     expect(await git("ls-files", "nodes")).toBe("");
   });
 
+  it("without research the agent may not write research.yaml", async () => {
+    await ownFolder();
+    const { env } = envFor((ws) =>
+      design(ws, { files: ws.call === 0 ? { "research.yaml": "references: []\n" } : {} }),
+    );
+    const result = await runJob(newOp, rigDir, ARGS(), {}, env);
+    expect(result).toMatchObject({ status: "succeeded", tasks: [{ attempts: 2 }] });
+    expect(await git("ls-files")).not.toContain("research.yaml");
+  });
+
   it("inside a parent repository writes no root files", async () => {
     temp = await makeTempRig("swimming-mini", { layout: "parent-repo" });
     rigDir = join(temp.repoRoot, "rigs", "knots");
@@ -352,7 +521,7 @@ describe("the new op", { timeout: 60_000 }, () => {
   });
 
   it("the skill loads at the op's version", async () => {
-    const skill = await loadSkill("new", "1.1.0", SKILLS_DIR);
+    const skill = await loadSkill("new", newOp.version, SKILLS_DIR);
     expect(skill.instructions).toContain("curriculum.yaml");
   });
 });

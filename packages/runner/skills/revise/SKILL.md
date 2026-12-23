@@ -1,7 +1,7 @@
 ---
 
 op: revise
-version: 1.1.0
+version: 1.2.0
 description: Revise a rig's design to follow the learner's note - rewrite a proposed topic list, or write a change set for an approved one.
 ---
 
@@ -43,8 +43,21 @@ The topic list is still a proposal, so you may rewrite it.
 
 - Edit `rig.yaml` (title, description, persona, levels, mentor, boss, kinds, phases) and
   `curriculum.yaml` to follow the note. Keep everything the note does not ask to change.
-- Topics may be added, dropped, renamed or moved freely: nothing has been written for them yet.
+- Topics may be added, dropped, renamed or moved freely: no lessons have been written yet.
   Keep `status: proposed`, and write no `retired`, `formerly` or `pendingChangeSet`.
+- **Keep a topic's id when its subject stays the same**, also when its title or chapter changes.
+  Sources may already have been found for it, and they are saved under its id.
+- **When a topic keeps its subject but needs a new id, say so in `renames.json`**, so its sources
+  move with it:
+
+  ```json
+  [{ "from": "<old id>", "to": "<new id>" }]
+  ```
+
+  List each topic once. The old id must be gone from `curriculum.yaml`, and the new id must be
+  there and must not have belonged to another topic. A topic that is missing from both files is
+  dropped, and its sources are deleted. Leave the file out when nothing was renamed. Never write
+  topic files yourself.
 - Every track still starts with its overview node and ends with its boss node; every concept
   node has a summary.
 - The runner's fields in `rig.yaml` (identity, license, learner answers, bridges, source

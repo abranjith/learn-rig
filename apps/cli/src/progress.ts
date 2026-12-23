@@ -10,7 +10,9 @@ export function createProgressPrinter(write: (line: string) => void): (event: Jo
     switch (event.type) {
       case "job_start":
         write(
-          `${event.op} ${event.opVersion} on ${event.rig.id ?? event.rig.path} (job ${event.jobId})`,
+          event.parent === undefined
+            ? `${event.op} ${event.opVersion} on ${event.rig.id ?? event.rig.path} (job ${event.jobId})`
+            : `${event.op} ${event.opVersion} (job ${event.jobId}, part of ${event.parent})`,
         );
         break;
       case "task_start":

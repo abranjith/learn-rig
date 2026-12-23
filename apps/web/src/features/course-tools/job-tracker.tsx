@@ -44,7 +44,7 @@ export function JobTracker({
         startedAt={job.startedAt ?? undefined}
         endedAt={job.endedAt ?? undefined}
         progress={
-          job.progress && { done: job.progress.tasksEnded, total: job.progress.tasksStarted }
+          job.progress && { done: job.progress.tasksEnded, total: job.progress.tasksPlanned }
         }
         message={
           job.status === "failed" && (

@@ -4,7 +4,7 @@
 A **rig** is a folder of plain files that teaches one subject. The **Rig Contract v1** is the
 format every rig uses, whatever the subject: a manifest, a curriculum, and per-node layers,
 bridge overlays, practice items and source records. This learn-rig implements contract
-**1.2.0**; 1.1 adds optional starting pages, 1.2 adds optional calibration files, and every
+**1.3.0**; 1.1 adds optional starting pages, 1.2 adds optional calibration files, 1.3 adds optional planned sources, and every
 1.0 rig is still valid (see
 [Contract versions](#contract-versions)). `rig validate` checks a rig against the
 contract and prints every problem by file, line and field, with a message that says how to fix
@@ -125,8 +125,9 @@ pass  fixtures/rigs/swimming-mini
     L0.md … L4.md               one layer per declared level
     bridges/<bridge-id>.md      one overlay per declared bridge
     practice.yaml               practice items of this node
-    sources.yaml                source records this node's files cite
+    sources.yaml                source records this node's files cite, and planned sources
   proposals/<proposal-id>.md    kind proposals (optional)
+  research.yaml                 what the outline is based on (optional, contract 1.3)
   calibration/<scenario-id>.yaml  hand-graded sample answers (optional, contract 1.2)
 ```
 
@@ -209,7 +210,7 @@ phases:
 
 | Field          | Required | Rules                                                                                                                                                                              |
 | -------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contract`     | yes      | A semver range. This learn-rig implements contract `1.2.0`; a range it doesn't satisfy is `contract.incompatible` and nothing else is checked. See Contract versions.              |
+| `contract`     | yes      | A semver range. This learn-rig implements contract `1.3.0`; a range it doesn't satisfy is `contract.incompatible` and nothing else is checked. See Contract versions.              |
 | `uuid`         | yes      | A lowercase UUID. It identifies the rig forever: never change it.                                                                                                                  |
 | `id`           | yes      | The rig's short id (see Ids).                                                                                                                                                      |
 | `title`        | yes      | 1–200 characters. `description` (optional) up to 2000.                                                                                                                             |
@@ -267,13 +268,16 @@ startPages:
 
 ### Contract versions
 
-This learn-rig implements contract `1.2.0`. A rig's `contract` range must allow that version,
+This learn-rig implements contract `1.3.0`. A rig's `contract` range must allow that version,
 or loading stops with `contract.incompatible`.
 
-- **1.0 rigs are still valid.** `^1.0.0` allows `1.2.0`, and 1.1 and 1.2 only add optional parts.
+- **1.0 rigs are still valid.** `^1.0.0` allows `1.3.0`, and later versions only add optional parts.
 - **1.1 adds `startPages`.** Use `contract: ^1.1.0` when you set it (see above).
 - **1.2 adds the `calibration/` folder.** It needs no new range, because older learn-rig
   versions ignore the folder. See Calibration files below.
+- **1.3 adds `planned` and `requests` in `sources.yaml`, and `research.yaml`.** A rig that uses
+  any of them, even as an empty list, needs `contract: ^1.3.0` (`manifest.contract.feature`).
+  See Planned sources below.
 
 ### The curriculum: `curriculum.yaml`
 
@@ -636,6 +640,61 @@ records:
   `docs.example.com`. An `mcp` or `local` source id must be listed in the policy
   (`source.policy.id`).
 
+### Planned sources: `planned` and `requests` in `sources.yaml`
+
+Contract 1.3, both optional. `rig new` and `rig research` write `planned`: the pages and notes a
+topic's lessons should use. It is a plan, not a citation. A lesson still cites only `records`,
+and a planned id can't be cited. A file with only planned sources has `records: []`.
+
+```yaml
+records: []
+planned:
+  - id: drills-guide
+    via: { type: web, tool: web, url: "https://www.example.org/guides/drills" }
+    title: A guide to drills
+    mediaType: text/html
+    why: Shows each drill step by step at a beginner's level.
+    openedAt: "2026-12-23T10:15:00Z"
+    published: "2024-05-01"
+    chars: 6840
+requests:
+  - site: data.example.net
+    reason: The official figures are published only here.
+    depth: L1
+```
+
+- `planned` (up to 12 per topic): `via` as in a source record, with the address a page ended at
+  after redirects. learn-rig fills in `openedAt`, `chars` (length of the page's text) and
+  `published` (the page's own date, only when it states one). `bridge` marks a source for the
+  familiar side of a comparison.
+- `requests` (up to 20 per topic): a `site` or one `page` that a lesson needed but could not
+  read, with the reason and the depth.
+- A bad entry is reported on its own and the others still load.
+- **What counts:** a topic needs two sources. A web page with under 1,500 characters is thin: it
+  is kept, but doesn't count. Neither does a source with `bridge`.
+
+| Code                                                | Means                                                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `planned.id.duplicate`                              | Two planned sources of a topic share an id.                                                      |
+| `planned.url`                                       | A web address isn't `https`, holds credentials, or is a page of search results.                  |
+| `planned.path`                                      | A local path isn't a safe relative path.                                                         |
+| `planned.policy.id`                                 | An `mcp` or `local` source id isn't in the source policy.                                        |
+| `planned.bridge`                                    | `bridge` isn't a declared bridge.                                                                |
+| `planned.duplicate`, `request.duplicate` (warnings) | The same source is planned twice for a topic, or the same site is requested twice for one depth. |
+
+A planned page on a site outside `sourcePolicy.web.domains` is not a problem: the site waits for
+approval. Topics with too few sources aren't reported either. `rig plan` shows both.
+
+### Research notes: `research.yaml`
+
+Contract 1.3, optional, at the rig root. Every list may be left out.
+
+- `leftOut` (up to 40): topics the outline leaves out, each with `title` and `why`.
+- `references` (up to 12): the main pages behind the outline, each with `url`, `title`, `why`,
+  `openedAt` and, when the page states one, `published`.
+- `avoid` (up to 100): sites the learner doesn't want.
+- `questions` (up to 20): what the learner should confirm.
+
 ### Citations
 
 Beats, cheat-sheet rows and mapping rows cite source records with `cite="s1 s2"`. The hunch,
@@ -813,18 +872,18 @@ The report goes to stdout. With errors, `rig: <id> is not valid: N errors` also 
 
 ### Other diagnostic codes
 
-| Code                                                                                     | Means                                                                                                         |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `yaml.syntax`                                                                            | The YAML can't be parsed (also duplicate keys, too many aliases). The line is given.                          |
-| `schema.invalid`                                                                         | A YAML field is missing, has the wrong type or format, or is unknown (`unknown field`).                       |
-| `curriculum.missing`                                                                     | There is no `curriculum.yaml`.                                                                                |
-| `contract.incompatible`                                                                  | `contract` in `rig.yaml` excludes `1.2.0`. Nothing else is checked.                                           |
-| `startPage.domain`                                                                       | A starting page's host is not one of the source policy's web domains (or a subdomain of one).                 |
-| `manifest.contract.feature`                                                              | The rig sets `startPages` but its `contract` range also admits 1.0.x; declare `^1.1.0`.                       |
-| `bridge.meta.*`, `proposal.meta.*`                                                       | Missing or invalid front matter in an overlay or a proposal (like `layer.meta.*`).                            |
-| `phase.level.undeclared`, `phase.track.unknown`                                          | A phase names a level or track that doesn't exist.                                                            |
-| `kind.attributes`                                                                        | A directive has an unknown attribute or a bad value, such as `callout{type=danger}`.                          |
-| `file.unexpected`, `file.outside-rig`, `file.link.folder`, `file.link.broken` (warnings) | A file was ignored: not part of the contract, or a link that points outside the rig, at a folder, or nowhere. |
+| Code                                                                                     | Means                                                                                                                   |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `yaml.syntax`                                                                            | The YAML can't be parsed (also duplicate keys, too many aliases). The line is given.                                    |
+| `schema.invalid`                                                                         | A YAML field is missing, has the wrong type or format, or is unknown (`unknown field`).                                 |
+| `curriculum.missing`                                                                     | There is no `curriculum.yaml`.                                                                                          |
+| `contract.incompatible`                                                                  | `contract` in `rig.yaml` excludes `1.3.0`. Nothing else is checked.                                                     |
+| `startPage.domain`                                                                       | A starting page's host is not one of the source policy's web domains (or a subdomain of one).                           |
+| `manifest.contract.feature`                                                              | The rig uses an addition its `contract` range doesn't require: `^1.1.0` for `startPages`, `^1.3.0` for planned sources. |
+| `bridge.meta.*`, `proposal.meta.*`                                                       | Missing or invalid front matter in an overlay or a proposal (like `layer.meta.*`).                                      |
+| `phase.level.undeclared`, `phase.track.unknown`                                          | A phase names a level or track that doesn't exist.                                                                      |
+| `kind.attributes`                                                                        | A directive has an unknown attribute or a bad value, such as `callout{type=danger}`.                                    |
+| `file.unexpected`, `file.outside-rig`, `file.link.folder`, `file.link.broken` (warnings) | A file was ignored: not part of the contract, or a link that points outside the rig, at a folder, or nowhere.           |
 
 ### Using the contract from code
 
@@ -839,6 +898,8 @@ network.
   `diagnostics`. Without a pending set the text comes back unchanged.
 - **`curriculumOutline(curriculum)`** prints the topic list as indented text: each track, then
   its nodes with role, summary and prerequisites; retired ones are marked `[retired]`.
+- **`shortTopics(rig)`** lists the topics with fewer than two counted sources; `isThin` and
+  `isCounted` judge one planned source.
 - **`describeChange(change)`** prints one change as a line, such as
   `+ add "Route tables" (route-tables) to networking after subnets-and-routing` or
   `~ rename vpc-intro → vpc-basics`.

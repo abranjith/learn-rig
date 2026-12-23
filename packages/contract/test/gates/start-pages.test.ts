@@ -6,7 +6,14 @@ import {
   startPagesSchema,
   withoutFragment,
 } from "../../src/index.js";
-import { check, edit, errorsOf, paperRigFiles, withCode } from "../helpers/rig-files.js";
+import {
+  check,
+  edit,
+  errorsOf,
+  paperRigFiles,
+  withCode,
+  withoutResearch,
+} from "../helpers/rig-files.js";
 
 const PAGE = "https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html";
 const MANIFEST = "rig.yaml";
@@ -14,19 +21,16 @@ const MANIFEST = "rig.yaml";
 const FIXTURE_PAGES = `startPages:\n  - ${PAGE}\n`;
 
 async function withPages(pages: string, contract = "^1.1.0") {
-  let files = await paperRigFiles("aws-mini");
+  let files = withoutResearch(await paperRigFiles("aws-mini"));
   if (pages !== FIXTURE_PAGES) {
     files = edit(files, MANIFEST, FIXTURE_PAGES, pages);
   }
-  if (contract !== "^1.1.0") {
-    files = edit(files, MANIFEST, "contract: ^1.1.0", `contract: ${contract}`);
-  }
-  return files;
+  return edit(files, MANIFEST, "contract: ^1.3.0", `contract: ${contract}`);
 }
 
 describe("startPages (Rig Contract 1.1)", () => {
-  it("the contract is 1.2.0, and aws-mini's starting page is valid", async () => {
-    expect(CONTRACT_VERSION).toBe("1.2.0");
+  it("the contract is 1.3.0, and aws-mini's starting page is valid", async () => {
+    expect(CONTRACT_VERSION).toBe("1.3.0");
     const { result, diagnostics } = await check(await paperRigFiles("aws-mini"));
     expect(result.rig?.manifest.startPages).toEqual([PAGE]);
     expect(errorsOf(diagnostics)).toEqual([]);

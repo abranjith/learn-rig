@@ -1,13 +1,12 @@
 import semver from "semver";
 import { type Diagnostic, error } from "../diagnostics.js";
 import { levelIndex } from "../ids.js";
-import { FIELD_SINCE, RIG_MANIFEST_FILE } from "../version.js";
+import { FIELD_SINCE, RESEARCH_FILE, RIG_MANIFEST_FILE } from "../version.js";
 import type { Gate } from "./context.js";
 import { hostAllowed } from "./source-policy.js";
 
 /**
- * Starting pages (Rig Contract 1.1): each host is an allowed web domain (`startPage.domain`),
- * and a rig that sets them declares a contract range without 1.0.x (`manifest.contract.feature`).
+ * Starting pages (Rig Contract 1.1): each host is an allowed web domain (`startPage.domain`).
  */
 function startPagesRules(rig: Parameters<Gate>[0]): Diagnostic[] {
   const out: Diagnostic[] = [];
@@ -32,29 +31,44 @@ function startPagesRules(rig: Parameters<Gate>[0]): Diagnostic[] {
       );
     }
   }
-  const since = FIELD_SINCE.startPages ?? "1.1.0";
+  return out;
+}
+
+/** True when a contract range leaves out every version older than `since`. */
+export function rangeExcludesBefore(range: string, since: string): boolean {
+  return semver.validRange(range) !== null && !semver.intersects(range, `<${since}`);
+}
+
+const FEATURE_NAMES: Readonly<Record<keyof typeof FIELD_SINCE, string>> = {
+  startPages: "`startPages`",
+  planned: "`planned` in a topic's sources.yaml",
+  requests: "`requests` in a topic's sources.yaml",
+  research: `\`${RESEARCH_FILE}\``,
+};
+
+/** A rig that uses a later addition declares a range that excludes the versions before it. */
+function contractRangeRules(rig: Parameters<Gate>[0]): Diagnostic[] {
   const range = rig.manifest.contract;
-  if (
-    pages.length > 0 &&
-    semver.validRange(range) !== null &&
-    semver.intersects(range, `<${since}`)
-  ) {
-    out.push(
+  const used = (field: keyof typeof FIELD_SINCE) =>
+    field === "startPages"
+      ? (rig.manifest.startPages ?? []).length > 0
+      : rig.researchFields.has(field);
+  return (Object.keys(FIELD_SINCE) as (keyof typeof FIELD_SINCE)[])
+    .filter((field) => used(field) && !rangeExcludesBefore(range, FIELD_SINCE[field]))
+    .map((field) =>
       error(
         "manifest.contract.feature",
         RIG_MANIFEST_FILE,
         "contract",
-        `\`startPages\` needs Rig Contract ${since}; declare a range such as \`^${since}\` (\`${range}\` also admits older versions that do not know the field)`,
-        at(["contract"]),
+        `${FEATURE_NAMES[field]} needs Rig Contract ${FIELD_SINCE[field]}; declare a range such as \`^${FIELD_SINCE[field]}\` (\`${range}\` also admits older versions that do not know it)`,
+        rig.locate(RIG_MANIFEST_FILE, ["contract"]),
       ),
     );
-  }
-  return out;
 }
 
 /** Cross-field rules of `rig.yaml`: unique bridge and phase ids, phases that point at real things. */
 export const manifestGate: Gate = (rig) => {
-  const out: Diagnostic[] = [...startPagesRules(rig)];
+  const out: Diagnostic[] = [...startPagesRules(rig), ...contractRangeRules(rig)];
   const { manifest } = rig;
   const at = (path: (string | number)[]) => rig.locate(RIG_MANIFEST_FILE, path);
   const seenBridges = new Set<string>();

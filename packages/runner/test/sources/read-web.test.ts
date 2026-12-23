@@ -438,4 +438,14 @@ describe("openWebPage", () => {
     });
     expect(calls).toEqual([]);
   });
+
+  it("a blocked site is refused before it is contacted, also after a redirect", async () => {
+    calls.length = 0;
+    for (const url of ["https://evil.example.net/a", "https://docs.example.com/to-evil"]) {
+      const read = await open(url, { blocked: ["example.net"] });
+      expect(read).toMatchObject({ problem: { code: "avoided_site" } });
+      expect(read.hops.at(-1)).toEqual({ host: "evil.example.net", contacted: false });
+    }
+    expect(calls).toEqual(["https://docs.example.com/to-evil"]);
+  });
 });

@@ -1,12 +1,27 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { applyChangeSet, CURRICULUM_FILE } from "@learn-rig/contract";
+import { applyChangeSet, CURRICULUM_FILE, coursePlan, type Rig } from "@learn-rig/contract";
 import { reviseOp } from "@learn-rig/runner";
 import type { Command } from "commander";
+import { loadRigAt } from "../course-text.js";
 import { formatChanges, formatOutline, unifiedDiff } from "../curriculum-print.js";
 import type { CliIo } from "../main.js";
 import { addOpOptions, type OpFlags, runOpCommand } from "../op-command.js";
-import { loadRigAt } from "./approve.js";
+
+/** How many topics the change added to a researched course, since nothing was found for them yet. */
+function newTopicsLine(before: Rig | undefined, after: Rig, ref: string): string {
+  if (before === undefined || !coursePlan(before).researched) {
+    return "";
+  }
+  const known = new Set(before.curriculum?.tracks.flatMap(({ nodes }) => nodes.map((n) => n.id)));
+  const { attention } = coursePlan(after);
+  const count = attention.filter((a) => a.reason === "no-source" && !known.has(a.topic)).length;
+  if (count === 0) {
+    return "";
+  }
+  const topics = count === 1 ? "1 new topic has" : `${count} new topics have`;
+  return `${topics} no sources yet. Run \`rig research ${ref}\`.`;
+}
 
 /**
  * `rig revise <rig> "<note>"` (FEAT-005): the Designer follows the learner's note. A proposed
@@ -23,11 +38,11 @@ export function registerRevise(program: Command, io: CliIo): void {
   addOpOptions(cmd, { agent: true }).action(
     async (rigArg: string, note: string, flags: OpFlags) => {
       let beforeText: string | undefined;
-      let wasApproved = false;
+      let before: Rig | undefined;
       await runOpCommand(io, reviseOp, rigArg, { note }, flags, {
         async beforeRun(rigDir) {
           beforeText = await readFile(join(rigDir, CURRICULUM_FILE), "utf8").catch(() => undefined);
-          wasApproved = (await loadRigAt(rigDir))?.curriculum?.status === "approved";
+          before = await loadRigAt(rigDir);
         },
         async afterSuccess(rigDir, result) {
           const after = await loadRigAt(rigDir);
@@ -35,19 +50,18 @@ export function registerRevise(program: Command, io: CliIo): void {
             () => undefined,
           );
           const curriculum = after?.curriculum;
-          if (curriculum === undefined || afterText === undefined) {
+          if (after === undefined || curriculum === undefined || afterText === undefined) {
             return undefined;
           }
           const notes = result.tasks.flatMap((task) => task.notes ?? []);
           const notesText =
-            notes.length === 0
-              ? ""
-              : ["Notes from the Designer:", ...notes.map((line) => `  ${line}`)].join("\n");
-          if (!wasApproved) {
+            notes.length === 0 ? "" : ["Notes:", ...notes.map((line) => `  ${line}`)].join("\n");
+          if (before?.curriculum?.status !== "approved") {
             return [
               beforeText === undefined ? "" : unifiedDiff(CURRICULUM_FILE, beforeText, afterText),
               formatOutline(curriculum, "Proposed topic list"),
               notesText,
+              newTopicsLine(before, after, rigArg),
               `Next: \`rig approve ${rigArg}\` when it looks right, or revise it again.`,
             ]
               .filter((part) => part !== "")
