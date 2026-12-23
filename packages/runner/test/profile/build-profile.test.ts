@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import { NO_TOOLS } from "../../src/agent/profile.js";
 import type { AgentPlatform } from "../../src/agent/types.js";
 import { NO_TOOL_CAPABILITIES, type OpCapabilities } from "../../src/ops/types.js";
-import { buildSandboxProfile, type ProfileResult } from "../../src/profile/build-profile.js";
+import {
+  buildSandboxProfile,
+  ProfileBuildError,
+  type ProfileResult,
+} from "../../src/profile/build-profile.js";
 import {
   OPS,
   type OpCase,
@@ -14,7 +18,13 @@ import {
 } from "../adapters/claude-code/profiles.js";
 
 const AT = "2026-12-12T00:00:00.000Z";
-const RW: OpCapabilities = { files: { read: true, write: true }, sources: true, webSearch: true };
+const RW: OpCapabilities = {
+  files: { read: true, write: true },
+  sources: true,
+  webSearch: true,
+  openWeb: false,
+};
+const OPEN: OpCapabilities = { ...RW, sources: false, webSearch: false, openWeb: true };
 
 function policy(partial: Partial<SourcePolicy> = {}): SourcePolicy {
   return { mcp: [], local: [], web: { domains: [], search: false }, ...partial };
@@ -74,6 +84,8 @@ function inputsFor(op: OpCase): { capabilities: OpCapabilities; policy: SourcePo
     case "quiz":
     case "grade":
       return { capabilities: NO_TOOL_CAPABILITIES, policy: policy({ local: ["notes"] }) };
+    case "research":
+      return { capabilities: OPEN, policy: policy({ local: ["notes"], mcp: ["docs-source"] }) };
   }
 }
 
@@ -126,11 +138,34 @@ describe("buildSandboxProfile", () => {
     expect(profileOf(buildSandboxProfile(RW, p, {}, "/s", "posix")).web).toEqual({
       fetchDomains: ["docs.example.com"],
       search: true,
+      open: false,
     });
     const noSources = { ...RW, sources: false };
     expect(
       profileOf(buildSandboxProfile(noSources, p, {}, "/s", "posix")).web.fetchDomains,
     ).toEqual([]);
+  });
+
+  it("an open-web op gets none of the rig's or the user's sources, whatever the policy says", () => {
+    const everything = policy({
+      local: ["notes", "not-registered"],
+      mcp: ["docs-source"],
+      web: { domains: ["docs.example.com"], search: false },
+    });
+    const built = buildSandboxProfile(OPEN, everything, registryFor("posix"), "/s", "posix");
+    expect(profileOf(built)).toEqual({
+      workspace: "/s",
+      files: { read: true, write: true },
+      localSources: [],
+      web: { fetchDomains: [], search: true, open: true },
+      mcpServers: [],
+    });
+  });
+
+  it("the open web together with sources is a mistake in the op", () => {
+    expect(() =>
+      buildSandboxProfile({ ...OPEN, sources: true }, policy(), {}, "/s", "posix"),
+    ).toThrow(ProfileBuildError);
   });
 
   it("includes only the MCP servers the policy names", () => {

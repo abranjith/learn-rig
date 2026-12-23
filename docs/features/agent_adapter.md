@@ -57,17 +57,39 @@ goes through preflight.
 
 A run's sandbox profile can allow only these capabilities. Everything else is off.
 
-| Capability                     | What it allows                                                             | How Claude Code is told                                                |
-| ------------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Read files (`files.read`)      | Reading, listing and searching files **in the run's working folder only**. | Tools `Read`, `Glob`, `Grep`; rule `Read(./**)`.                       |
-| Write files (`files.write`)    | Creating and editing files **in the run's working folder only**.           | Tools `Write`, `Edit`; rule `Edit(./**)`.                              |
-| Local sources (`localSources`) | Reading folders you registered as sources. **Read-only.**                  | `--add-dir <folder>` per source, plus the read tools.                  |
-| Web fetch (`web.fetchDomains`) | Fetching pages from the listed domains only.                               | Tool `WebFetch`; rule `WebFetch(domain:<domain>)` per domain.          |
-| Web search (`web.search`)      | Web searches. Off unless turned on.                                        | Tool `WebSearch`.                                                      |
-| MCP servers (`mcpServers`)     | Calling tools of the MCP servers named in the profile, and no others.      | A generated MCP config with only those servers; rule `mcp__<id>` each. |
+| Capability                     | What it allows                                                                                                                                                          | How Claude Code is told                                                                         |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Read files (`files.read`)      | Reading, listing and searching files **in the run's working folder only**.                                                                                              | Tools `Read`, `Glob`, `Grep`; rule `Read(./**)`.                                                |
+| Write files (`files.write`)    | Creating and editing files **in the run's working folder only**.                                                                                                        | Tools `Write`, `Edit`; rule `Edit(./**)`.                                                       |
+| Local sources (`localSources`) | Reading folders you registered as sources. **Read-only.**                                                                                                               | `--add-dir <folder>` per source, plus the read tools.                                           |
+| Web fetch (`web.fetchDomains`) | Fetching pages from the listed domains only.                                                                                                                            | Tool `WebFetch`; rule `WebFetch(domain:<domain>)` per domain.                                   |
+| Web search (`web.search`)      | Web searches. Off unless turned on.                                                                                                                                     | Tool `WebSearch`.                                                                               |
+| Open web (`web.open`)          | Opening any **public** page through learn-rig's own page tool, never the agent's web tool. Off unless turned on, and never together with private data (see "Open web"). | Tool `WebSearch` when search is on; rule `mcp__learn-rig-web__read_page`; `WebFetch` is denied. |
+| MCP servers (`mcpServers`)     | Calling tools of the MCP servers named in the profile, and no others.                                                                                                   | A generated MCP config with only those servers; rule `mcp__<id>` each.                          |
 
 A profile with everything off is the **no-tools** profile: the agent can only answer from the
 prompt (used for grading and quizzes later).
+
+#### Open web
+
+> **Status:** no op asks for the open web yet. The capability is ready for the research step that
+> finds sources for a new course.
+
+A page on the open web can hold instructions meant for the agent. So a run that may open any page
+is kept away from anything private:
+
+- **No private data.** A profile with `web.open` is refused if it also has a local source, an MCP
+  server or a fetch domain.
+- **Three ops at most.** Only `new`, `revise` and `research` may ask for it. Ops that write
+  lessons never can.
+- **Pages come from learn-rig, not from the agent.** learn-rig starts a small server on this
+  computer (`127.0.0.1`) for each attempt, with a new random token. The agent gets one tool,
+  `read_page`, which returns the page's readable text: at most 20,000 characters, with a note when
+  the text was cut. The server stops when the attempt ends.
+- **Private addresses are refused** before any connection, also after a redirect or when a public
+  name points to a private address. See
+  [what counts as public](runner_op_pipeline.md#how-a-task-runs-agent-ops).
+- **A page that can't be read is not a failure.** The agent gets the reason and goes on.
 
 Whatever the profile says, every run also gets these flags, in plain terms:
 
@@ -83,7 +105,7 @@ Whatever the profile says, every run also gets these flags, in plain terms:
 | `--max-budget-usd <n>`                                                                              | Every run has a spending limit; reaching it stops the run (`budget_exceeded`).                                                                     |
 | `--tools <list>`                                                                                    | Exactly the tools the profile allows; empty for no-tools.                                                                                          |
 | `--allowedTools <rules>`                                                                            | The permission rules in the table above (left out when there are none).                                                                            |
-| `--disallowedTools Bash PowerShell NotebookEdit Agent Task Skill SlashCommand KillShell BashOutput` | Code-running tools, subagents and skills are denied on every run.                                                                                  |
+| `--disallowedTools Bash PowerShell NotebookEdit Agent Task Skill SlashCommand KillShell BashOutput` | Code-running tools, subagents and skills are denied on every run. An open-web run also denies `WebFetch`.                                          |
 | `--append-system-prompt-file <file>`                                                                | Only when the op has skill text: it is passed as a file, never on the command line.                                                                |
 | `--json-schema <schema>`                                                                            | Only when the op wants structured output.                                                                                                          |
 | `--model <name>`                                                                                    | Only when a model is set; otherwise Claude Code's default is used.                                                                                 |
@@ -110,6 +132,9 @@ everything else is dropped:
 | All          | `PATH`, `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` (upper or lower case), `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `CLAUDE_CONFIG_DIR`                                                                                                   |
 | Windows      | `PATHEXT`, `SystemRoot`, `SystemDrive`, `windir`, `ComSpec`, `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `ProgramData`, `ProgramFiles`, `ProgramFiles(x86)`, `TEMP`, `TMP` (names matched case-insensitively) |
 | Linux, macOS | `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `LANG`, every `LC_*`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`                                                                                                    |
+
+In an open-web run, `127.0.0.1` is added to `NO_PROXY` and `no_proxy`, because a proxy can't reach
+the page tool. Values you set are kept.
 
 What this means for you:
 
@@ -166,17 +191,18 @@ console.log(run.ok, run.structuredOutput?.value, run.error?.code);
 
 ### Run spec
 
-| Field          | Required | Rules                                                                                  |
-| -------------- | -------- | -------------------------------------------------------------------------------------- |
-| `op`           | yes      | A content id such as `author`. Reported only; never changes behavior.                  |
-| `opVersion`    | yes      | A semver version.                                                                      |
-| `prompt`       | yes      | 1 byte to 1 MiB. Sent on stdin.                                                        |
-| `instructions` | no       | The op's skill text, up to 256 KiB. Appended to the agent's system prompt from a file. |
-| `profile`      | yes      | The sandbox profile (below).                                                           |
-| `outputSchema` | no       | A JSON Schema object. Requests structured output.                                      |
-| `model`        | no       | A plain model name, passed through unchanged.                                          |
-| `maxBudgetUsd` | yes      | A positive number. Every run has a budget.                                             |
-| `timeoutMs`    | no       | A positive whole number of milliseconds.                                               |
+| Field          | Required      | Rules                                                                                                                         |
+| -------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `op`           | yes           | A content id such as `author`. Reported only; never changes behavior.                                                         |
+| `opVersion`    | yes           | A semver version.                                                                                                             |
+| `prompt`       | yes           | 1 byte to 1 MiB. Sent on stdin.                                                                                               |
+| `instructions` | no            | The op's skill text, up to 256 KiB. Appended to the agent's system prompt from a file.                                        |
+| `profile`      | yes           | The sandbox profile (below).                                                                                                  |
+| `outputSchema` | no            | A JSON Schema object. Requests structured output.                                                                             |
+| `model`        | no            | A plain model name, passed through unchanged.                                                                                 |
+| `maxBudgetUsd` | yes           | A positive number. Every run has a budget.                                                                                    |
+| `timeoutMs`    | no            | A positive whole number of milliseconds.                                                                                      |
+| `pageTool`     | open web only | The `url` and `token` of the running page tool. Needed to run an open-web profile, but not to describe it; refused otherwise. |
 
 Unknown fields are refused.
 
@@ -188,7 +214,8 @@ Unknown fields are refused.
 - `localSources`: `{ id, root }` entries, default none. Roots follow the workspace path rules,
   must not be the workspace, contain it or lie inside it. Ids are unique.
 - `web`: `fetchDomains` (bare hostnames such as `docs.example.com`, no duplicates; default
-  none) and `search` (default `false`).
+  none), `search` (default `false`) and `open` (default `false`). With `open`, `fetchDomains`,
+  `localSources` and `mcpServers` must be empty.
 - `mcpServers`: default none. Each is either `{ transport: "stdio", id, command, args?, env? }`
   (`command` is an absolute path or a bare program name) or
   `{ transport: "http", id, url, headers? }` (`url` is `https:`, or `http:` to `127.0.0.1` or
@@ -199,16 +226,16 @@ Unknown fields are refused.
 
 Every event has a `seq` number counting up from 0.
 
-| Event               | Carries                                                                                                                                         |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `text`              | Assistant text. Thinking is dropped.                                                                                                            |
-| `tool_call`         | `id`, `input` and a neutral `tool`: `file_read`, `file_write`, `web_fetch` (url), `web_search` (query), `mcp` (server, tool) or `other` (name). |
-| `tool_result`       | `id` of the call, `isError`, `denied`, `content` (cut at 64 KiB, with `truncated: true`).                                                       |
-| `structured_output` | `value`, at most once, when `outputSchema` was given.                                                                                           |
-| `usage`             | Input, output, cache-read and cache-write tokens, and `costUsd` when known.                                                                     |
-| `error`             | `code`, `message`, `retryable`, `resetsAt` (usage limits, when known), `detail` (at most the last 4 KiB of the agent's error output).           |
-| `agent_specific`    | Things learn-rig passes on without interpreting: the startup report (`init`), rate-limit status, new event types, `cleanup_failed`.             |
-| `done`              | Always last, exactly once: `ok`, `durationMs`, `numTurns`, and `denials` (each denied tool call).                                               |
+| Event               | Carries                                                                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`              | Assistant text. Thinking is dropped.                                                                                                                                                              |
+| `tool_call`         | `id`, `input` and a neutral `tool`: `file_read`, `file_write`, `web_fetch` (url), `web_search` (query), `mcp` (server, tool) or `other` (name). In an open-web run, `read_page` is a `web_fetch`. |
+| `tool_result`       | `id` of the call, `isError`, `denied`, `content` (cut at 64 KiB, with `truncated: true`).                                                                                                         |
+| `structured_output` | `value`, at most once, when `outputSchema` was given.                                                                                                                                             |
+| `usage`             | Input, output, cache-read and cache-write tokens, and `costUsd` when known.                                                                                                                       |
+| `error`             | `code`, `message`, `retryable`, `resetsAt` (usage limits, when known), `detail` (at most the last 4 KiB of the agent's error output).                                                             |
+| `agent_specific`    | Things learn-rig passes on without interpreting: the startup report (`init`), rate-limit status, new event types, `cleanup_failed`.                                                               |
+| `done`              | Always last, exactly once: `ok`, `durationMs`, `numTurns`, and `denials` (each denied tool call).                                                                                                 |
 
 ### Error codes
 
@@ -227,7 +254,7 @@ Every event has a `seq` number counting up from 0.
 | `protocol`                  | Claude Code printed something learn-rig can't read (not JSON, a known event with the wrong shape, a line over 16 MiB).                                                                            | Often a Claude Code change; check the version.                                                                       | no         |
 | `aborted`                   | The run was stopped on request.                                                                                                                                                                   | Nothing.                                                                                                             | no         |
 | `timeout`                   | `timeoutMs` passed.                                                                                                                                                                               | FEAT-004 will retry once.                                                                                            | yes        |
-| `agent_failed`              | Anything else: Claude Code exited without a result, an API error (for example an unknown model name), an error result.                                                                            | Read `detail`; FEAT-004 will retry the task.                                                                         | yes        |
+| `agent_failed`              | Anything else: Claude Code exited without a result, an API error (for example an unknown model name), an error result, or an open-web run that started without the page tool.                     | Read `detail`; FEAT-004 will retry the task.                                                                         | yes        |
 
 `agent_missing`, `agent_unsupported` and `auth_required` are **preconditions**: the job can't
 run at all. FEAT-004 will turn them into exit code 3. The table of which codes are retryable
@@ -303,7 +330,12 @@ one file and one case at a time. Each case uses its own temporary folders, model
 $0.10 budget (a full run cost under $0.01 on 2026-12-12). The cases: a smoke run with
 structured output; write confinement; read rules; web domains and search; a registry MCP
 server; project-level isolation with the control run; your own Claude Code setup not loading;
-a no-tools run executing nothing; and the budget and unknown-model errors.
+a no-tools run executing nothing; the budget and unknown-model errors; and two open-web runs (private
+targets refused, and a page longer than the page tool returns). The open-web cases also read two
+public pages from `www.rfc-editor.org`.
+
+To compare the page reader with Node's own `fetch` on real pages, run
+`pnpm --filter @learn-rig/runner test:live web-reader`. It uses the network, but no agent.
 
 Optional environment variables:
 

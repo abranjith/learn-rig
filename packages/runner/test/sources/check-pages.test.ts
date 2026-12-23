@@ -5,6 +5,8 @@ import {
   START_PAGES_FILE,
   startPagesFiles,
 } from "../../src/sources/check-pages.js";
+import { createPublicFetch } from "../../src/sources/public-fetch.js";
+import { PRIVATE } from "../helpers/public-web.js";
 
 /** A fake `fetch`: each URL answers from the table; nothing opens a network connection. */
 const PROSE =
@@ -90,6 +92,12 @@ describe("checkStartPages", () => {
     const [check] = await checkStartPages(["https://other.org/a"], policy, options(fn));
     expect(check?.problem?.code).toBe("not_allowed");
     expect(asked).toEqual([]);
+  });
+
+  it("a page on a private network is a problem, not a crash", async () => {
+    const fetch = createPublicFetch({ resolve: async () => [PRIVATE] });
+    const checks = await checkStartPages(["https://docs.example.org/a"], policy, options(fetch));
+    expect(checks).toMatchObject([{ ok: false, problem: { code: "private_address" } }]);
   });
 
   it("checks every page, in order, and a 404 is a problem", async () => {

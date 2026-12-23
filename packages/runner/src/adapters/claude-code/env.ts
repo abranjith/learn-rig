@@ -77,3 +77,31 @@ export function buildAgentEnv(
   }
   return env;
 }
+
+const LOCAL_HOST = "127.0.0.1";
+
+/**
+ * Keeps requests to this computer away from the user's proxy, which can't reach the page tool.
+ * Existing exceptions stay; a lone `*` already means "no proxy at all".
+ */
+export function reachLocalServer(
+  env: Readonly<Record<string, string>>,
+  platform: AgentPlatform,
+): Record<string, string> {
+  const add = (value: string | undefined): string => {
+    const hosts = (value ?? "").split(/[\s,]+/).filter((host) => host !== "");
+    return hosts.includes("*") || hosts.includes(LOCAL_HOST)
+      ? (value as string)
+      : [...(value === undefined || value.trim() === "" ? [] : [value]), LOCAL_HOST].join(",");
+  };
+  if (platform === "win32") {
+    // One variable, whatever its spelling.
+    const name = Object.keys(env).find((key) => key.toLowerCase() === "no_proxy") ?? "NO_PROXY";
+    return { ...env, [name]: add(env[name]) };
+  }
+  return {
+    ...env,
+    NO_PROXY: add(env.NO_PROXY ?? env.no_proxy),
+    no_proxy: add(env.no_proxy ?? env.NO_PROXY),
+  };
+}

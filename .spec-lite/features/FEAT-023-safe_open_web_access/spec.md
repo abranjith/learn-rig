@@ -2,7 +2,7 @@
 
 # Feature: Safe open-web access
 
-> **BLOCKED.** The source trial has not passed yet (section 4). Don't start TASK-001 until it has.
+> The source trial passed on 2026-12-23 (section 1), so this feature is no longer blocked.
 
 ## 1. Feature Goal
 
@@ -44,19 +44,19 @@ After this feature:
 
 ### The source trial
 
-The plan asks for the trial's results here. **Only one of three subjects has run, so the trial has not passed.**
+The plan asks for the trial's results here. **The trial passed on 2026-12-23.**
 
 | Subject | Date | Outline | Tested | Topics with two or more readable pages | Pages readable | Agent time | Usage |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Swimming | 2026-12-23 | 4 chapters, 27 topics | 3 random chapters, 21 topics | 21 of 21, all on the first attempt | 65 of 68 | about 6 minutes | $2.18 in 4 runs |
-| AWS for Azure engineers | Not run | | | | | | |
-| Spanish for English speakers | Not run | | | | | | |
+| AWS for Azure engineers | 2026-12-23 | 9 chapters, 67 topics | 3 random chapters, 23 topics | 23 of 23, all on the first attempt | 94 of 94 | about 6 minutes | $3.87 in 4 runs |
+| Spanish for English speakers | 2026-12-23 | 6 chapters, 45 topics | 3 random chapters, 21 topics | 21 of 21, all on the first attempt | 60 of 61 | about 7 minutes | $2.07 in 4 runs |
 
-- The four swimming runs cost $0.17 (outline) and $0.61, $0.47 and $0.94 (one per chapter).
-- All 3 failures were `too_little_text`. The agent had opened 99% of the pages itself. The readable pages came from 19 host names.
-- **The 30-source quality check has not been done.** It needs all three subjects.
+- The four swimming runs cost $0.17 (outline) and $0.61, $0.47 and $0.94 (one per chapter). AWS: $0.30, then $0.98, $1.47 and $1.12. Spanish: $0.15, then $0.65, $0.53 and $0.74.
+- All 4 failures (3 swimming, 1 Spanish) were `too_little_text`. The agent had opened 99% to 100% of the pages itself. The readable pages came from 19 host names for swimming, 5 for AWS and 23 for Spanish.
+- **Quality check:** the user judged all 30 random sources good (10 of 10 in each subject).
 - The pass rule: in every subject at least 80% of topics have two or more readable sources, and at least 24 of 30 random sources are good, with at least 6 of 10 per subject.
-- Swimming meets the first check. That says nothing yet about the other two subjects or the second check.
+- All three subjects meet both checks.
 
 **What the trial doesn't tell us about this feature.** The agent used Claude Code's own `WebFetch`, which returns a summary. The page tool returns the page's text, so each page uses more of the agent's input. Don't set the `research` budget from these figures alone. The repeat after FEAT-024 measures the real tool.
 
@@ -146,10 +146,10 @@ None.
 
 ## 4. Dependencies
 
-- **BLOCKING: the source trial passes** (section 1). AWS and Spanish still have to run, then the 30-source check. The remaining runs use the user's Claude allowance, so ask the user first. Add the results to the table in section 1. If the trial fails, stop: the plan then needs support for the missing formats.
+- The source trial (section 1): passed.
 - FEAT-003 (agent adapter) and FEAT-004 (op pipeline): done.
 - No new package. `@modelcontextprotocol/sdk` 1.32.2 and `p-limit` are already dependencies of the runner.
-- TASK-008 needs a logged-in Claude Code in the supported range and the user's permission. **FEAT-024 can't start until TASK-008 passes.**
+- TASK-008 needs a logged-in Claude Code in the supported range and the user's permission. On 2026-12-23 the user moved the live run to the end of all features, so it no longer blocks FEAT-024.
 
 ## 5. Implementation Tasks
 
@@ -332,7 +332,9 @@ Use `pnpm verify:lite` while developing. Run one test command at a time.
 - **Verify**: `pnpm vitest run packages/runner/test/pipeline/open-web.test.ts packages/contract/test/schemas/job-log.test.ts packages/store apps/web/test/features/jobs/progress.test.ts` passes, then `pnpm verify:lite`.
 - **Depends on**: TASK-006
 
-### TASK-008: Live isolation test, required before FEAT-024
+### TASK-008: Live isolation test
+
+> **User decision, 2026-12-23:** the live run is deferred to the end of all features and doesn't block FEAT-024. The cases are written but have not run. Tracked in `.spec-lite/TODO.md`.
 
 **Ask the user before running it.** It uses their Claude allowance. The cases use a cheap model and a small budget, and the test never runs in CI.
 
@@ -427,14 +429,14 @@ None is needed to build or test this feature. One assumption comes from the plan
 
 ## 8. State Tracking
 
-- [ ] TASK-001: Every web read of the runner refuses non-public addresses
-- [ ] TASK-002: Open any public page and report where it ended
-- [ ] TASK-003: Existing sources keep their fingerprints
-- [ ] TASK-004: The open-web capability can't be combined with private data
-- [ ] TASK-005: The page tool
-- [ ] TASK-006: Claude Code gets the page tool and never its own web tool
-- [ ] TASK-007: An open-web task runs from start to commit, and its log names every host
-- [ ] TASK-008: Live isolation test, required before FEAT-024
+- [x] TASK-001: Every web read of the runner refuses non-public addresses
+- [x] TASK-002: Open any public page and report where it ended
+- [x] TASK-003: Existing sources keep their fingerprints (live run on 2026-12-23: 14 addresses compared, all identical; 10 were readable pages)
+- [x] TASK-004: The open-web capability can't be combined with private data
+- [x] TASK-005: The page tool
+- [x] TASK-006: Claude Code gets the page tool and never its own web tool
+- [x] TASK-007: An open-web task runs from start to commit, and its log names every host
+- [x] TASK-008: Live isolation test (cases written; **not run yet**, deferred by the user on 2026-12-23 to the end of all features, see `.spec-lite/TODO.md`)
 
 Legend: [ ] Not started | [/] In progress | [x] Completed
 

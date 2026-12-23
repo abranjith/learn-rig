@@ -18,6 +18,7 @@ import {
   previewRigFiles,
   type RunnerEnv,
   runJob,
+  startPageTool,
   strayFilesMessage,
   toAgentPlatform,
 } from "@learn-rig/runner";
@@ -263,6 +264,12 @@ export function createRunnerEnv(input: {
         ...setup,
         userAgent: `learn-rig/${version}`,
         clientVersion: version,
+        ...(io.services?.fetch === undefined ? {} : { fetch: io.services.fetch }),
+      }),
+    pageTool: (setup) =>
+      startPageTool({
+        ...setup,
+        userAgent: `learn-rig/${version}`,
         ...(io.services?.fetch === undefined ? {} : { fetch: io.services.fetch }),
       }),
     signal: io.signal,

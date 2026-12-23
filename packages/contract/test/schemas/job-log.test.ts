@@ -123,6 +123,22 @@ const EVERY_EVENT: JobLogEvent[] = [
     commits: 1,
     costUsd: 0.12,
   },
+  {
+    ...base,
+    seq: 12,
+    type: "web_page",
+    taskId: "vpc-basics",
+    attempt: 1,
+    url: "https://docs.example.com/old",
+    hops: [
+      { host: "docs.example.com", contacted: true },
+      { host: "www.example.org", contacted: true },
+    ],
+    ok: true,
+    finalUrl: "https://www.example.org/new",
+    mediaType: "text/html",
+    chars: 6840,
+  },
 ];
 
 const toText = (events: readonly unknown[]) => events.map((e) => `${JSON.stringify(e)}\n`).join("");
@@ -175,6 +191,23 @@ describe("jobLogEventSchema", () => {
     expect(jobLogEventSchema.safeParse({ ...EVERY_EVENT[1], jobId: "nope" }).success).toBe(false);
   });
 
+  it("web_page: takes a refused page, and refuses 7 hops or an unknown field", () => {
+    const page = EVERY_EVENT[12] as Extract<JobLogEvent, { type: "web_page" }>;
+    const { finalUrl: _url, mediaType: _type, chars: _chars, ...rest } = page;
+    const refused = {
+      ...rest,
+      ok: false,
+      hops: [{ host: "printer.local", contacted: false }],
+      problem: { code: "private_address", message: "not on the public web" },
+    };
+    expect(jobLogEventSchema.safeParse(refused).success).toBe(true);
+    const hop = { host: "a.example", contacted: true };
+    const hops = (length: number) => ({ ...page, hops: Array.from({ length }, () => hop) });
+    expect(jobLogEventSchema.safeParse(hops(6)).success).toBe(true);
+    expect(jobLogEventSchema.safeParse(hops(7)).success).toBe(false);
+    expect(jobLogEventSchema.safeParse({ ...page, address: "192.0.2.1" }).success).toBe(false);
+  });
+
   it("keeps at most 50 diagnostics", () => {
     const gate = EVERY_EVENT[6] as Extract<JobLogEvent, { type: "gate_result" }>;
     const many = { ...gate, diagnostics: Array.from({ length: 51 }, () => gate.diagnostics[0]) };
@@ -211,6 +244,14 @@ describe("parseJobLog", () => {
     const parsed = parseJobLog(text);
     expect(parsed.invalidLines).toEqual([2, 3]);
     expect(parsed.events).toHaveLength(2);
+  });
+
+  it("an event type nobody knows doesn't hide the other events", () => {
+    const text = toText([EVERY_EVENT[0], { ...base, seq: 1, type: "from_later" }, EVERY_EVENT[11]]);
+    expect(parseJobLog(text)).toMatchObject({
+      events: [{ type: "job_start" }, { type: "job_end" }],
+      invalidLines: [2],
+    });
   });
 
   it("ignores blank lines and CRLF endings", () => {

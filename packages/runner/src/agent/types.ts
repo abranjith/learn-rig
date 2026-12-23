@@ -70,6 +70,12 @@ function duplicates(values: readonly string[]): string[] {
 }
 
 /**
+ * The only ops that may ask for the open web (FEAT-023): the ones that find sources and propose
+ * a plan. Every op that writes lessons stays on the rig's own sources.
+ */
+export const OPEN_WEB_OPS: readonly string[] = ["new", "revise", "research"];
+
+/**
  * What one agent run may do (plan §6). There is deliberately no field for shell, code,
  * notebooks, subagents or arbitrary tool names: a profile that runs code cannot be written.
  */
@@ -83,6 +89,11 @@ export const agentSandboxProfileSchema = z
     web: z.strictObject({
       fetchDomains: z.array(hostnameSchema).default([]),
       search: z.boolean().default(false),
+      /**
+       * Open any public page, through learn-rig's own page tool. Never together with private
+       * data: a malicious page could otherwise have the agent send it somewhere.
+       */
+      open: z.boolean().default(false),
     }),
     mcpServers: z.array(mcpServerDefinitionSchema).default([]),
   })
@@ -97,6 +108,17 @@ export const agentSandboxProfileSchema = z
         ctx.addIssue({ code: "custom", path: field.split("."), message: `duplicate \`${dup}\`` });
       }
     }
+    if (profile.web.open) {
+      for (const [field, values] of checks) {
+        if (values.length > 0) {
+          ctx.addIssue({
+            code: "custom",
+            path: field.split("."),
+            message: "must be empty when the open web is allowed",
+          });
+        }
+      }
+    }
   });
 export type AgentSandboxProfile = z.infer<typeof agentSandboxProfileSchema>;
 export type AgentSandboxProfileInput = z.input<typeof agentSandboxProfileSchema>;
@@ -108,30 +130,59 @@ const modelSchema = z
   .max(200)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]*$/, { message: "model must be a plain model name" });
 
-/** One agent run, agent-neutral. */
-export const agentRunSpecSchema = z.strictObject({
-  op: contentIdSchema,
-  opVersion: z
-    .string()
-    .refine((value) => semver.valid(value) !== null, { message: "opVersion must be semver" }),
-  prompt: z
-    .string()
-    .min(1)
-    .refine((value) => utf8Bytes(value) <= MAX_PROMPT_BYTES, {
-      message: "prompt must be at most 1 MiB",
-    }),
-  instructions: z
-    .string()
-    .refine((value) => utf8Bytes(value) <= MAX_INSTRUCTIONS_BYTES, {
-      message: "instructions must be at most 256 KiB",
-    })
-    .optional(),
-  profile: agentSandboxProfileSchema,
-  outputSchema: z.record(z.string(), z.unknown()).optional(),
-  model: modelSchema.optional(),
-  maxBudgetUsd: z.number().positive().finite(),
-  timeoutMs: z.number().int().positive().optional(),
+/** The running page tool of one open-web run: this computer only, with a random token. */
+const pageToolSchema = z.strictObject({
+  url: z.string().regex(/^http:\/\/127\.0\.0\.1:\d{1,5}\/mcp$/, {
+    message: "must be http://127.0.0.1:<port>/mcp",
+  }),
+  token: z.string().regex(/^[A-Za-z0-9_-]{43,}$/, {
+    message: "must be 43 or more base64url characters",
+  }),
 });
+
+/** One agent run, agent-neutral. */
+export const agentRunSpecSchema = z
+  .strictObject({
+    op: contentIdSchema,
+    opVersion: z
+      .string()
+      .refine((value) => semver.valid(value) !== null, { message: "opVersion must be semver" }),
+    prompt: z
+      .string()
+      .min(1)
+      .refine((value) => utf8Bytes(value) <= MAX_PROMPT_BYTES, {
+        message: "prompt must be at most 1 MiB",
+      }),
+    instructions: z
+      .string()
+      .refine((value) => utf8Bytes(value) <= MAX_INSTRUCTIONS_BYTES, {
+        message: "instructions must be at most 256 KiB",
+      })
+      .optional(),
+    profile: agentSandboxProfileSchema,
+    outputSchema: z.record(z.string(), z.unknown()).optional(),
+    model: modelSchema.optional(),
+    maxBudgetUsd: z.number().positive().finite(),
+    timeoutMs: z.number().int().positive().optional(),
+    /** Needed to run (not to describe) a profile with `web.open`; not allowed otherwise. */
+    pageTool: pageToolSchema.optional(),
+  })
+  .superRefine((spec, ctx) => {
+    if (spec.profile.web.open && !OPEN_WEB_OPS.includes(spec.op)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["profile", "web", "open"],
+        message: `the op \`${spec.op}\` may not use the open web`,
+      });
+    }
+    if (spec.pageTool !== undefined && !spec.profile.web.open) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["pageTool"],
+        message: "is only for a profile that allows the open web",
+      });
+    }
+  });
 export type AgentRunSpec = z.infer<typeof agentRunSpecSchema>;
 export type AgentRunSpecInput = z.input<typeof agentRunSpecSchema>;
 

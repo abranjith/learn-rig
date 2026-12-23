@@ -417,7 +417,7 @@ export function createClaudeCodeAdapter(options: ClaudeCodeAdapterOptions = {}):
       return runClaude(ctx, preflight, spec, signal);
     },
     describe(spec: AgentRunSpec, info: AgentInfo): AgentInvocationDescription {
-      const validation = validateRunSpec(spec, ctx.platform);
+      const validation = validateRunSpec(spec, ctx.platform, "describe");
       if (!validation.ok) {
         throw new Error(`invalid run spec: ${validation.problems.join("; ")}`);
       }

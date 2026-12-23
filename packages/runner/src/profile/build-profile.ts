@@ -36,7 +36,8 @@ export function missingSourceMessage(id: string, kind: "local" | "mcp"): string 
 /**
  * Builds an agent's sandbox profile (plan §6): only from the op's capabilities, the rig's source
  * policy (ids and domains) and the user's source registry. A rig can name sources but never
- * choose a program, folder or server. Pure.
+ * choose a program, folder or server. An open-web op gets none of the rig's or the user's
+ * sources, whatever the policy names. Pure.
  */
 export function buildSandboxProfile(
   capabilities: OpCapabilities,
@@ -45,6 +46,9 @@ export function buildSandboxProfile(
   workspace: string,
   platform: AgentPlatform,
 ): ProfileResult {
+  if (capabilities.openWeb && capabilities.sources) {
+    throw new ProfileBuildError("an op can't combine the open web with the rig's own sources");
+  }
   const problems: SourceProblem[] = [];
   const localSources: AgentSandboxProfile["localSources"] = [];
   const mcpServers: AgentSandboxProfile["mcpServers"] = [];
@@ -86,7 +90,8 @@ export function buildSandboxProfile(
     localSources,
     web: {
       fetchDomains: capabilities.sources ? [...policy.web.domains] : [],
-      search: capabilities.webSearch && policy.web.search,
+      search: capabilities.openWeb || (capabilities.webSearch && policy.web.search),
+      open: capabilities.openWeb,
     },
     mcpServers,
   };

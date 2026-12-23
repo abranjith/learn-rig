@@ -135,7 +135,12 @@ export const newOp: AgentOpDefinition<NewArgs> = {
   writesRootFiles: true,
   defaultBudgetUsd: 3,
   // Web search is granted only when the interview's policy allows it (the sandbox profile).
-  capabilities: { files: { read: true, write: true }, sources: true, webSearch: true },
+  capabilities: {
+    files: { read: true, write: true },
+    sources: true,
+    webSearch: true,
+    openWeb: false,
+  },
   skill: "new",
   sourcePolicy(ctx): SourcePolicy {
     const { sources } = ctx.args;

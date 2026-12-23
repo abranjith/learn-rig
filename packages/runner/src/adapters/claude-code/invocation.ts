@@ -5,9 +5,9 @@ import type {
   AgentInvocationDescription,
   AgentPlatform,
   AgentRunSpec,
-  McpServerDefinition,
 } from "../../agent/types.js";
-import { buildAgentEnv } from "./env.js";
+import { PAGE_TOOL_NAME, PAGE_TOOL_SERVER_ID } from "../../sources/page-tool.js";
+import { buildAgentEnv, reachLocalServer } from "./env.js";
 import type { ExecutableKind } from "./executable.js";
 
 /**
@@ -29,6 +29,8 @@ export const CLAUDE_TOOLS = {
   webSearchRule: "WebSearch",
   mcpRule: (serverId: string) => `mcp__${serverId}`,
   mcpToolPrefix: (serverId: string) => `mcp__${serverId}__`,
+  /** learn-rig's page tool in an open-web run: this one tool, not the whole server. */
+  pageTool: `mcp__${PAGE_TOOL_SERVER_ID}__${PAGE_TOOL_NAME}`,
 } as const;
 
 /** Denied on every run, whatever the profile (belt and braces). */
@@ -61,6 +63,8 @@ export interface StreamExpectation {
   /** Built-in tools allowed in init (`--tools`, plus StructuredOutput when output is requested). */
   readonly tools: ReadonlySet<string>;
   readonly mcpServerIds: ReadonlySet<string>;
+  /** An open-web run: learn-rig's page tool must be there, and only then may be. */
+  readonly pageTool: boolean;
   /** Workspace and local source roots. */
   readonly folders: readonly string[];
   readonly outputRequested: boolean;
@@ -82,7 +86,11 @@ export type InvocationResult =
   | { readonly ok: true; readonly invocation: ClaudeInvocation }
   | { readonly ok: false; readonly error: AgentErrorDraft };
 
-function mcpConfig(servers: readonly McpServerDefinition[], redact: boolean): string {
+/** Shown in descriptions instead of the page tool's address, which exists only during a run. */
+const PAGE_TOOL_PLACEHOLDER = "http://127.0.0.1:<port>/mcp";
+
+function mcpConfig(spec: AgentRunSpec, redact: boolean): string {
+  const { mcpServers: servers, web } = spec.profile;
   const hide = (map: Readonly<Record<string, string>>) =>
     redact ? Object.fromEntries(Object.keys(map).map((key) => [key, "<redacted>"])) : map;
   const entries = servers.map((server) =>
@@ -93,6 +101,17 @@ function mcpConfig(servers: readonly McpServerDefinition[], redact: boolean): st
         ]
       : [server.id, { type: "http", url: server.url, headers: hide(server.headers) }],
   );
+  if (web.open) {
+    const tool = redact ? undefined : spec.pageTool;
+    entries.push([
+      PAGE_TOOL_SERVER_ID,
+      {
+        type: "http",
+        url: tool?.url ?? PAGE_TOOL_PLACEHOLDER,
+        headers: { Authorization: tool === undefined ? "<redacted>" : `Bearer ${tool.token}` },
+      },
+    ]);
+  }
   return `${JSON.stringify({ mcpServers: Object.fromEntries(entries) }, null, 2)}\n`;
 }
 
@@ -128,6 +147,9 @@ export function toolsForProfile(spec: AgentRunSpec): { tools: string[]; allowed:
     allowed.push(CLAUDE_TOOLS.webSearchRule);
   }
   allowed.push(...profile.mcpServers.map((server) => CLAUDE_TOOLS.mcpRule(server.id)));
+  if (profile.web.open) {
+    allowed.push(CLAUDE_TOOLS.pageTool);
+  }
   return { tools, allowed };
 }
 
@@ -185,10 +207,14 @@ export function buildClaudeInvocation(
     argv.push("--allowedTools", ...allowed);
   }
   argv.push("--disallowedTools", ...ALWAYS_DENIED);
+  if (profile.web.open) {
+    // Its address rules aren't documented; the page tool is the only way to a page.
+    argv.push(CLAUDE_TOOLS.webFetch);
+  }
   for (const source of profile.localSources) {
     argv.push("--add-dir", source.root);
   }
-  const files: Record<string, string> = { [RUN_FILES.mcp]: mcpConfig(profile.mcpServers, false) };
+  const files: Record<string, string> = { [RUN_FILES.mcp]: mcpConfig(spec, false) };
   if (spec.instructions !== undefined) {
     files[RUN_FILES.instructions] = spec.instructions;
     argv.push("--append-system-prompt-file", paths.join(runDir, RUN_FILES.instructions));
@@ -210,7 +236,9 @@ export function buildClaudeInvocation(
     invocation: {
       executable: info.executable,
       argv,
-      env: buildAgentEnv(parentEnv, platform),
+      env: profile.web.open
+        ? reachLocalServer(buildAgentEnv(parentEnv, platform), platform)
+        : buildAgentEnv(parentEnv, platform),
       cwd: profile.workspace,
       files,
       stdin: spec.prompt,
@@ -218,6 +246,7 @@ export function buildClaudeInvocation(
         version: info.version,
         tools: expectedTools,
         mcpServerIds: new Set(profile.mcpServers.map((server) => server.id)),
+        pageTool: profile.web.open,
         folders: [profile.workspace, ...profile.localSources.map((source) => source.root)],
         outputRequested,
         platform,
@@ -247,7 +276,7 @@ export function describeInvocation(
   }
   const { invocation } = result;
   const files: Record<string, string> = {
-    [RUN_FILES.mcp]: mcpConfig(spec.profile.mcpServers, true),
+    [RUN_FILES.mcp]: mcpConfig(spec, true),
   };
   if (spec.instructions !== undefined) {
     files[RUN_FILES.instructions] = `<file: ${Buffer.byteLength(spec.instructions, "utf8")} bytes>`;

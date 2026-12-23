@@ -13,7 +13,7 @@ const posixProfile: AgentSandboxProfile = {
     { id: "notes", root: "/data/notes" },
     { id: "deep", root: "/data/notes/deep" },
   ],
-  web: { fetchDomains: ["docs.example.com"], search: true },
+  web: { fetchDomains: ["docs.example.com"], search: true, open: false },
   mcpServers: [],
 };
 
@@ -66,6 +66,25 @@ describe("observeReads", () => {
       "posix",
     );
     expect(reads).toEqual([{ kind: "local", sourceId: "deep", path: "x.md" }]);
+  });
+
+  it("a page read through the page tool counts; a refused one doesn't", () => {
+    const open: AgentSandboxProfile = {
+      ...posixProfile,
+      localSources: [],
+      web: { fetchDomains: [], search: true, open: true },
+    };
+    const { reads } = observeReads(
+      [
+        call("1", { kind: "web_fetch", url: "https://docs.example.com/x#part" }),
+        result("1"),
+        call("2", { kind: "web_fetch", url: "https://printer.local/" }),
+        result("2", { isError: true }),
+      ],
+      open,
+      "posix",
+    );
+    expect(reads).toEqual([{ kind: "web", url: "https://docs.example.com/x" }]);
   });
 
   it("does not observe denied or failed reads", () => {

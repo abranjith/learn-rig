@@ -344,7 +344,11 @@ describe("the new op", { timeout: 60_000 }, () => {
       learner: { goal: "Sail" },
     });
     // Search is granted because the interview allowed it.
-    expect(adapter.calls[0]?.profile.web).toEqual({ fetchDomains: ["example.org"], search: true });
+    expect(adapter.calls[0]?.profile.web).toEqual({
+      fetchDomains: ["example.org"],
+      search: true,
+      open: false,
+    });
   });
 
   it("the skill loads at the op's version", async () => {

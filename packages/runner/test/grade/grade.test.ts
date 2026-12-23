@@ -103,6 +103,7 @@ function env(adapter: RunnerEnv["adapter"], overrides: Partial<RunnerEnv> = {}):
         clientVersion: "0.0.0",
         fetch: () => Promise.reject(new Error("no network in tests")),
       }),
+    pageTool: () => Promise.reject(new Error("grading never opens pages")),
     skillsDir: AUTHOR_SKILLS,
     ...(adapter === undefined ? {} : { adapter }),
     ...overrides,
@@ -157,6 +158,7 @@ describe("the grade op", () => {
       files: { read: false, write: false },
       sources: false,
       webSearch: false,
+      openWeb: false,
     });
     expect(Object.keys(OPS)).not.toContain("grade");
     const skill = await loadSkill("grade", gradeOp.version, AUTHOR_SKILLS);

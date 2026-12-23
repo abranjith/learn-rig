@@ -65,6 +65,26 @@ it("summarizes final, cancelled and interrupted logs and tolerates an incomplete
   expect(summarizeJobLog(parseJobLog(end(first)).events)).toBeUndefined();
 });
 
+it("a web_page event changes nothing in the summary", () => {
+  const page = event(first, 1, {
+    type: "web_page",
+    taskId: "node",
+    attempt: 1,
+    url: "https://docs.example.com/",
+    hops: [{ host: "docs.example.com", contacted: true }],
+    ok: false,
+    problem: { code: "http_status", message: "404" },
+  });
+  const summary = (lines: string[]) => {
+    const parsed = parseJobLog(lines.join("\n"));
+    expect(parsed.invalidLines).toEqual([]);
+    return summarizeJobLog(parsed.events);
+  };
+  expect(summary([start(first), page, commit(first), end(first)])).toEqual(
+    summary([start(first), commit(first), end(first)]),
+  );
+});
+
 it("reconciles live, interrupted, committed and reverted jobs across repeated imports", async () => {
   const folder = await mkdtemp(join(tmpdir(), "learn-rig-jobs-"));
   const db = openDatabase(folder);

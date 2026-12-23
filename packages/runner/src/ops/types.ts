@@ -32,6 +32,11 @@ export interface OpCapabilities {
   readonly sources: boolean;
   /** Web search; granted only when the rig's policy also allows it. */
   readonly webSearch: boolean;
+  /**
+   * Read any public page and search the web (FEAT-023). `sources` must then be false, and the
+   * op's name must be in `OPEN_WEB_OPS`. Never stage text from the learner's notes with it.
+   */
+  readonly openWeb: boolean;
 }
 
 /** The no-tools capabilities (`grade`, `quiz`). */
@@ -39,6 +44,7 @@ export const NO_TOOL_CAPABILITIES: OpCapabilities = {
   files: { read: false, write: false },
   sources: false,
   webSearch: false,
+  openWeb: false,
 };
 
 /** One unit of work: at most one commit. No two tasks of a job share a node. */

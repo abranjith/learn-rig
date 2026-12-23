@@ -221,6 +221,24 @@ export {
 } from "./sources/normalize.js";
 export { observeReads } from "./sources/observe.js";
 export {
+  PAGE_TOOL_MAX_CHARS,
+  PAGE_TOOL_NAME,
+  PAGE_TOOL_SERVER_ID,
+  type PageToolEndpoint,
+  type PageToolHandle,
+  type PageToolOptions,
+  startPageTool,
+} from "./sources/page-tool.js";
+export { createPublicFetch, type PublicFetchOptions } from "./sources/public-fetch.js";
+export {
+  ANY_PUBLIC_HOST,
+  openWebPage,
+  type PageHop,
+  readWebSource,
+  type WebPageRead,
+  type WebReaderOptions,
+} from "./sources/read-web.js";
+export {
   createSourceReaders,
   type SourceReaderSetup,
   type TaskSourceReaders,
@@ -230,5 +248,7 @@ export {
   type ObservedRead,
   type ProposedSourceRecord,
   proposedSourceRecordSchema,
+  type ReadProblem,
+  type ReadProblemCode,
   type ReadResult,
 } from "./sources/types.js";

@@ -10,6 +10,7 @@ import {
   MAX_ERROR_DETAIL_CHARS,
   MAX_TOOL_RESULT_CHARS,
 } from "../../agent/types.js";
+import { PAGE_TOOL_SERVER_ID } from "../../sources/page-tool.js";
 import { CLAUDE_CODE_ADAPTER_ID } from "./constants.js";
 import { CLAUDE_TOOLS, type StreamExpectation } from "./invocation.js";
 
@@ -24,7 +25,7 @@ const initSchema = z.looseObject({
   claude_code_version: z.string(),
   permissionMode: z.string(),
   tools: z.array(z.string()),
-  mcp_servers: z.array(z.looseObject({ name: z.string() })),
+  mcp_servers: z.array(z.looseObject({ name: z.string(), status: z.string().optional() })),
   skills: z.array(z.unknown()),
   slash_commands: z.array(z.unknown()),
   plugins: z.array(z.looseObject({ source: z.string().optional(), name: z.string().optional() })),
@@ -152,8 +153,11 @@ function field(input: unknown, name: string): string | undefined {
     : undefined;
 }
 
-/** Maps a Claude Code tool name and input to the agent-neutral tool reference. */
-export function toToolRef(name: string, input: unknown): AgentToolRef {
+/**
+ * Maps a Claude Code tool name and input to the agent-neutral tool reference. In an open-web run
+ * (`pageTool`), learn-rig's page tool is a web read like any other.
+ */
+export function toToolRef(name: string, input: unknown, pageTool = false): AgentToolRef {
   const opt = <K extends string>(key: K, value: string | undefined) =>
     (value === undefined ? {} : { [key]: value }) as Partial<Record<K, string>>;
   if ((CLAUDE_TOOLS.fileRead as readonly string[]).includes(name)) {
@@ -162,7 +166,7 @@ export function toToolRef(name: string, input: unknown): AgentToolRef {
   if ((CLAUDE_TOOLS.fileWrite as readonly string[]).includes(name)) {
     return { kind: "file_write", ...opt("path", field(input, "file_path")) };
   }
-  if (name === CLAUDE_TOOLS.webFetch) {
+  if (name === CLAUDE_TOOLS.webFetch || (pageTool && name === CLAUDE_TOOLS.pageTool)) {
     return { kind: "web_fetch", ...opt("url", field(input, "url")) };
   }
   if (name === CLAUDE_TOOLS.webSearch) {
@@ -219,12 +223,14 @@ export function checkIsolation(
     const mcpAllowed = [...expectation.mcpServerIds].some((id) =>
       tool.startsWith(CLAUDE_TOOLS.mcpToolPrefix(id)),
     );
-    if (!expectation.tools.has(tool) && !mcpAllowed) {
+    const isPageTool = expectation.pageTool && tool === CLAUDE_TOOLS.pageTool;
+    if (!expectation.tools.has(tool) && !mcpAllowed && !isPageTool) {
       problems.push(`tool ${tool}`);
     }
   }
   for (const server of init.mcp_servers) {
-    if (!expectation.mcpServerIds.has(server.name)) {
+    const isPageTool = expectation.pageTool && server.name === PAGE_TOOL_SERVER_ID;
+    if (!expectation.mcpServerIds.has(server.name) && !isPageTool) {
       problems.push(`MCP server ${server.name}`);
     }
   }
@@ -248,6 +254,32 @@ export function checkIsolation(
     }
   }
   return problems;
+}
+
+/**
+ * Why an open-web run can't read pages, or undefined when it can. Without this check the run
+ * would go on with search only. A server that is still starting (`pending`) lists no tools yet.
+ */
+function pageToolProblem(
+  init: z.infer<typeof initSchema>,
+  expectation: StreamExpectation,
+): string | undefined {
+  if (!expectation.pageTool) {
+    return undefined;
+  }
+  const server = init.mcp_servers.find(({ name }) => name === PAGE_TOOL_SERVER_ID);
+  if (server === undefined) {
+    return "it is not in the agent's list of servers";
+  }
+  if (server.status === "pending") {
+    return undefined;
+  }
+  if (server.status !== "connected") {
+    return `its status is ${server.status ?? "unknown"}`;
+  }
+  return init.tools.includes(CLAUDE_TOOLS.pageTool)
+    ? undefined
+    : "it is connected without its tool";
 }
 
 export interface StreamExit {
@@ -325,6 +357,7 @@ export function createClaudeStreamParser(
     );
     const drafts: AgentEventDraft[] = [specific("init", data)];
     const problems = checkIsolation(parsed.data, expectation);
+    const noPageTool = pageToolProblem(parsed.data, expectation);
     if (parsed.data.claude_code_version !== expectation.version) {
       // The agent was updated between preflight and this run: an untested version (spec §2).
       stopped = true;
@@ -340,6 +373,14 @@ export function createClaudeStreamParser(
         errorDraft(
           "isolation_violation",
           `Claude Code started with items outside the sandbox profile: ${problems.join("; ")}`,
+        ),
+      );
+    } else if (noPageTool !== undefined) {
+      stopped = true;
+      drafts.push(
+        errorDraft(
+          "agent_failed",
+          `Claude Code started without learn-rig's page tool: ${noPageTool}`,
         ),
       );
     }
@@ -371,7 +412,7 @@ export function createClaudeStreamParser(
         if (toolCalls.has(use.data.id)) {
           continue;
         }
-        const tool = toToolRef(use.data.name, use.data.input);
+        const tool = toToolRef(use.data.name, use.data.input, expectation.pageTool);
         toolCalls.set(use.data.id, tool);
         drafts.push({ type: "tool_call", id: use.data.id, tool, input: use.data.input });
         continue;
@@ -495,7 +536,10 @@ export function createClaudeStreamParser(
     });
     for (const denial of result.permission_denials ?? []) {
       if (!denials.has(denial.tool_use_id)) {
-        denials.set(denial.tool_use_id, toToolRef(denial.tool_name, denial.tool_input));
+        denials.set(
+          denial.tool_use_id,
+          toToolRef(denial.tool_name, denial.tool_input, expectation.pageTool),
+        );
       }
     }
     const error = classifyResult(result);

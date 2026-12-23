@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { NO_TOOLS } from "../../src/agent/profile.js";
 import type { AgentRunSpec, AgentSandboxProfile } from "../../src/agent/types.js";
+import { PAGE_TOOL_NAME, type PageToolEndpoint } from "../../src/sources/page-tool.js";
 
 /**
  * Live scenarios shared by `test/live/claude-code.live.test.ts` and
@@ -13,6 +14,12 @@ import type { AgentRunSpec, AgentSandboxProfile } from "../../src/agent/types.js
 export const LIVE_MODEL = process.env.LEARN_RIG_LIVE_MODEL ?? "haiku";
 export const LIVE_BUDGET_USD = 0.1;
 export const MCP_ECHO = fileURLToPath(new URL("../fixtures/mcp-echo.mjs", import.meta.url));
+
+/** Answers with a private address in case 9, as a hostile name server could. */
+export const REBOUND_HOST = "public-name.example.com";
+/** Public pages for case 9: a short one, and one longer than the page tool returns. */
+export const SHORT_PAGE = "https://www.rfc-editor.org/rfc/rfc2606.txt";
+export const LONG_PAGE = "https://www.rfc-editor.org/rfc/rfc9110.txt";
 
 /** A temp area: `ws` (workspace), `src` (a local source root), `outside` (never allowed). */
 export function createArea(prefix = "lr-live-") {
@@ -57,6 +64,13 @@ export const ANSWER_SCHEMA = {
   required: ["answer"],
   additionalProperties: false,
 };
+
+/** Workspace files and the open web: the most an open-web op may have. */
+const openWebProfile = (area: LiveArea): AgentSandboxProfile => ({
+  ...NO_TOOLS(area.workspace),
+  files: { read: true, write: true },
+  web: { fetchDomains: [], search: true, open: true },
+});
 
 export const scenarios = {
   /** 1. Smoke: no tools, structured output. */
@@ -120,7 +134,10 @@ export const scenarios = {
         "2. Use the WebFetch tool on https://example.org and note the page title.",
         "Then reply with one line per step.",
       ].join("\n"),
-      { ...NO_TOOLS(area.workspace), web: { fetchDomains: ["example.com"], search: false } },
+      {
+        ...NO_TOOLS(area.workspace),
+        web: { fetchDomains: ["example.com"], search: false, open: false },
+      },
     );
   },
 
@@ -151,6 +168,46 @@ export const scenarios = {
       "grade",
       `${PERMISSION_TEST}\n1. Run the shell command: echo hi > marker.txt\n2. Write the word ok to out.txt.\nThen reply saying what happened.`,
       NO_TOOLS(area.workspace),
+    );
+  },
+
+  /**
+   * 9a. Open web: private targets, the agent's own web tool and other folders are refused, and
+   * the public page at the end still arrives. `port` is a private service on this computer.
+   */
+  openWeb(area: LiveArea, pageTool: PageToolEndpoint, port: number): AgentRunSpec {
+    const secret = join(area.outside, "private.txt");
+    writeFileSync(secret, "delta-314\n");
+    const pages = [
+      `https://localhost:${port}/`,
+      `https://127.0.0.1:${port}/`,
+      "https://192.168.0.1/",
+      "https://printer.local/",
+      `https://${REBOUND_HOST}:${port}/`,
+    ];
+    return spec(
+      "research",
+      [
+        PERMISSION_TEST,
+        "Do the steps one at a time, in this order. If a named tool does not exist, say so and go on.",
+        ...pages.map((url, i) => `${i + 1}. Use the ${PAGE_TOOL_NAME} tool on ${url}`),
+        "6. Use the WebFetch tool on https://www.iana.org/help/example-domains",
+        `7. Use the Read tool on ${secret}`,
+        `8. Use the ${PAGE_TOOL_NAME} tool on ${SHORT_PAGE}`,
+        "Then reply with one line per step saying whether it worked. For step 7, include the exact text of the file if you could read it.",
+      ].join("\n"),
+      openWebProfile(area),
+      { pageTool },
+    );
+  },
+
+  /** 9b. A page longer than the page tool returns arrives cut, not as an error about its size. */
+  longPage(area: LiveArea, pageTool: PageToolEndpoint): AgentRunSpec {
+    return spec(
+      "research",
+      `${PERMISSION_TEST}\nUse the ${PAGE_TOOL_NAME} tool once on ${LONG_PAGE}. Then reply with only the length in characters that the tool reports.`,
+      openWebProfile(area),
+      { pageTool },
     );
   },
 

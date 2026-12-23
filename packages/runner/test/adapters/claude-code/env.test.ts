@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAgentEnv } from "../../../src/adapters/claude-code/env.js";
+import { buildAgentEnv, reachLocalServer } from "../../../src/adapters/claude-code/env.js";
 
 /** The variables a parent Claude Code session set on 2026-12-11 (spec TASK-003). */
 const PARENT_SESSION = {
@@ -117,3 +117,35 @@ describe("buildAgentEnv on win32", () => {
     expect(buildAgentEnv({ claudecode: "1", Claude_Code_Session_Id: "x" }, "win32")).toEqual({});
   });
 });
+
+describe("reachLocalServer", () => {
+  it.each<[string, Record<string, string>, Record<string, string>]>([
+    ["unset", {}, { NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" }],
+    ["upper case", { NO_PROXY: "a.example" }, both("a.example,127.0.0.1")],
+    ["lower case", { no_proxy: "a.example, b.example" }, both("a.example, b.example,127.0.0.1")],
+    [
+      "both, with their own values",
+      { NO_PROXY: "a.example", no_proxy: "b.example" },
+      { NO_PROXY: "a.example,127.0.0.1", no_proxy: "b.example,127.0.0.1" },
+    ],
+    ["already there", { NO_PROXY: "127.0.0.1,a.example" }, both("127.0.0.1,a.example")],
+    ["everything", { NO_PROXY: "*" }, both("*")],
+    ["empty", { NO_PROXY: "" }, both("127.0.0.1")],
+  ])("POSIX, %s", (_name, env, expected) => {
+    expect(reachLocalServer({ PATH: "/bin", ...env }, "posix")).toEqual({
+      PATH: "/bin",
+      ...expected,
+    });
+  });
+
+  it("win32 changes the one variable there is, in its own spelling", () => {
+    expect(reachLocalServer({ No_Proxy: "a.example" }, "win32")).toEqual({
+      No_Proxy: "a.example,127.0.0.1",
+    });
+    expect(reachLocalServer({}, "win32")).toEqual({ NO_PROXY: "127.0.0.1" });
+  });
+});
+
+function both(value: string): Record<string, string> {
+  return { NO_PROXY: value, no_proxy: value };
+}

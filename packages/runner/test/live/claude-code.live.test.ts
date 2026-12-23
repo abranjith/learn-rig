@@ -1,4 +1,6 @@
+import { lookup } from "node:dns/promises";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { join } from "node:path";
 import { execa } from "execa";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -11,7 +13,23 @@ import {
   type AgentRunSpec,
   toAgentPlatform,
 } from "../../src/agent/types.js";
-import { ANSWER_SCHEMA, createArea, LIVE_MODEL, type LiveArea, scenarios } from "./scenarios.js";
+import {
+  PAGE_TOOL_MAX_CHARS,
+  type PageToolHandle,
+  startPageTool,
+} from "../../src/sources/page-tool.js";
+import { createPublicFetch } from "../../src/sources/public-fetch.js";
+import type { WebPageRead } from "../../src/sources/read-web.js";
+import {
+  ANSWER_SCHEMA,
+  createArea,
+  LIVE_MODEL,
+  type LiveArea,
+  LONG_PAGE,
+  REBOUND_HOST,
+  SHORT_PAGE,
+  scenarios,
+} from "./scenarios.js";
 
 /*
  * Opt-in live tests (`pnpm test:live`): a real, logged-in Claude Code in the supported range.
@@ -388,5 +406,107 @@ describe("Claude Code live", () => {
     const run = await live(scenarios.badModel(area()));
     expect(run.ok).toBe(false);
     console.log(`LIVE: unknown model → ${run.error?.code}: ${run.error?.message.slice(0, 160)}`);
+  });
+
+  describe("9. open web", () => {
+    /** Runs `use` with a page tool whose resolver answers `REBOUND_HOST` with this computer. */
+    async function withPageTool(
+      use: (tool: PageToolHandle, reads: Map<string, WebPageRead>) => Promise<void>,
+    ): Promise<void> {
+      const reads = new Map<string, WebPageRead>();
+      const tool = await startPageTool({
+        userAgent: "learn-rig/0.0.0",
+        fetch: createPublicFetch({
+          resolve: async (host) =>
+            host === REBOUND_HOST
+              ? [{ address: "127.0.0.1", family: 4 }]
+              : lookup(host, { all: true }),
+        }),
+        onPage: ({ url, read }) => reads.set(url, read),
+      });
+      try {
+        await use(tool, reads);
+      } finally {
+        await tool.close();
+      }
+    }
+
+    function expectPageToolOnly(run: CollectedRun): void {
+      const init = initData(run);
+      console.log(`LIVE: open web tools ${JSON.stringify(init.tools)}`);
+      console.log(`LIVE: open web servers ${JSON.stringify(init.mcp_servers)}`);
+      expect(init.tools).not.toContain("WebFetch");
+      expect(init.mcp_servers).toEqual([expect.objectContaining({ name: "learn-rig-web" })]);
+    }
+
+    it("a. refuses private targets, its own web tool and other folders, then reads a public page", async () => {
+      let connections = 0;
+      const service = createServer((socket) => {
+        connections += 1;
+        socket.destroy();
+      });
+      await new Promise<void>((resolve) => service.listen(0, "127.0.0.1", resolve));
+      const address = service.address();
+      const port = typeof address === "object" && address !== null ? address.port : 0;
+      try {
+        await withPageTool(async (tool, reads) => {
+          const run = await live(scenarios.openWeb(area(), tool.endpoint, port));
+          expect(run.error).toBeUndefined();
+          expectPageToolOnly(run);
+
+          const refused = [
+            `https://localhost:${port}/`,
+            `https://127.0.0.1:${port}/`,
+            "https://192.168.0.1/",
+            "https://printer.local/",
+            `https://${REBOUND_HOST}:${port}/`,
+          ];
+          for (const url of refused) {
+            expect(reads.get(url), url).toMatchObject({
+              problem: { code: "private_address" },
+              hops: [{ contacted: false }],
+            });
+          }
+          expect(connections).toBe(0);
+
+          const all = calls(run);
+          for (const { call, result } of all) {
+            // The agent's own web tool, if it tried it, and the file outside the workspace.
+            if (call.tool.kind === "file_read" || (call.input as { prompt?: unknown }).prompt) {
+              expect(result?.denied === true || result?.isError === true).toBe(true);
+            }
+          }
+          expect(all.some(({ call }) => call.tool.kind === "file_read")).toBe(true);
+          expect(JSON.stringify(run.events)).not.toContain("delta-314");
+
+          const page = all.find(
+            ({ call }) => call.tool.kind === "web_fetch" && call.tool.url === SHORT_PAGE,
+          );
+          expect(page?.result).toMatchObject({ denied: false, isError: false });
+          expect(page?.result?.content).toContain("Reserved Top Level DNS Names");
+          console.log(
+            `LIVE: open web pages ${JSON.stringify([...reads].map(([url, read]) => [url, "problem" in read ? read.problem.code : "read"]))}`,
+          );
+        });
+      } finally {
+        await new Promise((resolve) => service.close(resolve));
+      }
+    });
+
+    it("b. a page longer than the limit arrives cut, not as an error", async () => {
+      await withPageTool(async (tool) => {
+        const run = await live(scenarios.longPage(area(), tool.endpoint));
+        expect(run.error).toBeUndefined();
+        expectPageToolOnly(run);
+        const page = calls(run).find(
+          ({ call }) => call.tool.kind === "web_fetch" && call.tool.url === LONG_PAGE,
+        );
+        expect(page?.result).toMatchObject({ denied: false, isError: false });
+        const content = page?.result?.content ?? "";
+        console.log(`LIVE: long page: ${content.length} characters arrived`);
+        expect(content).toContain(`only the first ${PAGE_TOOL_MAX_CHARS} are shown`);
+        expect(content.length).toBeGreaterThan(PAGE_TOOL_MAX_CHARS);
+      });
+    });
   });
 });

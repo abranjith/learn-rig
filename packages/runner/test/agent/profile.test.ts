@@ -8,6 +8,7 @@ import {
 import {
   type AgentPlatform,
   type AgentSandboxProfileInput,
+  agentSandboxProfileSchema,
   isAbsoluteFor,
   isSameOrInside,
   toAgentPlatform,
@@ -50,7 +51,12 @@ describe.each<AgentPlatform>(["win32", "posix"])("validateProfile on %s", (platf
     const profile = NO_TOOLS(r.ws);
     expect(validateProfile(profile, platform)).toEqual([]);
     expect(isNoToolsProfile(profile)).toBe(true);
-    expect(isNoToolsProfile({ ...profile, web: { fetchDomains: [], search: true } })).toBe(false);
+    for (const web of [
+      { fetchDomains: [], search: true, open: false },
+      { fetchDomains: [], search: false, open: true },
+    ]) {
+      expect(isNoToolsProfile({ ...profile, web })).toBe(false);
+    }
   });
 
   it("fills defaults for omitted lists", () => {
@@ -185,6 +191,51 @@ describe.each<AgentPlatform>(["win32", "posix"])("validateProfile on %s", (platf
     ).toBe(true);
   });
 
+  describe("the open web", () => {
+    const open: AgentSandboxProfileInput = {
+      workspace: r.ws,
+      files: { read: true, write: true },
+      web: { open: true },
+    };
+    const folder = [{ id: "notes", root: r.src }];
+    const stdio = [{ transport: "stdio" as const, id: "a", command: "x" }];
+    const http = [{ transport: "http" as const, id: "a", url: "https://mcp.example.com" }];
+    const domains = ["docs.example.com"];
+
+    it("is accepted alone, with search and with workspace files", () => {
+      expect(validateProfile(open, platform)).toEqual([]);
+      expect(validateProfile({ ...open, web: { open: true, search: true } }, platform)).toEqual([]);
+      expect(validateProfile({ ...open, files: { read: false, write: false } }, platform)).toEqual(
+        [],
+      );
+    });
+
+    it.each<[string, Partial<AgentSandboxProfileInput>, string[]]>([
+      ["a local folder", { localSources: folder }, ["localSources"]],
+      ["a stdio server", { mcpServers: stdio }, ["mcpServers"]],
+      ["an http server", { mcpServers: http }, ["mcpServers"]],
+      ["a fetch domain", { web: { open: true, fetchDomains: domains } }, ["web.fetchDomains"]],
+      [
+        "all of them",
+        {
+          localSources: folder,
+          mcpServers: stdio,
+          web: { open: true, search: true, fetchDomains: domains },
+        },
+        ["localSources", "mcpServers", "web.fetchDomains"],
+      ],
+    ])("is refused with %s", (_name, extra, fields) => {
+      expect(validateProfile({ ...open, ...extra }, platform)).toEqual(
+        fields.map((field) => `${field}: must be empty when the open web is allowed`),
+      );
+    });
+
+    it("is off when omitted", () => {
+      const parsed = agentSandboxProfileSchema.parse({ ...open, web: {} });
+      expect(parsed.web.open).toBe(false);
+    });
+  });
+
   it("accepts http://localhost and https MCP urls", () => {
     for (const url of ["http://localhost:8080/mcp", "https://mcp.example.com/x"]) {
       expect(
@@ -277,6 +328,55 @@ describe("validateRunSpec", () => {
     expect(result).toEqual({
       ok: false,
       problems: ["profile.workspace: must be an absolute, normalized POSIX path"],
+    });
+  });
+
+  describe("the open web", () => {
+    const pageTool = { url: "http://127.0.0.1:49152/mcp", token: "a".repeat(43) };
+    const web = { fetchDomains: [], search: true, open: true };
+    const open = { ...spec, op: "research", profile: { ...NO_TOOLS("/stage"), web }, pageTool };
+    const problems = (value: unknown, purpose?: "run" | "describe") => {
+      const result = validateRunSpec(value, "posix", purpose);
+      return result.ok ? [] : result.problems;
+    };
+
+    it.each(["new", "revise", "research"])("%s may use it", (op) => {
+      expect(problems({ ...open, op })).toEqual([]);
+    });
+
+    it.each(["author", "refresh", "assess", "quiz", "grade", "something-else"])(
+      "%s may not",
+      (op) => {
+        expect(problems({ ...open, op })).toEqual([
+          `profile.web.open: the op \`${op}\` may not use the open web`,
+        ]);
+      },
+    );
+
+    it("needs a running page tool to run, but not to be described", () => {
+      const { pageTool: _omitted, ...without } = open;
+      expect(problems(without)).toEqual(["pageTool: an open-web run needs a running page tool"]);
+      expect(problems(without, "describe")).toEqual([]);
+    });
+
+    it("refuses a page tool elsewhere, with a short token, or without the open web", () => {
+      for (const url of [
+        "http://localhost:49152/mcp",
+        "http://10.0.0.1:49152/mcp",
+        "https://127.0.0.1:49152/mcp",
+        "http://127.0.0.1:49152/other",
+        "http://127.0.0.1:49152/mcp?x=1",
+      ]) {
+        expect(problems({ ...open, pageTool: { ...pageTool, url } })[0], url).toMatch(
+          /^pageTool\.url:/,
+        );
+      }
+      expect(problems({ ...open, pageTool: { ...pageTool, token: "a".repeat(42) } })[0]).toMatch(
+        /^pageTool\.token:/,
+      );
+      expect(problems({ ...spec, pageTool })).toEqual([
+        "pageTool: is only for a profile that allows the open web",
+      ]);
     });
   });
 

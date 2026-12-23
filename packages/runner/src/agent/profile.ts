@@ -72,8 +72,15 @@ export type RunSpecValidation =
   | { readonly ok: true; readonly spec: AgentRunSpec }
   | { readonly ok: false; readonly problems: readonly string[] };
 
-/** Validates a whole run spec, including its profile's platform rules. */
-export function validateRunSpec(spec: unknown, platform: AgentPlatform): RunSpecValidation {
+/**
+ * Validates a whole run spec, including its profile's platform rules. To `describe` an open-web
+ * run (a dry run), no page tool has to be running.
+ */
+export function validateRunSpec(
+  spec: unknown,
+  platform: AgentPlatform,
+  purpose: "run" | "describe" = "run",
+): RunSpecValidation {
   const parsed = agentRunSpecSchema.safeParse(spec);
   if (!parsed.success) {
     return { ok: false, problems: formatIssues(parsed.error) };
@@ -81,6 +88,9 @@ export function validateRunSpec(spec: unknown, platform: AgentPlatform): RunSpec
   const problems = platformProblems(parsed.data.profile, platform).map(
     (problem) => `profile.${problem}`,
   );
+  if (purpose === "run" && parsed.data.profile.web.open && parsed.data.pageTool === undefined) {
+    problems.push("pageTool: an open-web run needs a running page tool");
+  }
   return problems.length === 0 ? { ok: true, spec: parsed.data } : { ok: false, problems };
 }
 
@@ -90,7 +100,7 @@ export function NO_TOOLS(workspace: string): AgentSandboxProfile {
     workspace,
     files: { read: false, write: false },
     localSources: [],
-    web: { fetchDomains: [], search: false },
+    web: { fetchDomains: [], search: false, open: false },
     mcpServers: [],
   };
 }
@@ -103,6 +113,7 @@ export function isNoToolsProfile(profile: AgentSandboxProfile): boolean {
     profile.localSources.length === 0 &&
     profile.web.fetchDomains.length === 0 &&
     !profile.web.search &&
+    !profile.web.open &&
     profile.mcpServers.length === 0
   );
 }

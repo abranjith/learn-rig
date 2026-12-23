@@ -61,10 +61,15 @@ describe("validateWrites", () => {
 });
 
 describe("OPS", () => {
-  it("no op can ask to run code: capabilities have only files, sources and web search", () => {
+  it("no op can ask to run code: capabilities have only files, sources, web search and the open web", () => {
     for (const op of Object.values(OPS)) {
       if (op.mode === "agent") {
-        expect(Object.keys(op.capabilities).sort()).toEqual(["files", "sources", "webSearch"]);
+        expect(Object.keys(op.capabilities).sort()).toEqual([
+          "files",
+          "openWeb",
+          "sources",
+          "webSearch",
+        ]);
         expect(Object.keys(op.capabilities.files).sort()).toEqual(["read", "write"]);
       }
     }

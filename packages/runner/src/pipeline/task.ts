@@ -29,7 +29,7 @@ import { createGitRefReader } from "../git/rig-at-ref.js";
 import type { Trailers } from "../git/trailers.js";
 import { assignIds } from "../ids/assign.js";
 import type { IdReservations } from "../ids/reserve.js";
-import type { JobLog } from "../job/log.js";
+import type { JobLog, JobLogDraft } from "../job/log.js";
 import type { LockInfo } from "../locks/lock-file.js";
 import { withRepoLock } from "../locks/repo-lock.js";
 import {
@@ -43,6 +43,13 @@ import {
 import { buildSandboxProfile } from "../profile/build-profile.js";
 import { startPagesFiles } from "../sources/check-pages.js";
 import { observeReads } from "../sources/observe.js";
+import {
+  PAGE_TOOL_MAX_URL_CHARS,
+  type PageToolEndpoint,
+  type PageToolHandle,
+  pageText,
+} from "../sources/page-tool.js";
+import type { WebPageRead } from "../sources/read-web.js";
 import { recordSources } from "../sources/record.js";
 import { mergeSourceRecords } from "../sources/sources-file.js";
 import {
@@ -50,7 +57,7 @@ import {
   type ProposedSourceRecord,
   proposedSourceRecordSchema,
 } from "../sources/types.js";
-import { runAgentAttempt } from "./agent-attempt.js";
+import { type AgentAttemptResult, runAgentAttempt } from "./agent-attempt.js";
 import {
   AGENT_DEFAULT_MODEL,
   MAX_AGENT_ATTEMPTS,
@@ -247,6 +254,7 @@ export function buildRunSpec<Args>(
     readonly budgetUsd: number;
     readonly feedback?: Feedback | undefined;
     readonly timeoutMs?: number | undefined;
+    readonly pageTool?: PageToolEndpoint | undefined;
   },
 ): AgentRunSpec {
   const outputSchema = op.outputSchemaFor?.(ctx.args) ?? op.outputSchema;
@@ -265,7 +273,48 @@ export function buildRunSpec<Args>(
     ...(ctx.model === undefined ? {} : { model: ctx.model }),
     maxBudgetUsd: input.budgetUsd,
     ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
+    ...(input.pageTool === undefined ? {} : { pageTool: input.pageTool }),
   };
+}
+
+const MAX_HOST_CHARS = 253;
+const MAX_PROBLEM_CHARS = 2000;
+
+/**
+ * The audit record of one page the agent asked for: every host that was contacted or refused.
+ * Long values are cut, because an event over its limits would be dropped from the log.
+ */
+function webPageEvent(
+  taskId: string,
+  attempt: number,
+  { url, read }: { readonly url: string; readonly read: WebPageRead },
+): JobLogDraft {
+  const shared = {
+    type: "web_page" as const,
+    taskId,
+    attempt,
+    url: url.slice(0, PAGE_TOOL_MAX_URL_CHARS),
+    hops: read.hops.map(({ host, contacted }) => ({
+      host: host.slice(0, MAX_HOST_CHARS),
+      contacted,
+    })),
+  };
+  return "problem" in read
+    ? {
+        ...shared,
+        ok: false,
+        problem: {
+          code: read.problem.code,
+          message: read.problem.message.slice(0, MAX_PROBLEM_CHARS),
+        },
+      }
+    : {
+        ...shared,
+        ok: true,
+        finalUrl: read.finalUrl.slice(0, PAGE_TOOL_MAX_URL_CHARS),
+        mediaType: read.mediaType,
+        chars: pageText(read.text).length,
+      };
 }
 
 /**
@@ -333,29 +382,48 @@ async function agentAttempt<Args>(
         };
       }
       const profile: AgentSandboxProfile = built.profile;
-      const spec = buildRunSpec(op, ctx, {
-        prompt: staged.prompt,
-        instructions: job.instructions,
-        profile,
-        budgetUsd,
-        feedback,
-        timeoutMs: env.agentTimeoutMs,
-      });
       const promptOnly =
         !op.capabilities.sources &&
         !op.capabilities.files.read &&
         !op.capabilities.files.write &&
-        !op.capabilities.webSearch;
+        !op.capabilities.webSearch &&
+        !op.capabilities.openWeb;
       const redact = promptOnly || op.redactAgentContent === true;
-      const attemptResult = await runAgentAttempt({
-        adapter,
-        spec,
-        log,
-        taskId: task.id,
-        attempt,
-        redact,
-        signal: job.signal,
-      });
+      let pageTool: PageToolHandle | undefined;
+      if (profile.web.open) {
+        try {
+          pageTool = await env.pageTool({
+            signal: job.signal,
+            onPage: (page) => log.write(webPageEvent(task.id, attempt, page)),
+          });
+        } catch (cause) {
+          const code = job.signal.aborted ? "aborted" : "agent_failed";
+          const message = `the page tool could not start: ${(cause as Error).message}`;
+          return { outcome: { kind: "agent_error", code, message }, costUsd: 0 };
+        }
+      }
+      let attemptResult: AgentAttemptResult;
+      try {
+        attemptResult = await runAgentAttempt({
+          adapter,
+          spec: buildRunSpec(op, ctx, {
+            prompt: staged.prompt,
+            instructions: job.instructions,
+            profile,
+            budgetUsd,
+            feedback,
+            timeoutMs: env.agentTimeoutMs,
+            pageTool: pageTool?.endpoint,
+          }),
+          log,
+          taskId: task.id,
+          attempt,
+          redact,
+          signal: job.signal,
+        });
+      } finally {
+        await pageTool?.close();
+      }
       if (!attemptResult.ok) {
         return {
           outcome: {

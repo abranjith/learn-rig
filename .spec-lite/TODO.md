@@ -102,6 +102,7 @@
 - [ ] Let the user mark an MCP source in their registry as public, so open-web research may use it; until then every MCP source counts as private (discovered during: planning research_build)
 - [ ] Use learn-rig's own address-checked page tool instead of the agent's web tool in lesson and refresh runs too, if FEAT-023 adopts it for research (discovered during: plan_critic)
 - [ ] Let the user allow an approved site on a private network (a company wiki), or a VPN that answers every name with a reserved address, for the runner's own reads; from FEAT-023 on both are refused (discovered during: FEAT-023 spec)
+- [ ] Run `pnpm test:live` at the end of all features, including the two open-web cases (case 9) that have never run, and record the results in `packages/runner/src/adapters/claude-code/ISOLATION.md`. If the long page arrives as an error, lower `PAGE_TOOL_MAX_CHARS`. Uses the Claude allowance: ask first (discovered during: FEAT-023 TASK-008, deferred by the user on 2026-12-23)
 - [ ] Check with the live isolation test whether lesson and refresh runs can read Claude Code's built-in list of preapproved documentation sites without those sites being approved for the course; deny them or record the result in `ISOLATION.md` (discovered during: FEAT-025 spec)
 - [ ] Clean up staging folders that a killed command-line run leaves in the OS temp folder; for `rig new` they hold the interview answers (discovered during: FEAT-029 spec, DEVIATION 3)
 

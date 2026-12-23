@@ -9,6 +9,7 @@ export function expectation(overrides: Partial<StreamExpectation> = {}): StreamE
     version: "2.1.327",
     tools: new Set(["StructuredOutput"]),
     mcpServerIds: new Set(),
+    pageTool: false,
     folders: [WS],
     outputRequested: true,
     platform: "posix",

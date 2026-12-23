@@ -44,6 +44,12 @@ Source spec: [spec.md](features/FEAT-002-rig_contract/spec.md)
 
 ## Agent Runs
 
+**FEAT-023 — Safe open-web access** *(updated: 2026-12-23 by implement; the live isolation test has not run yet, deferred to the end of all features)*
+Source spec: [spec.md](features/FEAT-023-safe_open_web_access/spec.md)
+- Every web read of the runner (sources, `rig refresh`, starting pages) refuses private, local and reserved addresses and local names, also after a redirect, with the reason `private_address`. Proxy environment variables are not used.
+- An op may ask for the open web (`openWeb`), but only `new`, `revise` and `research`, and never together with local, MCP or web sources. No op asks for it yet.
+- An open-web attempt gets learn-rig's own `read_page` tool (at most 20,000 characters per page) and web search; the agent's own web tool is denied. The job log records every host contacted or refused as `web_page`.
+
 **FEAT-003 — Agent adapter boundary and Claude Code adapter** *(updated: 2026-12-12 by implement)*
 Source spec: [spec.md](features/FEAT-003-agent_adapter/spec.md)
 `@learn-rig/runner` runs coding agents through an agent-neutral boundary (`src/agent/`, vendor-free, enforced by a test); Claude Code is the only adapter (`src/adapters/claude-code/`), created with `createClaudeCodeAdapter()` or `createAgentAdapter("claude-code")`.

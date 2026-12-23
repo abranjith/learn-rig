@@ -47,6 +47,7 @@ function replay(path: string, expected: Expected): AgentEvent[] {
       version: expected.expectation.version,
       tools: new Set(expected.expectation.tools),
       mcpServerIds: new Set(expected.expectation.mcpServerIds),
+      pageTool: false,
       folders: expected.expectation.folders,
       outputRequested: expected.expectation.outputRequested,
       platform: "posix",

@@ -45,6 +45,8 @@ A scenario contains a title, a prompt, an answer template and a points rubric. T
 
 Refresh replays each distinct read once per check, using a policy-allowed HTTPS request, a registered local folder or a registered read-only MCP tool. It hashes the whole normalized source text, with readable text extracted from web pages. A source record's section label serves as a reference, so an edit elsewhere in the same source can still trigger refresh. Records that nothing cites are counted and skipped.
 
+A page on a private, local or reserved address is `unreadable` with the reason `private_address`. If a public site gets this reason, a VPN or DNS filter on your computer is the likely cause. [What learn-rig reads](runner_op_pipeline.md#how-a-task-runs-agent-ops)
+
 A changed record affects only the layers and overlays that cite it. A rewritten overlay brings its bridge questions at each written level into scope. One task writes all the node's affected material in one commit. Unchanged questions keep their IDs. Changed or dropped questions are retired and replacements receive new IDs. When rewritten material cites a changed source, the agent must read it again and the runner replaces the record's hash and fetch time in place. A record that rewritten material stops citing keeps its old hash and is skipped by later checks once no citation remains. [Lesson authoring](authoring.md)
 
 ## Configuration and permissions

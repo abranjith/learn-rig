@@ -36,7 +36,12 @@ export const testPoolOp: AgentOpDefinition<PoolArgs> = {
   mode: "agent",
   argsSchema: poolArgsSchema,
   requiresApproved: true,
-  capabilities: { files: { read: true, write: true }, sources: true, webSearch: false },
+  capabilities: {
+    files: { read: true, write: true },
+    sources: true,
+    webSearch: false,
+    openWeb: false,
+  },
   skill: "test-pool",
   async planTasks(ctx) {
     return ctx.args.nodes.map((node) => ({
@@ -156,7 +161,12 @@ export const testCreateOp: AgentOpDefinition<CreateArgs> = {
   createsRig: true,
   writesRootFiles: true,
   defaultBudgetUsd: 3,
-  capabilities: { files: { read: true, write: true }, sources: true, webSearch: false },
+  capabilities: {
+    files: { read: true, write: true },
+    sources: true,
+    webSearch: false,
+    openWeb: false,
+  },
   skill: "test-create",
   sourcePolicy(ctx) {
     return { mcp: [], local: [...ctx.args.sources.local], web: { domains: [], search: false } };
@@ -339,6 +349,7 @@ export function testEnv(
         clientVersion: "0.0.0",
         fetch: () => Promise.reject(new Error("no network in tests")),
       }),
+    pageTool: () => Promise.reject(new Error("no page tool in this test")),
     gitEnv: temp.env,
     skillsDir: TEST_SKILLS_DIR,
     ...overrides,

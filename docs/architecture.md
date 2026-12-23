@@ -354,16 +354,20 @@ flowchart TD
   `adapters/`; and that adapters never import each other.
 - **Run spec.** `AgentRunSpec` (Zod, strict): `op`, semver `opVersion`, `prompt` (at most 1 MiB),
   optional `instructions` (op skill text, at most 256 KiB), `profile`, optional `outputSchema`,
-  optional `model` (a plain name that cannot read as a flag), `maxBudgetUsd` and optional
-  `timeoutMs`.
+  optional `model` (a plain name that cannot read as a flag), `maxBudgetUsd`, optional
+  `timeoutMs` and `pageTool` (`url` on `127.0.0.1`, `token`), which only an open-web profile may
+  have. `validateRunSpec` requires it to run such a profile, but not to describe it.
 - **Agent sandbox profile.** `AgentSandboxProfile` is capability-based: `workspace`,
-  `files.read`/`files.write`, `localSources` (`id`, `root`), `web.fetchDomains`/`web.search` and
-  `mcpServers` (stdio `command`/`args`/`env`, or http `url` that must be `https`, or `http` to
+  `files.read`/`files.write`, `localSources` (`id`, `root`), `web.fetchDomains`/`web.search`/`web.open`
+  and `mcpServers` (stdio `command`/`args`/`env`, or http `url` that must be `https`, or `http` to
   loopback). The schema is strict and has no field for shell, code, notebooks, subagents or
   arbitrary tool names, so a profile that runs code cannot be written. `validateProfile` /
   `validateRunSpec` add the platform rules: absolute, normalized paths (drive-letter, never UNC,
   on Windows), unique ids and domains, and local sources and the workspace never containing each
   other. `NO_TOOLS(workspace)` is the everything-off profile.
+- **Open web is never combined with private data.** The schema refuses `web.open` together with
+  `localSources`, `mcpServers` or `fetchDomains`, and refuses it for any op outside `OPEN_WEB_OPS`
+  (`new`, `revise`, `research`).
 - **Normalized events.** `AgentEvent` types: `text`, `tool_call` (with a normalized `tool`:
   `file_read`, `file_write`, `web_fetch`, `web_search`, `mcp`, `other`), `tool_result` (content
   cut to 64 Ki characters), `structured_output`, `usage`, `error` (one of 14 codes, `retryable`,
@@ -400,6 +404,12 @@ stdout-line hook used only by the fixture recorder.
   via `--json-schema`. `cwd` is the workspace; the prompt is passed on stdin, never in argv.
   `checkArgvLength` refuses command lines over 32,000 characters (Windows native), 8,000
   (`.cmd` shim) or 128 KiB (POSIX) with `argv_too_long`.
+- **Open web.** For a profile with `web.open`, `--allowedTools` gets
+  `mcp__learn-rig-web__read_page`, `--disallowedTools` also lists `WebFetch`, and `mcp.json` holds one
+  http server with the page tool's address and bearer token. The token is never in argv, and
+  `describe()` shows a placeholder. `env.ts` adds `127.0.0.1` to `NO_PROXY`/`no_proxy`. `stream.ts`
+  accepts that server and that one tool only for these runs, stops with `agent_failed` when the
+  tool didn't start, and maps `read_page` to a `web_fetch` tool call.
 - **Environment allowlist** (`env.ts`). The child gets only OS essentials, proxy and certificate
   variables and `CLAUDE_CONFIG_DIR` (case-insensitive on Windows) and is spawned with
   `extendEnv: false`; API keys and a parent session's `CLAUDECODE`/`CLAUDE_CODE_*` variables are
@@ -604,6 +614,7 @@ Every op runs through one pipeline. `runJob(op, rigDir, args, options, env)` run
   `config.json`;
 - the `jobs/`, `locks/` and temp folders;
 - a pino logger, a clock and a job id factory;
+- `pageTool`, which starts the page tool of an open-web attempt;
 - the platform, a factory for the source readers, an abort signal and the git environment.
 
 The other entries are optional: a rig uuid factory (`newUuid`, default `randomUUID`, for `new`),
@@ -1008,6 +1019,9 @@ the runner's registry.
   - each `policy.mcp` id becomes an `mcpServers` entry with the registry entry's `server`;
   - `policy.web.domains` become `fetchDomains`.
 - `search` is `capabilities.webSearch && policy.web.search`.
+- With `capabilities.openWeb` the result is `web: { fetchDomains: [], search: true, open: true }`, and
+  the rig's sources are left out whatever its policy names. `openWeb` together with `sources` is a
+  mistake in the op and throws `ProfileBuildError`. No op sets `openWeb` yet.
 - An id that is not in the registry is `source_missing`, and one registered as the other type is
   `source_type_mismatch`. Both are exit 3, and the message names the `rig sources add` command to
   run.
@@ -1070,7 +1084,10 @@ The agent proposes source records (`{ id, via, section? }`), and the runner prov
 - Readers (`readers.ts`, `createSourceReaders`):
   - `read-local.ts`: the real path must stay inside the real source root, and the file must be a
     regular file of at most 5 MiB in valid UTF-8;
-  - `read-web.ts`: `fetch` with `redirect: "manual"` and `credentials: "omit"`. It follows at most
+  - `read-web.ts`: `openWebPage(url, options)` returns the text, final address, media type and every
+    host on the way (`hops`), or a problem. `readWebSource` is a thin wrapper that returns only the
+    text or the problem. `domains` is a list, or `ANY_PUBLIC_HOST` for the open web. Requests use
+    `redirect: "manual"` and `credentials: "omit"`. It follows at most
     5 redirects, each re-checked for https and an allowed domain. It has a 30 s timeout and a
     5 MiB cap, and accepts only `text/html`, `text/plain` and `text/markdown`. The User-Agent is
     `learn-rig/<version>`. A page with fewer than `MIN_WEB_TEXT_CHARS` (200) characters of
@@ -1079,6 +1096,18 @@ The agent proposes source records (`{ id, via, section? }`), and the runner prov
   - `read-mcp.ts`: an `@modelcontextprotocol/sdk` client (stdio or Streamable HTTP), one per
     server per task. It calls a tool only when the entry lists it in `readTools` or the server
     marks it `readOnlyHint: true`; otherwise the problem is `not_read_only`.
+- **Public hosts only (`public-address.ts`, `public-fetch.ts`).** Every web read of the runner goes
+  through `createPublicFetch`. It resolves the name once, refuses the host if **any** address isn't
+  public, and connects only to the checked addresses, so a second DNS answer can't redirect the
+  connection. Local names (`localhost`, `*.local`, names without a dot) are refused before a lookup.
+  Each request has its own `https.Agent`, so proxy environment variables don't apply. A refusal is
+  `private_address`; its message never includes the address that was found. The transport sends the
+  headers and unpacks the encodings that Node's `fetch` does, so existing source hashes don't change.
+- **Page tool (`page-tool.ts`).** `startPageTool` serves the reader to one open-web run as an MCP tool,
+  `read_page`, over http on `127.0.0.1` and a free port. It requires a random bearer token, refuses
+  requests with an `Origin` or another `Host`, opens at most 4 pages at once and returns at most
+  `PAGE_TOOL_MAX_CHARS` (20,000) characters. A page problem is an error result, never an exception.
+  `onPage` reports each finished read. It knows nothing about the agent that calls it.
 - `normalize.ts`: `normalizeSourceText` applies the contract's `normalizeText`, then collapses
   whitespace runs within lines and blank-line runs. `htmlToText` (`rehype-parse` +
   `hast-util-to-text`) drops navigation, headers, footers, scripts, forms and hidden elements, then
@@ -1156,6 +1185,10 @@ Every git call goes through `runGit` / `runGitBytes` (`run.ts`): execa with an a
   - `tool_result` content is cut to 2 KiB.
   - The log takes `AgentEvent`s, never the run spec, so prompts, skill text and MCP secrets never
     reach it.
+- `web_page` records each page an open-web run opened through the page tool: the address, every hop
+  with its host and whether it was contacted, and the result. With it, the log names every host the
+  agent's reads contacted or were refused. `agentAttempt` in `task.ts` starts the page tool and
+  closes it before the attempt ends, so a retry gets a new token.
 - `createLogger({ level, destination })` is a pino factory. The CLI logs to stderr at
   `RIG_LOG_LEVEL` (default `warn`), and every op context gets a child logger bound to `jobId`.
 
@@ -2029,6 +2062,10 @@ layer or bridge index. [Flag routes](../apps/server/src/routes/flags.ts) · [Led
       `pnpm rig` runs `apps/cli/dist/bin.js`.
   - **Tradeoff:** tests, type-checks and Vite need no prior build, but anything run with plain
     Node (the `rig` binary, `validate:fixtures`) needs `pnpm build` first.
+- **Open-web pages are read by the runner, not by the agent's web tool.** The agent's own tool gives no
+  control over which addresses it contacts and returns a summary. A local MCP tool applies one address
+  check to every read, logs every host and works with any agent that speaks MCP. **Tradeoff:** sites
+  on a private network can't be web sources, and proxy environment variables are ignored.
 - **`ui` and `web` are source-only.** `@learn-rig/ui` exports `./src/index.ts` for both
   conditions, plus `./styles.css`, and has no `build` script. Vite bundles it into the shell.
   `@learn-rig/web` has no `exports` and builds with `vite build`. Both type-check with

@@ -246,6 +246,13 @@ When the rig becomes its own repository:
     again the agent must read the same source in the task. The recorder replaces the record in
     place using the original ID and source locator and updates its fetch time and hash. A stale
     record that the rewritten material stops citing stays in the file with its prior hash.
+  - **Only the public web is read.** learn-rig refuses a page on a private, local or reserved
+    address, and names such as `localhost`, `printer.local` or a name without a dot. It checks every
+    address a name points to, connects only to the addresses it checked, and checks again after each
+    redirect. This covers every page learn-rig reads itself: sources, `rig refresh` and starting
+    pages. The reason shown is `private_address`. A VPN or DNS filter that answers with reserved
+    addresses can also cause it; turn it off and try again.
+  - **Proxy settings in environment variables are not used** for these reads.
   - Web reads follow at most 5 redirects, each of which must stay https and on a domain the
     rig allows. Pages must be HTML, plain text or Markdown. No cookies or credentials are sent.
   - **A web page needs at least 200 characters of readable text** after its main text is
@@ -269,6 +276,10 @@ When the rig becomes its own repository:
 - **Notes for you.** An op can return lines for the user (the Designer's suggested web domains
   and questions, for example). They appear in the command's output and in the `--json`
   result's `tasks[].notes`, never in the job log.
+- **Open web.** An op can ask to open any public page instead of the rig's sources, never both. No op
+  does yet. For such a task the runner starts a page tool for each attempt, stops it when the
+  attempt ends and logs every host as `web_page`. A dry run starts nothing.
+  [Open web](agent_adapter.md#open-web)
 - **Budget.** Each task has a spending limit shared by its attempts. The default is **$0.25**
   for `rig quiz`, **$3** for `rig new` and `rig revise`, and **$1** for other agent ops. A task
   with less than $0.01 left fails with `budget_exceeded`.
@@ -559,6 +570,7 @@ line has `v` (1), `jobId`, `at` (UTC time), `seq` and `type`:
 | `source_recorded`   | A recorded source: node, record id, how it was read, its hash and the normalization version.                                   |
 | `source_checked`    | Refresh planning result for a cited record, with node, record ID, read locator and the new hash or a read problem.             |
 | `source_unrecorded` | A cited source that could not be recorded, and why.                                                                            |
+| `web_page`          | A page the agent opened through the page tool in an open-web run: every host that was contacted or refused, and the result.    |
 | `gate_result`       | Whether the gates passed, error and warning counts, and the first 50 diagnostics.                                              |
 | `retry`             | Why a task is retried: `gates` or an agent error code.                                                                         |
 | `usage`             | Tokens and cost of an attempt.                                                                                                 |
@@ -631,6 +643,8 @@ by source id), `settings.agent` and `settings["git-init"]`. Unknown fields are r
   the repository to exist.
 - **Web pages built with JavaScript can't be sources** (under 200 characters of readable
   text). Cite another page, or add an MCP source that returns the docs as text.
+- **A site on a private network can't be a source**, for example a company wiki. Register it as an MCP
+  source, or save the pages in a folder and register that as a local source.
 - **`rig revert` refuses when later commits changed the same files**, and can't restore files
   that weren't UTF-8 text; use git by hand in those cases.
 - **MCP sources can be recorded only through read-only tools** (marked by the server or listed

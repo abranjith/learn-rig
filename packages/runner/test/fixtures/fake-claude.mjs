@@ -11,6 +11,8 @@
 //   sequence       .jsonl files used one per run, in order (the last repeats); `--version` calls
 //                  do not count. The run counter is kept in `<config>.state`
 //   lines          lines to print (after the fixture's)
+//   readPages      addresses to open with the page tool named in mcp.json, before anything is
+//                  printed; the results go into the report as `pages`
 //   delayMs        pause before each line
 //   hang           after printing, stay alive until killed
 //   childPidFile   start a child process that stays alive (an MCP-server stand-in); write its pid
@@ -19,6 +21,8 @@
 //   exitCode       exit code of a run (default 0)
 //   versionExitCode exit code of `--version` (default 0)
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { execa } from "execa";
 
 const [configPath, ...argv] = process.argv.slice(2);
@@ -56,6 +60,22 @@ if (config.pidFile) {
   writeFileSync(config.pidFile, String(process.pid));
 }
 
+async function readPages() {
+  const { url, headers } = JSON.parse(fileArg("--mcp-config")).mcpServers["learn-rig-web"];
+  const client = new Client({ name: "fake", version: "0.0.0" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }),
+  );
+  const pages = [];
+  for (const page of config.readPages) {
+    const result = await client.callTool({ name: "read_page", arguments: { url: page } });
+    pages.push({ url: page, isError: result.isError === true, text: result.content[0].text });
+  }
+  await client.close();
+  return pages;
+}
+const pages = config.readPages && !argv.includes("--version") ? await readPages() : undefined;
+
 if (config.report) {
   appendFileSync(
     config.report,
@@ -67,6 +87,7 @@ if (config.report) {
       pid: process.pid,
       mcpConfig: fileArg("--mcp-config"),
       instructions: fileArg("--append-system-prompt-file"),
+      pages,
     })}\n`,
   );
 }

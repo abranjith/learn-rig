@@ -12,7 +12,12 @@ export const authorOp: AgentOpDefinition<AuthorArgs> = {
   skill: "author",
   argsSchema: authorArgsSchema,
   requiresApproved: true,
-  capabilities: { files: { read: true, write: true }, sources: true, webSearch: true },
+  capabilities: {
+    files: { read: true, write: true },
+    sources: true,
+    webSearch: true,
+    openWeb: false,
+  },
   checkArgs(args, rig) {
     if (rig === undefined) return [];
     const depth = levelIndex(args.level);

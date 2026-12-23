@@ -11,7 +11,7 @@ import {
 } from "../../../src/adapters/claude-code/invocation.js";
 import { NO_TOOLS } from "../../../src/agent/profile.js";
 import type { AgentInfo, AgentPlatform, AgentRunSpec } from "../../../src/agent/types.js";
-import { OPS, PLACEHOLDER, PROMPT, SECRET, specFor } from "./profiles.js";
+import { OPS, PAGE_TOOL, PLACEHOLDER, PROMPT, SECRET, specFor } from "./profiles.js";
 
 const INFO: AgentInfo = { adapter: "claude-code", version: "2.1.327", executable: "claude" };
 const PLATFORMS: AgentPlatform[] = ["win32", "posix"];
@@ -88,7 +88,11 @@ describe.each(PLATFORMS)("invariants on %s", (platform) => {
     }
     const tools = (argv[argv.indexOf("--tools") + 1] ?? "").split(",").filter(Boolean);
     expect(tools.filter((tool) => CODE_RUNNING_TOOLS.has(tool))).toEqual([]);
-    expect(flagValues(argv, "--disallowedTools")).toEqual([...ALWAYS_DENIED]);
+    expect(flagValues(argv, "--disallowedTools")).toEqual([
+      ...ALWAYS_DENIED,
+      ...(op === "research" ? ["WebFetch"] : []),
+    ]);
+    expect(joined).not.toContain(PAGE_TOOL.token);
     expect(joined).not.toContain(PROMPT);
     expect(joined).not.toContain(SECRET);
     expect(joined).not.toContain("placeholder skill text");
@@ -173,6 +177,53 @@ describe("profile → tools", () => {
       profile: { ...NO_TOOLS("/stage"), files: { read: false, write: true } },
     };
     expect(toolsForProfile(spec)).toEqual({ tools: ["Write", "Edit"], allowed: ["Edit(./**)"] });
+  });
+});
+
+describe.each(PLATFORMS)("an open-web run on %s", (platform) => {
+  const spec = specFor("research", platform);
+
+  it("gets the page tool and search, never the agent's own web tool", () => {
+    const { argv, expectation } = build(spec, platform);
+    expect(toolsForProfile(spec)).toEqual({
+      tools: ["Read", "Glob", "Grep", "Write", "Edit", "WebSearch"],
+      allowed: ["Read(./**)", "Edit(./**)", "WebSearch", "mcp__learn-rig-web__read_page"],
+    });
+    expect(argv[argv.indexOf("--tools") + 1]).not.toContain("WebFetch");
+    expect(flagValues(argv, "--allowedTools").join(" ")).not.toContain("WebFetch");
+    expect(flagValues(argv, "--disallowedTools")).toContain("WebFetch");
+    expect(expectation.pageTool).toBe(true);
+    expect([...expectation.mcpServerIds]).toEqual([]);
+  });
+
+  it("keeps the token in mcp.json only, and out of the description", () => {
+    const { files, argv, env, stdin } = build(spec, platform);
+    expect(JSON.parse(files[RUN_FILES.mcp] ?? "")).toEqual({
+      mcpServers: {
+        "learn-rig-web": {
+          type: "http",
+          url: PAGE_TOOL.url,
+          headers: { Authorization: `Bearer ${PAGE_TOOL.token}` },
+        },
+      },
+    });
+    const { [RUN_FILES.mcp]: _mcp, ...otherFiles } = files;
+    expect(JSON.stringify([argv, env, stdin, otherFiles])).not.toContain(PAGE_TOOL.token);
+
+    const { pageTool: _pageTool, ...notRunning } = spec;
+    for (const described of [spec, notRunning]) {
+      const text = JSON.stringify(describeInvocation(described, INFO, platform));
+      expect(text).not.toContain(PAGE_TOOL.token);
+      expect(text).not.toContain(PAGE_TOOL.url);
+      expect(text).toContain("http://127.0.0.1:<port>/mcp");
+      expect(text).toContain("<redacted>");
+    }
+  });
+
+  it("reaches the page tool without the user's proxy; other runs keep their settings", () => {
+    const parent = { HTTPS_PROXY: "http://proxy", NO_PROXY: "corp.example" };
+    expect(build(spec, platform, parent).env.NO_PROXY).toBe("corp.example,127.0.0.1");
+    expect(build(specFor("author", platform), platform, parent).env).toEqual(parent);
   });
 });
 

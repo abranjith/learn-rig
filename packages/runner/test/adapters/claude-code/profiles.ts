@@ -10,6 +10,10 @@ export const PLACEHOLDER = {
 } as const;
 
 export const SECRET = "mcp-secret-value-123";
+export const PAGE_TOOL = {
+  url: "http://127.0.0.1:49152/mcp",
+  token: "page-tool-token-0123456789-0123456789-0123456789",
+};
 export const PROMPT = "write the word ok to out.txt";
 export const SCHEMA = {
   type: "object",
@@ -26,7 +30,15 @@ const MCP: AgentSandboxProfile["mcpServers"][number] = {
   env: { DOCS_TOKEN: SECRET },
 };
 
-export type OpCase = "new" | "revise" | "author" | "assess" | "refresh" | "quiz" | "grade";
+export type OpCase =
+  | "new"
+  | "revise"
+  | "author"
+  | "assess"
+  | "refresh"
+  | "quiz"
+  | "grade"
+  | "research";
 export const OPS: readonly OpCase[] = [
   "new",
   "revise",
@@ -35,6 +47,7 @@ export const OPS: readonly OpCase[] = [
   "refresh",
   "quiz",
   "grade",
+  "research",
 ];
 
 function profileFor(op: OpCase, platform: AgentPlatform): AgentSandboxProfile {
@@ -43,7 +56,7 @@ function profileFor(op: OpCase, platform: AgentPlatform): AgentSandboxProfile {
     workspace: p.workspace,
     files: { read: false, write: false },
     localSources: [],
-    web: { fetchDomains: [], search: false },
+    web: { fetchDomains: [], search: false, open: false },
     mcpServers: [],
   };
   switch (op) {
@@ -52,7 +65,7 @@ function profileFor(op: OpCase, platform: AgentPlatform): AgentSandboxProfile {
       return {
         ...noTools,
         files: { read: true, write: true },
-        web: { fetchDomains: ["docs.example.com"], search: true },
+        web: { fetchDomains: ["docs.example.com"], search: true, open: false },
       };
     case "author":
     case "assess":
@@ -61,12 +74,22 @@ function profileFor(op: OpCase, platform: AgentPlatform): AgentSandboxProfile {
         ...noTools,
         files: { read: true, write: true },
         localSources: [{ id: "notes", root: p.source }],
-        web: { fetchDomains: ["docs.example.com", "example.org"], search: op !== "refresh" },
+        web: {
+          fetchDomains: ["docs.example.com", "example.org"],
+          search: op !== "refresh",
+          open: false,
+        },
         mcpServers: [MCP],
       };
     case "quiz":
     case "grade":
       return noTools;
+    case "research":
+      return {
+        ...noTools,
+        files: { read: true, write: true },
+        web: { fetchDomains: [], search: true, open: true },
+      };
   }
 }
 
@@ -79,6 +102,7 @@ export function specFor(op: OpCase, platform: AgentPlatform): AgentRunSpec {
     instructions: `placeholder skill text for ${op}`,
     profile: profileFor(op, platform),
     ...(noTools ? { outputSchema: SCHEMA } : {}),
+    ...(op === "research" ? { pageTool: PAGE_TOOL } : {}),
     model: "haiku",
     maxBudgetUsd: 0.5,
   };

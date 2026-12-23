@@ -125,6 +125,31 @@ export const jobLogEventSchema = z.discriminatedUnion("type", [
     recordId: contentIdSchema,
     reason: z.string().min(1).max(2000),
   }),
+  /**
+   * A page the agent opened through learn-rig's page tool (FEAT-023): every host that was
+   * contacted or refused, so an open-web run can be checked afterwards.
+   */
+  z.strictObject({
+    ...base,
+    type: z.literal("web_page"),
+    taskId,
+    attempt,
+    /** The address asked for. */
+    url: z.string().min(1).max(2048),
+    /** In order: one request and at most five redirects. */
+    hops: z
+      .array(z.strictObject({ host: z.string().min(1).max(253), contacted: z.boolean() }))
+      .max(6),
+    ok: z.boolean(),
+    /** Set when `ok` is true; `chars` is the length of the page's whole text. */
+    finalUrl: z.string().min(1).max(2048).optional(),
+    mediaType: z.string().min(1).max(100).optional(),
+    chars: count.optional(),
+    /** Set when `ok` is false. */
+    problem: z
+      .strictObject({ code: z.string().min(1), message: z.string().min(1).max(2000) })
+      .optional(),
+  }),
   z.strictObject({
     ...base,
     type: z.literal("gate_result"),

@@ -253,6 +253,103 @@ describe("Claude Code stream parser", () => {
     });
   });
 
+  describe("the page tool of an open-web run", () => {
+    const TOOL = "mcp__learn-rig-web__read_page";
+    const OPEN = expectation({
+      tools: new Set(["WebSearch"]),
+      pageTool: true,
+      outputRequested: false,
+    });
+    const started = (overrides: Record<string, unknown> = {}) =>
+      init({
+        tools: ["WebSearch", TOOL],
+        mcp_servers: [{ name: "learn-rig-web", status: "connected" }],
+        ...overrides,
+      });
+
+    it("is a web read, and an error result doesn't end the run", () => {
+      const url = "https://docs.example.com/guide";
+      const { events } = parse(
+        [
+          started(),
+          toolUse("p1", TOOL, { url: "https://printer.local/" }),
+          toolResult("p1", "This page can't be read", { isError: true }),
+          toolUse("p2", TOOL, { url }),
+          toolResult("p2", [{ type: "text", text: "the page" }], { decision: "accept" }),
+          result({
+            structured_output: undefined,
+            permission_denials: [{ tool_name: TOOL, tool_use_id: "p3", tool_input: { url } }],
+          }),
+        ],
+        OPEN,
+      );
+      expect(events[1]).toMatchObject({
+        tool: { kind: "web_fetch", url: "https://printer.local/" },
+      });
+      expect(events[2]).toMatchObject({ isError: true, denied: false });
+      expect(events[3]).toMatchObject({ tool: { kind: "web_fetch", url } });
+      expect(events[4]).toMatchObject({ isError: false, content: "the page" });
+      expect(events.at(-1)).toMatchObject({
+        ok: true,
+        denials: [{ toolCallId: "p3", tool: { kind: "web_fetch", url } }],
+      });
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+      ["the agent's own web tool", { tools: ["WebSearch", "WebFetch", TOOL] }],
+      ["a second page-tool tool", { tools: [TOOL, "mcp__learn-rig-web__other"] }],
+      [
+        "another MCP server",
+        {
+          mcp_servers: [
+            { name: "learn-rig-web", status: "connected" },
+            { name: "notes", status: "connected" },
+          ],
+        },
+      ],
+    ])("%s is an isolation violation", (_name, overrides) => {
+      const { events, parser } = parse([started(overrides)], OPEN);
+      expect(errorOf(events)).toMatchObject({ code: "isolation_violation", retryable: false });
+      expect(parser.stopped).toBe(true);
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+      ["missing", { mcp_servers: [], tools: ["WebSearch"] }],
+      ["failed", { mcp_servers: [{ name: "learn-rig-web", status: "failed" }], tools: [] }],
+      ["without a status", { mcp_servers: [{ name: "learn-rig-web" }] }],
+      ["connected without its tool", { tools: ["WebSearch"] }],
+    ])("a page tool that is %s stops the run, and it is retried", (_name, overrides) => {
+      const { events, parser } = parse([started(overrides)], OPEN);
+      expect(errorOf(events)).toMatchObject({ code: "agent_failed", retryable: true });
+      expect(errorOf(events).message).toContain("page tool");
+      expect(parser.stopped).toBe(true);
+    });
+
+    it("may still be starting", () => {
+      const { events } = parse(
+        [
+          started({
+            mcp_servers: [{ name: "learn-rig-web", status: "pending" }],
+            tools: ["WebSearch"],
+          }),
+          result({ structured_output: undefined }),
+        ],
+        OPEN,
+      );
+      expect(events.at(-1)).toMatchObject({ ok: true });
+    });
+
+    it("is a violation in any other run, and a user's own server keeps its meaning", () => {
+      const closed = expectation({ tools: new Set(["WebSearch"]), outputRequested: false });
+      expect(errorOf(parse([started()], closed).events).code).toBe("isolation_violation");
+      expect(toToolRef(TOOL, { url: "x" })).toEqual({
+        kind: "mcp",
+        server: "learn-rig-web",
+        tool: "read_page",
+      });
+    });
+  });
+
   describe("rate limits", () => {
     it("passes allowed and allowed_warning through", () => {
       const { events } = parse([

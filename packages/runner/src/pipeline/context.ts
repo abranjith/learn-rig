@@ -4,6 +4,7 @@ import type { AgentAdapter } from "../agent/adapter.js";
 import type { AgentPlatform } from "../agent/types.js";
 import type { GitEnv } from "../git/run.js";
 import type { Logger } from "../job/logger.js";
+import type { PageToolHandle, PageToolOptions } from "../sources/page-tool.js";
 import type { SourceReaderSetup, TaskSourceReaders } from "../sources/readers.js";
 
 /** A task's budget when neither the budget flag nor the rig's `ops.<op>` sets one (D7). */
@@ -40,6 +41,8 @@ export interface RunnerEnv {
   readonly readers: (
     setup: Pick<SourceReaderSetup, "registry" | "policy" | "signal">,
   ) => TaskSourceReaders;
+  /** Starts the page tool for one attempt of an open-web op (default: `startPageTool`). */
+  readonly pageTool: (setup: Pick<PageToolOptions, "signal" | "onPage">) => Promise<PageToolHandle>;
   /** Stops the job: running agents are aborted, queued tasks cancelled. */
   readonly signal?: AbortSignal;
   /** Extra environment for git (tests isolate the user's git config). */

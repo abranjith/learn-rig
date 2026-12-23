@@ -383,7 +383,12 @@ export const reviseOp: AgentOpDefinition<ReviseArgs> = {
   argsSchema: reviseArgsSchema,
   requiresApproved: false,
   defaultBudgetUsd: 3,
-  capabilities: { files: { read: true, write: true }, sources: true, webSearch: true },
+  capabilities: {
+    files: { read: true, write: true },
+    sources: true,
+    webSearch: true,
+    openWeb: false,
+  },
   skill: "revise",
   async planTasks(ctx) {
     const mode: ReviseMode =

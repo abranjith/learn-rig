@@ -18,6 +18,7 @@ export interface FakeConfig {
   fixture?: string;
   sequence?: string[];
   lines?: string[];
+  readPages?: string[];
   delayMs?: number;
   hang?: boolean;
   childPidFile?: string;
@@ -35,6 +36,7 @@ export interface FakeReport {
   pid: number;
   mcpConfig: string | null | undefined;
   instructions: string | null | undefined;
+  pages?: { url: string; isError: boolean; text: string }[];
 }
 
 /** A temp folder with a fake-claude config, report file and workspace. */

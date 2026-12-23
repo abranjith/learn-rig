@@ -7,6 +7,9 @@ import { checkSources } from "../../src/refresh/check.js";
 import { citedRecords } from "../../src/refresh/cited.js";
 import { refreshReport } from "../../src/refresh/report.js";
 import { hashSourceText } from "../../src/sources/normalize.js";
+import { createPublicFetch } from "../../src/sources/public-fetch.js";
+import { createSourceReaders } from "../../src/sources/readers.js";
+import { PRIVATE } from "../helpers/public-web.js";
 import { FIXTURES } from "../helpers/temp-repo.js";
 
 it("indexes body citations by node and affected units without cascading to deeper layers", async () => {
@@ -94,4 +97,22 @@ it("aborts outstanding checks and starts no more than four reads", async () => {
   controller.abort();
   await expect(check).rejects.toMatchObject({ name: "AbortError" });
   expect(web).toHaveBeenCalledTimes(4);
+});
+
+it("a source on a private network is unreadable, not a crash", async () => {
+  const { rig } = await loadRig(await createFsReader(join(FIXTURES, "aws-mini")));
+  if (rig === undefined) throw new Error("fixture is missing");
+  const cited = citedRecords(rig, {}).cited.filter(({ record }) => record.via.type === "web");
+  expect(cited.length).toBeGreaterThan(0);
+  const readers = createSourceReaders({
+    registry: {},
+    policy: rig.manifest.sourcePolicy,
+    userAgent: "learn-rig/test",
+    clientVersion: "0.0.0",
+    fetch: createPublicFetch({ resolve: async () => [PRIVATE] }),
+  });
+  const checks = await checkSources({ cited, readers });
+  for (const check of checks) {
+    expect(check).toMatchObject({ result: "unreadable", problem: { code: "private_address" } });
+  }
 });

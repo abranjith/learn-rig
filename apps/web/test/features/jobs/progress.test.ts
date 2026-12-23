@@ -79,6 +79,25 @@ it("follows concurrent tasks through a failed gate, retry, commit and success", 
   expect(result.job).toEqual({ tasksStarted: 2, tasksEnded: 1, commits: 1, costUsd: 0.75 });
 });
 
+it("a page the agent opened changes no total, no state and no cost", () => {
+  const page = {
+    type: "web_page",
+    taskId: "alpha",
+    attempt: 1,
+    url: "https://docs.example.com/",
+    hops: [{ host: "docs.example.com", contacted: true }],
+    ok: true,
+    finalUrl: "https://docs.example.com/",
+    mediaType: "text/html",
+    chars: 900,
+  };
+  const { tasks, job } = summarizeProgress(events(start("alpha"), usage("alpha", 0.25)));
+  expect(summarizeProgress(events(start("alpha"), usage("alpha", 0.25), page))).toMatchObject({
+    tasks,
+    job,
+  });
+});
+
 it("keeps exhausted errors and skipped tasks, and prefers the final cost", () => {
   const error = { code: "gates_failed", message: "The gate failed" };
   const result = summarizeProgress(

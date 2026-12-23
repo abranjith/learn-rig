@@ -1,7 +1,15 @@
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { readWebSource, type WebReaderOptions } from "../../src/sources/read-web.js";
+import { createPublicFetch, type ResolvedAddress } from "../../src/sources/public-fetch.js";
+import {
+  ANY_PUBLIC_HOST,
+  openWebPage,
+  readWebSource,
+  type WebReaderOptions,
+} from "../../src/sources/read-web.js";
+import { localRequest, PRIVATE, PUBLIC } from "../helpers/public-web.js";
 
 /**
  * A local server stands in for the web: the injected `fetch` sends every request for an
@@ -66,6 +74,23 @@ beforeAll(async () => {
         return send(302, "text/plain", "", { location: "http://docs.example.com/page" });
       case "/no-location":
         return send(302, "text/plain", "");
+      case "/to-private":
+        return send(302, "text/plain", "", { location: "https://intranet.example.net/page" });
+      case "/to-localhost":
+        return send(302, "text/plain", "", { location: "https://localhost/page" });
+      case "/to-missing":
+        return send(302, "text/plain", "", { location: "https://other.example.net/missing#top" });
+      case "/odd-type":
+        return send(200, "Text/HTML; Charset=UTF-8", `<main><p>${LONG}</p></main>`);
+      case "/bomb": {
+        const packed = gzipSync("z".repeat(200_000));
+        res.writeHead(200, {
+          "content-type": "text/plain",
+          "content-encoding": "gzip",
+          "content-length": packed.length,
+        });
+        return res.end(packed);
+      }
       case "/loop":
         return send(302, "text/plain", "", { location: "/loop" });
       case "/pdf":
@@ -231,5 +256,186 @@ describe("readWebSource", () => {
   it("reports a network failure", async () => {
     const failing: typeof fetch = () => Promise.reject(new Error("ECONNREFUSED"));
     expect(await problem("https://docs.example.com/page", { fetch: failing })).toBe("failed");
+  });
+});
+
+/** The real transport over the local server, with made-up DNS answers. */
+function checkedFetch(names: Record<string, readonly ResolvedAddress[]> = {}) {
+  const local = localRequest(() => port);
+  const fetch = createPublicFetch({
+    request: local.request,
+    resolve: async (host) => {
+      const answer = names[host];
+      if (answer === undefined) {
+        throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: "ENOTFOUND" });
+      }
+      return answer;
+    },
+  });
+  return { fetch, sent: local.sent };
+}
+
+describe("only the public web", () => {
+  const NAMES = { "docs.example.com": [PUBLIC], "intranet.example.net": [PRIVATE] };
+
+  it("refuses a redirect from a public to a private address, without a second request", async () => {
+    const { fetch, sent } = checkedFetch(NAMES);
+    expect(
+      await problem("https://docs.example.com/to-private", {
+        domains: ["docs.example.com", "example.net"],
+        fetch,
+      }),
+    ).toBe("private_address");
+    expect(sent).toHaveLength(1);
+  });
+
+  it.each([
+    "https://127.0.0.1/",
+    "https://2130706433/",
+    "https://0x7f.1/",
+    "https://127.1/",
+    "https://[::1]/",
+    "https://[::ffff:127.0.0.1]/",
+    "https://localhost/",
+    "https://printer.local/",
+  ])("refuses %s, written directly in a link", async (url) => {
+    calls.length = 0;
+    // Allowed by the domain list, so only the address check can refuse it.
+    const domains = [new URL(url).hostname];
+    const read = await readWebSource(url, options({ domains }));
+    expect(read).toMatchObject({ problem: { code: "private_address" } });
+    expect(await problem(url, { domains: ANY_PUBLIC_HOST })).toBe("private_address");
+    expect(calls).toEqual([]);
+  });
+
+  it("the message says what to look for and never names the address found", async () => {
+    const { fetch } = checkedFetch(NAMES);
+    const read = await readWebSource("https://intranet.example.net/page", {
+      domains: ANY_PUBLIC_HOST,
+      userAgent: "learn-rig/test",
+      fetch,
+    });
+    const message = "problem" in read ? read.problem.message : "";
+    expect(message).toContain("intranet.example.net isn't on the public web");
+    expect(message).toMatch(/VPN/);
+    expect(message).not.toContain(PRIVATE.address);
+  });
+
+  it("a small compressed page that unpacks to more than the cap is too large", async () => {
+    const { fetch } = checkedFetch(NAMES);
+    expect(await problem("https://docs.example.com/bomb", { fetch, maxBytes: 50_000 })).toBe(
+      "too_large",
+    );
+    expect(await problem("https://docs.example.com/bomb", { fetch })).toMatch(/^text: z+$/);
+  });
+
+  it("a name that isn't found is a failure", async () => {
+    const { fetch } = checkedFetch({});
+    expect(await problem("https://docs.example.com/page", { fetch })).toBe("failed");
+  });
+
+  it("names the code when an error has no message", async () => {
+    const failing: typeof fetch = () =>
+      Promise.reject(Object.assign(new AggregateError([]), { code: "ECONNREFUSED" }));
+    const read = await readWebSource("https://docs.example.com/page", options({ fetch: failing }));
+    expect("problem" in read && read.problem.message).toContain("ECONNREFUSED");
+  });
+});
+
+describe("openWebPage", () => {
+  const open = (url: string, extra: Partial<WebReaderOptions> = {}) =>
+    openWebPage(url, options({ domains: ANY_PUBLIC_HOST, ...extra }));
+
+  it("follows a redirect to another host and reports where it ended", async () => {
+    expect(await open("https://docs.example.com/to-evil#part")).toEqual({
+      text: `Hello VPC\n\n${LONG}`,
+      finalUrl: "https://evil.example.net/page",
+      mediaType: "text/html",
+      hops: [
+        { host: "docs.example.com", contacted: true },
+        { host: "evil.example.net", contacted: true },
+      ],
+    });
+  });
+
+  it("a refused last host was not contacted; one that answered with an error was", async () => {
+    expect(await open("https://docs.example.com/to-localhost")).toMatchObject({
+      problem: { code: "private_address" },
+      hops: [
+        { host: "docs.example.com", contacted: true },
+        { host: "localhost", contacted: false },
+      ],
+    });
+    expect(await open("https://docs.example.com/to-missing")).toMatchObject({
+      problem: { code: "http_status" },
+      hops: [
+        { host: "docs.example.com", contacted: true },
+        { host: "other.example.net", contacted: true },
+      ],
+    });
+  });
+
+  it("a host refused by its address, not found, or never looked up was not contacted", async () => {
+    const { fetch } = checkedFetch({ "intranet.example.net": [PRIVATE] });
+    for (const [url, code] of [
+      ["https://intranet.example.net/page", "private_address"],
+      ["https://gone.example.net/page", "failed"],
+    ] as const) {
+      expect(await open(url, { fetch })).toEqual({
+        problem: { code, message: expect.any(String) },
+        hops: [{ host: new URL(url).hostname, contacted: false }],
+      });
+    }
+    const slow = createPublicFetch({ resolve: () => new Promise(() => {}) });
+    expect(await open("https://slow.example.net/", { fetch: slow, timeoutMs: 50 })).toMatchObject({
+      problem: { code: "timeout" },
+      hops: [{ host: "slow.example.net", contacted: false }],
+    });
+  });
+
+  it("still refuses http, credentials and local names", async () => {
+    calls.length = 0;
+    for (const [url, code] of [
+      ["http://docs.example.com/page", "not_allowed"],
+      ["https://u:p@docs.example.com/page", "not_allowed"],
+      ["https://printer.local/", "private_address"],
+      ["file:///etc/hosts", "not_allowed"],
+      ["nonsense", "not_allowed"],
+    ] as const) {
+      expect(await open(url), url).toMatchObject({ problem: { code } });
+    }
+    expect((await open("nonsense")).hops).toEqual([]);
+    expect(await open("https://docs.example.com/to-http")).toMatchObject({
+      problem: { code: "not_allowed" },
+    });
+    expect(calls).toEqual(["https://docs.example.com/to-http"]);
+  });
+
+  it("six redirects are too many, with six hops", async () => {
+    const read = await open("https://docs.example.com/loop");
+    expect(read).toMatchObject({ problem: { code: "redirect" } });
+    expect(read.hops).toHaveLength(6);
+  });
+
+  it("the media type is lower case, without parameters", async () => {
+    expect(await open("https://docs.example.com/odd-type")).toMatchObject({
+      mediaType: "text/html",
+    });
+    expect(await open("https://docs.example.com/md")).toMatchObject({ mediaType: "text/markdown" });
+  });
+
+  it("a list of domains is enforced as before, and an empty list allows nothing", async () => {
+    calls.length = 0;
+    expect(
+      await open("https://docs.example.com/to-evil", { domains: ["docs.example.com"] }),
+    ).toMatchObject({
+      problem: { code: "not_allowed" },
+      hops: [{ contacted: true }, { host: "evil.example.net", contacted: false }],
+    });
+    calls.length = 0;
+    expect(await open("https://docs.example.com/page", { domains: [] })).toMatchObject({
+      problem: { code: "not_allowed" },
+    });
+    expect(calls).toEqual([]);
   });
 });

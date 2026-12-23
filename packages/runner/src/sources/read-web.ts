@@ -1,6 +1,14 @@
 import { hostAllowed } from "@learn-rig/contract";
 import { htmlToText, normalizeSourceText } from "./normalize.js";
-import { MAX_SOURCE_BYTES, type ReadResult, readProblem } from "./types.js";
+import { isLocalHost } from "./public-address.js";
+import { createPublicFetch, HostCheckError, notPublicMessage } from "./public-fetch.js";
+import {
+  MAX_SOURCE_BYTES,
+  type ReadProblem,
+  type ReadProblemCode,
+  type ReadResult,
+  readProblem,
+} from "./types.js";
 
 /** How many redirects the runner follows for one source. */
 export const MAX_REDIRECTS = 5;
@@ -27,35 +35,59 @@ export function tooLittleText(url: string, text: string): ReadResult | undefined
 
 const TEXT_TYPES = new Set(["text/html", "text/plain", "text/markdown"]);
 
+/** Instead of a list of domains: any host on the public web (research, FEAT-023). */
+export const ANY_PUBLIC_HOST = "any-public-host";
+
 export interface WebReaderOptions {
-  /** The policy's web domains; every hop must be on one (domain or subdomain). */
-  readonly domains: readonly string[];
+  /**
+   * The policy's web domains; every hop must be on one (domain or subdomain). With
+   * `ANY_PUBLIC_HOST` only this check is skipped: https and the address checks always apply.
+   */
+  readonly domains: readonly string[] | typeof ANY_PUBLIC_HOST;
   /** `learn-rig/<version>`: nothing personal. */
   readonly userAgent: string;
+  /** Tests only. The default checks every address before it connects. */
   readonly fetch?: typeof fetch;
   readonly timeoutMs?: number;
   readonly maxBytes?: number;
   readonly signal?: AbortSignal;
 }
 
-function checkUrl(value: string, domains: readonly string[]): URL | ReadResult {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return readProblem("not_allowed", `${value} is not a url`);
-  }
+/** One address tried while opening a page. */
+export interface PageHop {
+  readonly host: string;
+  /** False when the host was refused or its name wasn't found: no request was sent. */
+  readonly contacted: boolean;
+}
+
+/** What opening a page gave: its text and where it ended, or why it could not be read. */
+export type WebPageRead =
+  | {
+      readonly text: string;
+      /** The address after redirects, without its fragment. */
+      readonly finalUrl: string;
+      /** Lower case, without parameters. */
+      readonly mediaType: string;
+      readonly hops: readonly PageHop[];
+    }
+  | { readonly problem: ReadProblem; readonly hops: readonly PageHop[] };
+
+/** Why a url may not be opened, or undefined when it may. */
+function urlProblem(url: URL, domains: WebReaderOptions["domains"]): ReadProblem | undefined {
+  const refuse = (code: ReadProblemCode, message: string): ReadProblem => ({ code, message });
   if (url.protocol !== "https:") {
-    return readProblem("not_allowed", `${url.href} is not https`);
+    return refuse("not_allowed", `${url.href} is not https`);
   }
   if (url.username !== "" || url.password !== "") {
-    return readProblem("not_allowed", "a source url must not carry credentials");
+    return refuse("not_allowed", "a source url must not carry credentials");
   }
-  if (!hostAllowed(url.hostname, domains)) {
-    return readProblem("not_allowed", `${url.hostname} is not among the policy's web domains`);
+  if (domains !== ANY_PUBLIC_HOST && !hostAllowed(url.hostname, domains)) {
+    return refuse("not_allowed", `${url.hostname} is not among the policy's web domains`);
   }
-  url.hash = "";
-  return url;
+  if (isLocalHost(url.hostname)) {
+    return refuse("private_address", notPublicMessage(url.hostname));
+  }
+  return undefined;
 }
 
 async function readCapped(
@@ -98,24 +130,37 @@ function decode(bytes: Uint8Array, charset: string | undefined): string {
 }
 
 /**
- * Fetches a web source again (plan §7). Redirects are followed by hand, at most five, and each
- * must stay https and on an allowed domain. No cookies, no credentials. Only HTML, plain text
- * and Markdown are read; HTML is reduced to its readable text.
+ * Opens a web page. Redirects are followed by hand, at most five, and each hop must stay https,
+ * allowed by `domains` and on the public web. No cookies, no credentials. Only HTML, plain text
+ * and Markdown are read; HTML is reduced to its readable text. Never throws: a page that can't
+ * be read is a problem, and `hops` lists every host that was tried either way.
  */
-export async function readWebSource(url: string, options: WebReaderOptions): Promise<ReadResult> {
-  const doFetch = options.fetch ?? globalThis.fetch;
+export async function openWebPage(url: string, options: WebReaderOptions): Promise<WebPageRead> {
+  const doFetch = options.fetch ?? createPublicFetch();
   const maxBytes = options.maxBytes ?? MAX_SOURCE_BYTES;
   const timeout = AbortSignal.timeout(options.timeoutMs ?? WEB_TIMEOUT_MS);
   const signal =
     options.signal === undefined ? timeout : AbortSignal.any([timeout, options.signal]);
-  let current = url;
+  const hops: PageHop[] = [];
+  const problem = (code: ReadProblemCode, message: string): WebPageRead => ({
+    problem: { code, message },
+    hops,
+  });
+  if (!URL.canParse(url)) {
+    return problem("not_allowed", `${url} is not a url`);
+  }
+  let current = new URL(url);
   try {
     for (let hop = 0; ; hop += 1) {
-      const checked = checkUrl(current, options.domains);
-      if (!(checked instanceof URL)) {
-        return checked;
+      const refused = urlProblem(current, options.domains);
+      if (current.hostname !== "") {
+        hops.push({ host: current.hostname, contacted: refused === undefined });
       }
-      const response = await doFetch(checked.href, {
+      if (refused !== undefined) {
+        return { problem: refused, hops };
+      }
+      current.hash = "";
+      const response = await doFetch(current.href, {
         redirect: "manual",
         credentials: "omit",
         headers: {
@@ -128,17 +173,17 @@ export async function readWebSource(url: string, options: WebReaderOptions): Pro
         await response.body?.cancel();
         const location = response.headers.get("location");
         if (location === null) {
-          return readProblem("redirect", `${checked.href} redirected without a location`);
+          return problem("redirect", `${current.href} redirected without a location`);
         }
         if (hop >= MAX_REDIRECTS) {
-          return readProblem("redirect", `${url} redirected more than ${MAX_REDIRECTS} times`);
+          return problem("redirect", `${url} redirected more than ${MAX_REDIRECTS} times`);
         }
-        current = new URL(location, checked).href;
+        current = new URL(location, current);
         continue;
       }
       if (!response.ok) {
         await response.body?.cancel();
-        return readProblem("http_status", `${checked.href} answered ${response.status}`);
+        return problem("http_status", `${current.href} answered ${response.status}`);
       }
       const [type = "", ...params] = (response.headers.get("content-type") ?? "")
         .split(";")
@@ -146,35 +191,54 @@ export async function readWebSource(url: string, options: WebReaderOptions): Pro
       const mediaType = type.toLowerCase();
       if (!TEXT_TYPES.has(mediaType)) {
         await response.body?.cancel();
-        return readProblem(
+        return problem(
           "not_text",
-          `${checked.href} is ${mediaType || "of no stated type"}, not text`,
+          `${current.href} is ${mediaType || "of no stated type"}, not text`,
         );
       }
       const length = Number(response.headers.get("content-length") ?? Number.NaN);
       if (Number.isFinite(length) && length > maxBytes) {
         await response.body?.cancel();
-        return readProblem("too_large", `${checked.href} is larger than ${maxBytes} bytes`);
+        return problem("too_large", `${current.href} is larger than ${maxBytes} bytes`);
       }
       const bytes = await readCapped(response.body, maxBytes);
       if (bytes === undefined) {
-        return readProblem("too_large", `${checked.href} is larger than ${maxBytes} bytes`);
+        return problem("too_large", `${current.href} is larger than ${maxBytes} bytes`);
       }
       const charset = params
         .find((param) => param.toLowerCase().startsWith("charset="))
         ?.slice("charset=".length)
         .replace(/^"|"$/g, "");
-      const text = decode(bytes, charset);
-      const extracted = mediaType === "text/html" ? htmlToText(text) : text;
-      return tooLittleText(checked.href, extracted) ?? { text: extracted };
+      const decoded = decode(bytes, charset);
+      const text = mediaType === "text/html" ? htmlToText(decoded) : decoded;
+      const tooLittle = tooLittleText(current.href, text);
+      if (tooLittle !== undefined && "problem" in tooLittle) {
+        return { problem: tooLittle.problem, hops };
+      }
+      return { text, finalUrl: current.href, mediaType, hops };
     }
   } catch (cause) {
+    const last = hops.at(-1);
+    if (cause instanceof HostCheckError && last !== undefined) {
+      hops[hops.length - 1] = { ...last, contacted: false };
+    }
     if (timeout.aborted) {
-      return readProblem(
+      return problem(
         "timeout",
         `${url} took longer than ${options.timeoutMs ?? WEB_TIMEOUT_MS} ms`,
       );
     }
-    return readProblem("failed", `${url} cannot be fetched: ${(cause as Error).message}`);
+    if (cause instanceof HostCheckError) {
+      return problem(cause.code, cause.message);
+    }
+    // Node reports several failed addresses as one error without a message, only a code.
+    const { message, code } = cause as NodeJS.ErrnoException;
+    return problem("failed", `${url} cannot be fetched: ${message || code || "unknown error"}`);
   }
+}
+
+/** Reads a web source again (plan §7): `openWebPage`, reduced to the text or the problem. */
+export async function readWebSource(url: string, options: WebReaderOptions): Promise<ReadResult> {
+  const read = await openWebPage(url, options);
+  return "problem" in read ? { problem: read.problem } : { text: read.text };
 }
