@@ -15,6 +15,7 @@ export const cli = {
   task: "job",
   preview: "--dry-run",
   build: "rig build",
+  plan: "rig plan",
 };
 
 const valueOptions: Readonly<Record<string, readonly string[]>> = {

@@ -1,15 +1,33 @@
 import { z } from "zod";
+import { buildParts } from "../build/parts.js";
+import { lessonRequests } from "../build/requests.js";
+import { buildPartSchema } from "../build/state.js";
+import { courseWebAccess } from "../build/web-access.js";
 import { rigCoverage } from "../coverage/coverage.js";
-import { phaseStates } from "../coverage/phases.js";
 import { hostAllowed } from "../gates/source-policy.js";
-import { levelIndex } from "../ids.js";
+import { levelId, levelIndex } from "../ids.js";
 import type { Rig } from "../model.js";
-import { blockedSites, plannedHosts, siteAllowed } from "../plan/sites.js";
+import { startedParts } from "../plan/parts.js";
+import { lessonsCiting, recordsInUse } from "../plan/records-in-use.js";
+import {
+  approvedSitesFor,
+  blockedSites,
+  plannedHosts,
+  siteAllowed,
+  siteOf,
+} from "../plan/sites.js";
 import { curriculumStatusSchema, nodeRoleSchema } from "../schemas/curriculum.js";
 import { contentOpSchema } from "../schemas/manifest.js";
 import { researchFileSchema } from "../schemas/research.js";
 import { plannedSourceSchema, siteRequestSchema } from "../schemas/sources.js";
-import { isCounted, isResearched, isThin, lessonTopics, MIN_TOPIC_SOURCES } from "./planned.js";
+import {
+  isCounted,
+  isResearched,
+  isThin,
+  lessonTopics,
+  MIN_TOPIC_SOURCES,
+  topicsWithoutSource,
+} from "./planned.js";
 
 /**
  * A course's plan (FEAT-024): its outline with the sources of every topic, what needs the
@@ -23,6 +41,8 @@ export const coursePlanSchema = z.strictObject({
   status: curriculumStatusSchema,
   /** False for a course no one has looked for sources for. */
   researched: z.boolean(),
+  /** The course's own names for its depths, shallowest first. */
+  levels: z.array(z.strictObject({ id: z.string(), label: z.string() })),
   size: z.strictObject({
     chapters: z.number().int(),
     topics: z.number().int(),
@@ -44,6 +64,8 @@ export const coursePlanSchema = z.strictObject({
     z.strictObject({
       id: z.string(),
       title: z.string(),
+      /** Level ids the parts plan lessons for in this chapter, shallowest first. */
+      depths: z.array(z.string()),
       topics: z.array(
         z.strictObject({
           id: z.string(),
@@ -52,6 +74,8 @@ export const coursePlanSchema = z.strictObject({
           role: nodeRoleSchema,
           /** Level ids the parts plan lessons for. */
           depths: z.array(z.string()),
+          /** It has a lesson already. */
+          written: z.boolean(),
           sources: z.array(plannedSourceSchema),
           requests: z.array(siteRequestSchema),
         }),
@@ -69,11 +93,44 @@ export const coursePlanSchema = z.strictObject({
       topics: z.number().int(),
     }),
   ),
+  /** Every site the course reads or waits for, also ones no planned page is on. */
+  siteAccess: z.array(
+    z.strictObject({
+      site: z.string(),
+      /** `planned` before approval, and `waiting` when an approved course must allow it first. */
+      state: z.enum(["planned", "approved", "waiting"]),
+      topics: z.number().int(),
+      /** Written lessons that cite a page there, so it can't be blocked. */
+      citedBy: z.array(z.strictObject({ topic: z.string(), title: z.string(), level: z.string() })),
+    }),
+  ),
+  /** `provided` when lessons get only the planned pages, because the course has private sources. */
+  webAccess: z.enum(["live", "provided"]),
+  /** What lessons asked to read and nobody has answered. */
+  openRequests: z.array(
+    z.strictObject({
+      topic: z.string(),
+      title: z.string(),
+      depth: z.string(),
+      reason: z.string(),
+      site: z.string().optional(),
+      page: z.string().optional(),
+    }),
+  ),
+  /** Why `rig approve` would refuse a proposed plan. */
+  approval: z.strictObject({
+    withoutSource: z.array(z.string()),
+    unusableSites: z.array(z.string()),
+  }),
   parts: z.array(
     z.strictObject({
       id: z.string(),
       title: z.string(),
       op: contentOpSchema,
+      unit: buildPartSchema.shape.unit,
+      state: buildPartSchema.shape.state,
+      /** It has written something. */
+      started: z.boolean(),
       lessons: z.number().int(),
       done: z.number().int(),
     }),
@@ -111,6 +168,46 @@ export function plannedSites(rig: Rig): PlannedSite[] {
     .sort((a, b) => b.topics - a.topics || (a.name < b.name ? -1 : 1));
 }
 
+/** The sites of planned pages, then the allowed sites that none of them covers. */
+function siteAccess(rig: Rig, sites: readonly PlannedSite[]): CoursePlan["siteAccess"] {
+  const titles = topicTitles(rig);
+  const inUse = recordsInUse(rig);
+  const citedBy = (site: string) =>
+    lessonsCiting(rig, site, inUse).map(({ topic, level }) => ({
+      topic,
+      title: titles.get(topic) ?? topic,
+      level,
+    }));
+  const names = sites.map(({ name }) => name);
+  const open: "waiting" | "planned" = rig.curriculum?.status === "approved" ? "waiting" : "planned";
+  return [
+    ...sites.map(({ name, hosts, topics }) => ({
+      site: name,
+      state: hosts.every(({ approved }) => approved) ? ("approved" as const) : open,
+      topics,
+      citedBy: citedBy(name),
+    })),
+    ...rig.manifest.sourcePolicy.web.domains
+      .filter((site) => !hostAllowed(site, names) && !hostAllowed(site, blockedSites(rig)))
+      .map((site) => ({ site, state: "approved" as const, topics: 0, citedBy: citedBy(site) })),
+  ];
+}
+
+const topicTitles = (rig: Rig) =>
+  new Map((rig.curriculum?.tracks ?? []).flatMap(({ nodes }) => nodes.map((n) => [n.id, n.title])));
+
+/** Unanswered requests. Blocking a site answers its requests too. */
+function openRequests(rig: Rig): CoursePlan["openRequests"] {
+  const titles = topicTitles(rig);
+  const blocked = blockedSites(rig);
+  return lessonRequests(rig).flatMap(({ node, depth, reason, answered, ...target }) => {
+    const { site, page } = target as { site?: string; page?: string };
+    const host = site ?? siteOf(page ?? "") ?? "";
+    if (answered || hostAllowed(host, blocked)) return [];
+    return [{ topic: node, title: titles.get(node) ?? node, depth, reason, ...target }];
+  });
+}
+
 /** Drops where an entry was found, which is of no use outside the loader. */
 function entry<T extends { readonly file: string; readonly index: number }>(
   value: T,
@@ -123,7 +220,8 @@ function entry<T extends { readonly file: string; readonly index: number }>(
 export function coursePlan(rig: Rig): CoursePlan {
   const { manifest, curriculum, research } = rig;
   const coverage = rigCoverage(rig);
-  const phases = phaseStates(rig, coverage, { availableOps: contentOpSchema.options });
+  const parts = buildParts(rig, { availableOps: contentOpSchema.options });
+  const started = startedParts(rig);
   const lessons = lessonTopics(curriculum);
   const plannedOf = (id: string) => rig.content.get(id)?.planned ?? [];
   const researched = isResearched(rig);
@@ -162,10 +260,8 @@ export function coursePlan(rig: Rig): CoursePlan {
   const nodes = new Map(
     (curriculum?.tracks ?? []).flatMap((track) => track.nodes.map((node) => [node.id, node])),
   );
-  const chapters = coverage.tracks.map((track) => ({
-    id: track.id,
-    title: track.title,
-    topics: track.nodes.map((node) => {
+  const chapters = coverage.tracks.map((track) => {
+    const topics = track.nodes.map((node) => {
       const summary = nodes.get(node.id)?.summary;
       return {
         id: node.id,
@@ -173,13 +269,18 @@ export function coursePlan(rig: Rig): CoursePlan {
         ...(summary === undefined ? {} : { summary }),
         role: node.role,
         depths: depthsOf(track.id, node.levels),
+        written: (rig.content.get(node.id)?.layers.length ?? 0) > 0,
         sources: plannedOf(node.id).map(entry),
         requests: (rig.content.get(node.id)?.requests ?? []).map(
           (request) => entry(request) as CoursePlan["chapters"][0]["topics"][0]["requests"][0],
         ),
       };
-    }),
-  }));
+    });
+    const depths = [...new Set(topics.flatMap((topic) => topic.depths))].sort();
+    return { id: track.id, title: track.title, depths, topics };
+  });
+  const sites = plannedSites(rig);
+  const asked = researched && curriculum?.status === "proposed";
 
   return {
     id: manifest.id,
@@ -187,10 +288,11 @@ export function coursePlan(rig: Rig): CoursePlan {
     title: manifest.title,
     status: curriculum?.status ?? "proposed",
     researched,
+    levels: manifest.levels.map(({ label }, index) => ({ id: levelId(index), label })),
     size: {
       chapters: chapters.length,
       topics: chapters.reduce((sum, { topics }) => sum + topics.length, 0),
-      parts: phases.length,
+      parts: parts.length,
       lessons: chapters.reduce(
         (sum, { topics }) => sum + topics.reduce((n, { depths }) => n + depths.length, 0),
         0,
@@ -204,11 +306,21 @@ export function coursePlan(rig: Rig): CoursePlan {
     references: [...(research?.references ?? [])],
     questions: [...(research?.questions ?? [])],
     avoid: [...(research?.avoid ?? [])],
-    sites: plannedSites(rig),
-    parts: phases.map(({ id, title, op, total, done }) => ({
+    sites,
+    siteAccess: siteAccess(rig, sites),
+    webAccess: courseWebAccess(rig),
+    openRequests: openRequests(rig),
+    approval: {
+      withoutSource: asked ? topicsWithoutSource(rig).map(({ node }) => node.id) : [],
+      unusableSites: asked ? [...approvedSitesFor(rig).problems] : [],
+    },
+    parts: parts.map(({ id, title, op, unit, state, total, done }) => ({
       id,
       title,
       op,
+      unit,
+      state,
+      started: started.has(id),
       lessons: total,
       done,
     })),

@@ -77,7 +77,12 @@ export type * from "./model.js";
 export * from "./ops/args.js";
 export * from "./plan/edits.js";
 export { encodedAddress, planEditFlag } from "./plan/flags.js";
-export { type CitingLesson, type RecordsInUse, recordsInUse } from "./plan/records-in-use.js";
+export {
+  type CitingLesson,
+  lessonsCiting,
+  type RecordsInUse,
+  recordsInUse,
+} from "./plan/records-in-use.js";
 export * from "./plan/sites.js";
 export * from "./progress/level.js";
 export * from "./progress/rules.js";

@@ -29,7 +29,7 @@ export function JobTracker({
   useEffect(() => {
     if (!finished || !finalStatus || refreshed.current === finished) return;
     refreshed.current = finished;
-    invalidateJobContent(client);
+    void invalidateJobContent(client);
     void client.invalidateQueries({ queryKey: ["jobs"] });
     notify.current?.(finalStatus);
   }, [finished, finalStatus, client]);

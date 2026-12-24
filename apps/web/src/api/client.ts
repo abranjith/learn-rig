@@ -4,7 +4,11 @@ import { readSessionToken, SESSION_EXPIRED } from "./token.js";
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
-  readonly issues: ReadonlyArray<{ path: string; message: string }>;
+  readonly issues: ReadonlyArray<{
+    path: string;
+    message: string;
+    code?: string | undefined;
+  }>;
   constructor(status: number, code: string, message: string, issues: ApiError["issues"] = []) {
     super(message);
     this.name = "ApiError";

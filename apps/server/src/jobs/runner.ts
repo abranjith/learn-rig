@@ -134,8 +134,11 @@ const emptyProgress = () => ({
   costUsd: 0,
 });
 
-/** Jobs that change the course without commits in their own log, or in a way that needs a reload. */
-const RELOAD_OPS: readonly string[] = ["review", "approve", ...PARENT_OPS];
+/**
+ * Jobs that change the course without commits in their own log, or in a way that needs a reload.
+ * A plan edit that was refused reloads too: the page that asked for it was out of date.
+ */
+const RELOAD_OPS: readonly string[] = ["review", "approve", "plan-edit", "research", ...PARENT_OPS];
 const PARENTS: readonly string[] = PARENT_OPS;
 const SETUP_OPS: readonly string[] = BUILD_SETUP_OPS;
 const MAX_RUNNING = 4;
@@ -618,10 +621,22 @@ export class JobRunner {
     return { job, summary };
   }
 
+  /** Open pages ask for builds all the time, and only a build from a terminal needs the import. */
+  async #reconcileBuilds(): Promise<void> {
+    if (performance.now() - this.#reconciledAt >= ACTIVE_RECONCILE_MS) await this.reconcile();
+  }
+
+  /** The newest build of a course, also when it has ended. */
+  async latestBuild(rigUuid: string): Promise<BuildSummary | null> {
+    await this.#reconcileBuilds();
+    const id = this.#builds.newestBuild(rigUuid);
+    const job = id === undefined ? undefined : this.#repo.getJob(id);
+    return (job && this.#summary(job)) ?? null;
+  }
+
   /** The newest build of each course that runs, waits or is paused, in that order. */
   async activeBuilds(): Promise<BuildSummary[]> {
-    // Every open page asks for this, and only a terminal build needs the import.
-    if (performance.now() - this.#reconciledAt >= ACTIVE_RECONCILE_MS) await this.reconcile();
+    await this.#reconcileBuilds();
     const order = ["running", "waiting", "paused"];
     return this.#builds
       .listActiveBuilds()

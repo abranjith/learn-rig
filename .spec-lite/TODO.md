@@ -54,7 +54,8 @@
 - [ ] More themes once the token set settles: a high-contrast theme (AAA pairs) and a sepia reading theme; each is one CSS file plus the contrast test (discovered during: FEAT-014 spec)
 - [ ] Warn in `rig add <path>` when the folder is outside a Git repository (discovered during: FEAT-005 spec, git opt-in)
 - [ ] `rig serve --reindex-on-change`: optional file watcher that rebuilds a rig's index when its files change; the MVP rebuilds only at startup, after shell jobs and on demand (discovered during: FEAT-008 spec)
-- [ ] In-shell topic-list editor (MVP edits the proposed curriculum in an external editor or via `rig revise`) (discovered during: planning FEAT-005/FEAT-009) — the command-line half is done as `rig plan edit` in FEAT-025; FEAT-028 closes this item
+- [x] In-shell topic-list editor (MVP edits the proposed curriculum in an external editor or via `rig revise`) (discovered during: planning FEAT-005/FEAT-009) — done as `rig plan edit` in FEAT-025 and the plan page in FEAT-028
+- [ ] At 360 px the header’s journey chip covers the end of the "Review" link (discovered during: FEAT-028 screenshots)
 - [ ] "Another analogy" button: generate an alternative analogy for a block on demand (discovered during: planning bridges and analogies)
 - [x] `rig show <rig>`: print a rig's topic-list outline and any pending change set at any time, not only after `rig new` / `revise` / `approve` (discovered during: FEAT-005 spec) — done as `rig plan` in FEAT-024 TASK-007
 - [ ] Image block kind: rig-local images only (no remote URLs, which act as tracking pixels), with alt text required; Contract v1 rejects images (discovered during: FEAT-002 spec)

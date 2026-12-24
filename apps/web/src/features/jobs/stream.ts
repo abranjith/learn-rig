@@ -15,7 +15,7 @@ type Connection = "connecting" | "open" | "closed" | "failed";
 const backoff = [500, 1000, 2000, 4000, 8000];
 
 /** Jobs that change the course without a commit in their own log. */
-const CONTENT_OPS = new Set(["review", "approve", "revise", "build"]);
+const CONTENT_OPS = new Set(["review", "approve", "revise", "plan-edit", "research", "build"]);
 
 interface StreamState {
   events: JobLogEvent[];
@@ -176,7 +176,8 @@ export function useJobStream(
           void client.invalidateQueries({ queryKey: ["job", id] });
           void client.invalidateQueries({ queryKey: ["jobs"] });
           void client.invalidateQueries({ queryKey: ["job-changes", id] });
-          if (job?.commits.length || CONTENT_OPS.has(job?.op ?? "")) invalidateJobContent(client);
+          if (job?.commits.length || CONTENT_OPS.has(job?.op ?? ""))
+            void invalidateJobContent(client);
         } else if (code === 4401) {
           fail(new ApiError(401, "unauthorized", SESSION_EXPIRED));
         } else if (code === 4404) {

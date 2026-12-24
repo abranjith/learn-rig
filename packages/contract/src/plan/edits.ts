@@ -1,4 +1,4 @@
-import { isResearched, lessonTopics, viaKey } from "../curriculum/planned.js";
+import { lessonTopics, viaKey } from "../curriculum/planned.js";
 import { rangeExcludesBefore } from "../gates/manifest.js";
 import { hostAllowed } from "../gates/source-policy.js";
 import { levelIndex, startPageProblem } from "../ids.js";
@@ -13,7 +13,6 @@ import { FIELD_SINCE, NODES_DIR, type ResearchField, sourcesPath } from "../vers
 import { plannedUrlProblem } from "../web-address.js";
 import {
   chaptersLosing,
-  coversChapter,
   dropDepth,
   plannedDepths,
   startedParts,
@@ -21,7 +20,7 @@ import {
   unmetNeeds,
   withoutChapter,
 } from "./parts.js";
-import { type CitingLesson, recordsInUse } from "./records-in-use.js";
+import { type CitingLesson, lessonsCiting } from "./records-in-use.js";
 import { siteFromInput, siteOf, waitingSites } from "./sites.js";
 
 /**
@@ -423,18 +422,7 @@ export function applyPlanEdits(
         }
         const { site } = input;
         const on = (url: string) => hostAllowed(siteOf(url) ?? "", [site]);
-        const inUse = recordsInUse({ content });
-        const citing: CitingLesson[] = [];
-        for (const [topic, { sources }] of content) {
-          for (const { id, via } of sources) {
-            if (via.type !== "web" || !on(via.url)) continue;
-            for (const lesson of inUse.get(topic)?.get(id) ?? []) {
-              if (!citing.some((c) => c.topic === topic && c.level === lesson.level)) {
-                citing.push(lesson);
-              }
-            }
-          }
-        }
+        const citing = lessonsCiting({ content }, site);
         if (citing.length > 0) {
           const titles = new Map(
             (curriculum?.tracks ?? []).flatMap(({ nodes }) => nodes.map((n) => [n.id, n.title])),

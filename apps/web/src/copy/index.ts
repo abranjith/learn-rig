@@ -10,6 +10,7 @@ export * from "./home.js";
 export * from "./lesson.js";
 export * from "./map.js";
 export * from "./mastery.js";
+export * from "./plan.js";
 export * from "./practice.js";
 export * from "./review.js";
 export * from "./search.js";

@@ -55,6 +55,15 @@ It replaces the approval panel in Course tools (`apps/web/src/features/course-to
 - **D8. Approving changes to an approved course doesn't start a build.** It sends today's `approve` op; "Continue building" is then the next button. FEAT-030 may merge the two.
 - **D9. The page never shows raw text from `describeChange`** (`packages/contract/src/curriculum/outline.ts`), which prints lines like `- retire x`.
 
+Decided while implementing (2026-12-23):
+
+- **D10. `response.build` is FEAT-027's `BuildSummary`**, not a new `PlanBuild`. The page shows FEAT-027's build card and its wording instead of the build texts in TASK-006, and adds only "Your course is ready." with "Open the course". "Continue building", the limit and the pause switch are in the "Next step" section, filled in from the last build.
+- **D11. "Find sources" sends no chapters.** With `tracks`, `rig research` replaces every web page of those chapters, including pages the learner added. Without them it researches only topics that need sources. The API still accepts `tracks`.
+- **D12. Edits that would be refused aren't offered.** Menus leave them out, so refusals appear only when the plan changed in the meantime. There are extra sentences for a duplicate page, a page on a blocked site and an order that breaks the build.
+- **D13. "Approve changes" is in the "Changes ready for your review" section**, next to what it approves.
+- **D14. "This writes {l} lessons in {p} parts" counts only what is left**, also in a draft that already has lessons.
+- **D15. Failed research that saved some chapters also offers "Undo".**
+
 ## 2. Data Model (Granular)
 
 No new tables, columns or contract files. `.spec-lite/data_model.md` stays as it is. The feature reads:
@@ -227,25 +236,25 @@ Every string below goes into `apps/web/src/copy/plan.ts` unless another file is 
 
 ### TASK-001: The server returns a course's plan
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Add `packages/contract/src/api/plan.ts` (section 2) and extend the combined plan where the table there shows a gap.
   - Add `mountPlanRoutes(app, options)` with `GET /api/rigs/:rig/plan`: `cache.resolve(rig)`, then the combined plan from the loaded course, `pendingChangeSet?.changes ?? []`, consent and build.
   - `needsGitConsent`: `findGitDir(row.path) === undefined` and `gitInitSetting(config) !== "always"`, both from `packages/store`.
   - `build`: add `latestBuild(rigUuid): PlanBuild | null` to `JobRunner`. Use the events of a running session first, because its database row may be older. Otherwise use the newest `build` row, after `reconcile()` so builds started in a terminal appear. A row left unfinished by a dead process is `stopped` with reason `interrupted`, as FEAT-026's import stores it.
   - Don't log plan contents.
-- [ ] **Unit Tests**: `apps/server/test/plan.test.ts`: `aws-mini` returns planned sources, left out and a site request; `spanish-mini` returns no planned sources and still validates; a proposed course; a pending change set; unknown, ambiguous and unavailable courses; consent for a folder without Git, inside Git, and with `git-init: always`; build null, running, waiting with an end time, each paused reason, interrupted, finished with unwritten lessons, and an unknown reason giving null. `security.test.ts`: the route rejects a missing token, a foreign origin and a foreign host.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/local_server.md` (the new route).
+- [x] **Unit Tests**: `apps/server/test/plan.test.ts`: `aws-mini` returns planned sources, left out and a site request; `spanish-mini` returns no planned sources and still validates; a proposed course; a pending change set; unknown, ambiguous and unavailable courses; consent for a folder without Git, inside Git, and with `git-init: always`; build null, running, waiting with an end time, each paused reason, interrupted, finished with unwritten lessons, and an unknown reason giving null. `security.test.ts`: the route rejects a missing token, a foreign origin and a foreign host.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/local_server.md` (the new route).
 - **Verify**: `pnpm vitest run apps/server/test/plan.test.ts apps/server/test/security.test.ts` passes. With `rig serve` running, the route returns the same plan as `rig plan aws-mini --json`.
 
 ### TASK-002: Read a plan in the app
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Lazy route `courses/:course/plan` under `Layout`, `paths.coursePlan`, `planKey` and `usePlan`. `usePlan` refetches every 5 seconds while the build is running or waiting.
   - `PlanView` uses the breadcrumb and course checks of `CourseShell` (`features/course/course-shell.tsx`). Its `tools` boolean becomes `page?: "tools" | "plan"`.
   - `PlanContent` with the header, chapters and sources. Each chapter is an `AppendixSection`, closed at first. Topics are a list, not nested `<details>`. Depths use the course's own labels.
   - `PlannedSource`: links only through `safeHttpsUrl`, opening in a new tab as `SourceList` does; everything else is plain text. Never render page text as Markdown or HTML. Show "Updated {month}" only when the page states a date, otherwise "Opened {date}". Format with `Intl.DateTimeFormat`.
   - A "View plan" link in `course-header.tsx`, next to "Course tools".
-- [ ] **Copy**:
+- [x] **Copy**:
 
 | Where | Text |
 | --- | --- |
@@ -267,20 +276,20 @@ Every string below goes into `apps/web/src/copy/plan.ts` unless another file is 
 | Kinds | the existing "Web page", "Tool", "Your files" |
 | No chapters | "This plan has no topics yet. Ask for changes to add some." |
 
-- [ ] **Unit Tests**: `apps/web/test/features/plan/plan-view.test.tsx`: loading, load error with retry, not found, unavailable, draft, approved, complete, no topics. Chapters start closed and open by keyboard. A stated date shows "Updated", no date shows "Opened". An `http:` or `javascript:` address isn't a link. `<b>` in a source title appears as text. `planPageState` has a table test covering every row above and its priority.
-- [ ] **Documentation Update**: Invoke **Document** in feature mode to create `docs/features/plan_page.md` (reading a plan).
+- [x] **Unit Tests**: `apps/web/test/features/plan/plan-view.test.tsx`: loading, load error with retry, not found, unavailable, draft, approved, complete, no topics. Chapters start closed and open by keyboard. A stated date shows "Updated", no date shows "Opened". An `http:` or `javascript:` address isn't a link. `<b>` in a source title appears as text. `planPageState` has a table test covering every row above and its priority.
+- [x] **Documentation Update**: Invoke **Document** in feature mode to create `docs/features/plan_page.md` (reading a plan).
 - **Verify**: `pnpm vitest run apps/web/test/features/plan` passes, and `/courses/aws-mini/plan` shows the fixture's sources in both themes.
 - **Depends on**: TASK-001
 
 ### TASK-003: See what needs attention, what was left out, sites and build order
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `attention.tsx`: not shown when empty. Topics without a source first, then questions, then topics with one source. Show the first five of each group and the rest under a native `<details>`. Each topic links to its place in Chapters, opening the chapter and moving focus there.
   - `left-out.tsx`: closed `AppendixSection`; not shown when empty.
   - `sites.tsx`: sites by number of topics, highest first, with their state in words; then blocked sites; then sites that lessons asked for.
   - `build-order.tsx`: an ordered list. State words reuse `phaseState` from `copy/course.ts`. Flashcard parts depend on unwritten lessons, so they show their title without a count until `total` is above 0.
   - `edits.ts`: `editBlocked(intent, response)` returns the reason an edit would be refused, or undefined: a site cited by written lessons, a part that has started, or a topic change on an approved course.
-- [ ] **Copy**:
+- [x] **Copy**:
 
 | Where | Text |
 | --- | --- |
@@ -302,14 +311,14 @@ Every string below goes into `apps/web/src/copy/plan.ts` unless another file is 
 | Part | "Part {n} · {title}" |
 | Part size | "{n} lessons", or "{done} of {total} lessons written" once started |
 
-- [ ] **Unit Tests**: order and limits in attention; empty sections absent; focus moves to the right topic; waiting, blocked and requested sites; the private-sources hint; no count for a flashcard part without a total; `editBlocked` table; more than three citing lessons shortened to "{a}, {b}, {c} and {n} more".
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md`.
+- [x] **Unit Tests**: order and limits in attention; empty sections absent; focus moves to the right topic; waiting, blocked and requested sites; the private-sources hint; no count for a flashcard part without a total; `editBlocked` table; more than three citing lessons shortened to "{a}, {b}, {c} and {n} more".
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md`.
 - **Verify**: `pnpm vitest run apps/web/test/features/plan` passes. In the running app, sections appear in the order of section 1.
 - **Depends on**: TASK-002
 
 ### TASK-004: Change the plan at once, and undo it
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Contract and server: FEAT-025 already accepts `plan-edit` in `JOB_OPS`, `jobRequestSchema` and `buildJobArgv`. Keep its version and add only tests that are missing below. The command is `rig plan edit <path> …`, so splice the tokens as `bridge-add` does. Use `--name=value` for every value, so a page address can't be read as a flag. The request's `args` schema must refuse local paths and commands; a page must pass `startPageSchema` (`packages/contract/src/ids.ts`): `https`, no credentials, no other port.
   - `JobRunner.#finish`: always refresh the course after `plan-edit`, also after a failure, so a page that was out of date corrects itself.
   - `edits.ts`: `PlanEditIntent` for each edit, and `toPlanEditArgs(intent, plan)`, the only place that knows FEAT-025's argument shape. Moves send the full new order.
@@ -318,7 +327,7 @@ Every string below goes into `apps/web/src/copy/plan.ts` unless another file is 
   - `plan-status.tsx`: a `role="status"` region under the header that follows the task. After an edit it keeps "Undo" (`useRevertJob`) until the next task starts.
   - `failure.ts` maps FEAT-025's codes to the text below. They arrive in two ways: as `issues[].code` of `409 plan_edit_refused`, before a task starts, and as diagnostic codes in the task's `gate_result` event, for a page that couldn't be opened (`plan.page.unreadable`) or a course that changed in between. Read events with `useJobStream`; its snapshot also covers finished tasks. The codes: `plan.site.cited` → site is cited; `plan.page.unreadable` → page can't be read; `plan.topic.unknown`, `plan.chapter.unknown`, `plan.part.unknown`, `plan.page.unknown`, `plan.order.mismatch` → item no longer there; `plan.part.started` → part has started; anything else → any other failure.
   - After a removal, move focus to the next item's menu, else to the section heading.
-- [ ] **Copy**:
+- [x] **Copy**:
 
 | Where | Text |
 | --- | --- |
@@ -339,20 +348,20 @@ Every string below goes into `apps/web/src/copy/plan.ts` unless another file is 
 | Any other failure | "Your change wasn't saved. The plan is as it was." with "Open task" |
 | Course busy, too many tasks | today's sentences for `rig_busy` and `too_many_jobs` in `copy/errors.ts` |
 
-- [ ] **Unit Tests**: contract: valid edits parse; unknown edits, extra keys, `http:` addresses and paths fail. Server: argv for each edit, also run through the real CLI parser in `apps/cli/test/job-argv.test.ts`; the course is refreshed after success and failure; `security.test.ts`: missing token, foreign origin, a path, an unregistered source and an unknown edit each start **no** process. Web: `toPlanEditArgs` for each intent; every row of the copy table; controls disabled while saving; Undo sends a revert; an approved course hides topic edits; focus after removal.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md` (changing a plan) and `docs/features/local_server.md` (accepted ops).
+- [x] **Unit Tests**: contract: valid edits parse; unknown edits, extra keys, `http:` addresses and paths fail. Server: argv for each edit, also run through the real CLI parser in `apps/cli/test/job-argv.test.ts`; the course is refreshed after success and failure; `security.test.ts`: missing token, foreign origin, a path, an unregistered source and an unknown edit each start **no** process. Web: `toPlanEditArgs` for each intent; every row of the copy table; controls disabled while saving; Undo sends a revert; an approved course hides topic edits; focus after removal.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md` (changing a plan) and `docs/features/local_server.md` (accepted ops).
 - **Verify**: `pnpm vitest run apps/web/test/features/plan apps/server/test/jobs.test.ts apps/server/test/security.test.ts apps/cli/test/job-argv.test.ts` passes. In the app, remove a topic from a proposed copy of `aws-mini`, then undo: `git log` shows both commits and the plan is as before.
 - **Depends on**: TASK-003
 
 ### TASK-005: Ask for bigger changes, and review them
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `AskForChangesDialog` replaces `ReviseDialog`: same `reviseArgsSchema`, 2,000 characters, same `revise` request. A question under "Needs your attention" has an "Answer" button, which opens the dialog with the question shown above the field and `Answer to "{question}": ` in it, shortened if needed to leave at least 1,000 characters free.
   - Keep the typed note when the request is refused, and when the dialog is closed by accident; clear it once the task starts.
   - The task is followed through `?job=`, so reloading the page keeps the status.
   - On an approved course, the result is a pending change set. Show **Changes ready for your review** above "Needs your attention", with each change through `changeText`, and waiting sites. "Approve changes" sends `approve`.
   - Never write the note to server logs. Today's logger records only job id and op; keep it that way.
-- [ ] **Copy**:
+- [x] **Copy**:
 
 | Where | Text |
 | --- | --- |
@@ -373,14 +382,14 @@ Every string below goes into `apps/web/src/copy/plan.ts` unless another file is 
 | Approved | "Changes approved. Continue building to write the new lessons." |
 | Approval failed | "The changes could not be approved. Nothing was changed." with "Open task" |
 
-- [ ] **Unit Tests**: `changeText` for all six change types in `changeSchema`, including a rename without a new title and a topic added earlier in the same set; note kept after `rig_busy`; empty and too long notes; answering a long question; reload with `?job=`; waiting sites without other changes. Server: a test that captures the log and doesn't find the note.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md`.
+- [x] **Unit Tests**: `changeText` for all six change types in `changeSchema`, including a rename without a new title and a topic added earlier in the same set; note kept after `rig_busy`; empty and too long notes; answering a long question; reload with `?job=`; waiting sites without other changes. Server: a test that captures the log and doesn't find the note.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md`.
 - **Verify**: `pnpm vitest run apps/web/test/features/plan` passes. A fixture with a pending change set shows sentences, never `- retire`.
 - **Depends on**: TASK-004
 
 ### TASK-006: Approve and build
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Contract and server: accept `build` with `{ approve?: boolean, pauseAfterPart?: boolean, maxTotalUsd?: positive number }`. Argv: `rig build <path> [--approve] [--pause-after-part] [--max-total-usd=<n>] --job-id=<id>`. `dryRun` and `maxBudgetUsd` aren't offered here.
   - `approve-bar.tsx`: the switch, a native `<details>` named "Advanced" with the limit, then the buttons. Send `approve: true` only for a draft. The bar is at the end of the page; the header holds a link to it, "Go to approval", only for a draft.
   - Block the button, with the reason under it, when the plan lists problems that stop approval.
@@ -388,7 +397,7 @@ Every string below goes into `apps/web/src/copy/plan.ts` unless another file is 
   - `plan-status.tsx`: the build states below, from `response.build`. "Stop building" uses `useCancelJob`. "Continue building" sends a new `build` without `approve`. The pause setting of the last build is the default.
   - **Busy rule (D1)**, the same as in FEAT-027: in `#launch`, an active `build` session blocks another task on its course only while a live process holds the course lock (`<locks>/<rig uuid>.lock`). If a part starts just after the check, the command itself refuses and changes nothing. A build whose newest `build_state` is `waiting` doesn't count toward the four slots. A second `build` for the same course is always refused with `409 build_running` ("This course is already being built."). When a waiting build continues while four others run, it goes on; it is never stopped for this.
   - **Refresh (D2)**: in `#poll`, when a `build` session gets a part-started or part-ended event, refresh the course once per poll. Don't overlap refreshes for the same course; if one is running, run one more after it.
-- [ ] **Copy**:
+- [x] **Copy**:
 
 | Where | Text |
 | --- | --- |
@@ -416,19 +425,19 @@ Every string below goes into `apps/web/src/copy/plan.ts` unless another file is 
 | Finished | "Your course is ready." with "Open the course" |
 | Approval refused (the build ended, `part` is null, the plan is still a draft) | "The plan could not be approved, so nothing was written. Check what needs your attention and try again." with "Open task" |
 
-- [ ] **Unit Tests**: server: argv table and real CLI parser; `security.test.ts` for `build`; busy while a part runs, free while waiting, second build refused, a waiting build not counted in the four slots; an edit accepted while a build waits; refresh on part start and end without overlap (injected events and clock); a grade still never waits. Web: every row above; `approve: true` only for a draft; pause off by default; the limit is sent only when set; no consent means no request; no prices or time estimates anywhere on the page; double click starts one task.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md` (approving and building), `docs/features/local_server.md` (busy rule, slots) and `docs/features/jobs_ui.md`.
+- [x] **Unit Tests**: server: argv table and real CLI parser; `security.test.ts` for `build`; busy while a part runs, free while waiting, second build refused, a waiting build not counted in the four slots; an edit accepted while a build waits; refresh on part start and end without overlap (injected events and clock); a grade still never waits. Web: every row above; `approve: true` only for a draft; pause off by default; the limit is sent only when set; no consent means no request; no prices or time estimates anywhere on the page; double click starts one task.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md` (approving and building), `docs/features/local_server.md` (busy rule, slots) and `docs/features/jobs_ui.md`.
 - **Verify**: `pnpm vitest run apps/server/test/jobs.test.ts apps/web/test/features/plan` passes. With the fake agent, "Approve and build" on a proposed course shows "Building part 1 of …" without a reload, and the state label no longer says "Draft".
 - **Depends on**: TASK-005
 
 ### TASK-007: Courses without planned sources
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Accept `research` in the contract and `buildJobArgv` (`rig research <path> --track=<id>…`), and always refresh the course when it ends.
   - When the plan has no planned source at all, replace the "no source" entries in attention with one card. Building stays possible (A7).
   - When some topics lack a source, attention offers "Find sources" for the chapters that hold them.
   - On an approved course, new sites then wait for "Approve changes" (TASK-005).
-- [ ] **Copy**:
+- [x] **Copy**:
 
 | Where | Text |
 | --- | --- |
@@ -441,20 +450,20 @@ Every string below goes into `apps/web/src/copy/plan.ts` unless another file is 
 | Done, some topics still short | "Sources added, but some topics still need one. See what needs your attention." |
 | Failed | "Sources could not be found this time. Try again, or add pages yourself." with "Open task" |
 
-- [ ] **Unit Tests**: `spanish-mini` as draft and as approved; only the affected chapters are sent; results with and without waiting sites; a failure that still saved some chapters shows the new sources; argv through the real CLI parser; security cases for `research`.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md`.
+- [x] **Unit Tests**: `spanish-mini` as draft and as approved; only the affected chapters are sent; results with and without waiting sites; a failure that still saved some chapters shows the new sources; argv through the real CLI parser; security cases for `research`.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md`.
 - **Verify**: `pnpm vitest run apps/web/test/features/plan apps/server/test/jobs.test.ts` passes, and `/courses/spanish-mini/plan` shows the card and no "has no source yet" entries.
 - **Depends on**: TASK-006
 
 ### TASK-008: Send every way in to the plan page
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Remove `approval-panel.tsx` and `revise-dialog.tsx`. In Course tools, a short card links to the plan; `OutlineList`, `OpsPanel` and the rest stay.
   - The course page's yellow banner (`course-view.tsx`) links to `paths.coursePlan`. Home's course card and `more-in-course.tsx` use the new words.
   - `opAvailability` (`features/jobs/ops.ts`): "Approve the plan first". `opLabel` and `cliCommand` know the three new ops, so Activity names them and shows the right command. Add `rig plan`, `rig research` and `rig build` spellings to the command table in `copy/cli.ts`.
   - Search: a "Plan" entry per course in `features/search/registry.ts`, found by "plan", "approve", "outline", "sources" and "build".
   - `invalidateJobContent` covers `["plan"]`.
-- [ ] **Copy** (existing files):
+- [x] **Copy** (existing files):
 
 | File, key | New text |
 | --- | --- |
@@ -469,14 +478,14 @@ Every string below goes into `apps/web/src/copy/plan.ts` unless another file is 
 | Search entry description | "See what this course covers, change it and build it." |
 
   Remove `approveHint`, `approveOutline`, `changeOutline`, `changeTheOutline` and `costHint` from `copy/course.ts` once unused.
-- [ ] **Unit Tests**: update `home-view`, `op-dialog`, `ops`, `jobs`, `outline-list` and `course-tools-view` tests; banner and cards link to the plan; command text for the three ops; search finds the entry by each word.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/jobs_ui.md`, `learning_shell.md`, `course_flow_map.md`, `search_first_shell.md`, `docs/usage.md` and `docs/quickstart.md`.
+- [x] **Unit Tests**: update `home-view`, `op-dialog`, `ops`, `jobs`, `outline-list` and `course-tools-view` tests; banner and cards link to the plan; command text for the three ops; search finds the entry by each word.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/jobs_ui.md`, `learning_shell.md`, `course_flow_map.md`, `search_first_shell.md`, `docs/usage.md` and `docs/quickstart.md`.
 - **Verify**: `grep -rniE "outline (ready|approved)|(approve|review|change) (the )?outline" apps/web/src docs` finds nothing about the shell. `pnpm verify:lite` passes.
 - **Depends on**: TASK-007
 
 ### TASK-009: One meaning for each new word
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Add to `terms.ts` and `glossary.ts`, in alphabetical order with unique ids (skip any that already exist):
 
 | Term | Meaning in the glossary |
@@ -492,21 +501,21 @@ Every string below goes into `apps/web/src/copy/plan.ts` unless another file is 
   - `DEFAULT_JOB_STATUS_LABELS.progress` in `packages/ui/src/patterns/job-status.tsx` becomes "{done} of {total} done". Change its story and test, the "Task progress" row in the vocabulary, and the sentence in `docs/features/design_system.md`.
   - "Budget per part in dollars" in `copy/activity.ts` becomes "Budget for each item in dollars" (D5).
   - `skills/learn-rig-voice/references/vocabulary.md`: the "Proposed / approved curriculum" row, and new rows for plan, phase (**Part**), build, site request and left out. Edit the source, then run `pnpm skills:sync`.
-- [ ] **Unit Tests**: the copy, glossary and `job-status` tests; `pnpm check vocabulary`.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/plain_vocabulary.md` and `docs/features/design_system.md`.
+- [x] **Unit Tests**: the copy, glossary and `job-status` tests; `pnpm check vocabulary`.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/plain_vocabulary.md` and `docs/features/design_system.md`.
 - **Verify**: `pnpm check vocabulary` and `pnpm check skills` pass. "What words mean" in Settings lists the seven terms.
 - **Depends on**: TASK-008
 
 ### TASK-010: The whole flow, on every screen
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - **Small screens** (360 px): no sideways scrolling; long site names wrap; each topic's menu stays beside its title; the buttons of the approve bar stack, main button first; dialogs fit the screen. Targets are at least 44 px.
   - **Motion**: only existing tokens; nothing moves in calm mode or with reduced motion.
   - **`e2e/plan.spec.ts`**, with the fake agent and an isolated server (`withIsolatedServer`): a proposed, researched course with two short parts → open the plan from the course page → remove a topic → undo → block a site → turn on the pause → **Approve and build** → "Part 1 is ready for you to review" → open a finished lesson → **Continue building** → "Your course is ready". FEAT-029 adds the create step in front; FEAT-027 adds opening a lesson while a part runs.
   - The fake agent (`packages/runner/test/fixtures/fake-claude.mjs`) only prints recorded output. If lessons need files written in staging, reuse what FEAT-026's tests added; otherwise add an optional `files` field to its config.
   - Update "registers a folder, approves its proposed topics…" in `e2e/shell.spec.ts`: follow "Review the plan", and expect the plan page. `spanish-mini` has no planned sources, so it also covers TASK-007. Approve through a build with the fake agent, and keep the check that removing the course keeps its files.
-- [ ] **Unit Tests**: axe on the plan page in light and dark, for a draft, an approved course with changes, and a paused build; a keyboard-only pass of edit, undo and approve; no sideways scrolling at 360 px.
-- [ ] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md` (final read against the app), `docs/usage.md` and the README's feature index.
+- [x] **Unit Tests**: axe on the plan page in light and dark, for a draft, an approved course with changes, and a paused build; a keyboard-only pass of edit, undo and approve; no sideways scrolling at 360 px.
+- [x] **Documentation Update**: Invoke **Document** update mode for `docs/features/plan_page.md` (final read against the app), `docs/usage.md` and the README's feature index.
 - **Verify**: `pnpm build`, then `pnpm e2e --project=chromium e2e/plan.spec.ts e2e/shell.spec.ts`, then `pnpm verify` alone. All pass. No other test run at the same time.
 - **Depends on**: TASK-009
 
@@ -532,16 +541,16 @@ The plan builds the real `aws` course at this point and uses it as **the first f
 
 ## 8. State Tracking
 
-- [ ] TASK-001: The server returns a course's plan
-- [ ] TASK-002: Read a plan in the app
-- [ ] TASK-003: See what needs attention, what was left out, sites and build order
-- [ ] TASK-004: Change the plan at once, and undo it
-- [ ] TASK-005: Ask for bigger changes, and review them
-- [ ] TASK-006: Approve and build
-- [ ] TASK-007: Courses without planned sources
-- [ ] TASK-008: Send every way in to the plan page
-- [ ] TASK-009: One meaning for each new word
-- [ ] TASK-010: The whole flow, on every screen
+- [x] TASK-001: The server returns a course's plan
+- [x] TASK-002: Read a plan in the app
+- [x] TASK-003: See what needs attention, what was left out, sites and build order
+- [x] TASK-004: Change the plan at once, and undo it
+- [x] TASK-005: Ask for bigger changes, and review them
+- [x] TASK-006: Approve and build
+- [x] TASK-007: Courses without planned sources
+- [x] TASK-008: Send every way in to the plan page
+- [x] TASK-009: One meaning for each new word
+- [x] TASK-010: The whole flow, on every screen
 
 Legend: [ ] Not started | [/] In progress | [x] Completed
 

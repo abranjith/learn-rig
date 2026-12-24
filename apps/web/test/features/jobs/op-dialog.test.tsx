@@ -108,7 +108,7 @@ it("places a server validation issue next to its field", async () => {
 it("disables content ops for proposed curricula and still allows Add a comparison", async () => {
   setup({ proposed: true });
   const section = within(await screen.findByRole("region", { name: "Write and improve" }));
-  expect(section.getAllByText("Approve the outline first")).toHaveLength(5);
+  expect(section.getAllByText("Approve the plan first")).toHaveLength(5);
   expect(section.getByRole<HTMLButtonElement>("button", { name: "Mark as checked" }).disabled).toBe(
     true,
   );

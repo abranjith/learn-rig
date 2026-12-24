@@ -6,6 +6,7 @@ import {
   type Rig,
   waitingSites,
 } from "../../src/index.js";
+import { type CourseOptions, course, lesson, plannedPage, webRecord } from "../helpers/course.js";
 import {
   check,
   edit,
@@ -83,6 +84,82 @@ describe("coursePlan", () => {
       chapters: [],
       size: { chapters: 0, topics: 0, lessons: 0 },
     });
+  });
+});
+
+describe("what the plan page needs", () => {
+  const siteOf = (plan: ReturnType<typeof coursePlan>, name: string) =>
+    plan.siteAccess.find(({ site }) => site === name);
+
+  it("says what each site is used for, and which lessons cite it", async () => {
+    const files = {
+      "nodes/soil/sources.yaml": JSON.stringify({
+        records: [webRecord("s1", "https://docs.example.org/a")],
+        planned: [plannedPage("https://docs.example.org/a", "p1")],
+      }),
+      "nodes/soil/L0.md": lesson(["s1"]),
+      "nodes/water/sources.yaml": JSON.stringify({
+        records: [],
+        planned: [plannedPage("https://new.example.com/a", "p1")],
+      }),
+    };
+    const domains = ["docs.example.org", "unused.example.net"];
+    const plan = coursePlan(await course({ status: "approved", domains, files }));
+    expect(siteOf(plan, "docs.example.org")).toMatchObject({
+      state: "approved",
+      topics: 1,
+      citedBy: [{ topic: "soil", title: "Topic soil", level: "L0" }],
+    });
+    expect(siteOf(plan, "new.example.com")).toMatchObject({ state: "waiting", citedBy: [] });
+    expect(siteOf(plan, "unused.example.net")).toMatchObject({ state: "approved", topics: 0 });
+    const draft = coursePlan(await course({ domains, files }));
+    expect(siteOf(draft, "new.example.com")?.state).toBe("planned");
+  });
+
+  it("drops a request once its site is allowed or blocked", async () => {
+    const open = async (extra: CourseOptions) =>
+      coursePlan(
+        await course({
+          status: "approved",
+          files: {
+            "nodes/soil/sources.yaml": JSON.stringify({
+              records: [],
+              requests: [{ site: "asked.example.org", reason: "Prices.", depth: "L1" }],
+            }),
+          },
+          ...extra,
+        }),
+      ).openRequests;
+    expect(await open({})).toEqual([
+      {
+        topic: "soil",
+        title: "Topic soil",
+        depth: "L1",
+        reason: "Prices.",
+        site: "asked.example.org",
+      },
+    ]);
+    expect(await open({ domains: ["asked.example.org"] })).toEqual([]);
+    expect(await open({ avoid: ["asked.example.org"] })).toEqual([]);
+  });
+
+  it("names the topics that stop an approval, only for a researched draft", async () => {
+    const planned = { soil: ["https://example.org/a"] };
+    const stops = async (options: CourseOptions) =>
+      coursePlan(await course(options)).approval.withoutSource;
+    expect(await stops({ planned })).toContain("water");
+    expect(await stops({ planned })).not.toContain("soil");
+    expect(await stops({ planned, status: "approved" })).toEqual([]);
+    expect(await stops({})).toEqual([]);
+  });
+
+  it("knows which topics are written and which parts have started", async () => {
+    const plan = coursePlan(await course({ status: "approved", lessons: { soil: [0] } }));
+    const topics = plan.chapters.flatMap((chapter) => chapter.topics);
+    expect(topics.filter(({ written }) => written).map(({ id }) => id)).toEqual(["soil"]);
+    expect(plan.parts.filter(({ started }) => started).map(({ id }) => id)).toEqual(["l0-all"]);
+    expect(plan.levels.map(({ label }) => label)).toEqual(["Overview", "Practice", "Mastery"]);
+    expect(plan.webAccess).toBe("live");
   });
 });
 

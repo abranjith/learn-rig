@@ -12,6 +12,7 @@ import { mountContentRoutes } from "./routes/content.js";
 import { mountFlagRoutes } from "./routes/flags.js";
 import { mountIndexRoute } from "./routes/index-rebuild.js";
 import { mountJobRoutes } from "./routes/jobs.js";
+import { mountPlanRoutes } from "./routes/plan.js";
 import { mountPracticeRoutes } from "./routes/practice.js";
 import { mountProgressRoutes } from "./routes/progress.js";
 import { mountReviewRunRoutes } from "./routes/review-runs.js";
@@ -81,6 +82,7 @@ export function createApp({
   mount?.(app);
   if (services) {
     mountRigRoutes(app, services);
+    mountPlanRoutes(app, { ...services, jobs });
     mountContentRoutes(app, services.db, services.cache);
     mountFlagRoutes(app, services.db, services.cache, services.clock);
     mountSearchRoute(app, services.db);

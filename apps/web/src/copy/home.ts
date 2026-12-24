@@ -47,7 +47,7 @@ export const homeCopy = {
   chapters: (n: number) => `${n} ${n === 1 ? "chapter" : "chapters"}`,
   newHere: "New here?",
   seeWords: "See what the words mean",
-  outline: terms.outlineReady,
+  planReady: terms.planReady,
   addTitle: "Add a course",
   addCourse: "Add course",
   folderPath: "Folder path",

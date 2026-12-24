@@ -52,14 +52,17 @@ Early development. These features exist today:
 - **Plain-language vocabulary** (FEAT-016) adds a glossary under **Settings** > **What words mean**.
   Course links now start with `/courses/`. Old bookmarks still work.
 - **Course build** (FEAT-026) writes every unfinished part with one command, `rig build`. It can
-  approve the outline first, pause after each part, stay under a spending limit and wait for a usage
+  approve the plan first, pause after each part, stay under a spending limit and wait for a usage
   limit to reset. `rig revert <build-id>` undoes the whole build.
 - **Live build status** (FEAT-027) shows a build in the app: the part, the lessons that are ready and
   what is happening now. Saved lessons open at once. You can pause, stop, continue or undo it, and get
   a notification when it is done. [Follow a build](docs/features/jobs_ui.md#follow-a-build)
+- **Plan page** (FEAT-028) shows what a course will cover, with its sources, sites and build order. Change
+  it, ask the agent for bigger changes, undo, then approve and build, all in the app.
+  [Plan page](docs/features/plan_page.md)
 - **Course page and flow map** (FEAT-018) lets you see which topics build on others in **Map**
   or open lessons directly from **List**. Expand **About this course** and choose
-  **Open course tools** to review the outline, write lessons or check reported problems.
+  **Open course tools** to write lessons or check reported problems.
 - **Your journey** (FEAT-020) shows your rank, streak and daily goals. Select the plant in the
   header to open it. To jump straight to a course's stickers, choose **Sticker book** on the
   course page. You can switch courses in the sticker book.
@@ -125,6 +128,7 @@ its first lessons and add practice. [Usage](docs/usage.md) covers all commands.
 | [Plain-language vocabulary](docs/features/plain_vocabulary.md)                  | The glossary in Settings, course links and redirects from old bookmarks.                   |
 | [Search-first shell and Home](docs/features/search_first_shell.md)              | The header, Home, the search dialog, the `/search` page and the first-run How it works.    |
 | [Course page and flow map](docs/features/course_flow_map.md)                    | Map and List views, keyboard navigation, comparisons and Course tools.                     |
+| [Plan page](docs/features/plan_page.md)                                         | Read, change, approve and build a course's plan in the app.                                |
 | [Lesson reader](docs/features/lesson_reader.md)                                 | Steps, depths, source cards, Learn more, Check yourself, Next topic and Beat your best.    |
 
 ## Development

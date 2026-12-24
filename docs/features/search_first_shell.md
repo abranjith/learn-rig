@@ -83,7 +83,7 @@ You can also close search by clicking outside it. Focus then returns to where yo
 
 ### Open course tools from search
 
-1. Search for "Course tools" to see all the tools for a course, or search for a task such as "next part". Choose **Pages and actions** to narrow the results.
+1. Search for "Plan" to open a course's [plan page](plan_page.md), for "Course tools" to see all the tools for a course, or search for a task such as "next part". Choose **Pages and actions** to narrow the results.
 2. Check the course title beside the result. For example, choose **Write the next part** for the course you want.
 3. Review the details in **Course tools**. Confirm to start the task or cancel to leave the course unchanged. If the task is unavailable, a message explains why.
 

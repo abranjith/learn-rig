@@ -9,6 +9,7 @@ import {
   planEditRequestSchema,
   quizArgsSchema,
   refreshArgsSchema,
+  researchRequestSchema,
   reviewArgsSchema,
   reviseArgsSchema,
 } from "../ops/args.js";
@@ -26,6 +27,7 @@ export const JOB_OPS = [
   "approve",
   "bridge-add",
   "plan-edit",
+  "research",
   "revert",
   "build",
 ] as const;
@@ -73,6 +75,7 @@ export const jobRequestSchema = z
     opArgs("approve", approveArgsSchema),
     opArgs("bridge-add", bridgeAddArgsSchema),
     opArgs("plan-edit", planEditRequestSchema),
+    opArgs("research", researchRequestSchema),
     opArgs("revert", z.strictObject({ job: ulidSchema })),
     // `gitInit` is the learner's consent; a build takes no other flag.
     opArgs("build", buildRequestArgsSchema).extend({

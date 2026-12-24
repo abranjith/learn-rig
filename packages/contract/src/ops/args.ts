@@ -262,6 +262,13 @@ export const researchArgsSchema = z.strictObject({
 });
 export type ResearchArgs = z.infer<typeof researchArgsSchema>;
 
+/**
+ * What the server accepts for `rig research`. Without `tracks`, only topics that need sources are
+ * researched. With them, every web page planned in those chapters is replaced.
+ */
+export const researchRequestSchema = researchArgsSchema.pick({ tracks: true });
+export type ResearchRequest = z.infer<typeof researchRequestSchema>;
+
 /** A site or a page address as the learner gives it. The plan's rules check what it means. */
 const plainText = (max: number) =>
   z

@@ -218,9 +218,7 @@ test("persists dark and calm settings across reloads", async ({ page }) => {
   });
 });
 
-test("registers a folder, approves its proposed topics, and keeps its files on removal", async ({
-  page,
-}) => {
+test("registers a folder, approves its plan, and keeps its files on removal", async ({ page }) => {
   test.setTimeout(60_000);
   const folder = await mkdtemp(join(tmpdir(), "learn-rig-library-e2e-"));
   const title = "Temporary proposal";
@@ -257,15 +255,21 @@ test("registers a folder, approves its proposed topics, and keeps its files on r
       const card = page.getByTestId("rig-card").filter({ hasText: title });
       await expect(card.getByText("Added", { exact: true })).toBeVisible();
       await card.getByRole("link", { name: title }).click();
-      await page.getByRole("link", { name: "Review the outline" }).click();
-      await page.getByRole("button", { name: "Approve outline", exact: true }).click();
+      await page.getByRole("link", { name: "Review the plan" }).click();
+      await expect(page).toHaveURL(/\/plan$/);
       await expect(
-        page.locator('[data-pattern="job-status"]').getByText("Succeeded", { exact: true }),
-      ).toBeVisible({ timeout: 30_000 });
-      await expect(
-        page.getByRole("heading", { name: "Outline ready for your review" }),
-      ).toBeHidden();
-      await expect(page.getByRole("region", { name: "Write and improve" })).toBeVisible();
+        page.getByRole("heading", { level: 1, name: `Plan for ${title}` }),
+      ).toBeVisible();
+      const state = page.getByTestId("plan-state");
+      await expect(state).toHaveText("Draft");
+      // This course was made without research, so nothing says which topics lack a source.
+      await expect(page.getByText("No sources planned yet")).toBeVisible();
+      await expect(page.getByText("has no source yet")).toHaveCount(0);
+      await page.getByRole("button", { name: "Approve and build" }).click();
+      await expect(page.getByText("Your course is ready.", { exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(state).toHaveText("Complete");
       await page
         .getByRole("navigation", { name: "Main navigation" })
         .getByRole("link", { name: "Home" })

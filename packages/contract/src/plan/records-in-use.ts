@@ -1,5 +1,7 @@
+import { hostAllowed } from "../gates/source-policy.js";
 import { levelId } from "../ids.js";
 import type { NodeContent, Rig } from "../model.js";
+import { siteOf } from "./sites.js";
 
 /** A lesson that names a source record. */
 export interface CitingLesson {
@@ -53,4 +55,24 @@ export function recordsInUse(rig: Pick<Rig, "content">): RecordsInUse {
     out.set(topic, records);
   }
   return out;
+}
+
+/** The lessons that cite a page on a site or below it, each once. The site can't be blocked then. */
+export function lessonsCiting(
+  { content }: Pick<Rig, "content">,
+  site: string,
+  inUse: RecordsInUse = recordsInUse({ content }),
+): CitingLesson[] {
+  const citing: CitingLesson[] = [];
+  for (const [topic, { sources }] of content) {
+    for (const { id, via } of sources) {
+      if (via.type !== "web" || !hostAllowed(siteOf(via.url) ?? "", [site])) continue;
+      for (const lesson of inUse.get(topic)?.get(id) ?? []) {
+        if (!citing.some((c) => c.topic === topic && c.level === lesson.level)) {
+          citing.push(lesson);
+        }
+      }
+    }
+  }
+  return citing;
 }

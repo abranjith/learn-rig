@@ -21,6 +21,8 @@ import {
   layerReadResultSchema,
   layerResponseSchema,
   nodeDetailSchema,
+  type PlanResponse,
+  planResponseSchema,
   profileSchema,
   type QuestionDraw,
   questionDrawSchema,
@@ -119,6 +121,19 @@ export function rigQuery(rig: string) {
   });
 }
 
+export const planKey = (rig: string) => ["plan", rig] as const;
+
+/** A course's plan. While a build runs or waits, its parts and state are asked for again. */
+export function usePlan(rig: string) {
+  return useQuery<PlanResponse>({
+    queryKey: planKey(rig),
+    queryFn: ({ signal }) =>
+      apiFetch(`/api/rigs/${encodeURIComponent(rig)}/plan`, planResponseSchema, { signal }),
+    refetchInterval: ({ state: { data } }) =>
+      data?.build && isBuildActive(data.build) ? 5000 : false,
+  });
+}
+
 function nodeApiPath(rig: string, node: string) {
   return `/api/rigs/${encodeURIComponent(rig)}/nodes/${encodeURIComponent(node)}`;
 }
@@ -192,7 +207,7 @@ export function jobPending(status: string | undefined) {
   return status === "queued" || status === "running";
 }
 
-const COURSE_KEYS = new Set<unknown>(["rig", "node", "layer", "arena", "mastery"]);
+const COURSE_KEYS = new Set<unknown>(["rig", "plan", "node", "layer", "arena", "mastery"]);
 
 /** Refetches what is shown of one course, however the page names it, after it was written to. */
 export function invalidateCourse(client: QueryClient, uuid: string) {
@@ -212,10 +227,14 @@ export function invalidateCourse(client: QueryClient, uuid: string) {
   ]);
 }
 
+/** Resolves once what is on the page is up to date. */
 export function invalidateJobContent(client: QueryClient) {
-  void client.invalidateQueries({ queryKey: ["rig"] });
-  void client.invalidateQueries({ queryKey: rigListKey });
-  void client.invalidateQueries({ queryKey: ["search"] });
+  return Promise.all([
+    client.invalidateQueries({ queryKey: ["rig"] }),
+    client.invalidateQueries({ queryKey: ["plan"] }),
+    client.invalidateQueries({ queryKey: rigListKey }),
+    client.invalidateQueries({ queryKey: ["search"] }),
+  ]);
 }
 
 export function useJobs({
@@ -344,12 +363,15 @@ export function useCourseBuild(uuid: string): {
 export function useStartBuild() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ rig, args }: { rig: string; args: BuildRequestArgs }) =>
-      apiFetch("/api/jobs", jobSchema, jsonRequest("POST", { op: "build", rig, args })),
+    mutationFn: (request: { rig: string; args: BuildRequestArgs; flags?: { gitInit: true } }) =>
+      apiFetch("/api/jobs", jobSchema, jsonRequest("POST", { op: "build", ...request })),
     onSuccess: (job) => {
       client.setQueryData(["job", job.id], job);
       void client.invalidateQueries({ queryKey: ["jobs"] });
-      return client.invalidateQueries({ queryKey: activeBuildsKey });
+      return Promise.all([
+        client.invalidateQueries({ queryKey: activeBuildsKey }),
+        client.invalidateQueries({ queryKey: ["plan"] }),
+      ]);
     },
   });
 }
@@ -379,6 +401,7 @@ function useBuildControl<T extends { id: string }>(
         client.invalidateQueries({ queryKey: activeBuildsKey }),
         client.invalidateQueries({ queryKey: ["jobs"] }),
         client.invalidateQueries({ queryKey: ["job", id] }),
+        client.invalidateQueries({ queryKey: ["plan"] }),
       ]),
   });
 }

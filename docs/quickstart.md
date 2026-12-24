@@ -237,6 +237,12 @@ its registration when you're done. The folder and its files stay in place.
 pnpm rig remove aws-mini
 ```
 
+## Do it in the app
+
+After `pnpm rig new`, run `pnpm rig serve` and open the course. **Review the plan** shows the topics,
+their sources and the build order. You can change the plan there, then select **Approve and build**.
+[Plan page](features/plan_page.md)
+
 ## Next steps
 
 - [Usage](usage.md): everything you can do today.

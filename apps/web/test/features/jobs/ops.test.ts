@@ -87,7 +87,7 @@ it("applies availability, busy, curriculum and phase rules in order", () => {
   });
   expect(opAvailability(proposed, "review")).toMatchObject({
     enabled: false,
-    reason: "Approve the outline first",
+    reason: "Approve the plan first",
   });
   expect(
     opAvailability(
@@ -104,6 +104,8 @@ it.each([
   ["assess", "Add practice"],
   ["bridge-add", "Add a comparison"],
   ["review", "Mark as checked"],
+  ["approve", "Approve the plan"],
+  ["revise", "Update the plan"],
   ["grade", "Check answer"],
   ["revert", "Undo"],
   ["new", "Create course"],

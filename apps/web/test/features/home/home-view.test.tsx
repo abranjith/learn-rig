@@ -205,15 +205,13 @@ describe("Home", () => {
     }
   });
 
-  it("shows a proposed outline as text and unreadable folders in details", async () => {
+  it("shows a proposed plan as text and unreadable folders in details", async () => {
     serve({
       rigs: [{ ...rig, curriculumStatus: "proposed" }],
       unreadable: [{ path: "locked-folder", message: "Permission denied" }],
     });
     renderShell();
-    expect((await screen.findByText("Outline ready for your review")).dataset.slot).not.toBe(
-      "badge",
-    );
+    expect((await screen.findByText("Plan ready for your review")).dataset.slot).not.toBe("badge");
     const summary = screen.getByText("Folders we couldn't read");
     expect(summary.tagName).toBe("SUMMARY");
     expect(screen.getByText("locked-folder")).toBeTruthy();

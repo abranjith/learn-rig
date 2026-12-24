@@ -36,7 +36,13 @@ export const routes: RouteObject[] = [
         }),
         ErrorBoundary: RouteError,
       },
-
+      {
+        path: "courses/:course/plan",
+        lazy: async () => ({
+          Component: (await import("./features/plan/plan-view.js")).PlanView,
+        }),
+        ErrorBoundary: RouteError,
+      },
       {
         path: "courses/:course/challenges",
         lazy: async () => ({

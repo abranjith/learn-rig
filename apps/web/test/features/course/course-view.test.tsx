@@ -46,7 +46,7 @@ it("shows proposals as lists without a switch", async () => {
     manifest: { ...detail.manifest, goal: undefined },
     curriculum: { ...detail.curriculum, status: "proposed" },
   });
-  expect((await screen.findByText("Review the outline")).getAttribute("href")).toBe(`${url}/tools`);
+  expect((await screen.findByText("Review the plan")).getAttribute("href")).toBe(`${url}/plan`);
   expect(screen.queryByText("Understand the basics.")).toBeNull();
   expect(screen.queryByText("Map")).toBeNull();
 });
@@ -107,6 +107,6 @@ it("offers retry without suggesting a topic when mastery is unavailable", async 
 it("reserves the primary action for pending changes", async () => {
   show({ ...detail, hasPendingChangeSet: true });
   await screen.findByText("Start lesson");
-  expect(screen.getByText("Review the outline").classList.contains("bg-primary")).toBe(true);
+  expect(screen.getByText("Review the plan").classList.contains("bg-primary")).toBe(true);
   expect(document.querySelectorAll("main .bg-primary")).toHaveLength(1);
 });

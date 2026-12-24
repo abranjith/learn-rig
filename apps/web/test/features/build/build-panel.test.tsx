@@ -226,7 +226,7 @@ describe("the build panel", () => {
     expect(await screen.findByText("This course is already being built.")).toBeTruthy();
   });
 
-  it("has the page's one ink button, unless the outline is waiting for a review", async () => {
+  it("has the page's one ink button, unless the plan is waiting for a review", async () => {
     const paused = { ...build, state: "paused", reason: "review" } as const;
     const ink = () =>
       [...document.querySelectorAll('main .bg-primary:not([role="switch"])')]
@@ -239,9 +239,9 @@ describe("the build panel", () => {
     document.body.replaceChildren();
     open(paused, { course: { ...detail, hasPendingChangeSet: true } });
     await panel();
-    await screen.findByText("Review the outline");
+    await screen.findByText("Review the plan");
     await screen.findByText("Start lesson");
-    expect(ink()).toEqual(["Review the outline"]);
+    expect(ink()).toEqual(["Review the plan"]);
   });
 });
 

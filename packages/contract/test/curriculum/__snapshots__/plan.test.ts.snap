@@ -2,10 +2,17 @@
 
 exports[`coursePlan > describes a course without planned sources 1`] = `
 {
+  "approval": {
+    "unusableSites": [],
+    "withoutSource": [],
+  },
   "attention": [],
   "avoid": [],
   "chapters": [
     {
+      "depths": [
+        "L0",
+      ],
       "id": "freestyle-breathing",
       "title": "Freestyle breathing",
       "topics": [
@@ -18,6 +25,7 @@ exports[`coursePlan > describes a course without planned sources 1`] = `
           "role": "overview",
           "sources": [],
           "title": "Why freestyle feels breathless",
+          "written": true,
         },
         {
           "depths": [
@@ -29,6 +37,7 @@ exports[`coursePlan > describes a course without planned sources 1`] = `
           "sources": [],
           "summary": "Empty your lungs before you turn to breathe.",
           "title": "Breathe out under water",
+          "written": true,
         },
         {
           "depths": [
@@ -40,6 +49,7 @@ exports[`coursePlan > describes a course without planned sources 1`] = `
           "sources": [],
           "summary": "Turn with your body and keep one goggle in the water.",
           "title": "Breathe to the side",
+          "written": true,
         },
         {
           "depths": [],
@@ -48,19 +58,30 @@ exports[`coursePlan > describes a course without planned sources 1`] = `
           "role": "boss",
           "sources": [],
           "title": "Plan your first open-water swim",
+          "written": false,
         },
       ],
     },
   ],
   "id": "swimming-mini",
   "leftOut": [],
+  "levels": [
+    {
+      "id": "L0",
+      "label": "Overview",
+    },
+  ],
+  "openRequests": [],
   "parts": [
     {
       "done": 3,
       "id": "l0-all",
       "lessons": 3,
       "op": "author",
+      "started": true,
+      "state": "done",
       "title": "Overview of every topic",
+      "unit": "lesson",
     },
   ],
   "pendingChangeSet": false,
@@ -68,6 +89,7 @@ exports[`coursePlan > describes a course without planned sources 1`] = `
   "references": [],
   "referencesShort": false,
   "researched": false,
+  "siteAccess": [],
   "sites": [],
   "size": {
     "chapters": 1,
@@ -78,11 +100,16 @@ exports[`coursePlan > describes a course without planned sources 1`] = `
   "status": "approved",
   "title": "Freestyle swimming",
   "uuid": "961bdf88-39d4-47ad-939b-e842f6cd7125",
+  "webAccess": "live",
 }
 `;
 
 exports[`coursePlan > describes a researched course 1`] = `
 {
+  "approval": {
+    "unusableSites": [],
+    "withoutSource": [],
+  },
   "attention": [
     {
       "reason": "no-source",
@@ -114,6 +141,10 @@ exports[`coursePlan > describes a researched course 1`] = `
   ],
   "chapters": [
     {
+      "depths": [
+        "L0",
+        "L1",
+      ],
       "id": "networking",
       "title": "Networking",
       "topics": [
@@ -127,6 +158,7 @@ exports[`coursePlan > describes a researched course 1`] = `
           "sources": [],
           "summary": "The pieces of an AWS network and how they fit together.",
           "title": "Networking at a glance",
+          "written": true,
         },
         {
           "depths": [
@@ -184,6 +216,7 @@ exports[`coursePlan > describes a researched course 1`] = `
           ],
           "summary": "Your own isolated network inside a region.",
           "title": "Virtual private clouds",
+          "written": true,
         },
         {
           "depths": [
@@ -230,6 +263,7 @@ exports[`coursePlan > describes a researched course 1`] = `
           ],
           "summary": "Splitting a VPC across Availability Zones and steering traffic.",
           "title": "Subnets and route tables",
+          "written": true,
         },
         {
           "depths": [],
@@ -238,10 +272,14 @@ exports[`coursePlan > describes a researched course 1`] = `
           "role": "boss",
           "sources": [],
           "title": "Networking review",
+          "written": false,
         },
       ],
     },
     {
+      "depths": [
+        "L0",
+      ],
       "id": "compute",
       "title": "Compute",
       "topics": [
@@ -254,6 +292,7 @@ exports[`coursePlan > describes a researched course 1`] = `
           "role": "overview",
           "sources": [],
           "title": "Compute at a glance",
+          "written": true,
         },
         {
           "depths": [
@@ -265,6 +304,7 @@ exports[`coursePlan > describes a researched course 1`] = `
           "sources": [],
           "summary": "Virtual machines, instance types and where they live in your network.",
           "title": "EC2 instances",
+          "written": true,
         },
         {
           "depths": [],
@@ -273,6 +313,7 @@ exports[`coursePlan > describes a researched course 1`] = `
           "role": "boss",
           "sources": [],
           "title": "Compute review",
+          "written": false,
         },
       ],
     },
@@ -284,27 +325,55 @@ exports[`coursePlan > describes a researched course 1`] = `
       "why": "VPN and Direct Connect need networking practice this small course does not build.",
     },
   ],
+  "levels": [
+    {
+      "id": "L0",
+      "label": "Overview",
+    },
+    {
+      "id": "L1",
+      "label": "Working knowledge",
+    },
+  ],
+  "openRequests": [
+    {
+      "depth": "L1",
+      "reason": "The price of a NAT gateway per hour is published only there.",
+      "site": "aws.amazon.com",
+      "title": "Subnets and route tables",
+      "topic": "subnets-and-routing",
+    },
+  ],
   "parts": [
     {
       "done": 5,
       "id": "l0-all",
       "lessons": 5,
       "op": "author",
+      "started": true,
+      "state": "done",
       "title": "Overview of every topic",
+      "unit": "lesson",
     },
     {
       "done": 1,
       "id": "l1-networking",
       "lessons": 2,
       "op": "author",
+      "started": true,
+      "state": "partial",
       "title": "Working knowledge of networking",
+      "unit": "lesson",
     },
     {
       "done": 0,
       "id": "networking-bosses",
       "lessons": 1,
       "op": "assess",
+      "started": true,
+      "state": "partial",
       "title": "Networking reviews",
+      "unit": "challenge",
     },
   ],
   "pendingChangeSet": false,
@@ -327,6 +396,73 @@ exports[`coursePlan > describes a researched course 1`] = `
   ],
   "referencesShort": false,
   "researched": true,
+  "siteAccess": [
+    {
+      "citedBy": [
+        {
+          "level": "L0",
+          "title": "Compute at a glance",
+          "topic": "compute-overview",
+        },
+        {
+          "level": "L0",
+          "title": "EC2 instances",
+          "topic": "instance-basics",
+        },
+        {
+          "level": "L0",
+          "title": "Networking at a glance",
+          "topic": "networking-overview",
+        },
+        {
+          "level": "L0",
+          "title": "Subnets and route tables",
+          "topic": "subnets-and-routing",
+        },
+        {
+          "level": "L0",
+          "title": "Virtual private clouds",
+          "topic": "vpc-basics",
+        },
+        {
+          "level": "L1",
+          "title": "Virtual private clouds",
+          "topic": "vpc-basics",
+        },
+      ],
+      "site": "docs.aws.amazon.com",
+      "state": "approved",
+      "topics": 2,
+    },
+    {
+      "citedBy": [],
+      "site": "example.org",
+      "state": "waiting",
+      "topics": 1,
+    },
+    {
+      "citedBy": [
+        {
+          "level": "L0",
+          "title": "EC2 instances",
+          "topic": "instance-basics",
+        },
+        {
+          "level": "L0",
+          "title": "Subnets and route tables",
+          "topic": "subnets-and-routing",
+        },
+        {
+          "level": "L0",
+          "title": "Virtual private clouds",
+          "topic": "vpc-basics",
+        },
+      ],
+      "site": "learn.microsoft.com",
+      "state": "approved",
+      "topics": 1,
+    },
+  ],
   "sites": [
     {
       "hosts": [
@@ -368,5 +504,6 @@ exports[`coursePlan > describes a researched course 1`] = `
   "status": "approved",
   "title": "AWS architecture",
   "uuid": "72b1b4b8-a232-4270-87ad-a64eb202e625",
+  "webAccess": "provided",
 }
 `;

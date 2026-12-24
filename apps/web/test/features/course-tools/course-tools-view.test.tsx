@@ -52,8 +52,11 @@ it("orders the available tools and omits empty sections", async () => {
   renderShell(`/courses/${detail.uuid}/tools`);
   await screen.findByText("Write and improve");
   await waitFor(() => expect(screen.queryByText("Recent tasks")).toBeNull());
+  expect(screen.getByRole("link", { name: "Open the plan" }).getAttribute("href")).toBe(
+    `/courses/${detail.uuid}/plan`,
+  );
   expect([...document.querySelectorAll("main h2")].map((h) => h.textContent)).toEqual([
-    "Outline",
+    "Plan",
     "Write and improve",
     "Next part",
   ]);

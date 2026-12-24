@@ -24,12 +24,14 @@ let context: Awaited<ReturnType<typeof fixture>>;
 let fake: ReturnType<typeof fakePty>;
 let jobs: JobRunner;
 let uuid: string;
+const logger = { debug: vi.fn(), warn: vi.fn(), error: vi.fn() };
 let refresh: ReturnType<typeof vi.fn<(uuid: string) => Promise<void>>>;
 let refreshSoon: ReturnType<typeof vi.fn<(uuid: string) => Promise<void>>>;
 beforeEach(async () => {
   context = await fixture();
   fake = fakePty();
   uuid = context.cache.resolve("aws-mini").uuid;
+  for (const log of Object.values(logger)) log.mockReset();
   refresh = vi.fn(async () => {});
   refreshSoon = vi.fn(async () => {});
   let id = 0;
@@ -44,7 +46,7 @@ beforeEach(async () => {
     loadedRig: (uuid) => context.cache.get(uuid)?.rig,
     refresh,
     refreshSoon,
-    logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    logger,
   });
 });
 afterEach(async () => {
@@ -131,13 +133,13 @@ it("starts a validated job with an argument array and records commits, output an
   expect((await post(`/api/jobs/${started.id}/ack`, {})).status).toBe(409);
 });
 
-describe("plan edits", () => {
+describe("changes to a plan", () => {
   const topic = "subnets-and-routing";
   const send = (body: unknown, extra: Record<string, string | undefined> = {}) => {
     const sent = Object.entries({ ...headers, ...extra }).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
     );
-    return createApp({ port: 7317, token, jobs }).request("/api/jobs", {
+    return createApp({ port: 7317, token, jobs, logger }).request("/api/jobs", {
       method: "POST",
       headers: Object.fromEntries(sent),
       body: JSON.stringify(body),
@@ -221,6 +223,77 @@ describe("plan edits", () => {
     fake.spawns[0]?.terminal.exit(0);
     await final;
     expect(refresh).toHaveBeenCalledWith(uuid);
+  });
+
+  it.each([
+    ["plan-edit", 0],
+    ["plan-edit", 1],
+    ["research", 0],
+    ["research", 1],
+  ] as const)("reloads the course after %s with exit code %i", async (op, exitCode) => {
+    const job = jobs.start(
+      op === "research"
+        ? { op, rig: uuid, args: {} }
+        : { op, rig: uuid, args: { edits: [{ type: "allow-site", site: "new.example.org" }] } },
+    );
+    const final = finalStatus(job.id);
+    expect(refresh).not.toHaveBeenCalled();
+    fake.spawns[0]?.terminal.exit(exitCode);
+    await final;
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(uuid);
+  });
+
+  it("starts research with a flag for each chapter", async () => {
+    const response = await send({ op: "research", rig: uuid, args: { tracks: ["networking"] } });
+    expect(response.status).toBe(202);
+    expect(fake.spawns[0]?.args.slice(1, 4)).toEqual([
+      "research",
+      context.cache.resolve(uuid).path,
+      "--track=networking",
+    ]);
+  });
+
+  it.each([
+    ["a path as a chapter", { tracks: ["../../rig.yaml"] }],
+    ["a flag as a chapter", { tracks: ["--config=x"] }],
+    ["an unknown argument", { command: "rm" }],
+    ["a spending limit", { maxBudgetUsd: 100 }],
+  ])("refuses research with %s without starting a process", async (_name, args) => {
+    expect((await send({ op: "research", rig: uuid, args })).status).toBe(422);
+    expect(fake.spawns).toEqual([]);
+  });
+
+  it("refuses research without the token, from another site, or for a path", async () => {
+    const body = { op: "research", rig: uuid, args: {} };
+    expect((await send(body, { authorization: undefined })).status).toBe(401);
+    expect((await send(body, { origin: "http://other.invalid" })).status).toBe(403);
+    expect((await send({ ...body, rig: "C:/courses/paper" })).status).toBe(422);
+    expect(fake.spawns).toEqual([]);
+  });
+
+  it("keeps the learner's note and page addresses out of the log", async () => {
+    const page = "https://www.example.org/private-page";
+    const note = "My private reason";
+    const bodies = [
+      { op: "revise", rig: uuid, args: { note } },
+      request([{ type: "add-page", topic, url: page }]),
+      { op: "revise", rig: uuid, args: { note, unknown: true } },
+    ];
+    for (const body of bodies) {
+      const response = await send(body);
+      if (response.status !== 202) continue;
+      const { id } = jobSchema.parse(await response.json());
+      const final = finalStatus(id);
+      fake.spawns.at(-1)?.terminal.exit(1);
+      await final;
+    }
+    expect(fake.spawns).toHaveLength(2);
+    expect(logger.debug).toHaveBeenCalledWith(
+      expect.objectContaining({ op: "revise" }),
+      "job started",
+    );
+    const logged = JSON.stringify(Object.values(logger).map((log) => log.mock.calls));
+    expect(logged).not.toContain("private");
   });
 });
 

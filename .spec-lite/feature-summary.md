@@ -159,13 +159,21 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 
 ## Learning Shell
 
+**FEAT-028 — Plan page in the app** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
+Source spec: [spec.md](features/FEAT-028-plan_page/spec.md)
+- **`/courses/:course/plan`** shows a course's chapters, topics with their sources, open questions, what was left out, sites and build order. View plan in the course header, Review the plan on an unapproved course, Course tools and search open it. Course tools no longer approves or revises.
+- **Changes** are saved one at a time as `plan-edit` tasks with Undo. After approval only sites, pages and parts that haven't started can change. Edits that would be refused aren't offered.
+- **Ask for changes** sends `revise`; on an approved course the result waits for Approve changes. **Find sources** sends `research` for the topics that need sources.
+- **Approve and build** starts one `build` task with an optional pause after each part and an optional spending limit. A researched draft with topics without a source can't be approved. A course without Git needs the learner's tick first.
+- **API:** `GET /api/rigs/:rig/plan` returns the plan, pending changes, `needsGitConsent` and the newest build. Jobs accept `research`. The course reloads after every `plan-edit` and `research`, also after a failure.
+
 **FEAT-027 — Live build status** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
 Source spec: [spec.md](features/FEAT-027-live_build_status/spec.md)
-- **Course page:** a card shows a build's part, lessons and challenges written, what is happening now (only a site's host) and, after ten lessons, a range for the time left. It offers the pause switch, Stop (asks first), Continue, Try these again and Hide. Continue is the page's one ink button unless the outline waits for review. Lessons become links as soon as they are saved.
+- **Course page:** a card shows a build's part, lessons and challenges written, what is happening now (only a site's host) and, after ten lessons, a range for the time left. It offers the pause switch, Stop (asks first), Continue, Try these again and Hide. Continue is the page's one ink button unless the plan waits for review. Lessons become links as soon as they are saved.
 - **Header:** a link on every page for running, waiting and paused builds. It opens the course, or Activity for several builds. On a phone it sits beside the search.
 - **Activity:** a build is one task with its own state; its page lists the parts in order, shows the running part's work, and offers Keep everything and Undo this build once it has ended. Parts link back to it.
 - **Alerts:** one message per build when it finishes, pauses or stops. Browser notifications are opt-in, per browser, and name only the course.
-- The app can't start a course's first build yet (FEAT-028, FEAT-029).
+- The plan page starts a course's first build (FEAT-028).
 
 **FEAT-020 — Your journey** *(updated: 2026-12-21 by fix)*
 

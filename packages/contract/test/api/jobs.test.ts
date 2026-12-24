@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { jobChangesSchema } from "../../src/api/jobs.js";
+import { jobChangesSchema, jobRequestSchema } from "../../src/api/jobs.js";
 
 const file = {
   path: "nodes/layer.md",
@@ -49,3 +49,12 @@ it.each(["/root/file", "C:\\file", "../file", "a/../file", "\\server\\file"])(
     }
   },
 );
+
+it("accepts a request to find sources for some chapters or for all", () => {
+  const rig = response.rig.uuid;
+  const parse = (args: unknown) => jobRequestSchema.safeParse({ op: "research", rig, args });
+  expect(parse({}).success).toBe(true);
+  expect(parse({ tracks: ["networking"] }).success).toBe(true);
+  for (const args of [{ tracks: ["C:/x"] }, { path: "x" }, { maxBudgetUsd: 1 }, undefined])
+    expect(parse(args).success).toBe(false);
+});

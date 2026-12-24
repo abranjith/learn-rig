@@ -63,7 +63,7 @@ export function CourseCard({
           </Text>
         )}
         {(rig.hasPendingChangeSet || rig.curriculumStatus === "proposed") && (
-          <Text size="sm">{homeCopy.outline}</Text>
+          <Text size="sm">{homeCopy.planReady}</Text>
         )}
         {added && (
           <Text size="sm" role="status">

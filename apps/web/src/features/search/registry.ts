@@ -180,6 +180,15 @@ export function courseToolEntries(rigs: readonly RigSummary[]): RegistryEntry[] 
           { title: searchCopy.toolTitle(searchCopy.tools, title), description: "", keywords: [id] },
           paths.courseTools(uuid),
         ),
+        page(
+          `plan-${uuid}`,
+          {
+            title: searchCopy.toolTitle(searchCopy.plan.title, title),
+            description: searchCopy.plan.description,
+            keywords: [id, ...searchCopy.plan.keywords],
+          },
+          paths.coursePlan(uuid),
+        ),
         ...rigOperations.map(
           (op): RegistryEntry => ({
             id: `${prefix}-${op}`,

@@ -31,7 +31,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     id: "build",
     term: terms.build,
-    meaning: "Writing a whole course, one part after another.",
+    meaning: "Writing the lessons and challenges in a plan, part by part.",
     cli: cli.build,
   },
   {
@@ -76,7 +76,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     id: "course-tools",
     term: "Course tools",
-    meaning: "Where you approve the outline, write more lessons and check reports.",
+    meaning: "Where you open the plan, write more lessons and check reports.",
     cli: cli.tools,
   },
   { id: "courses", term: terms.courses, meaning: "All the courses you can open." },
@@ -102,6 +102,11 @@ export const glossary: readonly GlossaryEntry[] = [
   { id: "hidden-topic", term: terms.hiddenTopic, meaning: "A topic you have yet to discover." },
   { id: "home", term: terms.home, meaning: "Where you find and add courses." },
   { id: "keep", term: terms.keep, meaning: "Accept the changes." },
+  {
+    id: "left-out",
+    term: terms.leftOut,
+    meaning: "What the agent decided not to cover, with the reason.",
+  },
   { id: "lesson", term: terms.lesson, meaning: "A topic at one depth.", cli: cli.lesson },
   {
     id: "level",
@@ -116,17 +121,27 @@ export const glossary: readonly GlossaryEntry[] = [
     meaning: "Nobody has checked this lesson yet.",
   },
   {
-    id: "outline-approved",
-    term: terms.outlineApproved,
-    meaning: "You have accepted the plan for this course.",
+    id: "part",
+    term: terms.part,
+    meaning: "A group of lessons or practice that is written together.",
+  },
+  { id: "plain-words", term: terms.plainWords, meaning: "Read without comparisons." },
+  {
+    id: "plan",
+    term: terms.plan,
+    meaning: "What a course will cover, the sources it will use and the order it is written in.",
+    cli: cli.plan,
   },
   {
-    id: "outline-ready",
-    term: terms.outlineReady,
-    meaning: "You can check the plan for your course.",
+    id: "plan-approved",
+    term: terms.planApproved,
+    meaning: "You approved the plan, so its lessons can be written.",
   },
-  { id: "part", term: terms.part, meaning: "A group of lessons that are written together." },
-  { id: "plain-words", term: terms.plainWords, meaning: "Read without comparisons." },
+  {
+    id: "plan-ready",
+    term: terms.planReady,
+    meaning: "Check the plan before its lessons are written.",
+  },
   {
     id: "practise-again",
     term: terms.practiseAgain,
@@ -167,6 +182,11 @@ export const glossary: readonly GlossaryEntry[] = [
     meaning: "Check what a task changed in your course.",
   },
   { id: "sample-course", term: terms.sampleCourse, meaning: "A short course you can try." },
+  {
+    id: "site-request",
+    term: terms.siteRequest,
+    meaning: "A website a lesson needed but wasn't allowed to read.",
+  },
   { id: "sources", term: terms.sources, meaning: "Where the information in a lesson comes from." },
   {
     id: "step",

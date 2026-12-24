@@ -74,6 +74,9 @@ export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string
       argv.splice(0, 2, "plan", "edit", rigPath);
       for (const edit of request.args.edits) option(...planEditFlag(edit));
       break;
+    case "research":
+      for (const track of request.args.tracks ?? []) option("track", track);
+      break;
     case "revert":
       argv.splice(1, 1, request.args.job);
       option("rig", rigPath);

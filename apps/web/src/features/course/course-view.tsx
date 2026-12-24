@@ -40,7 +40,7 @@ function Course({ rig }: { rig: AvailableRig }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const proposed = rig.curriculum.status === "proposed";
-  const reviewOutline = proposed || rig.hasPendingChangeSet;
+  const needsReview = proposed || rig.hasPendingChangeSet;
   const view =
     proposed || /^#(chapter|track)-/.test(hash) ? "list" : parseCourseView(params.get("view"));
   return (
@@ -49,7 +49,7 @@ function Course({ rig }: { rig: AvailableRig }) {
         rig={rig}
         summary={courseSummary(layout, arena.isSuccess ? arena.data : undefined)}
       />
-      <BuildPanel course={rig.uuid} quiet={reviewOutline} />
+      <BuildPanel course={rig.uuid} quiet={needsReview} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <ExplainWith rig={rig.uuid} bridges={rig.manifest.bridges} />
         {!proposed && (
@@ -68,12 +68,12 @@ function Course({ rig }: { rig: AvailableRig }) {
           />
         )}
       </div>
-      {reviewOutline && (
+      {needsReview && (
         <section className="space-y-2 rounded-xl bg-hl-yellow-soft p-4">
-          <Heading level={2}>{proposed ? copy.outlineReady : copy.changes}</Heading>
+          <Heading level={2}>{proposed ? copy.planReady : copy.changes}</Heading>
           <p>{copy.reviewHint}</p>
           <Button asChild>
-            <Link to={paths.courseTools(rig.uuid)}>{copy.review}</Link>
+            <Link to={paths.coursePlan(rig.uuid)}>{copy.review}</Link>
           </Button>
         </section>
       )}

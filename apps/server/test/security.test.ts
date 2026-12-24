@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
+import { fixture } from "./helpers/fixture.js";
 
 const host = "127.0.0.1:7317";
 const origin = `http://${host}`;
@@ -68,6 +69,20 @@ describe("local HTTP security", () => {
         "access-control-allow-origin",
       ),
     ).toBe(false);
+  });
+
+  it("protects the plan of a course", async () => {
+    const context = await fixture();
+    try {
+      const status = async (headers: Record<string, string>) =>
+        (await context.app.request("/api/rigs/aws-mini/plan", { headers })).status;
+      expect(await status({ host })).toBe(401);
+      expect(await status({ ...auth, origin: "http://other.invalid" })).toBe(403);
+      expect(await status({ ...auth, host: "other.invalid:7317" })).toBe(421);
+      expect(await status(auth)).toBe(200);
+    } finally {
+      await context.close();
+    }
   });
 
   it("bounds body size and requires JSON on POST", async () => {

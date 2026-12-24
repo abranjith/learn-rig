@@ -11,6 +11,12 @@ const entry = (title: string, description: string, keywords: string[] = []) => (
 export const searchCopy = {
   tools: "Course tools",
   toolTitle: (name: string, title: string) => `${name} · ${title}`,
+  plan: entry(terms.plan, "See what this course covers, change it and build it.", [
+    "Approve",
+    "Outline",
+    "Sources",
+    "Build",
+  ]),
   checkLessons: "Mark lessons as checked",
   topic: terms.topic,
   lesson: terms.lesson,

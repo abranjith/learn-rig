@@ -61,8 +61,8 @@ export function MoreInCourse({ rig }: { rig: AvailableRig }) {
             <li>{manifest.citations === "required" ? copy.required : copy.optional}</li>
             <li>
               {rig.curriculum.status === "approved" && !rig.hasPendingChangeSet
-                ? terms.outlineApproved
-                : terms.outlineReady}
+                ? terms.planApproved
+                : terms.planReady}
               .
             </li>
             {written > 0 && <li>{copy.checked(checked, written)}</li>}

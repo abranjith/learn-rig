@@ -1,6 +1,7 @@
 import { Button, Heading, Highlight, Icon, Text } from "@learn-rig/ui";
 import { Link } from "react-router";
 import { courseCopy as copy } from "../../copy/course.js";
+import { planCopy } from "../../copy/plan.js";
 import { terms } from "../../copy/terms.js";
 import * as paths from "../../routes/paths.js";
 import type { courseSummary } from "./models.js";
@@ -50,12 +51,20 @@ export function CourseHeader({
             {copy.passed(challenges.passed, challenges.total)}
           </p>
         )}
-        <Button asChild variant="ghost" size="sm">
-          <Link to={paths.courseTools(rig.uuid)}>
-            <Icon name="wrench" />
-            {copy.tools}
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-1">
+          <Button asChild variant="ghost" size="sm">
+            <Link to={paths.coursePlan(rig.uuid)}>
+              <Icon name="list" />
+              {planCopy.viewPlan}
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link to={paths.courseTools(rig.uuid)}>
+              <Icon name="wrench" />
+              {copy.tools}
+            </Link>
+          </Button>
+        </div>
       </div>
     </header>
   );

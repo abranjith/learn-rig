@@ -110,12 +110,15 @@ export function BuildPanel({
   course,
   build: given,
   quiet = false,
+  onPlanPage = false,
 }: {
   course: string;
   /** The build to show. Without it, the course's newest, unless the learner has hidden it. */
   build?: BuildSummary | undefined;
   /** Leaves the page's ink button to something else. */
   quiet?: boolean;
+  /** The plan page has its own button, switch and limit to continue with. */
+  onPlanPage?: boolean;
 }) {
   const newest = useCourseBuild(course);
   const build = given ?? newest.build;
@@ -127,7 +130,8 @@ export function BuildPanel({
       build={build}
       maxTotalUsd={newest.args.maxTotalUsd}
       quiet={quiet}
-      onTaskPage={given !== undefined}
+      onTaskPage={given !== undefined && !onPlanPage}
+      onPlanPage={onPlanPage}
     />
   );
 }
@@ -137,11 +141,13 @@ function LoadedPanel({
   maxTotalUsd,
   quiet,
   onTaskPage,
+  onPlanPage,
 }: {
   build: BuildSummary;
   maxTotalUsd: number | undefined;
   quiet: boolean;
   onTaskPage: boolean;
+  onPlanPage: boolean;
 }) {
   const { id, rig, state, progress } = build;
   const start = useStartBuild();
@@ -158,7 +164,7 @@ function LoadedPanel({
   const inTerminal = active && build.origin === "cli";
   const error = start.error ?? stop.error ?? pause.error ?? hide.error;
   // Everything is written but for the gaps, so there is no part left to pause after.
-  const hasSwitch = state !== "finished";
+  const hasSwitch = active || (state !== "finished" && !onPlanPage);
   const reason = reasonText(build);
   return (
     <div className="space-y-3">
@@ -200,7 +206,7 @@ function LoadedPanel({
         }
         actions={
           <>
-            {!active && (
+            {!active && !onPlanPage && (
               <Button
                 variant={quiet ? "outline" : "primary"}
                 disabled={start.isPending || start.isSuccess}
@@ -223,7 +229,7 @@ function LoadedPanel({
                 stop={() => stop.mutate(id)}
               />
             )}
-            {state === "paused" && !build.dismissed && (
+            {state === "paused" && !build.dismissed && !onPlanPage && (
               <Button
                 variant="outline"
                 disabled={hide.isPending}

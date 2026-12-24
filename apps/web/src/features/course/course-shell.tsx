@@ -16,6 +16,7 @@ import { Link, useParams } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { rigQuery } from "../../api/queries.js";
 import { courseCopy } from "../../copy/course.js";
+import { planCopy } from "../../copy/plan.js";
 import * as paths from "../../routes/paths.js";
 import { ErrorView } from "../shell/error-view.js";
 export const unavailable = {
@@ -26,10 +27,11 @@ export const unavailable = {
 };
 
 export function CourseShell({
-  tools = false,
+  page,
   children,
 }: {
-  tools?: boolean;
+  /** The page below the course's own. */
+  page?: "tools" | "plan";
   children: (rig: RigDetail) => ReactNode;
 }) {
   const { course = "" } = useParams();
@@ -62,7 +64,7 @@ export function CourseShell({
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              {tools ? (
+              {page ? (
                 <BreadcrumbLink asChild>
                   <Link to={paths.course(detail.uuid)}>{detail.title}</Link>
                 </BreadcrumbLink>
@@ -70,11 +72,13 @@ export function CourseShell({
                 <BreadcrumbPage>{detail.title}</BreadcrumbPage>
               )}
             </BreadcrumbItem>
-            {tools && (
+            {page && (
               <>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
-                  <BreadcrumbPage>{courseCopy.tools}</BreadcrumbPage>
+                  <BreadcrumbPage>
+                    {page === "tools" ? courseCopy.tools : planCopy.page}
+                  </BreadcrumbPage>
                 </BreadcrumbItem>
               </>
             )}

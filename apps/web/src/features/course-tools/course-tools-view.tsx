@@ -1,24 +1,23 @@
 import { type RigDetail, ulidSchema } from "@learn-rig/contract";
-import { Heading } from "@learn-rig/ui";
+import { Button, Card, CardContent, Heading, Text } from "@learn-rig/ui";
 import { Link, useSearchParams } from "react-router";
-import { jobPending, useJob } from "../../api/queries.js";
+import { useJob } from "../../api/queries.js";
 import { courseCopy } from "../../copy/course.js";
 import { toolsCopy as copy } from "../../copy/course-tools.js";
 import * as paths from "../../routes/paths.js";
 import { CourseShell, unavailable } from "../course/course-shell.js";
 import { OpsPanel } from "../jobs/ops-panel.js";
 import { RecentJobs } from "../jobs/recent-jobs.js";
-import { ApprovalPanel } from "./approval-panel.js";
 import { FlagsPanel } from "./flags-panel.js";
 import { JobTracker } from "./job-tracker.js";
 import { OutlineList } from "./outline-list.js";
 import { PhasePlan } from "./phase-plan.js";
 import { ProblemsPanel } from "./problems-panel.js";
 export function CourseToolsView() {
-  return <CourseShell tools>{(rig) => <Tools rig={rig} />}</CourseShell>;
+  return <CourseShell page="tools">{(rig) => <Tools rig={rig} />}</CourseShell>;
 }
 function Tools({ rig }: { rig: RigDetail }) {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const jobId = ulidSchema.safeParse(params.get("job")).data;
   const job = useJob(jobId);
   const available = rig.availability === "available";
@@ -33,12 +32,15 @@ function Tools({ rig }: { rig: RigDetail }) {
       </header>
       {available ? (
         <section className="space-y-4">
-          <Heading level={2}>{copy.outline}</Heading>
-          <ApprovalPanel
-            rig={rig}
-            busy={Boolean(jobId) && (job.isPending || jobPending(job.data?.status))}
-            onStarted={(id) => setParams({ job: id })}
-          />
+          <Heading level={2}>{copy.plan}</Heading>
+          <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3">
+              <Text>{copy.planHint}</Text>
+              <Button asChild variant="outline">
+                <Link to={paths.coursePlan(rig.uuid)}>{copy.openPlan}</Link>
+              </Button>
+            </CardContent>
+          </Card>
           <OutlineList rig={rig} />
         </section>
       ) : (

@@ -11,6 +11,9 @@ export function courseTools(id: string, options?: { job?: string; op?: string })
   const search = new URLSearchParams(options).toString();
   return `${course(id)}/tools${search ? `?${search}` : ""}`;
 }
+/** `job` follows a task that is changing the plan. */
+export const coursePlan = (id: string, options?: { job?: string }) =>
+  `${course(id)}/plan${options?.job === undefined ? "" : `?job=${encode(options.job)}`}`;
 export const topic = (id: string, name: string, depth?: number) =>
   `${course(id)}/topics/${encode(name)}${depth === undefined ? "" : `/${depth}`}`;
 /** Contract level IDs stay at the API boundary. */

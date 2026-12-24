@@ -1577,9 +1577,9 @@ Open **Settings** → **What words mean** to find definitions and matching comma
 Expand **About this course** to see how lessons link to sources and how many a person has
 checked. Choose **Open course tools** there or **Course tools** in the course header.
 
-- If you see **Review the outline**, follow it to approve the proposal or request changes.
-  A proposed course opens in **List** until you approve it.
-- Under **Outline**, check each depth or choose **Show removed topics**. **Next part** shows
+- If you see **Review the plan**, follow it to change, approve and build the course.
+  A proposed course opens in **List** until you approve its plan. [Plan page](features/plan_page.md)
+- Under **Plan**, choose **Open the plan**, check each depth or choose **Show removed topics**. **Next part** shows
   progress on the writing plan.
 - Look under **Reports** for learner feedback and **Problems** for errors and warnings.
   If the course won't open, choose **See what's wrong** to reach the tools.
@@ -1595,7 +1595,7 @@ Under **Write and improve**, choose a task to run its `rig` command.
 | Add a comparison    | `rig bridge add` |
 | Mark as checked     | `rig review`     |
 
-1. Choose what to change. **Check sources again** starts with **Check only** selected. Open **Advanced** to adjust the model, budget per part, concurrency or Git setup. Select **Preview (changes nothing)** for a preview (`--dry-run`). Confirm the action in the dialog. [Task options](features/jobs_ui.md#start-an-operation)
+1. Choose what to change. **Check sources again** starts with **Check only** selected. Open **Advanced** to adjust the model, budget for each item, concurrency or Git setup. Select **Preview (changes nothing)** for a preview (`--dry-run`). Confirm the action in the dialog. [Task options](features/jobs_ui.md#start-an-operation)
 2. Follow **Progress** to see how many parts have finished. If the task asks a question, click the terminal and type your answer. Use **Show as text** to read or copy output. **Stop task** preserves completed commits.
 3. Open **Review changes** and expand a file to see what changed. **Keep** records your decision. **Undo**, followed by **Confirm undo**, runs `rig revert` to restore the files in a new commit. Undo is unavailable if a commit is missing or off the current branch. Later edits to the same files can also prevent undo. [When rig revert refuses](#when-rig-revert-refuses)
 

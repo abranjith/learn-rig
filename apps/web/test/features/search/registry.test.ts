@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { findBannedTerms } from "../../../../../scripts/checks/match-vocabulary.ts";
 import { glossary } from "../../../src/copy/glossary.js";
+import { rankItems } from "../../../src/features/search/rank.js";
 import {
   ACTION_IDS,
   courseEntries,
@@ -157,9 +158,9 @@ describe("search paths and types", () => {
   });
 });
 
-it("offers navigation and six confirmation targets per available course", () => {
+it("offers the tools, the plan and six confirmation targets per available course", () => {
   const entries = courseToolEntries([rig, { ...rig, availability: "missing" }]);
-  expect(entries).toHaveLength(7);
+  expect(entries).toHaveLength(8);
   expect(entries.filter((e) => e.confirm)).toHaveLength(6);
   for (const entry of entries) {
     expect(entry.target).toMatch(/^\/courses\//);
@@ -167,4 +168,10 @@ it("offers navigation and six confirmation targets per available course", () => 
     expect(entry.keywords).toContain(rig.id);
     expect(findBannedTerms(entry.title, banned)).toEqual([]);
   }
+});
+
+it.each(["plan", "approve", "outline", "sources", "build"])("finds a course's plan by %s", (q) => {
+  const items = rankItems(q, [], { courses: [], pages: courseToolEntries([rig]), words: [] });
+  const targets = items.flatMap(({ item }) => (item.type === "pages" ? [item.entry.target] : []));
+  expect(targets).toContain(paths.coursePlan(rig.uuid));
 });

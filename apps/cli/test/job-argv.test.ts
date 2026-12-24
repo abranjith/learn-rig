@@ -34,6 +34,8 @@ const values = [
   ["revise", { note }, { research: true }, [note]],
   ["revise", { note, noResearch: true }, { research: false }, [note]],
   ["approve", {}, {}, []],
+  ["research", {}, {}, []],
+  ["research", { tracks: ["first", "second"] }, { track: ["first", "second"] }, []],
   [
     "bridge-add",
     { bridge: "test", label: "--text", familiar: "A & B" },
