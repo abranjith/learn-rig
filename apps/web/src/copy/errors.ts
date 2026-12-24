@@ -21,6 +21,17 @@ export const messages = new Map([
   ["nothing_due", "Nothing is due for review right now."],
   ["run_finished", "This review has ended. Start a new one from Review."],
   ["already_rated", "You already rated this card in this session."],
+  ["course_id_taken", "You already have a course or folder with this name. Choose another."],
+  [
+    "library_missing",
+    "The folder for your courses can't be found. Connect its drive, then try again.",
+  ],
+  ["git_consent_required", "Allow a Git folder for this course, then try again."],
+  ["source_not_registered", "One of these sources is no longer set up. Choose again."],
+  [
+    "not_running",
+    "This task isn't running in the app any more. Reload the page to see how it ended.",
+  ],
   ["internal", "The server could not complete the request. Try again."],
 ]);
 

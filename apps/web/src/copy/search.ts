@@ -98,7 +98,13 @@ export const searchCopy = {
       "Cards",
       "Practise",
     ]),
-    courseAdd: entry("Add a course", "Add a course folder from your computer.", [
+    courseCreate: entry("Create a new course", "Get a plan for something you want to learn.", [
+      "New",
+      "Learn",
+      "Research",
+      "Plan",
+    ]),
+    courseAdd: entry("Add a course", "Create one, or add a course folder from your computer.", [
       "New",
       "Folder",
       "Import",

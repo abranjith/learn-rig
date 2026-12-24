@@ -139,6 +139,11 @@ export function withoutFragment(value: string): string {
   return hash === -1 ? value : value.slice(0, hash);
 }
 
+/** Starting pages as the learner gives them: the fragment is removed. */
+export const startPagesInputSchema = z
+  .array(z.string().transform(withoutFragment).pipe(startPageSchema))
+  .max(MAX_START_PAGES);
+
 /**
  * `rig new <id> …`: the interview (FEAT-005). The CLI computes `dir`; the server never sends it.
  */
@@ -168,10 +173,7 @@ export const newArgsSchema = z
      * Pages to start reading from (Rig Contract 1.1). The fragment is removed; each host must be
      * one of `sources.web.domains` (the CLI adds it there).
      */
-    startPages: z
-      .array(z.string().transform(withoutFragment).pipe(startPageSchema))
-      .max(MAX_START_PAGES)
-      .optional(),
+    startPages: startPagesInputSchema.optional(),
     /**
      * Research the outline on the open web (FEAT-024). `sources.web.domains` then holds the
      * sites the learner prefers, and web search needs no permission of its own.

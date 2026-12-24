@@ -16,7 +16,7 @@ describe("the learn-rig home", () => {
     const { home, env } = newHome();
     expect((await rig(["config", "path"], { env })).code).toBe(EXIT_CODES.ok);
     const tree = readdirSync(home).sort();
-    expect(tree).toEqual(["cache", "config.json", "grading", "jobs", "locks", "rigs"]);
+    expect(tree).toEqual(["cache", "config.json", "creating", "grading", "jobs", "locks", "rigs"]);
     const config = readFileSync(join(home, "config.json"), "utf8");
     expect((await rig(["config", "get"], { env })).code).toBe(EXIT_CODES.ok);
     expect(readdirSync(home).sort()).toEqual(tree);

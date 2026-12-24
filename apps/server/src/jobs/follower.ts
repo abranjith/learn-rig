@@ -45,6 +45,8 @@ export interface JobFollowerOptions {
   saveChild(id: string, events: readonly JobLogEvent[]): void;
   refreshSoon?(uuid: string): Promise<void>;
   onParentEvent?(event: JobLogEvent): void;
+  /** A job inside the parent has saved something. */
+  onChildCommit?(): void;
   emit(update: FollowerUpdate): void;
   /** The parent has ended or lost its process. Not called for a job of this server. */
   onEnd(): void;
@@ -190,6 +192,7 @@ export class JobFollower {
       );
       // It ran between two looks, so nobody has reloaded the course for it.
       const uuid = job.rigUuid ?? this.#options.parent.rigUuid;
+      if (job.commits.length > 0) this.#options.onChildCommit?.();
       if (job.commits.length > 0 && uuid !== null)
         void this.#options
           .refreshSoon?.(uuid)
@@ -232,6 +235,7 @@ export class JobFollower {
       if (visible && !first) this.#options.emit({ type: "event", event: visible });
     });
     if (committed || child.ended) this.#options.saveChild(child.id, child.log.events());
+    if (committed) this.#options.onChildCommit?.();
     if (child.ended) {
       this.#dropChild(child);
       this.#findAt = 0;

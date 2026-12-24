@@ -93,6 +93,7 @@ describe("homeLayout", () => {
       cache: "/h/cache",
       builds: "/h/builds",
       grading: "/h/grading",
+      creating: "/h/creating",
     });
     expect(homeLayout("C:\\h", "win32").config).toBe("C:\\h\\config.json");
   });

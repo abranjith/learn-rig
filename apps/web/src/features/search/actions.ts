@@ -106,6 +106,9 @@ export function runAction(id: ActionId, ctx: ActionContext): void {
     case "review-start":
       ctx.navigate(paths.reviewStart());
       return;
+    case "course-create":
+      ctx.navigate(paths.createCourse());
+      return;
     case "course-add":
       ctx.navigate(paths.homeAddCourse());
       return;

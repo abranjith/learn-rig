@@ -9,6 +9,7 @@ import { activityCopy } from "../../copy/activity.js";
 import {
   buildCopy,
   commandHint,
+  createCopy,
   gateCounts,
   moreIssues,
   taskTitle,
@@ -92,7 +93,10 @@ function JobPage({ job }: { job: Job }) {
     (typeof args === "object" && args !== null && "dryRun" in args && args.dryRun === true) ||
     job.args.dryRun === true ||
     logStart?.args.dryRun === true;
-  const rigName = job.rigId ?? job.rigUuid;
+  const rigName =
+    job.rigId ??
+    job.rigUuid ??
+    (job.op === "new" && typeof job.args.id === "string" ? job.args.id : null);
   const reverts = job.op === "revert" ? ulidSchema.safeParse(job.args.job).data : undefined;
   const graded =
     job.op === "grade" &&
@@ -164,6 +168,13 @@ function JobPage({ job }: { job: Job }) {
               {activityCopy.openAttempt}
             </Link>
             )
+          </Text>
+        )}
+        {job.op === "new" && !job.parentJobId && (
+          <Text>
+            <Link className="text-accent underline" to={paths.creation(job.id)}>
+              {createCopy.seeProgress}
+            </Link>
           </Text>
         )}
         {job.parentJobId && <PartOf parent={job.parentJobId} />}

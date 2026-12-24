@@ -80,7 +80,12 @@ function useSteadyText(text: string, interval: number) {
  * purpose: a screen reader must not hear every step.
  */
 export function NowLine({ now }: { now: NowState | null }) {
-  const text = useSteadyText(now ? nowText(now) : buildCopy.betweenParts, NOW_LINE_INTERVAL);
+  return <SteadyLine text={now ? nowText(now) : buildCopy.betweenParts} />;
+}
+
+/** A line of status that changes calmly. */
+export function SteadyLine({ text: latest }: { text: string }) {
+  const text = useSteadyText(latest, NOW_LINE_INTERVAL);
   return (
     <Text size="sm" tone="muted" className="break-words" data-testid="now-line">
       {text}

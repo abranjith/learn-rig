@@ -193,6 +193,50 @@ describe("the new op with research", { timeout: 60_000 }, () => {
     expect((await researchYaml()).references).toHaveLength(1);
   });
 
+  it("keeps the learner's answers out of the job log, and in the course", async () => {
+    const answers = {
+      topic: "TOPIC-MARKER",
+      goal: "GOAL-MARKER",
+      prior: "PRIOR-MARKER",
+      time: "TIME-MARKER",
+      compare: { familiar: "COMPARE-MARKER" },
+    };
+    const { result } = await run(
+      [
+        (ws, open) => {
+          const id = "read-1";
+          const content = ws.read("interview.json");
+          expect(content).toContain("GOAL-MARKER");
+          return [
+            {
+              type: "tool_call",
+              id,
+              tool: { kind: "file_read", path: "interview.json" },
+              input: { file_path: "interview.json" },
+            },
+            { type: "tool_result", id, isError: false, denied: false, content },
+            { type: "text", text: content },
+            ...good(ws, open),
+          ];
+        },
+      ],
+      answers,
+    );
+    expect(result.status).toBe("succeeded");
+    const events = logOf(result.jobId);
+    expect(events).toContainEqual(
+      expect.objectContaining({ event: expect.objectContaining({ type: "tool_call" }) }),
+    );
+    const [start] = events;
+    expect(start?.type === "job_start" ? Object.keys(start.args) : []).not.toEqual(
+      expect.arrayContaining(["topic"]),
+    );
+    expect(JSON.stringify(events)).not.toMatch(/-MARKER/);
+    const manifest = await committed("rig.yaml");
+    expect(manifest).toContain("GOAL-MARKER");
+    expect(manifest).toContain("PRIOR-MARKER");
+  });
+
   it("a broken research.json never costs the outline", async () => {
     const { result } = await run([(ws) => design(ws, { files: { "research.json": "{ nope" } })]);
     expect(result).toMatchObject({ status: "succeeded", commits: 1 });

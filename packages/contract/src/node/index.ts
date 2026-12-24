@@ -1,5 +1,6 @@
 // Node-only helpers of the Rig Contract (file system access, OS path rules, the source registry).
 export { createFsReader, findRigRoot } from "./fs-reader.js";
+export { isReusableRigFolder, newRigWorkDir } from "./new-rig-files.js";
 export {
   isAbsoluteFor,
   isSameOrInside,

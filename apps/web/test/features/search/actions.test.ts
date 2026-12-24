@@ -29,6 +29,7 @@ describe("runAction", () => {
     ["lesson-step", "patchSettings", { lessonMode: "step" }],
     ["lesson-scroll", "patchSettings", { lessonMode: "scroll" }],
     ["review-start", "navigate", "/review?start=1"],
+    ["course-create", "navigate", "/create-course"],
     ["course-add", "navigate", "/?add=course"],
   ])("%s calls %s with %o", (id, fn, value) => {
     const ctx = context(id === "game-on");
@@ -36,15 +37,19 @@ describe("runAction", () => {
     expect(ctx[fn]).toHaveBeenCalledWith(value);
   });
 
-  it.each(["theme-paper", "theme-graphite", "theme-system", "review-start", "course-add"] as const)(
-    "%s shows no toast",
-    async (id) => {
-      const ctx = context();
-      runAction(id, ctx);
-      await settle();
-      expect(ctx.showToast).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    "theme-paper",
+    "theme-graphite",
+    "theme-system",
+    "review-start",
+    "course-create",
+    "course-add",
+  ] as const)("%s shows no toast", async (id) => {
+    const ctx = context();
+    runAction(id, ctx);
+    await settle();
+    expect(ctx.showToast).not.toHaveBeenCalled();
+  });
 
   it("turns game elements off with a toast whose Undo turns them back on", async () => {
     const ctx = context(false);

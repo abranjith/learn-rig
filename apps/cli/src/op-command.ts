@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { type JobLogEvent, loadRig, validateRig } from "@learn-rig/contract";
 import { createFsReader, type SourceRegistry } from "@learn-rig/contract/node";
 import {
+  type AgentAdapter,
   ANY_PUBLIC_HOST,
   createAgentAdapter,
   createJobIdFactory,
@@ -20,6 +21,7 @@ import {
   previewRigFiles,
   type RunnerEnv,
   runJob,
+  type SpendingLimit,
   startPageTool,
   strayFilesMessage,
   toAgentPlatform,
@@ -236,6 +238,11 @@ export async function applyGitConsent(input: {
   return true;
 }
 
+/** The configured agent, or the test's. */
+export function agentFor(io: CliIo, config: Config): AgentAdapter {
+  return io.services?.adapter ?? createAgentAdapter(config.settings.agent ?? "claude-code");
+}
+
 /**
  * The runner environment of a CLI command: the configured agent (or the test's), pino at
  * `RIG_LOG_LEVEL` on stderr, the user's source registry and the home's job folders.
@@ -248,20 +255,23 @@ export function createRunnerEnv(input: {
   readonly extraSources?: SourceRegistry | undefined;
   readonly newJobId: () => string;
   readonly gitEnv: Record<string, string>;
+  /** An agent the command has checked already; its answer is cached. */
+  readonly adapter?: AgentAdapter | undefined;
+  /** Where staging folders go (default: the OS temp folder). */
+  readonly tmpDir?: string | undefined;
 }): RunnerEnv {
   const { io, config } = input;
   const version = readCliVersion();
   return {
     ...(input.agent
       ? {
-          adapter:
-            io.services?.adapter ?? createAgentAdapter(config.settings.agent ?? "claude-code"),
+          adapter: input.adapter ?? agentFor(io, config),
         }
       : {}),
     registry: { ...config.sources, ...input.extraSources },
     jobsDir: input.layout.jobs,
     locksDir: input.layout.locks,
-    tmpDir: tmpdir(),
+    tmpDir: input.tmpDir ?? tmpdir(),
     logger: createLogger({
       ...(io.env.RIG_LOG_LEVEL === undefined ? {} : { level: io.env.RIG_LOG_LEVEL }),
       destination: { write: (line: string) => void io.stderr.write(line) },
@@ -296,7 +306,16 @@ export function createRunnerEnv(input: {
   };
 }
 
+/** What a command settled before the op runs. */
+export interface OpSetup {
+  readonly adapter?: AgentAdapter;
+  readonly tmpDir?: string;
+  /** One limit for everything the command runs. */
+  readonly spending?: SpendingLimit;
+}
+
 export interface OpOutput {
+  readonly setup?: OpSetup;
   /**
    * The git consent the command already settled (`rig new` asks before its interview); the op
    * command then neither asks nor makes a repository itself.
@@ -362,7 +381,7 @@ export async function prepareOpRun(
   op: { readonly agent: boolean; readonly createsRig?: boolean },
   rig: string | RigLocator,
   flags: OpFlags,
-  output: Pick<OpOutput, "gitConsent" | "extraSources"> = {},
+  output: Pick<OpOutput, "gitConsent" | "extraSources" | "setup"> = {},
 ): Promise<OpRun | undefined> {
   const ctx = await homeFor(io);
   const config = await readConfig(ctx.home.path);
@@ -401,6 +420,7 @@ export async function prepareOpRun(
     layout: ctx.layout,
     options: {
       ...jobOptionsFrom(flags),
+      ...(output.setup?.spending === undefined ? {} : { spending: output.setup.spending }),
       gitConsent:
         output.gitConsent ??
         resolveGitInit(flags.gitInit, gitInitSetting(config), canPrompt(io, flags)),
@@ -412,6 +432,8 @@ export async function prepareOpRun(
         layout: ctx.layout,
         agent: op.agent,
         extraSources: output.extraSources,
+        adapter: output.setup?.adapter,
+        tmpDir: output.setup?.tmpDir,
         newJobId,
         gitEnv,
       }),

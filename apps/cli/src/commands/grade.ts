@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { rename, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   type GradeFollowUpFile,
@@ -17,17 +17,13 @@ import {
 } from "@learn-rig/runner";
 import { readConfig } from "@learn-rig/store";
 import { type Command, Option } from "commander";
-import { parse as parseYaml } from "yaml";
-import type { z } from "zod";
+import { readAnswerFile } from "../answer-file.js";
 import { UsageError } from "../errors.js";
 import { formatCalibrationReport, formatGradeDryRun, gradeSummaryLine } from "../grade-print.js";
 import { homeFor } from "../home.js";
 import type { CliIo } from "../main.js";
 import { createRunnerEnv, errorFor, gitEnvOf, jobOptionsFrom } from "../op-command.js";
 import { resolveRig } from "../resolve-rig.js";
-
-/** The largest answer file `rig grade` reads. */
-export const MAX_GRADE_FILE_BYTES = 256 * 1024;
 
 interface GradeOptions {
   readonly scenario?: string;
@@ -43,45 +39,6 @@ interface GradeOptions {
   readonly model?: string;
   readonly maxBudgetUsd?: string;
   readonly jobId?: string;
-}
-
-/**
- * Reads a YAML or JSON answer file and checks it against a schema. Problems name the file and
- * the field, never the text in it (answer text stays out of logs and error messages).
- */
-export async function readAnswerFile<T>(
-  cwd: string,
-  path: string,
-  schema: z.ZodType<T>,
-  flag: string,
-): Promise<T> {
-  const full = resolve(cwd, path);
-  let size: number;
-  try {
-    size = (await stat(full)).size;
-  } catch {
-    throw new UsageError(`${flag}: no such file: ${full}`);
-  }
-  if (size > MAX_GRADE_FILE_BYTES) {
-    throw new UsageError(
-      `${flag}: ${full} is ${size} bytes; the limit is ${MAX_GRADE_FILE_BYTES} bytes`,
-    );
-  }
-  let raw: unknown;
-  try {
-    raw = parseYaml(await readFile(full, "utf8"));
-  } catch {
-    throw new UsageError(`${flag}: ${full} is not valid YAML or JSON`);
-  }
-  const parsed = schema.safeParse(raw);
-  if (!parsed.success) {
-    const lines = parsed.error.issues.slice(0, 10).map((issue) => {
-      const field = issue.path.map(String).join(".");
-      return `  ${field === "" ? "(root)" : field}: ${issue.message}`;
-    });
-    throw new UsageError(`${flag}: ${full} does not fit:\n${lines.join("\n")}`);
-  }
-  return parsed.data;
 }
 
 /** Writes the outcome to a temporary file beside the target, then renames it (mode 0600). */

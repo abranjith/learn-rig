@@ -2,6 +2,7 @@ export * from "./activity.js";
 export * from "./build.js";
 export * from "./challenges.js";
 export * from "./course.js";
+export * from "./create.js";
 export * from "./depth.js";
 export * from "./errors.js";
 export * from "./game.js";

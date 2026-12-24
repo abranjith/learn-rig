@@ -636,11 +636,11 @@ This task proves the table below with the built CLI, real Git and the real serve
 
 ### DEVIATIONS from the plan
 
-- **DEVIATION 1:** Plan section 5 lists only `POST /api/rigs/new`, but `GET /api/new-rig-options` is also necessary, because no route tells the browser which sources are registered, whether Git consent is needed or whether the library exists. It isn't `GET /api/rigs/new`, because `/api/rigs/:rig` accepts human ids and a course may be called `new`. Awaiting confirmation.
-- **DEVIATION 2:** Plan section 10 lists the additions to the job log, but `job_problem` is also necessary, because checks that fail before a job starts leave no log at all today. Awaiting confirmation.
-- **DEVIATION 3:** Plan section 6 names one private file, but the pipeline also writes the answers to `interview.json` in an OS temp folder, which a killed process leaves behind. This feature gives such runs their own temp folder and cleans it up too. Awaiting confirmation.
-- **DEVIATION 4:** Plan section 7 promises one limit for the whole task in the app's forms, but section 5 gives `--max-total-usd` only to `rig build`. TASK-002 adds it to `rig new` if FEAT-024 hasn't. Awaiting confirmation.
-- **DEVIATION 5:** Plan section 6 leaves the answers out of the job log's start event only, but more is necessary: the log also records what the agent's tools return, and the agent opens the file that holds the answers. TASK-002 turns on the existing redaction for `new` and `research`. Awaiting confirmation.
+- **DEVIATION 1:** Plan section 5 lists only `POST /api/rigs/new`, but `GET /api/new-rig-options` is also necessary, because no route tells the browser which sources are registered, whether Git consent is needed or whether the library exists. It isn't `GET /api/rigs/new`, because `/api/rigs/:rig` accepts human ids and a course may be called `new`. Confirmed by the user on 2026-12-24.
+- **DEVIATION 2:** Plan section 10 lists the additions to the job log, but `job_problem` is also necessary, because checks that fail before a job starts leave no log at all today. Confirmed by the user on 2026-12-24.
+- **DEVIATION 3:** Plan section 6 names one private file, but the pipeline also writes the answers to `interview.json` in an OS temp folder, which a killed process leaves behind. This feature gives such runs their own temp folder and cleans it up too. Confirmed by the user on 2026-12-24.
+- **DEVIATION 4:** Plan section 7 promises one limit for the whole task in the app's forms, but section 5 gives `--max-total-usd` only to `rig build`. TASK-002 adds it to `rig new` if FEAT-024 hasn't. Confirmed by the user on 2026-12-24.
+- **DEVIATION 5:** Plan section 6 leaves the answers out of the job log's start event only, but more is necessary: the log also records what the agent's tools return, and the agent opens the file that holds the answers. TASK-002 turns on the existing redaction for `new` and `research`. Confirmed by the user on 2026-12-24.
 
 ### TODO items added by this spec
 
@@ -654,15 +654,15 @@ This task proves the table below with the built CLI, real Git and the real serve
 
 ## 8. State Tracking
 
-- [ ] TASK-001: Contract and store: request, options, answers file and `job_problem`
-- [ ] TASK-002: Runner: problem codes, private start event, leftover folders and a total limit
-- [ ] TASK-003: CLI: `rig new --answers <file>`
-- [ ] TASK-004: Server: start, follow and clean up a creation
-- [ ] TASK-005: Server routes and their security
-- [ ] TASK-006: `StageList` in `packages/ui`
-- [ ] TASK-007: App: choose, then fill in the form
-- [ ] TASK-008: App: research progress, then the plan
-- [ ] TASK-009: What happens after a stop, a crash or a restart, checked with real processes
-- [ ] TASK-010: The whole flow in the browser
+- [x] TASK-001: Contract and store: request, options, answers file and `job_problem`
+- [x] TASK-002: Runner: problem codes, private start event, leftover folders and a total limit
+- [x] TASK-003: CLI: `rig new --answers <file>`
+- [x] TASK-004: Server: start, follow and clean up a creation
+- [x] TASK-005: Server routes and their security
+- [x] TASK-006: `StageList` in `packages/ui`
+- [x] TASK-007: App: choose, then fill in the form
+- [x] TASK-008: App: research progress, then the plan
+- [x] TASK-009: What happens after a stop, a crash or a restart, checked with real processes
+- [x] TASK-010: The whole flow in the browser
 
 Legend: [ ] Not started | [/] In progress | [x] Completed

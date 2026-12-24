@@ -443,7 +443,7 @@ The CLI and local server share the store's home resolution, discovery, and `conf
   (reserved for `rig new`), `LEARN_RIG_LIBRARY`, the `library` setting, then `<home>/rigs`.
   Relative values are refused (`HomeError` of kind `usage`), and `~` is not expanded. Each result
   says where it came from (`flag`, `env`, `setting`, `default`), which `rig config path` prints.
-  `homeLayout(home)` names `config.json`, `rigs/`, `jobs/`, `locks/`, `cache/` and `grading/`.
+  `homeLayout(home)` names `config.json`, `rigs/`, `jobs/`, `locks/`, `cache/`, `grading/` and `creating/`.
 - **`config.json` (`config.ts`).** `configSchema` is a strict Zod object: `version: 1`,
   `library?`, `roots[]`, `rigs[]` (absolute paths), `sources` (the source registry, schema from
   `@learn-rig/contract/node`) and `settings` (`agent?`, `git-init?`).
@@ -453,7 +453,7 @@ The CLI and local server share the store's home resolution, discovery, and `conf
     retries for about 5 s; stale after 10 s). It then re-reads the file, applies the change and
     validates the result. It writes a temp file in the same folder (0600) and renames it over
     `config.json`. A file it could not parse is never overwritten.
-  - `ensureHome()` creates the home, `jobs/`, `locks/`, `cache/`, `grading/` (0700) and a
+  - `ensureHome()` creates the home, `jobs/`, `locks/`, `cache/`, `grading/` and `creating/` (0700) and a
     default `config.json`
     (exclusive create, 0600). It creates `rigs/` only when the library is the default. It is
     idempotent. A home inside the CLI's own install folder is refused (exit 3).
@@ -1092,8 +1092,8 @@ control characters removed from every value.
 
 ### New rig folders and git init (`src/new-rig/prepare.ts`, `src/git/init.ts`)
 
-- `planRigFolder(dir, { gitInit, env, flagGiven })` reads only. The folder must be absent or
-  empty (exit 2), git must be 2.30 or newer and know the user's identity (exit 3). Inside an
+- `planRigFolder(dir, { gitInit, env, flagGiven })` reads only. The folder must be absent, empty or
+  hold only a `.git` without commits, as a killed run leaves it (exit 2), git must be 2.30 or newer and know the user's identity (exit 3). Inside an
   existing repository the plan records `repoRoot` and `rigPath`. Outside one, consent `no` is a
   problem (exit 3, `noConsentMessage`), `ask` sets `needsConsent`, and `yes` plans a `git init`.
 - `prepareRigFolder` creates the folder and runs `git init` when planned; the `new` op then runs
@@ -1307,6 +1307,9 @@ Every git call goes through `runGit` / `runGitBytes` (`run.ts`): execa with an a
   with its host and whether it was contacted, and the result. With it, the log names every host the
   agent's reads contacted or were refused. `agentAttempt` in `task.ts` starts the page tool and
   closes it before the attempt ends, so a retry gets a new token.
+- `writeJobProblem(jobsDir, jobId, problem)` leaves a log with one `job_problem` event for an app job
+  that could not start. The event has a code and never raw error text.
+- An op with `redactAgentContent` (`new`) logs its agent events without what the agent wrote or read.
 - `createLogger({ level, destination })` is a pino factory. The CLI logs to stderr at
   `RIG_LOG_LEVEL` (default `warn`), and every op context gets a child logger bound to `jobId`.
 
@@ -1963,6 +1966,36 @@ call by time and output size. The response carries rig-relative paths, line coun
 and each commit's availability and reachability from HEAD. The browser renders those hunks as
 text. [Job routes](../apps/server/src/routes/jobs.ts) · [Git changes reader](../apps/server/src/git/changes.ts)
 
+### Creating a course from the app
+
+```mermaid
+sequenceDiagram
+  participant Web as Browser shell
+  participant API as Local server
+  participant File as home/creating/jobId/
+  participant CLI as rig new
+  participant Log as Job logs
+  Web->>API: GET /api/new-rig-options
+  Web->>API: POST /api/rigs/new with the answers
+  API->>API: Check library, name, sources and Git consent
+  API->>File: Write answers.json (0600)
+  API->>CLI: Start with the short name, flags and the file's path
+  API-->>Web: 202 and a job without a course
+  CLI->>File: Read and delete answers.json
+  CLI->>CLI: Check Git and the agent, then create the folder
+  CLI->>Log: Outline, sources and notes as child jobs
+  API->>API: Link the job to its course at the first commit
+  API-->>Web: Child events over the job's WebSocket
+  CLI-->>API: Exit code
+  API->>File: Remove the folder and the work folder
+  Web->>Web: Open the plan
+```
+
+`createCourseCreation` (`apps/server/src/courses/create.ts`) holds the checks and the cleanup, and
+`JobRunner.startNew` starts the process. A creation has no rig UUID, so it isn't part of the
+one-job-per-rig rule. In the shell, `creation-state.ts` is the only file that turns job events into what
+the progress page shows.
+
 ### Grading a boss scenario in the arena
 
 `POST /api/jobs` cannot start a grade job: `grade` is not in `JOB_OPS`, so `jobRequestSchema`
@@ -2098,6 +2131,8 @@ erDiagram
   jobs/<job-id>.jsonl          # job logs, 0600 on POSIX
   locks/<rig-uuid>.lock        # per-rig locks (path-<sha256>.lock for a rig without a uuid)
   cache/                       # reserved; nothing writes here yet
+  creating/<job-id>/           # 0700: answers.json (0600) of a course the app creates; deleted once
+                               # read, and again when the job ends or the server starts
   grading/<job-id>/            # 0700: submission.json, followup.json, outcome.json (0600) of a
                                # running grade job; removed after ingest
 <git-common-dir>/learn-rig-commit.lock   # per-repository commit lock
@@ -2119,6 +2154,7 @@ erDiagram
   - task events: `task_start`, `agent_event`, `ids_assigned`, `source_recorded` (with `hash` and
     `normalization`), `source_unrecorded`, `gate_result` (at most 50 diagnostics), `retry`,
     `usage`, `commit` (sha, scope, `committedAt`, repository-relative paths) and `task_end`;
+  - `job_problem`: why an app job could not start (`code`, `items?`), instead of `job_start`;
   - `job_end`: status, `exitCode`, `commits`, `costUsd`.
 
   A job without `job_end` was interrupted.
@@ -2454,6 +2490,10 @@ layer or bridge index. [Flag routes](../apps/server/src/routes/flags.ts) · [Led
   files 0600, removed after ingest and swept at startup), never argv, job logs, server logs or
   diagnostics. Only the server's arena routes start grade jobs; `POST /api/jobs` refuses `grade`,
   and the server still runs the CLI rather than importing the runner.
+- **A new course goes through the CLI, and its answers through a file (FEAT-029).** The server checks
+  the form, writes the answers to `<home>/creating/<jobId>/answers.json` and starts `rig new` with only
+  the short name, checked flags and its own paths. Git needs the learner's tick, checked in the server
+  and again in the CLI.
 - **Strict ESM TypeScript.** `tsconfig.base.json` sets these options:
   - `module` and `moduleResolution`: `nodenext`;
   - `strict`;
@@ -2483,7 +2523,8 @@ The CLI writes:
 - `rig grade --out`: the outcome file, through a temporary file (0600) that is renamed.
 
 For an arena grade, the server writes the answer files under `<home>/grading/<jobId>/` before it
-starts the CLI and removes the folder after it stores the outcome.
+starts the CLI and removes the folder after it stores the outcome. For a new course it writes
+`<home>/creating/<jobId>/` in the same way.
 
 `rig new` and the git-consent question read from stdin only when it is a terminal; without one,
 every answer must come from flags.
@@ -2522,6 +2563,11 @@ through `test/fixtures/fake-claude.mjs` and recorded stream fixtures
 `vitest.record.config.ts`). Pipeline tests use `createScriptedAdapter` and a test-only agent op
 (`test/helpers/test-ops.ts`). They run git in temporary repositories (`test/helpers/temp-repo.ts`)
 in three rig layouts: inside a parent repository, as its own repository, and in a library folder.
+`e2e/support/course-agent.mjs` is a fake `claude` that writes a whole small course and can be held at
+named points. `e2e/support/pages-preload.mjs` gives its web pages and refuses every other host; Node
+loads it with `--import`, which the server passes on to its jobs. `e2e/create-course.spec.ts` uses both
+with the built CLI, and `apps/cli/test/new-crash.test.ts` uses them from source to kill the server and
+the command midway.
 The server tests use temporary homes and fake PTYs for deterministic job scenarios, and exercise
 the real loopback listener, WebSocket upgrade, and native PTY. The `runner` and `cli` Vitest projects raise `testTimeout` to 30 s because those git runs are slow
 on Windows. Every project takes its shared options from `sharedTest` in `vitest.shared.ts`: one

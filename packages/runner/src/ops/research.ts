@@ -241,8 +241,8 @@ export const researchOp: AgentOpDefinition<ResearchArgs> = {
   policyFor({ args }, policy) {
     return args.mode === "notes" ? { ...policy, web: { domains: [], search: false } } : policy;
   },
-  // The notes are the learner's own; the log keeps which ones were read, not what they say.
-  redactAgentContent: ({ mode }) => mode === "notes",
+  // The agent reads the learner's goal, prior knowledge and notes; the log must not hold them.
+  redactAgentContent: true,
   savesPartialWork: true,
   skill: "research",
   checkArgs(args, rig) {

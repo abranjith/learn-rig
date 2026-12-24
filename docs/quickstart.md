@@ -2,6 +2,8 @@
 # Quickstart
 
 Create a course (a _rig_ on the command line), approve its outline and write your first lessons.
+You can do it all [in the app](#create-your-first-course-in-the-app) or
+[on the command line](#design-your-first-rig).
 To read a sample without an agent, [open the sample course](#open-the-sample-course) after the build.
 
 ## Prerequisites
@@ -56,9 +58,28 @@ aws-mini (72b1b4b8-a232-4270-87ad-a64eb202e625): valid
 
 `pnpm rig` runs the built CLI (`apps/cli/dist/bin.js`), so build first.
 
+## Create your first course in the app
+
+```sh
+pnpm rig serve
+```
+
+1. On **Home**, select **Add a course**, then **Create a new course**.
+2. Say what you want to learn. The other questions are optional. Leave out anything private, because
+   your answers may be used in web searches.
+3. Check the **Short name**. It names the course folder.
+4. If the form asks, tick **Keep this course's history with Git**. The course gets a Git folder of its
+   own, so changes can be undone.
+5. Select **Start research**. This runs your coding agent and uses your plan's allowance. You can leave
+   the page while the app stays open.
+6. When the plan opens, check the topics and their sources. Change what you like, then select
+   **Approve and build**. You can read each lesson as soon as it is written.
+
+If something goes wrong, see [If creating a course stops](usage.md#if-creating-a-course-stops).
+
 ## Design your first rig
 
-This walkthrough creates a rig about brewing tea. By default the rig goes in your rig library,
+This walkthrough uses the command line. It creates a rig about brewing tea. By default the rig goes in your rig library,
 `<home>/rigs/tea-brewing` (`pnpm rig config path` shows where that is). The library is not a git
 repository, so `--git-init` gives the rig its own repository. Without it, `rig new` asks at a
 terminal (default No), and without a terminal it stops with exit 3.
@@ -237,9 +258,9 @@ its registration when you're done. The folder and its files stay in place.
 pnpm rig remove aws-mini
 ```
 
-## Do it in the app
+## Continue in the app
 
-After `pnpm rig new`, run `pnpm rig serve` and open the course. **Review the plan** shows the topics,
+After `pnpm rig new`, you can go on in the app. Run `pnpm rig serve` and open the course. **Review the plan** shows the topics,
 their sources and the build order. You can change the plan there, then select **Approve and build**.
 [Plan page](features/plan_page.md)
 

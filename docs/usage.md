@@ -664,7 +664,9 @@ the agent flags.
   terminal (or with `--json`) only the flags are used.
 - **Checks come first.** The folder, git (2.30 or newer, with your name and email) and git
   consent are checked before the first question, so a problem stops the command before you
-  type anything.
+  type anything. Your agent is checked before anything is created.
+- **An interrupted try doesn't block the name.** A folder that is empty, or holds only a `.git`
+  without commits, can be used again.
 - **Sources** are asked about at the prompt only when you passed no source flag. New local
   folders (and MCP servers added at the prompt) are listed and added to your
   [source registry](#register-sources) only after you confirm, or with `--yes`. `--mcp` can
@@ -717,6 +719,8 @@ Next: ask for changes with `rig revise <rig> "<note>"`, or approve the topics wi
   attention.
 - **The spending limit** is $3 for the outline, and $3 for each chapter in each later step, unless you set
   `--max-budget-usd`.
+- **A limit for everything:** `--max-total-usd <usd>` stops the command before the outline, the sources
+  and the notes together cost more. What is already saved stays.
 - **`--json`** prints one object: `{jobId, op, opVersion, rig, status, exitCode, costUsd, jobs, plan}`.
   `jobs` holds the result of each step, `costUsd` is their sum, and `plan` is the course plan, or
   `null` when no course was created. With `--no-research` it is the result of the one job.
@@ -1459,9 +1463,46 @@ Continue's place. Choose **Start your first lesson**, or **Add a course** when t
 suggest. **Got it** hides the panel in this browser. **Watch how it works** plays a short
 walkthrough of the same three steps. [Search-first shell and Home](features/search_first_shell.md)
 
+### Create a course in the app
+
+1. On **Home**, select **Add a course**, then **Create a new course**. You can also search for
+   "Create a new course".
+2. Answer **What do you want to learn?** The other questions are optional. **Your answers may be used
+   in web searches**, so leave out anything private.
+3. Check the **Short name**. It names the course folder and can't be one you already use.
+4. Under **Choose sources (optional)**, tick sources you have registered, or list sites to prefer,
+   sites to avoid and pages to start from, one per line. Your own sources are matched to topics in a
+   separate step that can't use the web.
+5. Under **Advanced**, you can name a model and set a spending limit for the whole task.
+6. If your course folder isn't inside a Git repository, tick **Keep this course's history with Git**.
+   Without it the course can't be created.
+7. Select **Start research**. This runs your coding agent and uses your plan's allowance.
+
+The page shows two steps, or three with your own sources: **Plan the topics**, **Find sources for each
+topic** and **Match your own sources**. You can leave it. **Home** shows a row with **See progress**
+while the research runs. When it's done, the plan opens. Nothing is written until you select **Approve
+and build**. [Plan page](features/plan_page.md)
+
+Your answers stay in the form until the course exists, also after a reload of the same tab. The course
+keeps your goal and what you already know in its `rig.yaml`, because later lessons use them.
+
+### If creating a course stops
+
+| You see                                 | What was saved                             | What to do                                                                   |
+| --------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------- |
+| **The course couldn't be created**      | Nothing                                    | Follow the reason on the page, then select **Back to the form**.             |
+| **Research stopped**, no course         | Nothing                                    | Select **Back to the form**. Your answers are still there.                   |
+| **Research was interrupted**, no course | Nothing, or an empty folder you can ignore | The app closed too early. Start again. You can use the same short name.      |
+| Any of these with **Open the plan**     | The topics and the sources found so far    | Open the plan. Add pages yourself, or run `rig research <rig>` for the rest. |
+| **{n} chapters need sources**           | The rest of the plan                       | Select **Try these chapters again**, or open the plan.                       |
+
+Closing the app with Ctrl+C stops the research first and waits up to 15 seconds. After a crash,
+`rig serve` can refuse to start for about ten seconds, until the old lock runs out. Open the same page
+again to see how the research ended.
+
 ### Open and read a course
 
-1. On **Home**, select a title under **Your courses**. To add a course from another folder, select **Add a course**, paste the full path to the folder containing `rig.yaml` and select **Add course**. To remove it later, open its card menu and choose **Remove course**. Your files and progress stay in place.
+1. On **Home**, select a title under **Your courses**. To make a new course, see [Create a course in the app](#create-a-course-in-the-app). To add a course from another folder, select **Add a course**, then **Add a folder**. Paste the full path to the folder containing `rig.yaml` and select **Add course**. To remove it later, open its card menu and choose **Remove course**. Your files and progress stay in place.
 2. On the **Map**, select **Up next** or another topic. Choose **Start lesson**, **Read again** or a written depth. To open the first available lesson directly, switch to **List** and select the topic.
 3. The breadcrumb leads back to **Home**, the course or the chapter. The progress strip shows **Quick guess**, **Learn**, **Check yourself** and **Next topic**. Select a stage to jump to it. Under the title, **Depth** switches to another written depth.
 4. Type a guess under **Quick guess** and select **Show the answer**. Your guess isn't graded.
@@ -1554,7 +1595,7 @@ Press `/` outside a text field or Ctrl+K (⌘+K on a Mac), or select the search 
 
 1. Type in "Search lessons, topics, pages and words". Courses, pages, actions and word meanings show as you type. Lessons appear once you've typed two characters.
 2. Choose a filter to narrow the results: **All**, **Lessons**, **Courses**, **Pages and actions** or **Words**.
-3. Use the arrow keys and Enter to open a result. A word shows its meaning in the window. An action runs at once: **Switch to Paper**, **Switch to Graphite**, **Match my computer**, **Turn off game elements**, **Turn on game elements**, **Start review** or **Add a course**. Turning game elements off or on offers **Undo**.
+3. Use the arrow keys and Enter to open a result. A word shows its meaning in the window. An action runs at once: **Switch to Paper**, **Switch to Graphite**, **Match my computer**, **Turn off game elements**, **Turn on game elements**, **Start review**, **Add a course** or **Create a new course**. Turning game elements off or on offers **Undo**.
 4. Choose **See all results** to open `/search?q=…`, a page you can bookmark.
 
 With the box empty, search shows your **Recent searches** and a "Try one of these" list.

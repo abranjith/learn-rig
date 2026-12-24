@@ -159,6 +159,14 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 
 ## Learning Shell
 
+**FEAT-029 — Create a course in the app** *(updated: 2026-12-24 by implement; not yet run with a real agent)*
+Source spec: [spec.md](features/FEAT-029-create_course_in_app/spec.md)
+- **Home → Add a course** offers **Create a new course** or **Add a folder**. Search has the action too. The form at `/create-course` asks for the topic, optional answers, a short name, registered sources, sites, pages, a model and a total limit. It asks for a Git tick when the library isn't in a repository. Answers stay in session storage until the course exists, without the tick.
+- **Progress** at `/create-course/:id`: two or three stages, one line on what happens now, and **Stop research**. When it ends while the page is open, the plan opens. Otherwise the page says why it ended, what was saved, and what to do. Home shows a row for each running creation; Activity shows the short name until the course exists.
+- **Server:** `GET /api/new-rig-options` and `POST /api/rigs/new` start `rig new`; `POST /api/jobs` still refuses `new`. The answers go to `<home>/creating/<job>/answers.json`, deleted once read, when the job ends and at startup. The job gets its course at the first commit, or at the next import after a crash.
+- **`rig new`:** checks the agent before creating anything, reuses an empty folder or one with only an empty `.git`, takes `--max-total-usd`, and leaves the answers and the agent's text out of its log. An app job that can't start logs `job_problem` with a code.
+- **After a crash** the job is `interrupted` and the short name works again. A work folder that is still in use is removed at a later start.
+
 **FEAT-028 — Plan page in the app** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
 Source spec: [spec.md](features/FEAT-028-plan_page/spec.md)
 - **`/courses/:course/plan`** shows a course's chapters, topics with their sources, open questions, what was left out, sites and build order. View plan in the course header, Review the plan on an unapproved course, Course tools and search open it. Course tools no longer approves or revises.

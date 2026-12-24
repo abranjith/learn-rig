@@ -1,5 +1,6 @@
 import { realpathSync } from "node:fs";
 import { hostname } from "node:os";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   BUILD_SETUP_OPS,
@@ -37,7 +38,7 @@ import { BuildHistory } from "../builds/history.js";
 import { currentBuildState, endedBuildState, phaseOf, summarizeBuild } from "../builds/summary.js";
 import { ApiError, validate } from "../errors.js";
 import type { ServerLogger } from "../logger.js";
-import { buildGradeArgv, buildJobArgv, type GradeJobFiles } from "./argv.js";
+import { buildGradeArgv, buildJobArgv, buildNewArgv, type GradeJobFiles } from "./argv.js";
 import { CompactLog, compactEvents } from "./compact.js";
 import { type FollowerUpdate, JobFollower, PARENT_OPS } from "./follower.js";
 import { LiveContent } from "./live-content.js";
@@ -65,8 +66,25 @@ export interface GradeJobRequest {
   readonly files: GradeJobFiles;
 }
 
+/**
+ * A course created in the app (FEAT-029). Started only by the server's creation service, which
+ * checks everything first and writes the answers to a private file.
+ */
+export interface NewRigJobRequest {
+  readonly op: "new";
+  /** The short name, which is also the folder's name. */
+  readonly id: string;
+  readonly library: string;
+  /** The private file with the learner's answers. */
+  readonly answers: string;
+  readonly sources: readonly string[];
+  readonly gitInit: boolean;
+  readonly model?: string | undefined;
+  readonly maxTotalUsd?: number | undefined;
+}
+
 /** What a running job was started with. */
-export type SessionRequest = JobRequest | GradeJobRequest;
+export type SessionRequest = JobRequest | GradeJobRequest | NewRigJobRequest;
 
 export interface JobRunnerOptions {
   db: LearnerDatabase;
@@ -82,6 +100,10 @@ export interface JobRunnerOptions {
   refresh(uuid: string): Promise<void>;
   /** Reloads a course while a job still writes it. */
   refreshSoon?(uuid: string): Promise<void>;
+  /** Looks for new courses too. */
+  refreshAll?(): Promise<void>;
+  /** The readable course in this folder. */
+  findRigAt?(path: string): CatalogRow | undefined;
   logger: ServerLogger;
   env?: NodeJS.ProcessEnv;
   hostname?: string;
@@ -109,6 +131,9 @@ type Subscriber = (update: JobUpdate) => void;
 interface RunningJob {
   id: string;
   request: SessionRequest;
+  /** The course; null while the job that creates it hasn't saved it. */
+  rigUuid: string | null;
+  linking?: Promise<void> | undefined;
   process: PtyProcess;
   tail: JobTail;
   output: JobOutput;
@@ -158,6 +183,15 @@ function serialize(row: JobRecord, progress?: Job["progress"]): Job {
     })),
     ...(progress ? { progress } : {}),
   };
+}
+
+interface LaunchSpec {
+  request: SessionRequest;
+  id?: string;
+  args: Record<string, unknown>;
+  argv: (cwd: string, id: string) => string[];
+  terminal?: { cols: number; rows: number } | undefined;
+  check?: () => void;
 }
 
 export class JobRunner {
@@ -251,14 +285,40 @@ export class JobRunner {
     });
   }
 
-  #launch(spec: {
-    request: SessionRequest;
-    id?: string;
-    args: Record<string, unknown>;
-    argv: (rigPath: string, id: string) => string[];
-    terminal?: { cols: number; rows: number } | undefined;
-    check?: () => void;
-  }): Job {
+  /**
+   * Starts `rig new` for the app's form, with a job id chosen beforehand (the answers file is
+   * already written under that id). The job has no course until its outline is saved.
+   */
+  startNew(request: Omit<NewRigJobRequest, "op">, jobId: string): Job {
+    if (this.#closed) throw new ApiError(409, "not_running", "The server is shutting down");
+    const creation: NewRigJobRequest = { op: "new", ...request };
+    const { id, library, sources, model, maxTotalUsd } = creation;
+    if (this.#running().some(({ request }) => request.op === "new" && request.id === id))
+      throw new ApiError(409, "course_id_taken", "A course with this name is being created", [
+        { path: "id", message: "taken" },
+      ]);
+    const flags = {
+      ...(model === undefined ? {} : { model }),
+      ...(maxTotalUsd === undefined ? {} : { maxTotalUsd }),
+    };
+    return this.#spawn(
+      {
+        request: creation,
+        id: jobId,
+        // Clients get these, so they hold none of the answers.
+        args: {
+          id,
+          ...(sources.length > 0 ? { sources } : {}),
+          ...(Object.keys(flags).length > 0 ? { flags } : {}),
+        },
+        argv: (_cwd, job) => buildNewArgv({ ...creation, jobId: job }),
+      },
+      { cwd: library, rigUuid: null },
+    );
+  }
+
+  /** Starts a job for a course that exists. */
+  #launch(spec: LaunchSpec & { request: JobRequest | GradeJobRequest }): Job {
     const { request } = spec;
     const rig = this.#options.findRig(request.rig);
     if (rig?.availability !== "available" || !rig.path) {
@@ -270,30 +330,39 @@ export class JobRunner {
     } catch {
       throw new ApiError(409, "rig_unavailable", "Rig folder is no longer available");
     }
-    const { home, env, logger } = this.#options;
+    const { home } = this.#options;
     if (pathKey(home.platform, actualPath) !== pathKey(home.platform, rig.path)) {
       throw new ApiError(409, "rig_unavailable", "Rig folder changed; rebuild the index");
     }
-    const others = [...this.#active].flatMap((id) => this.#sessions.get(id) ?? []);
-    this.#checkFree(
-      request,
-      others.map((other) => other.request),
-    );
-    if (others.filter(({ waiting }) => !waiting).length >= MAX_RUNNING)
+    this.#checkFree(request);
+    return this.#spawn(spec, { cwd: actualPath, rigUuid: request.rig });
+  }
+
+  #running(): RunningJob[] {
+    return [...this.#active].flatMap((id) => this.#sessions.get(id) ?? []);
+  }
+
+  #spawn(
+    spec: LaunchSpec,
+    { cwd, rigUuid }: { readonly cwd: string; readonly rigUuid: string | null },
+  ): Job {
+    const { request } = spec;
+    const { home, env, logger } = this.#options;
+    if (this.#running().filter(({ waiting }) => !waiting).length >= MAX_RUNNING)
       throw new ApiError(409, "too_many_jobs", "Four shell jobs are already running");
     spec.check?.();
 
     const id = ulidSchema.parse(spec.id ?? this.#options.newJobId());
     const { file, args } = this.#options.rigCommand;
-    this.#repo.insertShellJob({ id, rigUuid: request.rig, op: request.op, args: spec.args });
+    this.#repo.insertShellJob({ id, rigUuid, op: request.op, args: spec.args });
     const isBuild = request.op === "build";
     // Saved before the process says so, so the app shows the build at once.
     if (isBuild)
       this.#builds.setBuildState(id, { state: "running", reason: null, continuesAt: null });
     let child: PtyProcess;
     try {
-      child = this.#options.pty.spawn(file, [...args, ...spec.argv(actualPath, id)], {
-        cwd: actualPath,
+      child = this.#options.pty.spawn(file, [...args, ...spec.argv(cwd, id)], {
+        cwd,
         env: {
           ...(env ?? process.env),
           LEARN_RIG_HOME: home.home.path,
@@ -324,6 +393,7 @@ export class JobRunner {
     const session: RunningJob = {
       id,
       request,
+      rigUuid,
       process: child,
       tail: new JobTail(home.layout.jobs, id),
       output: new JobOutput(),
@@ -337,17 +407,16 @@ export class JobRunner {
       exiting: false,
     };
     const { refreshSoon } = this.#options;
-    if (refreshSoon && request.op !== "grade")
+    if (refreshSoon && request.op !== "grade" && rigUuid !== null)
       session.content = new LiveContent(
-        () => refreshSoon(request.rig),
-        () => this.#broadcast(session, { type: "content", rig: request.rig }),
+        () => refreshSoon(rigUuid),
+        () => this.#broadcast(session, { type: "content", rig: rigUuid }),
       );
     this.#sessions.set(id, session);
     this.#active.add(id);
     this.#own.add(id);
     this.#repo.markRunning(id);
-    if (PARENTS.includes(request.op))
-      this.#follow({ id, op: request.op, rigUuid: request.rig }, session);
+    if (PARENTS.includes(request.op)) this.#follow({ id, op: request.op, rigUuid }, session);
     session.interval = setInterval(() => {
       session.polling ??= this.#poll(session).finally(() => {
         delete session.polling;
@@ -368,10 +437,12 @@ export class JobRunner {
   }
 
   /** Refuses a job for a course that another one is using. */
-  #checkFree(request: SessionRequest, active: readonly SessionRequest[]): void {
+  #checkFree(request: JobRequest | GradeJobRequest): void {
     // A grade reads the working tree and commits nothing: it neither waits nor blocks (D1).
     if (request.op === "grade") return;
-    const others = active.filter(({ rig, op }) => rig === request.rig && op !== "grade");
+    const others = this.#running()
+      .filter(({ rigUuid, request: { op } }) => rigUuid === request.rig && op !== "grade")
+      .map((other) => other.request);
     if (
       request.op === "build" &&
       (others.some(({ op }) => op === "build") || this.#lockHeld(request.rig, true))
@@ -414,8 +485,16 @@ export class JobRunner {
   ): void {
     const { home, logger, refreshSoon } = this.#options;
     const { id, op } = parent;
+    let looked = false;
     const follower = new JobFollower({
-      parent,
+      parent: {
+        id,
+        op,
+        // A course that is being created gets its uuid on the way.
+        get rigUuid() {
+          return session?.rigUuid ?? parent.rigUuid;
+        },
+      },
       session: session !== undefined,
       jobsDir: home.layout.jobs,
       logger,
@@ -438,6 +517,15 @@ export class JobRunner {
           continuesAt: event.continuesAt === undefined ? null : new Date(event.continuesAt),
         });
       },
+      onChildCommit: () => {
+        if (op !== "new") return;
+        if (session) void this.#linkCourse(session);
+        else if (!looked) {
+          // Started by a terminal, or before this server: the import links it to its course.
+          looked = true;
+          void this.#findCourses(id);
+        }
+      },
       emit: (update) => this.#emit(id, update),
       onEnd: () => {
         this.#unfollow(parent, follower);
@@ -453,6 +541,33 @@ export class JobRunner {
         if (control && !this.#pauseAfterPart.has(id))
           this.#pauseAfterPart.set(id, control.pauseAfterPart);
       });
+  }
+
+  async #findCourses(jobId: string): Promise<void> {
+    await this.#options.refreshAll?.().catch(() => {
+      this.#options.logger.warn({ jobId }, "could not look for the new course");
+    });
+  }
+
+  /** Names the course of the job that creates it, as soon as the course is in the catalog. */
+  #linkCourse(session: RunningJob): Promise<void> {
+    const { request, id } = session;
+    if (request.op !== "new" || session.rigUuid !== null) return Promise.resolve();
+    session.linking ??= (async () => {
+      await this.#findCourses(id);
+      const row = this.#options.findRigAt?.(join(request.library, request.id));
+      if (!row) return;
+      this.#repo.linkRig(id, row.uuid);
+      session.rigUuid = row.uuid;
+      this.#broadcast(session, { type: "status", job: this.require(id) });
+    })()
+      .catch(() => {
+        this.#options.logger.warn({ jobId: id }, "could not link the new course");
+      })
+      .finally(() => {
+        session.linking = undefined;
+      });
+    return session.linking;
   }
 
   #unfollow({ id, op }: { id: string; op: string }, follower: JobFollower): void {
@@ -511,8 +626,15 @@ export class JobRunner {
       const status =
         summary?.final?.status ??
         (session.cancelled ? "cancelled" : exitCode === 0 ? "succeeded" : "failed");
-      if (request.op !== "grade" && (summary?.commits.length || RELOAD_OPS.includes(request.op))) {
-        await this.#options.refresh(request.rig).catch(() => {
+      // The course may have been saved in the moment before the end.
+      await session.linking;
+      if (session.rigUuid === null) await this.#linkCourse(session);
+      if (
+        session.rigUuid !== null &&
+        request.op !== "grade" &&
+        (summary?.commits.length || RELOAD_OPS.includes(request.op))
+      ) {
+        await this.#options.refresh(session.rigUuid).catch(() => {
           this.#options.logger.error({ jobId: id }, "could not refresh the catalog after the job");
         });
       }

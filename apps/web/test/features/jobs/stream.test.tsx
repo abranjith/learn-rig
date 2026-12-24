@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { PropsWithChildren } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useJobStream } from "../../../src/features/jobs/stream.js";
+import { readJobEvents, useJobStream } from "../../../src/features/jobs/stream.js";
 
 const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const job: Job = {
@@ -242,4 +242,16 @@ it("refetches only the course that was reloaded, by either of its names", () => 
   const stale = (key: unknown[]) => client.getQueryState(key)?.isInvalidated;
   expect(keys.map(stale)).toEqual(keys.map(() => true));
   expect(others.map(stale)).toEqual(others.map(() => false));
+});
+
+it("reads the whole log of a job once", async () => {
+  const read = readJobEvents(id);
+  const socket = FakeSocket.instances[0];
+  socket?.message({ ...snapshot, events: [event] });
+  expect(await read).toEqual([event]);
+  expect(socket?.close).toHaveBeenCalled();
+
+  const lost = readJobEvents(id);
+  FakeSocket.instances[1]?.end(1006);
+  await expect(lost).rejects.toThrow("Could not connect");
 });

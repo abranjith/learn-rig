@@ -104,6 +104,33 @@ export function clearDraft(rig: string, scenario: string) {
   }
 }
 
+const NEW_COURSE_DRAFT = "learn-rig.new-course-draft";
+
+/** The unsent form for a new course. In this tab only: the answers shouldn't outlive it. */
+export function readNewCourseDraft(): unknown {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(NEW_COURSE_DRAFT) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+export function writeNewCourseDraft(draft: unknown) {
+  try {
+    window.sessionStorage.setItem(NEW_COURSE_DRAFT, JSON.stringify(draft));
+  } catch {
+    // The form still works when browser storage is unavailable.
+  }
+}
+
+export function clearNewCourseDraft() {
+  try {
+    window.sessionStorage.removeItem(NEW_COURSE_DRAFT);
+  } catch {
+    // Nothing to clear when storage is unavailable.
+  }
+}
+
 const RECENT_SEARCHES = "learn-rig.recent-searches";
 const RECENT_LIMIT = 5;
 

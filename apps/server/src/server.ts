@@ -10,6 +10,7 @@ import {
 import { monotonicFactory } from "ulid";
 import { createApp } from "./app.js";
 import { type ArenaGrading, createArenaGrading } from "./arena/grading.js";
+import { type CourseCreation, createCourseCreation } from "./courses/create.js";
 import { createPtyFactory, type PtyFactory } from "./jobs/pty.js";
 import { JobRunner, type RigCommand } from "./jobs/runner.js";
 import { createLogger, type ServerLogger } from "./logger.js";
@@ -55,6 +56,7 @@ export async function startServer({
     const newId = monotonicFactory();
     const newJobId = () => newId(clock());
     let arena: ArenaGrading | undefined;
+    let creation: CourseCreation | undefined;
     const jobs = new JobRunner({
       db: handle,
       home,
@@ -63,18 +65,25 @@ export async function startServer({
       rigCommand,
       pty: pty ?? (await createPtyFactory()),
       newJobId,
-      onFinish: (job, request) => arena?.onJobFinish(job, request),
+      onFinish: async (job, request) => {
+        await arena?.onJobFinish(job, request);
+        await creation?.onJobFinish(job, request);
+      },
       findRig: (uuid) => cache.rows.find((row) => row.uuid === uuid),
       loadedRig: (uuid) => cache.get(uuid)?.rig,
       refresh: (uuid) => cache.afterJob(uuid),
       refreshSoon: (uuid) => cache.refreshSoon(uuid),
+      refreshAll: () => cache.afterJob(),
+      findRigAt: (path) => cache.at(path),
       ...(env === undefined ? {} : { env }),
     });
     arena = createArenaGrading({ db: handle, home, jobs, clock, logger, newJobId });
+    creation = createCourseCreation({ db: handle, home, cache, jobs, clock, logger, newJobId });
     await jobs.reconcile();
     await cache.refresh();
     await jobs.reconcile();
     await arena.reconcile();
+    await creation.reconcile();
 
     let port = requestedPort;
     const app = createApp({
@@ -90,6 +99,7 @@ export async function startServer({
         clock,
         reconcile: () => jobs.reconcile(),
         arena,
+        creation,
       },
     });
     const sockets = mountJobSockets(app, { token, jobs, jobsDir: home.layout.jobs, logger });

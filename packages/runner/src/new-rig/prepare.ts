@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, realpath, rm, rmdir, stat } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
+import { isReusableRigFolder } from "@learn-rig/contract/node";
 import semver from "semver";
 import { initRigRepository } from "../git/init.js";
 import { MIN_GIT_VERSION } from "../git/repo.js";
@@ -69,9 +70,29 @@ function parseGitVersion(text: string): string | undefined {
   return match === null ? undefined : `${match[1]}.${match[2]}.${match[3] ?? "0"}`;
 }
 
+function notEmpty(target: string): PipelineProblem {
+  return {
+    exitCode: 2,
+    message: `${target} already exists and is not empty`,
+    code: "folder_taken",
+  };
+}
+
+/** Whether `dir` is the root of a repository without any commit. */
+async function isUnusedRepository(dir: string, env: { readonly env?: GitEnv }): Promise<boolean> {
+  const top = await runGit(dir, ["rev-parse", "--show-toplevel"], env);
+  if (top.exitCode !== 0 || (await realpath(top.stdout.trim())) !== (await realpath(dir))) {
+    return false;
+  }
+  // Commits on other branches count too.
+  const refs = await runGit(dir, ["for-each-ref", "--count=1"], env);
+  const head = await runGit(dir, ["rev-parse", "--verify", "--quiet", "HEAD"], env);
+  return head.exitCode !== 0 && refs.exitCode === 0 && refs.stdout.trim() === "";
+}
+
 /**
  * Checks a new rig's folder before the interview and before anything is created (FEAT-005 fix
- * 2): the folder is absent or empty, git is new enough and knows who the user is, and the
+ * 2): the folder is absent or empty (or holds only a `.git` without commits), git is new enough and knows who the user is, and the
  * folder is inside a repository or the user consents to `git init`. Reads only.
  */
 export async function planRigFolder(
@@ -82,13 +103,22 @@ export async function planRigFolder(
   const problems: PipelineProblem[] = [];
   const notes: string[] = [];
   let createFolder = true;
+  let hasGit = false;
   const info = await stat(target).catch(() => undefined);
   if (info !== undefined) {
     createFolder = false;
     if (!info.isDirectory()) {
-      problems.push({ exitCode: 2, message: `${target} exists and is a file, not a folder` });
-    } else if ((await readdir(target)).length > 0) {
-      problems.push({ exitCode: 2, message: `${target} already exists and is not empty` });
+      problems.push({
+        exitCode: 2,
+        message: `${target} exists and is a file, not a folder`,
+        code: "folder_taken",
+      });
+    } else {
+      const entries = await readdir(target);
+      hasGit = entries.length > 0;
+      if (!isReusableRigFolder(entries)) {
+        problems.push(notEmpty(target));
+      }
     }
   }
   const base = { dir: target, createFolder, gitInit: false, needsConsent: false, rigPath: "" };
@@ -103,15 +133,23 @@ export async function planRigFolder(
   if (version.missing) {
     problems.push({
       exitCode: 3,
+      code: "git_missing",
       message: "git is not installed or not on PATH; install git 2.30 or newer",
     });
   } else if (gitVersion === undefined || semver.lt(gitVersion, MIN_GIT_VERSION)) {
     problems.push({
       exitCode: 3,
+      code: "git_old",
       message: `git ${gitVersion ?? "(unknown version)"} is too old; learn-rig needs git ${MIN_GIT_VERSION} or newer`,
     });
   }
   if (problems.length > 0) {
+    return { ...base, repoRoot: undefined, notes, problems };
+  }
+
+  // A killed run can leave a repository without commits. Any other is somebody's work.
+  if (hasGit && !(await isUnusedRepository(target, env))) {
+    problems.push(notEmpty(target));
     return { ...base, repoRoot: undefined, notes, problems };
   }
 
@@ -120,6 +158,7 @@ export async function planRigFolder(
   if (author.exitCode !== 0 || committer.exitCode !== 0) {
     problems.push({
       exitCode: 3,
+      code: "git_identity",
       message:
         'git does not know who you are; run `git config --global user.name "Your Name"` and `git config --global user.email you@example.com`',
     });
@@ -136,7 +175,7 @@ export async function planRigFolder(
     return { ...base, repoRoot: around, rigPath, notes, problems };
   }
   if (options.gitInit === "no") {
-    problems.push({ exitCode: 3, message: noConsentMessage(target) });
+    problems.push({ exitCode: 3, message: noConsentMessage(target), code: "git_consent" });
     return { ...base, repoRoot: undefined, notes, problems };
   }
   if (options.gitInit === "ask") {

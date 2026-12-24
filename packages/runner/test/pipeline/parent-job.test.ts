@@ -198,7 +198,7 @@ describe("what the log keeps of the arguments", { timeout: 60_000 }, () => {
     const kept = newLogArgs({
       id: "knots",
       research: true,
-      avoid: [],
+      avoid: ["avoided.example.org"],
       topic,
       goal,
       prior,
@@ -208,14 +208,7 @@ describe("what the log keeps of the arguments", { timeout: 60_000 }, () => {
       sources: { local: [], mcp: [], web: { domains: [], search: false } },
       dir: "/knots",
     });
-    expect(Object.keys(kept).sort()).toEqual([
-      "avoid",
-      "dir",
-      "id",
-      "license",
-      "research",
-      "sources",
-    ]);
+    expect(Object.keys(kept).sort()).toEqual(["dir", "id", "license", "research", "sources"]);
   });
 
   it("the start event has `logArgs`, and no info line has the rest", async () => {

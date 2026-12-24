@@ -263,6 +263,8 @@ export function progressDefaults(url: URL, init?: RequestInit): Response | undef
   // Every page asks for builds; a test that has one answers `/api/builds/active` itself.
   if (path === "/api/builds/active" || url.searchParams.get("op") === "build")
     return Response.json([]);
+  // Home asks for running creations; a test that has one answers `/api/jobs?op=new` itself.
+  if (path === "/api/jobs" && url.searchParams.get("op") === "new") return Response.json([]);
   if (path === "/api/profile") return Response.json(profile);
   if (path.endsWith("/mastery")) return Response.json(mastery);
   if (path.endsWith("/questions") && (init?.method ?? "GET") === "GET")
@@ -277,12 +279,15 @@ export function fakeApi(
     progress = true,
     builds,
     jobs,
+    creations,
   }: {
     progress?: boolean;
     /** Answers `/api/builds/active`; a status answers with an error. */
     builds?: () => readonly BuildSummary[] | number;
     /** Answers the question for a course's newest build. */
     jobs?: () => readonly unknown[];
+    /** Answers the question for the courses that are being created. */
+    creations?: () => readonly unknown[];
   } = {},
 ) {
   sessionStorage.setItem("learn-rig.session-token", "test");
@@ -293,6 +298,7 @@ export function fakeApi(
         ? new Response(null, { status: answer })
         : Response.json(answer);
     }
+    if (creations && url.searchParams.get("op") === "new") return Response.json(creations());
     return jobs && url.searchParams.get("op") === "build" ? Response.json(jobs()) : undefined;
   };
   const fetcher = vi.fn((url: URL, init: RequestInit) =>

@@ -11,7 +11,7 @@ import {
 import { levelsLine, loadRigAt, planText } from "./course-text.js";
 import { formatProposals } from "./curriculum-print.js";
 import type { CliIo } from "./main.js";
-import { errorFor, type OpFlags, prepareOpRun, withCliErrors } from "./op-command.js";
+import { errorFor, type OpFlags, type OpSetup, prepareOpRun, withCliErrors } from "./op-command.js";
 import { formatJobSummary } from "./progress.js";
 import { runResearchSteps } from "./research-steps.js";
 
@@ -29,6 +29,7 @@ export interface ResearchedInput {
   readonly args: unknown;
   readonly flags: OpFlags;
   readonly gitConsent: GitConsent;
+  readonly setup?: OpSetup;
 }
 
 interface Steps {
@@ -63,9 +64,10 @@ function jsonResult(result: ParentJobResult<Steps>, plan: CoursePlan | null, dir
 }
 
 export async function runResearchedNew(input: ResearchedInput): Promise<void> {
-  const { io, dir, ref, flags, gitConsent } = input;
+  const { io, dir, ref, flags, gitConsent, setup } = input;
   const run = await prepareOpRun(io, { agent: true, createsRig: true }, async () => dir, flags, {
     gitConsent,
+    ...(setup === undefined ? {} : { setup }),
   });
   if (run === undefined) {
     return;

@@ -289,6 +289,31 @@ export function createJobRepository(database: LearnerDatabase, clock: Clock) {
       );
     },
     canBeParent,
+    /** Names the course of a job that started before the course existed. */
+    linkRig(id: string, rigUuid: string): boolean {
+      return (
+        db
+          .update(job)
+          .set({ rigUuid, updatedAt: current() })
+          .where(and(eq(job.id, id), isNull(job.rigUuid)))
+          .run().changes > 0
+      );
+    },
+    /** Gives each `new` job without a course the course that the jobs inside it name. */
+    linkCreated(): void {
+      sqlite
+        .prepare(`
+          UPDATE job SET updated_at = @now, rig_uuid = (
+            SELECT child.rig_uuid FROM job AS child
+            WHERE child.parent_job_id = job.id AND child.rig_uuid IS NOT NULL LIMIT 1
+          )
+          WHERE op = 'new' AND rig_uuid IS NULL AND EXISTS (
+            SELECT 1 FROM job AS child
+            WHERE child.parent_job_id = job.id AND child.rig_uuid IS NOT NULL
+          )
+        `)
+        .run({ now: current().getTime() });
+    },
     interruptMissing(live: ReadonlySet<string>): void {
       for (const row of db
         .select({ id: job.id })

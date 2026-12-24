@@ -125,3 +125,21 @@ it("shows a build by its own state, and asks only for jobs of their own", async 
   expect(table.getAllByRole("link", { name: "Build the course" })).toHaveLength(2);
   expect(requests.mock.calls.some(([url]) => url.searchParams.has("parent"))).toBe(false);
 });
+
+it("names a course that is being created by its short name", async () => {
+  fakeApi((url) => {
+    if (url.pathname === "/api/settings") return Response.json(settings);
+    if (url.pathname === "/api/rigs") return Response.json({ rigs: [], unreadable: [] });
+    return Response.json([
+      jobFixture({ op: "new", rigUuid: null, rigId: null, args: { id: "green-tea" } }),
+      jobFixture({ id: alternate, op: "new", rigUuid: null, rigId: null }),
+    ]);
+  });
+  renderShell("/activity");
+  const table = within(await screen.findByRole("table", { name: "Task history" }));
+  const courses = table
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
+  expect(courses).toEqual(["green-tea", "—"]);
+});

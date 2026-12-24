@@ -184,3 +184,27 @@ it("reads the lock of a course and the one of its build separately", async () =>
   await writeFile(join(locksDir, `${uuid}.lock`), "{");
   expect(held()).toBe(false);
 });
+
+it("names the course of a job once, and only when it had none", () => {
+  jobs.insertShellJob({ id: id(1), op: "new", rigUuid: null, args: {} });
+  expect(jobs.linkRig(id(1), uuid)).toBe(true);
+  expect(jobs.getJob(id(1))).toMatchObject({ rigUuid: uuid, rigId: "paper" });
+  expect(jobs.linkRig(id(1), other)).toBe(false);
+  expect(jobs.getJob(id(1))?.rigUuid).toBe(uuid);
+  expect(jobs.linkRig(id(2), uuid)).toBe(false);
+});
+
+it("gives a creation that was cut short the course its own jobs name", () => {
+  const start = (n: number, op: string) =>
+    jobs.insertShellJob({ id: id(n), op, rigUuid: null, args: {} });
+  start(1, "new");
+  add(2, "author", { parent: 1 });
+  // No course was saved, another op, and a course that is known already.
+  start(3, "new");
+  start(4, "research");
+  add(5, "author", { parent: 4 });
+  add(6, "new", { rig: other });
+  add(7, "author", { parent: 6 });
+  jobs.linkCreated();
+  expect([1, 3, 4, 6].map((n) => jobs.getJob(id(n))?.rigUuid)).toEqual([uuid, null, null, other]);
+});

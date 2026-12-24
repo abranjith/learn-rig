@@ -11,6 +11,10 @@ export function courseTools(id: string, options?: { job?: string; op?: string })
   const search = new URLSearchParams(options).toString();
   return `${course(id)}/tools${search ? `?${search}` : ""}`;
 }
+/** The form for a new course. Not under `/courses/`, because a course may be called `new`. */
+export const createCourse = () => "/create-course";
+/** The progress of the task that creates a course. */
+export const creation = (job: string) => `${createCourse()}/${encode(job)}`;
 /** `job` follows a task that is changing the plan. */
 export const coursePlan = (id: string, options?: { job?: string }) =>
   `${course(id)}/plan${options?.job === undefined ? "" : `?job=${encode(options.job)}`}`;

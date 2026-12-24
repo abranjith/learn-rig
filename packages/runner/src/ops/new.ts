@@ -161,10 +161,10 @@ interface NewProgress extends NewProposed {
 /** References an outline needs to rest on. */
 const MIN_REFERENCES = 2;
 
-/** What a job log keeps of the interview: never the learner's own answers. */
+/** What a job log keeps of the interview: never the learner's answers, sites or pages. */
 export function newLogArgs(args: NewArgs): Record<string, unknown> {
-  const { topic: _t, goal: _g, prior: _p, time: _m, compare: _c, ...rest } = args;
-  return rest;
+  const { id, license, sources, research, dir } = args;
+  return { id, license, sources: { local: sources.local, mcp: sources.mcp }, research, dir };
 }
 
 export const newOp: AgentOpDefinition<NewArgs> = {
@@ -173,6 +173,8 @@ export const newOp: AgentOpDefinition<NewArgs> = {
   mode: "agent",
   argsSchema: newArgsSchema,
   logArgs: newLogArgs,
+  // The agent opens the interview, and the log must not hold the answers.
+  redactAgentContent: true,
   requiresApproved: false,
   createsRig: true,
   writesRootFiles: true,

@@ -123,3 +123,28 @@ export function buildGradeArgv(input: {
     `--job-id=${input.jobId}`,
   ];
 }
+
+/**
+ * The `rig new` tokens for a course created in the app (FEAT-029). The answers are in the private
+ * file; only the checked id, checked flags and paths made by the server are here.
+ */
+export function buildNewArgv(input: {
+  readonly id: string;
+  readonly library: string;
+  readonly answers: string;
+  readonly gitInit: boolean;
+  readonly model?: string | undefined;
+  readonly maxTotalUsd?: number | undefined;
+  readonly jobId: string;
+}): string[] {
+  return [
+    "new",
+    input.id,
+    `--in=${input.library}`,
+    `--answers=${input.answers}`,
+    ...(input.gitInit ? ["--git-init"] : []),
+    ...(input.model === undefined ? [] : [`--model=${input.model}`]),
+    ...(input.maxTotalUsd === undefined ? [] : [`--max-total-usd=${input.maxTotalUsd}`]),
+    `--job-id=${input.jobId}`,
+  ];
+}

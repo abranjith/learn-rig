@@ -14,7 +14,7 @@ import {
   type SourceRegistryEntry,
 } from "@learn-rig/contract/node";
 import { missingSourceMessage } from "@learn-rig/runner";
-import { PreconditionError, UsageError } from "./errors.js";
+import { PreconditionError, UsageError, withProblem } from "./errors.js";
 import type { Prompter } from "./prompts.js";
 import { buildEntry, checkedEntry, describeEntry, localRoot } from "./source-entry.js";
 
@@ -62,6 +62,8 @@ export interface InterviewResult {
 export interface InterviewInput {
   readonly id: string;
   readonly flags: InterviewFlags;
+  /** Ids of registered sources of any type, as the app's form gives them. */
+  readonly registered?: readonly string[];
   /** Present only when the command may ask questions. */
   readonly prompter?: Prompter;
   readonly registry: SourceRegistry;
@@ -195,6 +197,20 @@ class Sources {
       throw new UsageError(`the source "${id}" is a ${existing.type} source, not an MCP server`);
     }
     this.mcp.add(id);
+  }
+
+  /** A source that is registered already, by id alone; its type says where it goes. */
+  addRegistered(id: string): void {
+    const type = this.#existing(id)?.type;
+    if (type === undefined) {
+      throw withProblem(
+        new PreconditionError(
+          `the source "${id}" is not in your source registry; add it with \`rig sources add\``,
+        ),
+        { code: "source_missing", items: [id] },
+      );
+    }
+    this[type].add(id);
   }
 
   /** A new MCP server typed at the prompt, built like `rig sources add`. */
@@ -405,6 +421,9 @@ export async function runInterview(input: InterviewInput): Promise<InterviewResu
   }
   for (const id of flags.mcp) {
     sources.addMcp(id);
+  }
+  for (const id of input.registered ?? []) {
+    sources.addRegistered(id);
   }
   for (const domain of flags.web) {
     sources.addDomain(domain);

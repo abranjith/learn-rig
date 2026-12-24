@@ -107,6 +107,10 @@
 - [ ] Run `pnpm test:live` at the end of all features, including the two open-web cases (case 9) that have never run, and record the results in `packages/runner/src/adapters/claude-code/ISOLATION.md`. If the long page arrives as an error, lower `PAGE_TOOL_MAX_CHARS`. Uses the Claude allowance: ask first (discovered during: FEAT-023 TASK-008, deferred by the user on 2026-12-23)
 - [ ] Check with the live isolation test whether lesson and refresh runs can read Claude Code's built-in list of preapproved documentation sites without those sites being approved for the course; deny them or record the result in `ISOLATION.md` (discovered during: FEAT-025 spec)
 - [ ] Clean up staging folders that a killed command-line run leaves in the OS temp folder; for `rig new` they hold the interview answers (discovered during: FEAT-029 spec, DEVIATION 3)
+- [ ] Add a folder of notes or an MCP server as a source from the app; the new-course form can only use sources that are already registered (discovered during: FEAT-029 spec)
+- [ ] Choose the folder for your courses in Settings (discovered during: FEAT-029 spec)
+- [ ] Selecting **Continue** at the moment a build pauses can answer `409 build_running`, because the page shows the pause just before the old process has ended; a second click works. Let the server wait for a build that is ending, or enable the button once the task is final (discovered during: FEAT-029 TASK-010, in FEAT-027 code)
+- [ ] At 320 px wide the journey chip covers part of the header's **Review** link (discovered during: FEAT-029 TASK-010 screenshots)
 - [ ] In a language course, the research agent fills the familiar side with pages that teach the learner's own language to foreigners; tell the `research` skill to add a familiar-side page only when it explains a difference the learner needs, then check with a real run (discovered during: FEAT-024 TASK-012)
 
 ## Performance

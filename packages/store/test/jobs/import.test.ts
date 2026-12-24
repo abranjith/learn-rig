@@ -243,3 +243,33 @@ it("recognizes local and foreign locks while ignoring stale or malformed ones", 
     await rm(folder, { recursive: true, force: true });
   }
 });
+
+it("skips a job that could not start without a warning, however often it looks", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "learn-rig-jobs-"));
+  const db = openDatabase(folder);
+  try {
+    const repo = createJobRepository(db, clock);
+    repo.insertShellJob({ id: first, op: "new", rigUuid: null, args: { id: "tea" } });
+    repo.finishJob(first, { status: "failed", exitCode: 3, endedAt: new Date(at) });
+    const before = repo.getJob(first);
+    const problem = event(first, 0, { type: "job_problem", code: "agent_missing" });
+    await writeFile(join(folder, `${first}.jsonl`), `${problem}\n`);
+    await writeFile(join(folder, `${second}.jsonl`), "");
+    const warnings: string[] = [];
+    const sync = () =>
+      importJobLogs(db, {
+        jobsDir: folder,
+        clock,
+        live: new Set(),
+        warn: (id) => warnings.push(id),
+      });
+    expect(await sync()).toEqual({ imported: 0, skipped: 2 });
+    await sync();
+    // An empty log still gets its warning.
+    expect(warnings).toEqual([second, second]);
+    expect(repo.getJob(first)).toEqual(before);
+  } finally {
+    db.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});

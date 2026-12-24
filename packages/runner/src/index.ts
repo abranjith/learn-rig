@@ -125,6 +125,7 @@ export {
   type LogLevel,
   silentLogger,
 } from "./job/logger.js";
+export { type JobProblem, writeJobProblem } from "./job/problem.js";
 export { LockHeldError } from "./locks/lock-file.js";
 export { RigLockedError } from "./locks/rig-lock.js";
 export {
@@ -230,6 +231,7 @@ export {
   type RunChild,
   runParentJob,
 } from "./pipeline/parent-job.js";
+export { createSpendingLimit, type SpendingLimit } from "./pipeline/spending.js";
 export type { TaskResult, TaskStatus, TaskStop } from "./pipeline/task.js";
 export { appliedRig } from "./plan/approval.js";
 export { type OpenPageResult, openPages, type PageToOpen } from "./plan/open-pages.js";

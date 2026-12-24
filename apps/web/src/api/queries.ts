@@ -20,6 +20,8 @@ import {
   jobSchema,
   layerReadResultSchema,
   layerResponseSchema,
+  type NewRigRequest,
+  newRigOptionsSchema,
   nodeDetailSchema,
   type PlanResponse,
   planResponseSchema,
@@ -65,6 +67,7 @@ import { ApiError, apiFetch } from "./client.js";
 
 export const rigListKey = ["rigs"] as const;
 export const settingsKey = ["settings"] as const;
+export const newRigOptionsKey = ["new-rig-options"] as const;
 const settingsPatchKey = ["settings", "patch"] as const;
 
 export function createQueryClient(onExpired: () => void) {
@@ -110,6 +113,47 @@ export function useUnregisterRig() {
     mutationFn: (uuid: string) =>
       apiFetch(`/api/rigs/${encodeURIComponent(uuid)}`, rigSummarySchema, { method: "DELETE" }),
     onSuccess: () => client.invalidateQueries({ queryKey: rigListKey }),
+  });
+}
+
+/** What the form for a new course needs. A source added in a terminal shows up on focus. */
+export function useNewRigOptions() {
+  return useQuery({
+    queryKey: newRigOptionsKey,
+    queryFn: ({ signal }) => apiFetch("/api/new-rig-options", newRigOptionsSchema, { signal }),
+    staleTime: 0,
+    refetchOnWindowFocus: "always",
+  });
+}
+
+export function useCreateCourse() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: NewRigRequest) =>
+      apiFetch("/api/rigs/new", jobSchema, jsonRequest("POST", request)),
+    onSuccess: (job) => {
+      client.setQueryData(["job", job.id], job);
+      void client.invalidateQueries({ queryKey: ["jobs"] });
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status !== 401)
+        void client.invalidateQueries({ queryKey: newRigOptionsKey });
+    },
+  });
+}
+
+/** Courses that are being created now, also from a terminal. */
+export function useRunningCreations() {
+  return useQuery({
+    queryKey: ["jobs", "creations"],
+    queryFn: ({ signal }) =>
+      apiFetch(`/api/jobs?${new URLSearchParams({ op: "new", limit: "20" })}`, jobListSchema, {
+        signal,
+      }),
+    select: (jobs) => jobs.filter(({ status }) => jobPending(status)),
+    refetchInterval: ({ state }) =>
+      state.data?.some(({ status }) => jobPending(status)) ? 2000 : false,
+    refetchOnWindowFocus: "always",
   });
 }
 
@@ -297,6 +341,11 @@ export function useRecentJobs(rig: string) {
   });
 }
 
+export async function fetchChildJobs(parent: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ parent, limit: "100" });
+  return (await apiFetch(`/api/jobs?${query}`, jobListSchema, { signal })).toReversed();
+}
+
 /** The jobs inside another one, in the order they ran. */
 export function useChildJobs(
   parent: string,
@@ -305,11 +354,7 @@ export function useChildJobs(
   return useQuery({
     queryKey: ["jobs", "parent", parent],
     enabled,
-    queryFn: ({ signal }) =>
-      apiFetch(`/api/jobs?${new URLSearchParams({ parent, limit: "100" })}`, jobListSchema, {
-        signal,
-      }),
-    select: (jobs) => jobs.toReversed(),
+    queryFn: ({ signal }) => fetchChildJobs(parent, signal),
     refetchInterval: live ? 3000 : false,
   });
 }

@@ -371,3 +371,20 @@ describe("a build", () => {
     expect(link.parentElement?.textContent).toBe("Part of Build the course");
   });
 });
+
+it("links a creation to its progress, and names it by the short name", async () => {
+  serveJob({
+    [apiRoute]: jobFixture({
+      op: "new",
+      status: "failed",
+      exitCode: 3,
+      rigUuid: null,
+      rigId: null,
+      args: { id: "green-tea" },
+    }),
+  });
+  renderShell(route);
+  const link = await screen.findByRole("link", { name: "See progress" });
+  expect(link.getAttribute("href")).toBe(`/create-course/${id}`);
+  expect(screen.getByText("rig new green-tea")).toBeTruthy();
+});

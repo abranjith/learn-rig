@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type GradeResult, gradeOutcomeSchema } from "@learn-rig/contract";
 import { createScriptedAdapter, type ScriptedAdapter } from "@learn-rig/runner";
 import { beforeEach, describe, expect, it } from "vitest";
-import { MAX_GRADE_FILE_BYTES } from "../src/commands/grade.js";
+import { MAX_ANSWER_FILE_BYTES } from "../src/answer-file.js";
 import { gradeSummaryLine } from "../src/grade-print.js";
 import { rig, tempDir } from "./helpers/io.js";
 
@@ -164,7 +164,7 @@ describe("rig grade", () => {
     expect(broken.err).toContain("not valid YAML or JSON");
     expect(broken.err).not.toContain("Quokka");
 
-    await writeFile(join(cwd, "big.json"), "x".repeat(MAX_GRADE_FILE_BYTES + 1));
+    await writeFile(join(cwd, "big.json"), "x".repeat(MAX_ANSWER_FILE_BYTES + 1));
     expect((await grade(["--submission", "big.json"])).err).toContain("the limit is");
     expect((await grade(["--submission", "missing.json"])).err).toContain("no such file");
 

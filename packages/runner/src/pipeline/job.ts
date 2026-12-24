@@ -381,12 +381,13 @@ async function runTasks<Args>(
   const { spending } = options;
   let active = 0;
   let waiting: (() => void)[] = [];
-  /** Waits until the task's whole budget fits; stops the job when it never will. */
-  const reserveBudget = async (): Promise<boolean> => {
+  /** Waits until the task's budget fits and returns it; stops the job when it never will. */
+  const reserveBudget = async (): Promise<number | undefined> => {
     while (!signal.aborted) {
-      if (spending === undefined || spending.reserve(settings.budgetUsd)) {
+      const budgetUsd = spending?.fit?.(settings.budgetUsd) ?? settings.budgetUsd;
+      if (spending === undefined || spending.reserve(budgetUsd)) {
         active += 1;
-        return true;
+        return budgetUsd;
       }
       if (active === 0) {
         stop = {
@@ -395,15 +396,15 @@ async function runTasks<Args>(
           message: `The next task may use $${settings.budgetUsd.toFixed(2)}, which doesn't fit in the spending limit. $${spending.spent.toFixed(2)} is used.`,
         };
         stopper.abort();
-        return false;
+        return undefined;
       }
       await new Promise<void>((resolve) => waiting.push(resolve));
     }
-    return false;
+    return undefined;
   };
-  const settleBudget = (spent: number) => {
+  const settleBudget = (reserved: number, spent: number) => {
     active -= 1;
-    spending?.settle(settings.budgetUsd, spent);
+    spending?.settle(reserved, spent);
     const ready = waiting;
     waiting = [];
     for (const resolve of ready) resolve();
@@ -412,23 +413,31 @@ async function runTasks<Args>(
   const results = await Promise.all(
     tasks.map((task) =>
       limit(async (): Promise<TaskResult> => {
-        if (!(await reserveBudget())) {
+        const budgetUsd = await reserveBudget();
+        if (budgetUsd === undefined) {
           log.write({
             type: "task_end",
             taskId: task.id,
             status: "cancelled",
             attempts: 0,
-            error: { code: "aborted", message: "the job stopped before this task started" },
+            error: {
+              // A build says so itself, and counts these tasks as not started.
+              code:
+                stop?.code === "spending_limit" && spending?.fit !== undefined
+                  ? "budget_exceeded"
+                  : "aborted",
+              message: "the job stopped before this task started",
+            },
           });
           return { id: task.id, scope: task.scope, status: "cancelled", attempts: 0, costUsd: 0 };
         }
-        let spent = settings.budgetUsd;
+        let spent = budgetUsd;
         let result: TaskResult;
         try {
-          result = await runTask(run, task);
+          result = await runTask({ ...run, budgetUsd }, task);
           spent = result.costUsd;
         } finally {
-          settleBudget(spent);
+          settleBudget(budgetUsd, spent);
         }
         if (!signal.aborted && !result.stop) {
           if (result.status === "succeeded") failureStreak = 0;

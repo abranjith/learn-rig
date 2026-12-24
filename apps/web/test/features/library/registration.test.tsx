@@ -3,6 +3,36 @@ import { expect, it } from "vitest";
 import { fakeApi, rig, settings } from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 
+function openFolderForm() {
+  fireEvent.click(screen.getByRole("button", { name: "Add a course" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add a folder" }));
+}
+
+it("offers a new course first, and goes back to the choices", async () => {
+  fakeApi((url) =>
+    Response.json(url.pathname === "/api/settings" ? settings : { rigs: [], unreadable: [] }),
+  );
+  const { router } = renderShell();
+  fireEvent.click(screen.getByRole("button", { name: "Add a course" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Add a course" }));
+  const create = dialog.getByRole("link", { name: "Create a new course" });
+  const folder = () => dialog.getByRole("button", { name: "Add a folder" });
+  expect([create.dataset.variant, folder().dataset.variant]).toEqual(["primary", "outline"]);
+  expect(dialog.queryByLabelText("Folder path")).toBeNull();
+  fireEvent.click(folder());
+  expect(document.activeElement).toBe(dialog.getByLabelText("Folder path"));
+  fireEvent.click(dialog.getByRole("button", { name: "Back" }));
+  expect(document.activeElement).toBe(folder());
+
+  // Closing goes back to the choices too.
+  fireEvent.click(folder());
+  fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Add a course" }));
+  fireEvent.click(screen.getByRole("link", { name: "Create a new course" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/create-course"));
+});
+
 it("trims a folder, refreshes the list and explains git consent", async () => {
   let registered = false;
   const fetcher = fakeApi((url, init) => {
@@ -14,7 +44,7 @@ it("trims a folder, refreshes the list and explains git consent", async () => {
     return Response.json({ rigs: registered ? [rig] : [], unreadable: [] });
   });
   renderShell();
-  fireEvent.click(screen.getByRole("button", { name: "Add a course" }));
+  openFolderForm();
   const dialog = screen.getByRole("dialog");
   const add = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Add course" });
   expect(add.disabled).toBe(true);
@@ -50,7 +80,7 @@ it.each([422, 409])("shows registration errors (%i)", async (status) => {
     );
   });
   renderShell();
-  fireEvent.click(screen.getByRole("button", { name: "Add a course" }));
+  openFolderForm();
   fireEvent.change(screen.getByLabelText("Folder path"), { target: { value: "/sample/rig" } });
   fireEvent.click(screen.getByRole("button", { name: "Add course" }));
   await screen.findByText(

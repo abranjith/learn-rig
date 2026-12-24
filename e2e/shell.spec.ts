@@ -250,6 +250,7 @@ test("registers a folder, approves its plan, and keeps its files on removal", as
       await page.goto(url);
       await page.getByRole("button", { name: "Add a course" }).click();
       const add = page.getByRole("dialog", { name: "Add a course" });
+      await add.getByRole("button", { name: "Add a folder" }).click();
       await add.getByRole("textbox", { name: "Folder path" }).fill(folder);
       await add.getByRole("button", { name: "Add course", exact: true }).click();
       const card = page.getByTestId("rig-card").filter({ hasText: title });

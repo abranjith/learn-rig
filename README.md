@@ -21,6 +21,8 @@ Early development. These features exist today:
   trailers, and a job log. It adds the learn-rig home (`rig config`), the source registry
   (`rig sources`) and the first two ops, `rig review` (mark drafts reviewed) and `rig revert`
   (undo a job in one commit). Neither op runs an agent.
+- **Create a course in the app** (FEAT-029): fill in a form, follow the research, then review the plan
+  and build it.
 - **Rig Designer** (FEAT-005): `rig new` interviews you and runs the Designer agent, which
   proposes a teaching profile and a topic list; `rig revise` changes it from a note in your own
   words, and `rig approve` locks it in. `rig bridge add` declares a bridge. `--git-init` gives a

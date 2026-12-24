@@ -1,5 +1,8 @@
 // @module-tag git
+import { readFileSync } from "node:fs";
+import { parseJobLog } from "@learn-rig/contract";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { jobLogPath } from "../../src/job/log.js";
 import { runJob } from "../../src/pipeline/job.js";
 import { createSpendingLimit } from "../../src/pipeline/spending.js";
 import { makeTempRig, type TempRig } from "../helpers/temp-repo.js";
@@ -67,3 +70,50 @@ it("fits amounts that add up to the limit exactly", () => {
   expect(spending.reserve(0.15)).toBe(true);
   expect(spending.spent).toBeCloseTo(0.05);
 });
+
+it("a shrinking limit gives a task that runs alone what is left", () => {
+  const spending = createSpendingLimit(5, { shrink: true });
+  expect(spending.fit?.(3)).toBe(3);
+  expect(spending.reserve(3)).toBe(true);
+  // Another task still runs and may use less, so this one waits for a whole budget.
+  expect(spending.fit?.(3)).toBe(3);
+  expect(spending.reserve(3)).toBe(false);
+  spending.settle(3, 2.5);
+  expect(spending.fit?.(3)).toBeCloseTo(2.5);
+  expect(spending.reserve(2.5)).toBe(true);
+  spending.settle(2.5, 2.495);
+  // Less than an attempt needs is no budget.
+  expect(spending.reserve(spending.fit?.(3) ?? 0)).toBe(false);
+});
+
+it.each([1, 3])(
+  "a shrinking limit is used to its end, and never passed, with %i tasks at once",
+  async (concurrency) => {
+    const spending = createSpendingLimit(2.5, { shrink: true });
+    const adapter = fail(0.5);
+    const options = { concurrency, maxBudgetUsd: 1, spending };
+    const env = testEnv(temp, dirs, { adapter });
+    const result = await runJob(testPoolOp, temp.rigDir, { nodes }, options, env);
+    expect(adapter.calls).toHaveLength(5);
+    expect(spending.spent).toBeCloseTo(2.5);
+    expect(result).toMatchObject({ status: "failed", stop: { code: "spending_limit" } });
+    const last = readFileSync(jobLogPath(dirs.jobsDir, result.jobId), "utf8");
+    const ends = parseJobLog(last).events.filter((event) => event.type === "task_end");
+    expect(ends.filter(({ error }) => error?.code === "budget_exceeded")).toHaveLength(1);
+  },
+  60_000,
+);
+
+it("a first task gets a limit that is smaller than its budget", async () => {
+  const spending = createSpendingLimit(0.4, { shrink: true });
+  const adapter = fail(0.1);
+  const options = { concurrency: 1, maxBudgetUsd: 3, spending };
+  await runJob(
+    testPoolOp,
+    temp.rigDir,
+    { nodes: ["one"] },
+    options,
+    testEnv(temp, dirs, { adapter }),
+  );
+  expect(adapter.calls[0]?.maxBudgetUsd).toBeCloseTo(0.4);
+}, 60_000);

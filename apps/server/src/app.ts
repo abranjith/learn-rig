@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { routePath } from "hono/route";
 import { monotonicFactory } from "ulid";
 import type { ArenaGrading } from "./arena/grading.js";
+import type { CourseCreation } from "./courses/create.js";
 import { ApiError } from "./errors.js";
 import type { JobRunner } from "./jobs/runner.js";
 import { createLogger, type ServerLogger } from "./logger.js";
@@ -12,6 +13,7 @@ import { mountContentRoutes } from "./routes/content.js";
 import { mountFlagRoutes } from "./routes/flags.js";
 import { mountIndexRoute } from "./routes/index-rebuild.js";
 import { mountJobRoutes } from "./routes/jobs.js";
+import { mountNewRigRoutes } from "./routes/new-rig.js";
 import { mountPlanRoutes } from "./routes/plan.js";
 import { mountPracticeRoutes } from "./routes/practice.js";
 import { mountProgressRoutes } from "./routes/progress.js";
@@ -41,6 +43,8 @@ export interface AppOptions {
     newRunId?: () => string;
     /** Starts Arena grade jobs (FEAT-012). */
     arena?: ArenaGrading;
+    /** Creates courses from the app's form (FEAT-029). */
+    creation?: CourseCreation;
   };
   jobs?: JobRunner;
 }
@@ -82,6 +86,7 @@ export function createApp({
   mount?.(app);
   if (services) {
     mountRigRoutes(app, services);
+    if (services.creation) mountNewRigRoutes(app, services.creation);
     mountPlanRoutes(app, { ...services, jobs });
     mountContentRoutes(app, services.db, services.cache);
     mountFlagRoutes(app, services.db, services.cache, services.clock);

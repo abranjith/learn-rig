@@ -300,6 +300,7 @@ export {
   type SourcesPanelProps,
   safeHttpsUrl,
 } from "./patterns/sources-panel.tsx";
+export * from "./patterns/stage-list.tsx";
 export * from "./patterns/streak-week.tsx";
 export { TaskProgressList, type TaskProgressRow } from "./patterns/task-list.tsx";
 export { TOAST_HOTKEY, Toast, type ToastProps } from "./patterns/toast.tsx";

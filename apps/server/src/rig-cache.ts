@@ -1,9 +1,11 @@
+import { realpathSync } from "node:fs";
 import {
   type CatalogRow,
   type Clock,
   type HomeContext,
   type LearnerDatabase,
   type LoadedRig,
+  pathKey,
   refreshCatalog,
 } from "@learn-rig/store";
 import { ApiError } from "./errors.js";
@@ -52,6 +54,25 @@ export class RigCache {
   }
   get(uuid: string): LoadedRig | undefined {
     return this.#state.loaded.get(uuid);
+  }
+
+  /** The course that is in this folder now. */
+  at(path: string): CatalogRow | undefined {
+    let real = path;
+    try {
+      real = realpathSync(path);
+    } catch {
+      return undefined;
+    }
+    const key = pathKey(this.#home.platform, real);
+    // A deleted course keeps its last folder, where another one may be now.
+    return this.rows.find(
+      (row) =>
+        row.path !== null &&
+        row.availability !== "missing" &&
+        row.availability !== "unregistered" &&
+        pathKey(this.#home.platform, row.path) === key,
+    );
   }
 
   resolve(ref: string): CatalogRow {

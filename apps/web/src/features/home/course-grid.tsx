@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import { useRigs } from "../../api/queries.js";
 import { cli } from "../../copy/cli.js";
 import { homeCopy } from "../../copy/home.js";
+import { RunningCreations } from "../create-course/running-creations.js";
 import { AddRigDialog } from "../library/add-rig-dialog.js";
 import { ErrorView } from "../shell/error-view.js";
 import { CourseCard } from "./course-card.js";
@@ -76,6 +77,7 @@ export function CourseGrid({
           {homeCopy.git} <code>{cli.init}</code>.
         </Text>
       )}
+      <RunningCreations />
       {rigs.isPending && <Skeleton className="h-32" aria-label={homeCopy.loading} />}
       {rigs.isError && <ErrorView error={rigs.error} retry={() => void rigs.refetch()} />}
       {rigs.data && (

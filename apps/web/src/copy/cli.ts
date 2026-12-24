@@ -16,6 +16,11 @@ export const cli = {
   preview: "--dry-run",
   build: "rig build",
   plan: "rig plan",
+  addSource: "rig sources add <name> --local <folder>",
+  gitIdentity: [
+    'git config --global user.name "Your Name"',
+    'git config --global user.email "you@example.com"',
+  ],
 };
 
 const valueOptions: Readonly<Record<string, readonly string[]>> = {

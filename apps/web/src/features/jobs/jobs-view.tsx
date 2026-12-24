@@ -53,7 +53,8 @@ function JobRow({ job, title, now }: { job: Job; title: string | undefined; now:
             {title ?? job.rigId ?? job.rigUuid}
           </Link>
         ) : (
-          (job.rigId ?? "—")
+          // A course that is being created has only the name it was asked for.
+          (job.rigId ?? (job.op === "new" ? String(job.args.id ?? "—") : "—"))
         )}
       </td>
       <td className={cell}>

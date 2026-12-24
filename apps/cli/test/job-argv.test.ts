@@ -1,5 +1,5 @@
 import { jobRequestSchema, MAX_PLAN_EDIT_CHARS, type PlanEdit } from "@learn-rig/contract";
-import { buildJobArgv, ENCODED_REVISE_ARGV } from "@learn-rig/server";
+import { buildJobArgv, buildNewArgv, ENCODED_REVISE_ARGV } from "@learn-rig/server";
 import { expect, it } from "vitest";
 import { defaultRegistrars } from "../src/commands/index.js";
 import { buildProgram, shellJobArgs } from "../src/main.js";
@@ -171,3 +171,29 @@ it("the longest list fits on a Windows command line, also with addresses that gr
     expect(line.length).toBeGreaterThan(MAX_PLAN_EDIT_CHARS / 2);
   }
 });
+
+it.each([
+  [
+    { gitInit: true, model: "test model", maxTotalUsd: 2.5 },
+    { gitInit: true, model: "test model", maxTotalUsd: "2.5" },
+  ],
+  [{ gitInit: false }, {}],
+])(
+  "the real `rig new` accepts the arguments of a course made in the app: %j",
+  async (given, options) => {
+    const library = "C:\\my library";
+    const answers = "C:\\my home\\answers.json";
+    const argv = buildNewArgv({ id: "house-plants", library, answers, jobId: id, ...given });
+    const root = buildProgram(captureIo({ env: { LEARN_RIG_SHELL_JOB: "1" } }), defaultRegistrars);
+    let received: unknown[] = [];
+    root.commands
+      .find((cmd) => cmd.name() === "new")
+      ?.action((...all) => {
+        received = all;
+      });
+    await root.parseAsync(shellJobArgs(argv, "1"), { from: "user" });
+    expect(received[0]).toBe("house-plants");
+    expect(received[1]).toMatchObject({ in: library, answers, jobId: id, ...options });
+    if (!given.gitInit) expect(argv).not.toContain("--git-init");
+  },
+);

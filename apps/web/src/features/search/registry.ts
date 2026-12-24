@@ -16,6 +16,7 @@ export const ACTION_IDS = [
   "lesson-step",
   "lesson-scroll",
   "review-start",
+  "course-create",
   "course-add",
 ] as const;
 export type ActionId = (typeof ACTION_IDS)[number];
@@ -106,6 +107,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
   page("page-settings", entries.settings, paths.settings()),
   page("setting-words", entries.words, paths.words(), "setting"),
   action("action-review-start", entries.reviewStart, "review-start"),
+  action("action-course-create", entries.courseCreate, "course-create"),
   action("action-course-add", entries.courseAdd, "course-add"),
   action("action-theme-paper", entries.themePaper, "theme-paper", (s) => s.theme !== "light"),
   action(

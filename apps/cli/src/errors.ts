@@ -1,3 +1,5 @@
+import type { JobProblem } from "@learn-rig/runner";
+
 /** Process exit codes of the `rig` command (plan §5). */
 export const EXIT_CODES = {
   ok: 0,
@@ -11,6 +13,14 @@ export type ExitCode = (typeof EXIT_CODES)[keyof typeof EXIT_CODES];
 /** An expected failure the CLI reports with a message and a specific exit code. */
 export abstract class RigCliError extends Error {
   abstract readonly exitCode: ExitCode;
+  /** Why the job could not start, for the app; it never holds the learner's answers. */
+  problem?: JobProblem;
+}
+
+/** Names the reason on an error, for the job log of a course created from the app. */
+export function withProblem<E extends RigCliError>(error: E, problem: JobProblem): E {
+  error.problem = problem;
+  return error;
 }
 
 /** Bad arguments, an unknown command, or input that fails validation. Exit code 2. */

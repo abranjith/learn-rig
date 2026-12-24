@@ -253,6 +253,21 @@ describe("jobLogEventSchema", () => {
     expect(jobLogEventSchema.safeParse({ ...note, result: "unknown" }).success).toBe(false);
   });
 
+  it("says why a job could not start, with a known code", () => {
+    const problem = {
+      ...base,
+      seq: 0,
+      type: "job_problem",
+      code: "page_unreadable",
+      items: ["https://a.example/"],
+    };
+    expect(jobLogEventSchema.parse(problem)).toEqual(problem);
+    const { items: _items, ...bare } = problem;
+    expect(jobLogEventSchema.safeParse(bare).success).toBe(true);
+    expect(jobLogEventSchema.safeParse({ ...bare, code: "other" }).success).toBe(false);
+    expect(jobLogEventSchema.safeParse({ ...bare, message: "raw" }).success).toBe(false);
+  });
+
   it("keeps at most 50 diagnostics", () => {
     const gate = EVERY_EVENT[6] as Extract<JobLogEvent, { type: "gate_result" }>;
     const many = { ...gate, diagnostics: Array.from({ length: 51 }, () => gate.diagnostics[0]) };

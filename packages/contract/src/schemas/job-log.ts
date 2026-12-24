@@ -53,6 +53,23 @@ export const jobOriginSchema = z.enum(["cli", "shell"]);
 export const taskStatusSchema = z.enum(["succeeded", "failed", "cancelled", "skipped"]);
 export const jobStatusSchema = z.enum(["succeeded", "failed", "cancelled"]);
 
+/** Why a job could not start, for the app to explain. */
+export const jobProblemCodeSchema = z.enum([
+  "agent_missing",
+  "agent_unsupported",
+  "git_missing",
+  "git_old",
+  "git_identity",
+  "git_consent",
+  "folder_taken",
+  "folder_failed",
+  "source_missing",
+  "page_unreadable",
+  "answers_invalid",
+  "internal",
+]);
+export type JobProblemCode = z.infer<typeof jobProblemCodeSchema>;
+
 const part = {
   ...base,
   part: contentIdSchema,
@@ -111,6 +128,14 @@ export const jobLogEventSchema = z.discriminatedUnion("type", [
     model: z.string().min(1).max(200).optional(),
     concurrency: z.number().int().min(1).max(8),
     maxBudgetUsd: z.number().positive().optional(),
+  }),
+  /** The job could not start; the log then has no `job_start`. */
+  z.strictObject({
+    ...base,
+    type: z.literal("job_problem"),
+    code: jobProblemCodeSchema,
+    /** Page addresses or source ids only; never answers, paths or raw error text. */
+    items: z.array(z.string().min(1).max(2000)).max(20).optional(),
   }),
   z.strictObject({
     ...base,

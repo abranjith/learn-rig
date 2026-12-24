@@ -37,6 +37,7 @@ describe("ensureHome", () => {
     expect(await sortedTree(home)).toEqual([
       "cache",
       "config.json",
+      "creating",
       "grading",
       "jobs",
       "locks",
@@ -44,6 +45,7 @@ describe("ensureHome", () => {
     ]);
     if (process.platform !== "win32") {
       expect((await stat(join(home, "grading"))).mode & 0o777).toBe(0o700);
+      expect((await stat(join(home, "creating"))).mode & 0o777).toBe(0o700);
     }
     expect(JSON.parse(await readFile(join(home, "config.json"), "utf8"))).toEqual(defaultConfig());
     expect(ctx.config).toEqual(defaultConfig());
@@ -65,6 +67,14 @@ describe("ensureHome", () => {
     expect(await sortedTree(home)).toEqual(tree);
   });
 
+  it("adds a folder that an older home doesn't have", async () => {
+    const home = join(temp, "home");
+    await ensureHome({ env: { LEARN_RIG_HOME: home }, homedir: temp });
+    await rm(join(home, "creating"), { recursive: true });
+    await ensureHome({ env: { LEARN_RIG_HOME: home }, homedir: temp });
+    expect(await sortedTree(home)).toContain("creating");
+  });
+
   it("does not create rigs/ when the library lives elsewhere", async () => {
     const home = join(temp, "home");
     const library = join(temp, "lib");
@@ -73,7 +83,14 @@ describe("ensureHome", () => {
       homedir: temp,
     });
     expect(ctx.library).toEqual({ path: library, from: "env" });
-    expect(await sortedTree(home)).toEqual(["cache", "config.json", "grading", "jobs", "locks"]);
+    expect(await sortedTree(home)).toEqual([
+      "cache",
+      "config.json",
+      "creating",
+      "grading",
+      "jobs",
+      "locks",
+    ]);
   });
 
   it("refuses a home inside the install folder (precondition) and creates nothing", async () => {

@@ -165,7 +165,12 @@ export async function importJobLogs(
     const summary = parsed && summarizeJobLog(parsed.events);
     if (!parsed || !summary || summary.id !== id || summary.op.length > 64) {
       skipped++;
-      warn?.(id, "no valid job start");
+      // A job that could not start says only why. That is no fault of the log.
+      const refused =
+        parsed !== undefined &&
+        parsed.events.length > 0 &&
+        parsed.events.every((event) => event.type === "job_problem");
+      if (!refused) warn?.(id, "no valid job start");
       continue;
     }
     if (parsed.invalidLines.length > 0) warn?.(id, "some job log lines could not be read");
@@ -181,7 +186,8 @@ export async function importJobLogs(
         op: summary.op,
         opVersion: summary.opVersion,
         origin: summary.origin,
-        args: summary.args,
+        // The app keeps less of a new course's arguments than the log does.
+        args: prior?.op === "new" && prior.origin === "shell" ? prior.args : summary.args,
         rigUuid: catalog?.uuid ?? null,
         parentJobId:
           summary.parent !== undefined && repo.canBeParent(summary.parent, id)
@@ -209,6 +215,8 @@ export async function importJobLogs(
     const parent = summarizeJobLog((await readJobEvents(jobsDir, id))?.events ?? [])?.parent;
     if (parent !== undefined && added.has(parent) && repo.linkParent(id, parent)) imported++;
   }
+  // A creation that was cut short never names its course, but the jobs inside it do.
+  repo.linkCreated();
   repo.interruptMissing(new Set([...running, ...(activeShell ?? [])]));
   const reverts = db
     .select()

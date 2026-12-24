@@ -15,7 +15,15 @@ type Connection = "connecting" | "open" | "closed" | "failed";
 const backoff = [500, 1000, 2000, 4000, 8000];
 
 /** Jobs that change the course without a commit in their own log. */
-const CONTENT_OPS = new Set(["review", "approve", "revise", "plan-edit", "research", "build"]);
+const CONTENT_OPS = new Set([
+  "review",
+  "approve",
+  "revise",
+  "plan-edit",
+  "research",
+  "build",
+  "new",
+]);
 
 interface StreamState {
   events: JobLogEvent[];
@@ -42,6 +50,32 @@ const initial: StreamState = {
   lastError: undefined,
   truncated: false,
 };
+
+/** The whole log of a job that has ended. */
+export function readJobEvents(id: string, signal?: AbortSignal): Promise<readonly JobLogEvent[]> {
+  return new Promise((resolve, reject) => {
+    const socket = openJobSocket(id);
+    const fail = () => reject(new Error(activityCopy.connectionFailed));
+    signal?.addEventListener("abort", () => {
+      fail();
+      socket.close();
+    });
+    socket.addEventListener("message", ({ data }) => {
+      let wire: unknown;
+      try {
+        wire = JSON.parse(String(data));
+      } catch {
+        return;
+      }
+      const message = wsServerMessageSchema.safeParse(wire).data;
+      if (message?.type !== "snapshot" || message.job.id !== id) return;
+      resolve(message.events);
+      socket.close();
+    });
+    // After the snapshot this changes nothing.
+    socket.addEventListener("close", fail);
+  });
+}
 
 export function useJobStream(
   id: string,
