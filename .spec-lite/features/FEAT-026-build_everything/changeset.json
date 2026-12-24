@@ -3,13 +3,13 @@
   "files": [
     {
       "path": "apps/cli/src/build-print.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-006"
     },
     {
       "path": "apps/cli/src/commands/build.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-006"
     },
@@ -32,10 +32,28 @@
       "task": "TASK-004"
     },
     {
+      "path": "apps/cli/src/commands/revert.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
       "path": "apps/cli/src/commands/status.ts",
       "status": "M",
       "role": "implement",
       "task": "TASK-004"
+    },
+    {
+      "path": "apps/cli/src/main.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/cli/src/op-command.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
     },
     {
       "path": "apps/cli/src/progress.ts",
@@ -50,14 +68,20 @@
       "task": "TASK-004"
     },
     {
+      "path": "apps/cli/src/unwritten.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
       "path": "apps/cli/test/build.test.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-006"
     },
     {
       "path": "apps/cli/test/helpers/build-output.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-007"
     },
@@ -74,10 +98,46 @@
       "task": "TASK-004"
     },
     {
+      "path": "apps/cli/test/plan-flow.test.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/cli/test/revert.test.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
       "path": "apps/cli/test/status.test.ts",
       "status": "M",
       "role": "implement",
       "task": "TASK-004"
+    },
+    {
+      "path": "apps/server/test/builds-import.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/web/src/copy/activity.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/web/src/features/jobs/describe.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "apps/web/test/features/jobs/ops.test.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
     },
     {
       "path": "docs/architecture.md",
@@ -99,9 +159,15 @@
     },
     {
       "path": "docs/features/course_build.md",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-006"
+    },
+    {
+      "path": "docs/features/jobs_ui.md",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
     },
     {
       "path": "docs/features/practice_and_refresh.md",
@@ -128,26 +194,32 @@
       "task": "TASK-007"
     },
     {
+      "path": "packages/contract/src/build/control.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
       "path": "packages/contract/src/build/parts.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-006"
     },
     {
       "path": "packages/contract/src/build/requests.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-004"
     },
     {
       "path": "packages/contract/src/build/state.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-006"
     },
     {
       "path": "packages/contract/src/build/web-access.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-002"
     },
@@ -171,13 +243,13 @@
     },
     {
       "path": "packages/contract/test/build/parts.test.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-006"
     },
     {
       "path": "packages/contract/test/build/web-access.test.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-002"
     },
@@ -231,7 +303,7 @@
     },
     {
       "path": "packages/runner/src/author/site-requests.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-004"
     },
@@ -242,16 +314,34 @@
       "task": "TASK-001"
     },
     {
+      "path": "packages/runner/src/build/check-planned.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
       "path": "packages/runner/src/build/lock.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-007"
     },
     {
       "path": "packages/runner/src/build/run.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-007"
+    },
+    {
+      "path": "packages/runner/src/build/wait.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/runner/src/git/history.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
     },
     {
       "path": "packages/runner/src/git/trailers.ts",
@@ -264,6 +354,18 @@
       "status": "M",
       "role": "implement",
       "task": "TASK-007"
+    },
+    {
+      "path": "packages/runner/src/job/log.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/runner/src/locks/lock-file.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
     },
     {
       "path": "packages/runner/src/ops/assess.ts",
@@ -288,6 +390,12 @@
       "status": "M",
       "role": "implement",
       "task": "TASK-001"
+    },
+    {
+      "path": "packages/runner/src/ops/revert.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
     },
     {
       "path": "packages/runner/src/ops/types.ts",
@@ -326,6 +434,12 @@
       "task": "TASK-002"
     },
     {
+      "path": "packages/runner/src/pipeline/spending.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
       "path": "packages/runner/src/pipeline/task.ts",
       "status": "M",
       "role": "implement",
@@ -345,7 +459,7 @@
     },
     {
       "path": "packages/runner/src/sources/planned.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-001"
     },
@@ -375,7 +489,7 @@
     },
     {
       "path": "packages/runner/test/assess/prompt.test.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-003"
     },
@@ -387,21 +501,69 @@
     },
     {
       "path": "packages/runner/test/author/site-requests.test.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-004"
     },
     {
       "path": "packages/runner/test/author/stage.test.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-001"
     },
     {
+      "path": "packages/runner/test/build/loop.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/runner/test/build/pause.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
       "path": "packages/runner/test/build/run.test.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-007"
+    },
+    {
+      "path": "packages/runner/test/build/setup.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/runner/test/build/undo-changes.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/runner/test/build/undo.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/runner/test/build/waiting.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/runner/test/git/history.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/runner/test/helpers/build-course.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
     },
     {
       "path": "packages/runner/test/ops/assess.test.ts",
@@ -422,10 +584,22 @@
       "task": "TASK-001"
     },
     {
+      "path": "packages/runner/test/ops/scenarios.test.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
       "path": "packages/runner/test/pipeline/provided-pages.test.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-002"
+    },
+    {
+      "path": "packages/runner/test/pipeline/spending.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
     },
     {
       "path": "packages/runner/test/pipeline/stopping.test.ts",
@@ -459,12 +633,135 @@
     },
     {
       "path": "packages/runner/test/sources/planned.test.ts",
-      "status": "U",
+      "status": "A",
       "role": "implement",
       "task": "TASK-001"
+    },
+    {
+      "path": "packages/store/migrations/0005_build_state.sql",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/migrations/meta/_journal.json",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/migrations/meta/0005_snapshot.json",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/src/db/enums.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/src/db/open.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/src/db/schema.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/src/home/build-control.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/src/home/config.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/src/home/paths.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/src/index.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/src/jobs/build-log.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/src/jobs/builds.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/src/jobs/import.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/src/jobs/repo.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/test/db/migrate-0004.test.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/test/db/migrate-0005.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/test/home/build-control.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/test/home/paths.test.ts",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "packages/store/test/jobs/builds.test.ts",
+      "status": "A",
+      "role": "implement",
+      "task": "TASK-008"
+    },
+    {
+      "path": "README.md",
+      "status": "M",
+      "role": "implement",
+      "task": "TASK-008"
     }
   ],
   "excluded": [
+    ".spec-lite/TODO.md",
+    ".spec-lite/data_model.md",
+    ".spec-lite/feature-summary.md",
     ".spec-lite/features/FEAT-026-build_everything/changeset.json",
     ".spec-lite/features/FEAT-026-build_everything/spec.md",
     ".spec-lite/plan_research_build.md"

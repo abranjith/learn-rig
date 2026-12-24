@@ -605,12 +605,12 @@ Section 10 (part started and ended, waiting until, paused, stopped, each with it
 - [x] TASK-005: What the job runner needs for a build
 - [x] TASK-006: Show what a build would do
 - [x] TASK-007: `rig build` writes every part
-- [ ] TASK-008: Approve, prepare and check the sources before the first part
-- [ ] TASK-009: Pause after each part
-- [ ] TASK-010: Wait for a usage limit, and let the plan change meanwhile
-- [ ] TASK-011: A spending limit for the whole build
-- [ ] TASK-012: Undo the newest part, or the whole build
-- [ ] TASK-013: Keep the build state in the database
-- [ ] TASK-014: The whole build, once from start to end
+- [x] TASK-008: Approve, prepare and check the sources before the first part
+- [x] TASK-009: Pause after each part
+- [x] TASK-010: Wait for a usage limit, and let the plan change meanwhile
+- [x] TASK-011: A spending limit for the whole build
+- [x] TASK-012: Undo the newest part, or the whole build
+- [x] TASK-013: Keep the build state in the database
+- [x] TASK-014: The whole build, once from start to end
 
 Legend: [ ] Not started | [/] In progress | [x] Completed
