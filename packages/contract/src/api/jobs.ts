@@ -13,6 +13,7 @@ import {
   reviseArgsSchema,
 } from "../ops/args.js";
 import { commitIdSchema, jobOriginSchema } from "../schemas/job-log.js";
+import { buildRequestArgsSchema, buildSummarySchema } from "./builds.js";
 
 export const JOB_OPS = [
   "author",
@@ -26,6 +27,7 @@ export const JOB_OPS = [
   "bridge-add",
   "plan-edit",
   "revert",
+  "build",
 ] as const;
 export const jobFlagsSchema = z.strictObject({
   model: z
@@ -72,6 +74,10 @@ export const jobRequestSchema = z
     opArgs("bridge-add", bridgeAddArgsSchema),
     opArgs("plan-edit", planEditRequestSchema),
     opArgs("revert", z.strictObject({ job: ulidSchema })),
+    // `gitInit` is the learner's consent; a build takes no other flag.
+    opArgs("build", buildRequestArgsSchema).extend({
+      flags: z.strictObject({ gitInit: z.literal(true).optional() }).optional(),
+    }),
   ])
   .superRefine((request, ctx) => {
     for (const path of nulPaths(request.args, ["args"])) {
@@ -82,6 +88,9 @@ export const jobRequestSchema = z
 export const jobParamsSchema = z.strictObject({ id: ulidSchema });
 export const jobListQuerySchema = z.strictObject({
   rig: rigUuidSchema.optional(),
+  op: z.enum([...JOB_OPS, "new"]).optional(),
+  /** The jobs inside this one. Without it, only jobs that belong to no other are listed. */
+  parent: ulidSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   before: ulidSchema.optional(),
 });
@@ -115,6 +124,8 @@ export const jobSchema = z.object({
   updatedAt: time,
   commits: z.array(z.object({ sha: z.string(), scope: z.string().nullable(), committedAt: time })),
   progress: jobProgressSchema.optional(),
+  /** Only for `op: "build"`. */
+  build: buildSummarySchema.optional(),
 });
 export const jobListSchema = z.array(jobSchema);
 

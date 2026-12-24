@@ -169,3 +169,77 @@ it.each([
   expect(result.current.connection).toBe("failed");
   expect(result.current.lastError?.message).toContain(message);
 });
+
+const childId = "01ARZ3NDEKTSV4RRFFQ69G5FB1";
+const other = "01ARZ3NDEKTSV4RRFFQ69G5FB2";
+const childJob = { ...job, id: childId, op: "author", parentJobId: id };
+
+it("follows the job inside a job by its own numbers, and ignores any other", () => {
+  const { result } = stream();
+  const ws = FakeSocket.instances[0];
+  if (!ws) throw new Error("Missing test socket");
+  const own = (seq: number) => ({ ...event, seq });
+  const inside = (seq: number, jobId = childId) => ({ ...event, jobId, seq });
+  act(() => {
+    ws.open();
+    ws.message({ ...snapshot, events: [own(7)] });
+    ws.message({ type: "child", job: childJob, events: [inside(0), inside(1)] });
+    ws.message({ type: "event", event: inside(1) });
+    ws.message({ type: "event", event: inside(2) });
+    ws.message({ type: "event", event: inside(3, other) });
+    ws.message({ type: "event", event: own(7) });
+    ws.message({ type: "event", event: own(8) });
+  });
+  expect(result.current.events.map(({ seq }) => seq)).toEqual([7, 8]);
+  expect(result.current.child?.job.id).toBe(childId);
+  expect(result.current.child?.events.map(({ seq }) => seq)).toEqual([0, 1, 2]);
+  act(() => ws.message({ type: "child", job: { ...childJob, id: other }, events: [] }));
+  act(() => ws.message({ type: "event", event: inside(9) }));
+  expect(result.current.child).toMatchObject({ job: { id: other }, events: [] });
+  act(() => ws.message(snapshot));
+  expect(result.current.child).toBeUndefined();
+});
+
+it("keeps only the latest tool of each task", () => {
+  const { result } = stream();
+  const tool = (seq: number, taskId: string) => ({
+    ...event,
+    seq,
+    taskId,
+    scope: undefined,
+    type: "agent_event",
+    event: { type: "tool_call", seq },
+  });
+  act(() => {
+    FakeSocket.instances[0]?.message(snapshot);
+    for (const [seq, task] of [
+      [1, "a"],
+      [2, "b"],
+      [3, "a"],
+      [4, "a"],
+    ] as const)
+      FakeSocket.instances[0]?.message({ type: "event", event: tool(seq, task) });
+  });
+  expect(result.current.events.map(({ seq }) => seq)).toEqual([2, 4]);
+});
+
+it("refetches only the course that was reloaded, by either of its names", () => {
+  const uuid = "00000000-0000-4000-8000-000000000001";
+  const { client } = stream();
+  const keys = [
+    ["rig", uuid],
+    ["rig", "paper"],
+    ["node", "paper", "topic"],
+    ["layer", uuid, "topic", "L0"],
+    ["arena", uuid],
+    ["mastery", uuid],
+    ["rigs"],
+  ];
+  const others = [["rig", "another"], ["layer", "another", "topic", "L0"], ["settings"], ["today"]];
+  for (const key of [...keys, ...others]) client.setQueryData(key, {});
+  client.setQueryData(["rigs"], { rigs: [{ uuid, id: "paper" }] });
+  act(() => FakeSocket.instances[0]?.message({ type: "content", rig: uuid }));
+  const stale = (key: unknown[]) => client.getQueryState(key)?.isInvalidated;
+  expect(keys.map(stale)).toEqual(keys.map(() => true));
+  expect(others.map(stale)).toEqual(others.map(() => false));
+});

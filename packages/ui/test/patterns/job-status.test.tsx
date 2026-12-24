@@ -85,7 +85,7 @@ describe("JobStatus", () => {
 
   it("shows determinate progress while running", () => {
     render(<JobStatus op="x" status="running" progress={{ done: 3, total: 7 }} />);
-    const bar = screen.getByRole("progressbar", { name: "3 of 7 parts" });
+    const bar = screen.getByRole("progressbar", { name: "3 of 7 done" });
     expect(bar.getAttribute("aria-valuenow")).toBe("3");
     expect(bar.getAttribute("aria-valuemax")).toBe("7");
   });

@@ -23,7 +23,10 @@ export function OpsPanel({ rig, tracked }: { rig: RigDetail; tracked?: Job | und
   const busy =
     tracked && jobPending(tracked.status)
       ? tracked
-      : jobs.data?.find(({ origin, status }) => origin === "shell" && jobPending(status));
+      : jobs.data?.find(
+          ({ origin, status, build }) =>
+            origin === "shell" && jobPending(status) && build?.state !== "waiting",
+        );
   const [params, setParams] = useSearchParams();
   const [operation, setOperation] = useState<RigOperation>();
   const [reason, setReason] = useState<string>();

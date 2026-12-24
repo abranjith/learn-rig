@@ -2,7 +2,13 @@ import { terms } from "./terms.js";
 export const taskTitle = (op: string) => `Task: ${op}`;
 export const choose = (label: string) => `Choose ${String(label).toLowerCase()}`;
 export const writeDepth = (depth: string) => `Write ${depth}`;
-export const partLabel = (scope: string) => `Part · ${String(scope).replace(/^[^:]+:/, "")}`;
+/** One item of work: its topic with the depth, or its scope without the prefix. */
+export const taskLabel = (scope: string, topic?: string | number, depth?: string | number) =>
+  topic === undefined
+    ? String(scope).replace(/^[^:]+:/, "")
+    : depth === undefined
+      ? String(topic)
+      : `${topic} (${depth})`;
 export const gateCounts = (errors: number, warnings: number) =>
   `${errors} errors · ${warnings} warnings`;
 export const moreIssues = (count: number) => `And ${count} more`;
@@ -23,6 +29,8 @@ export const activityCopy = {
   keep: terms.keep,
   undo: terms.undo,
   undoTheseChanges: "Undo these changes?",
+  undoAll:
+    "This removes everything this task wrote. It stops if something else changed the same files since.",
   cancel: "Cancel",
   confirmUndo: "Confirm undo",
   reviewChanges: terms.reviewChanges,
@@ -31,7 +39,7 @@ export const activityCopy = {
   openHome: "Open Home",
   loadingChanges: "Loading changes",
   writeTheNextPart: terms.writeNext,
-  writeEveryPart: "Write every part",
+  buildCourse: "Build the course",
   goDeeper: terms.goDeeper,
   addPractice: terms.addPractice,
   checkSourcesAgain: terms.refresh,
@@ -128,7 +136,7 @@ export const activityCopy = {
   whatItMapsFrom: "What it maps from",
   defaultsToTheLabel: "Defaults to the label.",
   model: "Model",
-  budget: "Budget per part in dollars",
+  budget: "Budget for each item in dollars",
   concurrency: "Concurrency",
   initGit: "Set up Git for this course if needed",
   costHint:

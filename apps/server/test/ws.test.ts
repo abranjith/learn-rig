@@ -1,12 +1,23 @@
 import { once } from "node:events";
 import { createAdaptorServer } from "@hono/node-server";
 import { type WsServerMessage, wsServerMessageSchema } from "@learn-rig/contract";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { createApp } from "../src/app.js";
 import { JobRunner } from "../src/jobs/runner.js";
 import { mountJobSockets } from "../src/ws.js";
 import { fixture, token } from "./helpers/fixture.js";
+import {
+  buildState,
+  commit,
+  jobEnd,
+  jobStart,
+  LogWriter,
+  taskEnd,
+  taskId,
+  taskStart,
+  writeLock,
+} from "./helpers/job-logs.js";
 import { fakePty } from "./helpers/pty.js";
 
 let context: Awaited<ReturnType<typeof fixture>>;
@@ -31,6 +42,7 @@ beforeEach(async () => {
     logger,
     findRig: (uuid) => context.cache.rows.find((row) => row.uuid === uuid),
     refresh: async () => {},
+    refreshSoon: async () => {},
   });
   let port = 0;
   const app = createApp({ token, port: () => port, logger });
@@ -157,4 +169,106 @@ it("bounds the rate of client messages", async () => {
   const closed = once(ws, "close");
   for (let index = 0; index < 51; index++) send(ws, { type: "resize", cols: 100, rows: 25 });
   expect((await closed)[0]).toBe(1008);
+});
+
+describe("a build", () => {
+  const first = "01ARZ3NDEKTSV4RRFFQ69G5FB1";
+  const second = "01ARZ3NDEKTSV4RRFFQ69G5FB2";
+  const lesson = "node:subnets-and-routing/L1";
+  const course = () => context.cache.resolve("aws-mini").uuid;
+  const part = (jobId: string) => {
+    const log = new LogWriter(context.home, jobId);
+    return {
+      log,
+      begin: () =>
+        log.add(jobStart("author", course(), { parent: id, args: { phase: "l1-networking" } })),
+    };
+  };
+  const tool = (seq: number) => ({
+    type: "agent_event" as const,
+    taskId: taskId(lesson),
+    attempt: 1,
+    event: {
+      type: "tool_call",
+      seq,
+      id: `t${seq}`,
+      tool: { kind: "file_read" },
+      input: "x".repeat(400),
+    },
+  });
+
+  it.each(["app", "terminal"])(
+    "from the %s streams its parts until it ends",
+    async (origin) => {
+      const build = new LogWriter(context.home, id);
+      if (origin === "app") jobs.start({ op: "build", rig: course(), args: {} });
+      else await writeLock(context.home, `build-${course()}`, id);
+      await build.add(jobStart("build", course()), buildState("running"));
+      await writeLock(context.home, course(), first);
+      const one = part(first);
+      await one.begin();
+      await one.log.add(taskStart(lesson));
+      await jobs.reconcile();
+
+      const { ws, messages } = connect();
+      const closed = once(ws, "close");
+      await once(ws, "open");
+      send(ws, { type: "auth", token });
+      const children = () => messages.filter((message) => message.type === "child");
+      await vi.waitFor(() => expect(children()).toHaveLength(1), 4000);
+      expect(messages[0]).toMatchObject({ type: "snapshot", job: { build: { state: "running" } } });
+      expect(children()[0]).toMatchObject({
+        job: { id: first, parentJobId: id, progress: { tasksStarted: 1 } },
+        events: [{ type: "job_start" }, { type: "task_start" }],
+      });
+
+      await one.log.add(commit(lesson), taskEnd(lesson), jobEnd());
+      await vi.waitFor(() => expect(children()).toHaveLength(2), 4000);
+      expect(children()[1]).toMatchObject({ job: { id: first, status: "succeeded" } });
+      const events = messages.flatMap((message) =>
+        message.type === "event" ? [message.event] : [],
+      );
+      expect(events.filter(({ jobId }) => jobId === first).map(({ type }) => type)).toEqual([
+        "commit",
+        "task_end",
+        "job_end",
+      ]);
+      expect(messages).toContainEqual({ type: "content", rig: course() });
+      expect(ws.readyState).toBe(WebSocket.OPEN);
+
+      await writeLock(context.home, course(), second);
+      await part(second).begin();
+      await vi.waitFor(() => expect(children()).toHaveLength(3), 4000);
+      expect(children()[2]).toMatchObject({ job: { id: second, status: "running" } });
+
+      await build.add(buildState("stopped", "cancelled"), jobEnd("cancelled"));
+      terminal.spawns[0]?.terminal.exit(1);
+      const [code] = await closed;
+      expect(code).toBe(1000);
+      expect(messages.at(-1)).toMatchObject({
+        type: "status",
+        job: { id, build: { state: "stopped", reason: "cancelled" } },
+      });
+    },
+    20_000,
+  );
+
+  it("sends a part with thousands of agent events in a small snapshot", async () => {
+    await writeLock(context.home, `build-${course()}`, id);
+    await new LogWriter(context.home, id).add(jobStart("build", course()), buildState("running"));
+    await writeLock(context.home, course(), first);
+    const one = part(first);
+    await one.begin();
+    await one.log.add(taskStart(lesson), ...Array.from({ length: 5000 }, (_, seq) => tool(seq)));
+    await jobs.reconcile();
+    for (const job of [id, first]) {
+      const { ws, messages } = connect(undefined, job);
+      await once(ws, "open");
+      send(ws, { type: "auth", token });
+      await vi.waitFor(() => expect(messages.length).toBeGreaterThan(job === id ? 1 : 0), 4000);
+      expect(Buffer.byteLength(JSON.stringify(messages))).toBeLessThan(1024 * 1024);
+      expect(JSON.stringify(messages)).not.toContain("xxxx");
+      expect(JSON.stringify(messages)).toContain("t4999");
+    }
+  });
 });

@@ -50,7 +50,7 @@ export const DEFAULT_JOB_STATUS_LABELS: JobStatusLabels = {
     kept: "Changes kept",
     reverted: "Changes undone",
   },
-  progress: (done, total) => `${done} of ${total} parts`,
+  progress: (done, total) => `${done} of ${total} done`,
   runningFor: (duration) => `Running for ${duration}`,
   took: (duration) => `Took ${duration}`,
 };

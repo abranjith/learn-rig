@@ -18,12 +18,14 @@ export function mountJobRoutes(
 ): void {
   app.post("/api/jobs", async (c) => c.json(jobs.start(await jsonBody(c, jobRequestSchema)), 202));
   app.get("/api/jobs", async (c) => {
-    const { rig, limit, before } = validate(jobListQuerySchema, c.req.query());
+    const { rig, op, parent, limit, before } = validate(jobListQuerySchema, c.req.query());
     await jobs.reconcile();
     return c.json(
       jobs.list({
         limit,
         ...(rig === undefined ? {} : { rigUuid: rig }),
+        ...(op === undefined ? {} : { op }),
+        ...(parent === undefined ? {} : { parent }),
         ...(before === undefined ? {} : { before }),
       }),
     );

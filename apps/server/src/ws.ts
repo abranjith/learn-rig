@@ -4,6 +4,7 @@ import { isFinalJob } from "@learn-rig/store";
 import type { Hono } from "hono";
 import type { WSContext } from "hono/ws";
 import type WebSocket from "ws";
+import { toClientEvent } from "./jobs/compact.js";
 import type { JobRunner, JobSnapshot, JobUpdate } from "./jobs/runner.js";
 import { JobTail } from "./jobs/tail.js";
 import type { ServerLogger } from "./logger.js";
@@ -53,11 +54,13 @@ export function mountJobSockets(
         let authTimer: NodeJS.Timeout | undefined;
         let cliTimer: NodeJS.Timeout | undefined;
         let unsubscribe: (() => void) | undefined;
+        let unwatch: (() => void) | undefined;
 
         function cleanup(): void {
           clearTimeout(authTimer);
           clearInterval(cliTimer);
           unsubscribe?.();
+          unwatch?.();
         }
 
         async function connect(ws: WSContext<WebSocket>): Promise<void> {
@@ -93,6 +96,8 @@ export function mountJobSockets(
             return;
           }
           streaming = true;
+          // The job inside this one comes before anything that happened during the snapshot.
+          unwatch = jobs.watchChildren(id, forward);
           for (const update of pending) forward(update);
           if (unsubscribe) return;
 
@@ -108,7 +113,8 @@ export function mountJobSockets(
                 await tail.poll((event) => {
                   if (event.seq > cursor) {
                     cursor = event.seq;
-                    send(ws, { type: "event", event });
+                    const visible = toClientEvent(event);
+                    if (visible) send(ws, { type: "event", event: visible });
                   }
                 });
                 if (ws.readyState !== 1) return;

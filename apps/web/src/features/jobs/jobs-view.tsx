@@ -57,7 +57,7 @@ function JobRow({ job, title, now }: { job: Job; title: string | undefined; now:
         )}
       </td>
       <td className={cell}>
-        <JobRunBadge status={job.status} />
+        <JobRunBadge status={job.status} build={job.build} />
       </td>
       <td className={cell}>{jobDecisionLabel(job.decision)}</td>
       <td className={cell}>{job.origin === "cli" ? activityCopy.commandLine : activityCopy.app}</td>

@@ -4,10 +4,10 @@ import {
   DEFAULT_SCENARIOS,
   type PhaseState,
   type RigCoverage,
+  type Unwritten,
 } from "@learn-rig/contract";
 import type { FlagResult } from "./flags.js";
 import { plain as clean } from "./plan-print.js";
-import type { Unwritten } from "./unwritten.js";
 
 export interface StatusReport {
   siteRequests: ReturnType<typeof lessonRequests>;

@@ -1,4 +1,5 @@
 import {
+  CURRICULUM_FILE,
   type Diagnostic,
   error,
   type LoadResult,
@@ -23,18 +24,35 @@ export interface LoadedRig {
   diagnostics: readonly Diagnostic[];
 }
 
+/** Whether the manifest and the outline can be used. */
+function isReadable({ rig, diagnostics }: LoadResult): boolean {
+  return (
+    rig?.curriculum !== undefined &&
+    !diagnostics.some(
+      ({ severity, file }) =>
+        severity === "error" && [RIG_MANIFEST_FILE, CURRICULUM_FILE].includes(file),
+    )
+  );
+}
+
 export async function refreshCatalog({
   db,
   ctx,
   clock,
   only,
   previousLoaded,
+  keepLoaded = false,
 }: {
   db: LearnerDatabase;
   ctx: HomeContext;
   clock: Clock;
   only?: string;
   previousLoaded?: ReadonlyMap<string, LoadedRig>;
+  /**
+   * For a refresh while a job writes: a course that can't be read right now keeps its last loaded
+   * copy and its index. The next refresh corrects it.
+   */
+  keepLoaded?: boolean;
 }): Promise<{
   rigs: CatalogRow[];
   unreadable: { path: string; message: string }[];
@@ -49,8 +67,25 @@ export async function refreshCatalog({
   const loads = new Map<string, LoadResult>();
   const indexes = new Map<string, ReturnType<typeof buildIndexRows>>();
   const reused = new Map<string, LoadedRig>();
+  const reuse = (uuid: string, cached: LoadedRig) => {
+    reused.set(uuid, cached);
+    loads.set(uuid, { ...cached, compatibility: "compatible" });
+  };
+  const candidates = !keepLoaded
+    ? discovery.rigs
+    : discovery.rigs.map((candidate) => {
+        if (candidate.identity) return candidate;
+        // A half-written manifest names no course, but its folder does.
+        const before = prior.find(
+          ({ uuid, path }) => path === candidate.path && previousLoaded?.has(uuid),
+        );
+        const cached = before && previousLoaded?.get(before.uuid);
+        return cached
+          ? { ...candidate, identity: cached.rig.manifest, compatibility: "compatible" as const }
+          : candidate;
+      });
 
-  for (const candidate of discovery.rigs) {
+  for (const candidate of candidates) {
     const uuid = candidate.identity?.uuid;
     if (!uuid) continue;
     const before = priorById.get(uuid);
@@ -63,14 +98,17 @@ export async function refreshCatalog({
       before?.path === candidate.path &&
       cached
     ) {
-      reused.set(uuid, cached);
-      loads.set(uuid, { ...cached, compatibility: "compatible" });
+      reuse(uuid, cached);
       continue;
     }
     try {
       const parsed = await loadRig(await createFsReader(candidate.path));
       // The folder may have been replaced between discovery and loading.
       if (parsed.rig && parsed.rig.manifest.uuid !== uuid) throw new Error("rig uuid changed");
+      if (keepLoaded && cached && before?.path === candidate.path && !isReadable(parsed)) {
+        reuse(uuid, cached);
+        continue;
+      }
       const rows = parsed.rig ? buildIndexRows(parsed.rig) : undefined;
       if (rows) indexes.set(uuid, rows);
       loads.set(uuid, {
@@ -82,6 +120,10 @@ export async function refreshCatalog({
         ],
       });
     } catch {
+      if (keepLoaded && cached && before?.path === candidate.path) {
+        reuse(uuid, cached);
+        continue;
+      }
       loads.set(uuid, {
         rig: undefined,
         compatibility: candidate.compatibility,
@@ -106,7 +148,7 @@ export async function refreshCatalog({
     rows: prior,
     discovery: {
       ...discovery,
-      rigs: discovery.rigs.map((candidate) => {
+      rigs: candidates.map((candidate) => {
         const cached = candidate.identity && reused.get(candidate.identity.uuid);
         return cached ? { ...candidate, identity: cached.rig.manifest } : candidate;
       }),

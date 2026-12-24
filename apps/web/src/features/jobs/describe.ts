@@ -4,7 +4,7 @@ export { cliCommand } from "../../copy/cli.js";
 
 const labels: Readonly<Record<string, string>> = {
   next: activityCopy.writeTheNextPart,
-  build: activityCopy.writeEveryPart,
+  build: activityCopy.buildCourse,
   author: activityCopy.goDeeper,
   assess: activityCopy.addPractice,
   refresh: activityCopy.checkSourcesAgain,

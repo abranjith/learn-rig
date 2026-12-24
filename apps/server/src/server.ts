@@ -51,7 +51,7 @@ export async function startServer({
     const handle = openDatabase(home, { clock });
     db = handle;
     const token = randomBytes(32).toString("base64url");
-    const cache = new RigCache(handle, home, clock);
+    const cache = new RigCache(handle, home, clock, logger);
     const newId = monotonicFactory();
     const newJobId = () => newId(clock());
     let arena: ArenaGrading | undefined;
@@ -67,6 +67,7 @@ export async function startServer({
       findRig: (uuid) => cache.rows.find((row) => row.uuid === uuid),
       loadedRig: (uuid) => cache.get(uuid)?.rig,
       refresh: (uuid) => cache.afterJob(uuid),
+      refreshSoon: (uuid) => cache.refreshSoon(uuid),
       ...(env === undefined ? {} : { env }),
     });
     arena = createArenaGrading({ db: handle, home, jobs, clock, logger, newJobId });
@@ -129,7 +130,7 @@ export async function startServer({
           sockets.wss.close();
           if ("closeAllConnections" in http) http.closeAllConnections();
           await stopped;
-          await cache.idle();
+          await cache.close();
         } finally {
           handle.close();
           await release();

@@ -31,7 +31,7 @@ Sync writes local copies to `.claude/skills/` for Claude Code, `.agents/skills/`
 
 ### Check shell copy
 
-Keep shell text and accessible names in [apps/web/src/copy/](../../apps/web/src/copy/). Follow the [vocabulary](../../skills/learn-rig-voice/references/vocabulary.md). For example, use “2 of 5 parts” for task progress and “Practise again” for replay.
+Keep shell text and accessible names in [apps/web/src/copy/](../../apps/web/src/copy/). Follow the [vocabulary](../../skills/learn-rig-voice/references/vocabulary.md). For example, use “2 of 5 done” for task progress and “Practise again” for replay.
 
 Run `pnpm check vocabulary` after editing copy. It flags banned terms in the copy files and in JSX text and selected attributes across the shell, shared components and UI stories. Use the reported file and line to find the term and replace it with the wording from the guide.
 

@@ -1,6 +1,7 @@
 import type { Job } from "@learn-rig/contract";
 import {
   Badge,
+  BuildStateBadge,
   Button,
   DEFAULT_JOB_STATUS_LABELS,
   Heading,
@@ -12,6 +13,7 @@ import {
 import { Link } from "react-router";
 import { useRecentJobs } from "../../api/queries.js";
 import { activityCopy } from "../../copy/activity.js";
+import { buildCopy } from "../../copy/build.js";
 import * as paths from "../../routes/paths.js";
 import { opLabel } from "./describe.js";
 
@@ -21,7 +23,9 @@ const decisions = {
   reverted: activityCopy.undone,
 };
 
-export function JobRunBadge({ status }: { status: Job["status"] }) {
+/** A build's own state says more than how its process ended: a paused one has "succeeded". */
+export function JobRunBadge({ status, build }: Pick<Job, "status" | "build">) {
+  if (build) return <BuildStateBadge state={build.state} labels={{ state: buildCopy.state }} />;
   const { icon, tone } = JOB_STATUS_STYLE[status];
   return (
     <Badge tone={tone}>
@@ -64,7 +68,7 @@ export function RecentJobs({ rig }: { rig: string }) {
               <Link className="mr-auto text-accent underline" to={paths.activityTask(job.id)}>
                 {opLabel(job.op)}
               </Link>
-              <JobRunBadge status={job.status} />
+              <JobRunBadge status={job.status} build={job.build} />
               <Text as="span" size="sm" tone="muted">
                 {jobDecisionLabel(job.decision)}
               </Text>

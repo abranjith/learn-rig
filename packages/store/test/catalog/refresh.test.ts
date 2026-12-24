@@ -143,3 +143,44 @@ it("preserves history through moves, invalid content, a replaced uuid and remova
     "unregistered",
   );
 });
+
+it.each([
+  ["a broken outline", "curriculum.yaml", "status: approved\ntracks:\n  - id: netw"],
+  ["a half-written outline", "curriculum.yaml", "not: ["],
+  ["an empty outline", "curriculum.yaml", ""],
+  ["a half-written manifest", "rig.yaml", "contract: ^1.0.0\nuuid: 961bdf"],
+  ["a missing manifest", "rig.yaml", undefined],
+])("keepLoaded keeps the last good course with %s", async (_name, name, text) => {
+  const path = join(ctx.library.path, "swimming-mini");
+  await cp(new URL("swimming-mini/", fixtures), path, { recursive: true });
+  const first = await refresh();
+  const uuid = first.rigs[0]?.uuid ?? "";
+  const layers = () =>
+    db.sqlite.prepare("SELECT COUNT(*) FROM idx_layer WHERE rig_uuid = ?").pluck().get(uuid);
+  const count = layers();
+  expect(count).toBeGreaterThan(0);
+  const file = join(path, name);
+  const good = await readFile(file, "utf8");
+  if (text === undefined) await rm(file);
+  else await writeFile(file, text);
+  const live = await refreshCatalog({
+    db,
+    ctx,
+    clock,
+    only: uuid,
+    previousLoaded: first.loaded,
+    keepLoaded: true,
+  });
+  if (text === undefined) {
+    // A folder without a manifest is no course, also while a job runs.
+    expect(live.rigs[0]?.availability).not.toBe("available");
+  } else {
+    expect(live.rigs[0]).toMatchObject({ uuid, availability: "available" });
+    expect(live.loaded.get(uuid)?.rig.curriculum).toBeDefined();
+    expect(layers()).toBe(count);
+    const plain = await refreshCatalog({ db, ctx, clock });
+    expect(plain.rigs.find((row) => row.uuid === uuid)?.availability).not.toBe("available");
+  }
+  await writeFile(file, good);
+  expect((await refresh()).rigs.find((row) => row.uuid === uuid)?.availability).toBe("available");
+});

@@ -11,6 +11,8 @@ const onSignal = () => {
   if (controller.signal.aborted) {
     process.exit(1);
   }
+  // Clear a status line first, so the message starts on a line of its own.
+  if (process.stdout.isTTY) process.stdout.write("\r\u001b[2K");
   process.stderr.write("rig: stopping… (press Ctrl+C again to quit now)\n");
   controller.abort();
 };

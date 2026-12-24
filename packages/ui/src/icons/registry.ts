@@ -39,6 +39,7 @@ import {
   Moon,
   OctagonAlert,
   PartyPopper,
+  Pause,
   Plus,
   Repeat2,
   RotateCcw,
@@ -115,6 +116,7 @@ export const ICON_NAMES = [
   "generate",
   "external-link",
   "copy",
+  "pause",
   // controls
   "close",
   "check",
@@ -192,6 +194,7 @@ export const DEFAULT_ICON_SET: IconSet = {
   generate: WandSparkles,
   "external-link": ExternalLink,
   copy: Copy,
+  pause: Pause,
   close: X,
   check: Check,
   "chevron-left": ChevronLeft,

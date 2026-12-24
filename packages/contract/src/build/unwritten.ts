@@ -1,5 +1,6 @@
-import { type BuildProblem, DEFAULT_SCENARIOS, type RigCoverage } from "@learn-rig/contract";
-import type { LatestBuild } from "@learn-rig/store";
+import type { RigCoverage } from "../coverage/coverage.js";
+import { DEFAULT_SCENARIOS } from "../ops/args.js";
+import type { BuildProblem } from "./state.js";
 
 /** What the latest build couldn't write and is still missing (FEAT-026). */
 export interface Unwritten extends BuildProblem {
@@ -18,7 +19,9 @@ function isMissing({ node: id, level, scope }: BuildProblem, coverage: RigCovera
 
 /** Leaves out what was written since, and topics that are gone or not in this coverage. */
 export function unwrittenLessons(
-  latest: Pick<LatestBuild, "failed" | "skipped"> | undefined,
+  latest:
+    | { readonly failed: readonly BuildProblem[]; readonly skipped: readonly BuildProblem[] }
+    | undefined,
   coverage: RigCoverage,
 ): Unwritten[] {
   if (latest === undefined) return [];

@@ -1,5 +1,5 @@
 import { BUILD_SETUP_OPS, type BuildReason, type BuildState } from "@learn-rig/contract";
-import { and, desc, eq, inArray, isNull, lt, notInArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, notInArray, or } from "drizzle-orm";
 import type { Clock, LearnerDatabase } from "../db/open.js";
 import { build, job, jobCommit, rig } from "../db/schema.js";
 
@@ -57,7 +57,7 @@ export const INTERRUPTED_BUILD: BuildStatus = {
 };
 
 /** Jobs whose own children are undone together with them. They have no commits themselves. */
-const isUndoGroup = (op: string) => op === "build" || op === "revise";
+export const isUndoGroup = (op: string) => op === "build" || op === "revise";
 
 export function createJobRepository(database: LearnerDatabase, clock: Clock) {
   const { db, sqlite } = database;
@@ -136,12 +136,17 @@ export function createJobRepository(database: LearnerDatabase, clock: Clock) {
       const row = select().where(eq(job.id, id)).get();
       return row && { ...row.job, rigId: row.rigId, commits: commitsFor(id) };
     },
+    /** Newest first. Without `parent`, only jobs that belong to no other job. */
     listJobs({
       rigUuid,
+      op,
+      parent,
       limit,
       before,
     }: {
       rigUuid?: string;
+      op?: string;
+      parent?: string;
       limit: number;
       before?: string;
     }): JobRecord[] {
@@ -154,6 +159,8 @@ export function createJobRepository(database: LearnerDatabase, clock: Clock) {
         .where(
           and(
             rigUuid === undefined ? undefined : eq(job.rigUuid, rigUuid),
+            op === undefined ? undefined : eq(job.op, op),
+            parent === undefined ? isNull(job.parentJobId) : eq(job.parentJobId, parent),
             cursor && before ? orBefore(cursor.createdAt, before) : undefined,
           ),
         )
@@ -161,6 +168,22 @@ export function createJobRepository(database: LearnerDatabase, clock: Clock) {
         .limit(limit)
         .all()
         .map(({ job, rigId }) => ({ ...job, rigId, commits: commitsFor(job.id) }));
+    },
+    /** The jobs inside this one, oldest first. */
+    childJobs(parent: string): JobRecord[] {
+      return select()
+        .where(eq(job.parentJobId, parent))
+        .orderBy(asc(job.id))
+        .all()
+        .map(({ job, rigId }) => ({ ...job, rigId, commits: commitsFor(job.id) }));
+    },
+    /** Running jobs of these kinds that belong to no other job. */
+    runningJobs(ops: readonly string[]): Pick<JobRow, "id" | "op" | "rigUuid">[] {
+      return db
+        .select({ id: job.id, op: job.op, rigUuid: job.rigUuid })
+        .from(job)
+        .where(and(eq(job.status, "running"), inArray(job.op, [...ops]), isNull(job.parentJobId)))
+        .all();
     },
     insertShellJob(input: Pick<JobRow, "id" | "op" | "rigUuid" | "args">): void {
       const now = current();
@@ -201,13 +224,14 @@ export function createJobRepository(database: LearnerDatabase, clock: Clock) {
         if (result.changes && summary) replaceCommits(id, summary.commits);
       })();
     },
-    acknowledge(id: string): boolean {
+    /** Keeps the pending changes of these jobs; false when none had any. */
+    acknowledge(...ids: string[]): boolean {
       const now = current();
       return (
         db
           .update(job)
           .set({ decision: "kept", decidedAt: now, updatedAt: now })
-          .where(and(eq(job.id, id), eq(job.decision, "pending")))
+          .where(and(inArray(job.id, ids), eq(job.decision, "pending")))
           .run().changes > 0
       );
     },

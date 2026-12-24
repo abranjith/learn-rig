@@ -54,6 +54,9 @@ Early development. These features exist today:
 - **Course build** (FEAT-026) writes every unfinished part with one command, `rig build`. It can
   approve the outline first, pause after each part, stay under a spending limit and wait for a usage
   limit to reset. `rig revert <build-id>` undoes the whole build.
+- **Live build status** (FEAT-027) shows a build in the app: the part, the lessons that are ready and
+  what is happening now. Saved lessons open at once. You can pause, stop, continue or undo it, and get
+  a notification when it is done. [Follow a build](docs/features/jobs_ui.md#follow-a-build)
 - **Course page and flow map** (FEAT-018) lets you see which topics build on others in **Map**
   or open lessons directly from **List**. Expand **About this course** and choose
   **Open course tools** to review the outline, write lessons or check reported problems.

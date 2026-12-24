@@ -21,7 +21,12 @@ export {
 
 /** Where the CLI writes output. Injected so tests never touch the real process streams. */
 export interface CliIo {
-  readonly stdout: { readonly isTTY?: boolean; write(chunk: string): unknown };
+  readonly stdout: {
+    readonly isTTY?: boolean;
+    /** The width of the terminal. */
+    readonly columns?: number;
+    write(chunk: string): unknown;
+  };
   readonly stderr: { write(chunk: string): unknown };
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Folder that relative paths on the command line are resolved against. */

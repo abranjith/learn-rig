@@ -7,6 +7,7 @@ import { ApiError } from "./errors.js";
 import type { JobRunner } from "./jobs/runner.js";
 import { createLogger, type ServerLogger } from "./logger.js";
 import { mountArenaRoutes } from "./routes/arena.js";
+import { mountBuildRoutes } from "./routes/builds.js";
 import { mountContentRoutes } from "./routes/content.js";
 import { mountFlagRoutes } from "./routes/flags.js";
 import { mountIndexRoute } from "./routes/index-rebuild.js";
@@ -99,7 +100,10 @@ export function createApp({
       newRunId: services.newRunId ?? (() => ids(clock())),
     });
   }
-  if (jobs) mountJobRoutes(app, jobs, logger, services?.cache);
+  if (jobs) {
+    mountJobRoutes(app, jobs, logger, services?.cache);
+    mountBuildRoutes(app, jobs);
+  }
   if (staticDir !== undefined) mountStatic(app, staticDir);
   return app;
 }

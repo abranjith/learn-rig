@@ -497,9 +497,34 @@ returns search snippets as text plus highlight ranges.
 folders, parses and validates their content, then replaces affected derived rows in a
 transaction. The cache serializes index rebuilds. Search uses SQLite FTS5 with Unicode
 tokenization, accent-insensitive matching, a final-token prefix, canonical ids and aliases, and
-the learner's active bridge preference. The API also serves settings and exposes job history,
+the learner's active bridge preference. After each commit of a running job, `refreshSoon` reloads
+that course: calls that arrive together share one refresh, a rebuild request waits for it, and a
+course that can't be read halfway through a write keeps its last loaded copy (`keepLoaded`). The API also serves settings and exposes job history,
 start, cancel, Changes, Keep and Revert. The server logs HTTP method, route pattern, status and
 duration at debug level. [App routes](../apps/server/src/app.ts)
+
+**Builds (FEAT-027).** `JobFollower` (`apps/server/src/jobs/follower.ts`) follows a live parent job
+(`build`, `new` or `revise`) from the logs, wherever it was started:
+
+```mermaid
+flowchart LR
+  Logs["job logs of the parent and its parts"] --> Follower[JobFollower]
+  Follower -->|commit| Cache["RigCache.refreshSoon"]
+  Follower -->|"child, event"| Socket["/ws/jobs/:id"]
+  Cache -->|content| Socket
+  Follower --> Summary["summarizeBuild"]
+  Cache --> Summary
+  Summary --> Active["GET /api/builds/active"]
+```
+
+- What a task is doing now comes from `reduceWork` and `workNow` in
+  `packages/contract/src/status/`. The app, the server and the terminal share them.
+- Totals come from the loaded course with `buildParts` and `buildTotals`, never from counted
+  events. Time left comes from the finish times without waiting periods.
+- A course is busy while its lock is held (`rigLockHeld`), so other jobs can run while a build waits.
+- Agent events are reduced to tool calls without input before they reach a socket.
+- The shell polls the active builds on every page. `BuildAlerts` refetches a course when its
+  `contentAt` changes and tells the learner once when a build ends or pauses.
 
 The shell uses the React Router data router for Home, courses, Course tools, reader, search and
 settings. The index route is Home (`features/home/`): continue, review and goals cards, the

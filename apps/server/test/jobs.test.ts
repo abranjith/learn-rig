@@ -1,12 +1,23 @@
-import { writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { apiErrorSchema, jobSchema } from "@learn-rig/contract";
-import { createJobRepository } from "@learn-rig/store";
+import { createBuildRepository, createJobRepository } from "@learn-rig/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { createPtyFactory } from "../src/jobs/pty.js";
 import { JobRunner } from "../src/jobs/runner.js";
 import { fixture, headers, token } from "./helpers/fixture.js";
+import {
+  buildState,
+  commit,
+  jobEnd,
+  jobStart,
+  type LogData,
+  LogWriter,
+  taskEnd,
+  taskStart,
+  writeLock,
+} from "./helpers/job-logs.js";
 import { fakePty } from "./helpers/pty.js";
 
 let context: Awaited<ReturnType<typeof fixture>>;
@@ -14,11 +25,13 @@ let fake: ReturnType<typeof fakePty>;
 let jobs: JobRunner;
 let uuid: string;
 let refresh: ReturnType<typeof vi.fn<(uuid: string) => Promise<void>>>;
+let refreshSoon: ReturnType<typeof vi.fn<(uuid: string) => Promise<void>>>;
 beforeEach(async () => {
   context = await fixture();
   fake = fakePty();
   uuid = context.cache.resolve("aws-mini").uuid;
   refresh = vi.fn(async () => {});
+  refreshSoon = vi.fn(async () => {});
   let id = 0;
   jobs = new JobRunner({
     db: context.db,
@@ -30,6 +43,7 @@ beforeEach(async () => {
     findRig: (uuid) => context.cache.rows.find((row) => row.uuid === uuid),
     loadedRig: (uuid) => context.cache.get(uuid)?.rig,
     refresh,
+    refreshSoon,
     logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
   });
 });
@@ -285,6 +299,7 @@ it("limits the number of live jobs across different rigs", () => {
     newJobId: () => `01ARZ3NDEKTSV4RRFFQ69G5FA${++next}`,
     findRig: (uuid) => rows.find((row) => row.uuid === uuid),
     refresh,
+    refreshSoon,
     logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
   });
   for (const row of rows.slice(0, 4)) jobs.start({ op: "approve", rig: row.uuid, args: {} });
@@ -343,3 +358,279 @@ it.runIf(process.platform === "win32")(
     expect(output).toContain(JSON.stringify(["encoded-revise", note, 3]));
   },
 );
+
+describe("saved work of a running job", () => {
+  it("tells clients after the course was reloaded, not before", async () => {
+    let ready = () => {};
+    refreshSoon.mockImplementation(() => new Promise<void>((resolve) => (ready = resolve)));
+    const { id } = jobs.start({ op: "author", rig: uuid, args: { level: "L1" } });
+    const seen: string[] = [];
+    jobs.subscribe(id, (update) => seen.push(update.type));
+    await new LogWriter(context.home, id).add(
+      jobStart("author", uuid),
+      commit("node:vpc-basics/L1", "a"),
+      commit("node:nat-gateways/L1", "b"),
+    );
+    await vi.waitFor(() => expect(refreshSoon).toHaveBeenCalled());
+    expect(refreshSoon).toHaveBeenCalledWith(uuid);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(seen).not.toContain("content");
+    ready();
+    await vi.waitFor(() => expect(seen).toContain("content"));
+  });
+
+  it("leaves the course alone while an answer is graded", async () => {
+    const { id } = jobs.startGrade(
+      {
+        rig: uuid,
+        scenario: "sc-one",
+        submissionId: 1,
+        roundId: 1,
+        round: 1,
+        expectHash: `sha256:${"a".repeat(64)}`,
+        files: { submission: "a", out: "b" },
+      },
+      "01ARZ3NDEKTSV4RRFFQ69G5FAZ",
+    );
+    const events: string[] = [];
+    jobs.subscribe(id, (update) => events.push(update.type));
+    await new LogWriter(context.home, id).add(jobStart("grade", uuid), commit("grade"));
+    await vi.waitFor(() => expect(events).toContain("event"));
+    expect(refreshSoon).not.toHaveBeenCalled();
+  });
+});
+
+describe("builds", () => {
+  const send = (body: unknown) =>
+    createApp({ port: 7317, token, jobs }).request("/api/jobs", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+  const start = (args = {}) => jobs.start({ op: "build", rig: uuid, args });
+  const revise = () => jobs.start({ op: "revise", rig: uuid, args: { note: "Shorter" } });
+  const code = (work: () => unknown) => {
+    try {
+      work();
+    } catch (error) {
+      return (error as { code?: string }).code;
+    }
+    return "started";
+  };
+  const stored = (id: string) => createBuildRepository(context.db, context.clock).getBuild(id);
+
+  it.each([
+    [{}, undefined, []],
+    [{ approve: true }, undefined, ["--approve"]],
+    [
+      { approve: true, pauseAfterPart: true, maxTotalUsd: 12.5 },
+      { gitInit: true },
+      ["--approve", "--pause-after-part", "--max-total-usd=12.5", "--git-init"],
+    ],
+    [{ approve: false, pauseAfterPart: false }, {}, []],
+  ])("starts one process for %j", async (args, flags, expected) => {
+    const response = await send({ op: "build", rig: uuid, args, ...(flags ? { flags } : {}) });
+    expect(response.status).toBe(202);
+    const job = jobSchema.parse(await response.json());
+    expect(job.build).toMatchObject({ state: "running", latest: true, title: "AWS architecture" });
+    expect(fake.spawns.map((spawn) => spawn.args)).toEqual([
+      [
+        "rig-entry.js",
+        "build",
+        context.cache.resolve(uuid).path,
+        ...expected,
+        `--job-id=${job.id}`,
+      ],
+    ]);
+  });
+
+  it.each([
+    [{ level: "L0" }, undefined],
+    [{ maxTotalUsd: 0 }, undefined],
+    [{}, { concurrency: 2 }],
+    [{}, { model: "any" }],
+    [{}, { gitInit: false }],
+  ])("refuses %j with flags %j", async (args, flags) => {
+    const response = await send({ op: "build", rig: uuid, args, ...(flags ? { flags } : {}) });
+    expect(response.status).toBe(422);
+    expect(fake.spawns).toEqual([]);
+  });
+
+  it("keeps the course free unless a part runs", async () => {
+    start();
+    expect(code(start)).toBe("build_running");
+    const lock = await writeLock(context.home, uuid, "01ARZ3NDEKTSV4RRFFQ69G5FAX");
+    expect(code(revise)).toBe("rig_busy");
+    // A lock of a process that is gone holds nothing.
+    await writeLock(context.home, uuid, "01ARZ3NDEKTSV4RRFFQ69G5FAX", 2 ** 30);
+    expect(code(revise)).toBe("started");
+    await rm(lock);
+    expect(code(revise)).toBe("rig_busy");
+  });
+
+  it("refuses a second build of a course that is built from a terminal", async () => {
+    const lock = await writeLock(context.home, `build-${uuid}`, "01ARZ3NDEKTSV4RRFFQ69G5FAX");
+    expect(code(start)).toBe("build_running");
+    await rm(lock);
+    expect(code(start)).toBe("started");
+  });
+
+  it("saves the state of its own builds, and gives a waiting one no slot", async () => {
+    const build = start();
+    expect(stored(build.id)?.state).toBe("running");
+    const [row] = context.cache.rows;
+    if (!row) throw new Error("missing course");
+    const others = [1, 2, 3, 4].map((n) => `f0000000-0000-4000-8000-00000000000${n}`);
+    vi.spyOn(context.cache, "rows", "get").mockReturnValue([
+      row,
+      ...others.map((id) => ({ ...row, uuid: id })),
+    ]);
+    const insert = context.db.sqlite.prepare(
+      "INSERT INTO rig (uuid, human_id, title, last_known_path, availability, first_seen_at, updated_at) VALUES (?, 'paper', 'Paper', ?, 'available', 0, 0)",
+    );
+    for (const id of others) insert.run(id, row.path);
+    const review = (rig: string) =>
+      code(() => jobs.start({ op: "author", rig, args: { level: "L0" } }));
+    expect(others.slice(0, 3).map(review)).toEqual(["started", "started", "started"]);
+    expect(review(others[3] ?? "")).toBe("too_many_jobs");
+    await new LogWriter(context.home, build.id).add(
+      jobStart("build", uuid),
+      buildState("waiting", "usage_limit", "2026-12-24T03:00:00.000Z"),
+    );
+    await vi.waitFor(() => expect(stored(build.id)?.state).toBe("waiting"));
+    expect(jobs.require(build.id).build).toMatchObject({
+      state: "waiting",
+      reason: "usage_limit",
+      continuesAt: Date.parse("2026-12-24T03:00:00.000Z"),
+    });
+    expect(review(others[3] ?? "")).toBe("started");
+  });
+
+  it("stops with Ctrl+C, and reloads the course although it has no commits itself", async () => {
+    const build = start();
+    jobs.cancel(build.id);
+    expect(fake.spawns[0]?.terminal.inputs).toEqual(["\x03"]);
+    const final = finalStatus(build.id);
+    fake.spawns[0]?.terminal.exit(1);
+    await final;
+    expect(refresh).toHaveBeenCalledWith(uuid);
+    expect(jobs.require(build.id)).toMatchObject({
+      status: "cancelled",
+      build: { state: "stopped", reason: "cancelled" },
+    });
+  });
+
+  const childId = (n: number) => `01ARZ3NDEKTSV4RRFFQ69G5FB${n}`;
+  /** Ends a build whose parts are these jobs, each with one commit unless its log says otherwise. */
+  async function ended(op: "build" | "revise", parts: [op: string, ...LogData[]][]) {
+    const parent = op === "build" ? start() : revise();
+    for (const [index, [childOp, ...events]] of parts.entries())
+      await new LogWriter(context.home, childId(index)).add(
+        jobStart(childOp, uuid, { parent: parent.id, args: { phase: "l1-networking" } }),
+        ...(events.length ? events : [commit("node:vpc-basics/L1", String(index))]),
+        jobEnd(),
+      );
+    const running = jobs.require(parent.id);
+    const final = finalStatus(parent.id);
+    fake.spawns.at(-1)?.terminal.exit(0);
+    await final;
+    return { id: parent.id, running };
+  }
+  const decide = (id: string, decision: string) =>
+    context.db.sqlite.prepare("UPDATE job SET decision = ? WHERE id = ?").run(decision, id);
+
+  it.each(["build", "revise"] as const)("keeps or undoes a %s as one", async (op) => {
+    const { id, running } = await ended(op, [["author"], ["assess"], ["author", taskEnd("rig")]]);
+    expect(running.decision).toBeNull();
+    const decision = () => jobs.require(id).decision;
+    expect(decision()).toBe("pending");
+    decide(childId(0), "kept");
+    expect(decision()).toBe("pending");
+    decide(childId(1), "reverted");
+    expect(decision()).toBe("kept");
+    decide(childId(0), "reverted");
+    expect(decision()).toBe("reverted");
+    decide(childId(1), "pending");
+    jobs.acknowledge(id);
+    expect(decision()).toBe("kept");
+    expect(jobs.require(childId(0)).decision).toBe("reverted");
+    expect(jobs.require(childId(1)).decision).toBe("kept");
+    expect(jobs.require(childId(2)).decision).toBeNull();
+    expect(code(() => jobs.acknowledge(id))).toBe("not_pending");
+    expect(code(() => jobs.startRevert(id))).toBe("not_pending");
+  });
+
+  it("offers nothing for a build that only approved the plan", async () => {
+    const { id } = await ended("build", [["approve"]]);
+    expect(jobs.require(id).decision).toBeNull();
+    expect(code(() => jobs.startRevert(id))).toBe("not_pending");
+  });
+
+  it("undoes every part with one job, and only when the build has ended", async () => {
+    const live = start();
+    expect(code(() => jobs.startRevert(live.id))).toBe("not_pending");
+    const gone = finalStatus(live.id);
+    fake.spawns[0]?.terminal.exit(0);
+    await gone;
+    const { id } = await ended("build", [["approve"], ["author"], ["assess"]]);
+    const undo = jobs.startRevert(id);
+    expect(fake.spawns.at(-1)?.args).toEqual([
+      "rig-entry.js",
+      "revert",
+      id,
+      `--rig=${context.cache.resolve(uuid).path}`,
+      `--job-id=${undo.id}`,
+    ]);
+    const final = finalStatus(undo.id);
+    await log(undo.id, "revert", { args: { job: id } });
+    fake.spawns.at(-1)?.terminal.exit(0);
+    await final;
+    expect(refresh).toHaveBeenLastCalledWith(uuid);
+    expect(jobs.require(id)).toMatchObject({ decision: "reverted", revertJobId: undo.id });
+    expect([0, 1, 2].map((n) => jobs.require(childId(n)).decision)).toEqual([
+      "pending",
+      "reverted",
+      "reverted",
+    ]);
+  });
+
+  it("lists only jobs of their own, or the ones inside a job", async () => {
+    const { id } = await ended("build", [["author"], ["assess"]]);
+    const get = async (query: string) => {
+      const response = await createApp({ port: 7317, token, jobs }).request(`/api/jobs?${query}`, {
+        headers,
+      });
+      expect(response.status).toBe(query.includes("bad") ? 422 : 200);
+      return query.includes("bad")
+        ? []
+        : jobSchema
+            .array()
+            .parse(await response.json())
+            .map((job) => job.id);
+    };
+    expect(await get(`rig=${uuid}`)).toEqual([id]);
+    expect(await get(`parent=${id}`)).toEqual([childId(1), childId(0)]);
+    expect(await get("op=build")).toEqual([id]);
+    expect(await get("op=author")).toEqual([]);
+    expect(await get(`op=author&parent=${id}`)).toEqual([childId(0)]);
+    await get("op=bad");
+    await get("parent=bad");
+  });
+
+  it("shows a followed part's work", async () => {
+    const build = start();
+    await new LogWriter(context.home, build.id).add(jobStart("build", uuid), buildState("running"));
+    await writeLock(context.home, uuid, childId(0));
+    await new LogWriter(context.home, childId(0)).add(
+      jobStart("author", uuid, { parent: build.id, args: { phase: "l1-networking" } }),
+      taskStart("node:subnets-and-routing/L1"),
+    );
+    await vi.waitFor(
+      () =>
+        expect(jobs.require(build.id).build?.progress?.now).toMatchObject({
+          topic: "Subnets and route tables",
+        }),
+      4000,
+    );
+  });
+});

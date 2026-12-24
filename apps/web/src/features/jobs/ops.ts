@@ -12,6 +12,8 @@ export const rigOperations = [
 ] as const;
 export type RigOperation = (typeof rigOperations)[number];
 type FormValues = Record<string, unknown>;
+/** Undo and a whole build have their own controls, outside Course tools. */
+export type CourseToolRequest = Exclude<JobRequest, { op: "revert" | "build" }>;
 export type FieldIssues = Readonly<Record<string, readonly string[]>>;
 
 export function opAvailability(detail: RigDetail, op: RigOperation, busy?: Job) {
@@ -20,6 +22,8 @@ export function opAvailability(detail: RigDetail, op: RigOperation, busy?: Job) 
   if (
     busy?.origin === "shell" &&
     busy.rigUuid === detail.uuid &&
+    // While a build waits, the course is free for other tasks.
+    busy.build?.state !== "waiting" &&
     (busy.status === "queued" || busy.status === "running")
   ) {
     return { enabled: false, reason: activityCopy.busy, jobId: busy.id };
@@ -92,9 +96,7 @@ export function buildJobRequest(
   form: FormValues & { rig: string },
   flags: FormValues,
   terminal?: JobRequest["terminal"],
-):
-  | { ok: true; request: Exclude<JobRequest, { op: "revert" }> }
-  | { ok: false; issues: FieldIssues } {
+): { ok: true; request: CourseToolRequest } | { ok: false; issues: FieldIssues } {
   const { rig, ...args } = form;
   const advanced = clean(flags);
   const parsed = jobRequestSchema.safeParse({
@@ -115,8 +117,7 @@ export function buildJobRequest(
       ),
     };
   }
-  // The Course tools operations exclude Revert, which has its own action on a task.
-  if (parsed.data.op === "revert")
+  if (parsed.data.op === "revert" || parsed.data.op === "build")
     return { ok: false, issues: { _form: [activityCopy.chooseACourseTask] } };
   return { ok: true, request: parsed.data };
 }

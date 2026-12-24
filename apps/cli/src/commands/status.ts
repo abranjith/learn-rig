@@ -5,6 +5,7 @@ import {
   nextPhase,
   phaseStates,
   rigCoverage,
+  unwrittenLessons,
   validateRig,
 } from "@learn-rig/contract";
 import { createFsReader, toPathPlatform } from "@learn-rig/contract/node";
@@ -17,7 +18,6 @@ import { readRigLibrary } from "../home.js";
 import type { CliIo } from "../main.js";
 import { resolveRig } from "../resolve-rig.js";
 import { formatStatus, type StatusReport } from "../status-print.js";
-import { unwrittenLessons } from "../unwritten.js";
 
 interface StatusOptions {
   readonly json?: boolean;

@@ -29,6 +29,12 @@ export const glossary: readonly GlossaryEntry[] = [
     meaning: "Answer a lesson's questions again to top your best score.",
   },
   {
+    id: "build",
+    term: terms.build,
+    meaning: "Writing a whole course, one part after another.",
+    cli: cli.build,
+  },
+  {
     id: "challenge",
     term: terms.challenge,
     meaning: "A chance to use what you learned to solve a problem.",
@@ -119,7 +125,7 @@ export const glossary: readonly GlossaryEntry[] = [
     term: terms.outlineReady,
     meaning: "You can check the plan for your course.",
   },
-  { id: "part", term: terms.part, meaning: "One piece of work in a task." },
+  { id: "part", term: terms.part, meaning: "A group of lessons that are written together." },
   { id: "plain-words", term: terms.plainWords, meaning: "Read without comparisons." },
   {
     id: "practise-again",

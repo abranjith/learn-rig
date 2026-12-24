@@ -19,7 +19,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client.js";
-import { jobPending, useAckJob, useJob, useJobChanges, useRevertJob } from "../../api/queries.js";
+import {
+  invalidateCourse,
+  jobPending,
+  useAckJob,
+  useJob,
+  useJobChanges,
+  useRevertJob,
+} from "../../api/queries.js";
 import {
   activityCopy,
   changeCounts,
@@ -61,7 +68,26 @@ function CommitDiff({ commit }: { commit: JobChanges["commits"][number] }) {
   );
 }
 
-function DecisionBar({ job, data }: { job: Job; data: JobChanges | undefined }) {
+interface DecisionText {
+  readonly keep: string;
+  readonly undo: string;
+  readonly title: string;
+  readonly body: string;
+  readonly confirm: string;
+}
+
+/** Keep and Undo for a job with changes. `ready` is false while undoing can't work yet. */
+export function DecisionBar({
+  job,
+  ready = true,
+  reason,
+  text,
+}: {
+  job: Job;
+  ready?: boolean;
+  reason?: string | undefined;
+  text: DecisionText;
+}) {
   const client = useQueryClient();
   const keep = useAckJob();
   const revert = useRevertJob();
@@ -71,11 +97,6 @@ function DecisionBar({ job, data }: { job: Job; data: JobChanges | undefined }) 
   const revertStatus = tracker.data?.status;
   const reverting = !!revertId && (!revertStatus || jobPending(revertStatus)) && !tracker.isError;
   const pending = job.decision === "pending" && !jobPending(job.status);
-  const reason = data?.commits.some(({ state }) => state === "missing")
-    ? activityCopy.missingCommitHint
-    : data?.commits.some(({ onBranch }) => !onBranch)
-      ? activityCopy.offBranchHint
-      : undefined;
   const error = keep.error ?? revert.error;
   const failed = revertStatus && !jobPending(revertStatus) && revertStatus !== "succeeded";
   return (
@@ -104,6 +125,7 @@ function DecisionBar({ job, data }: { job: Job; data: JobChanges | undefined }) 
             onFinished={(status) => {
               if (status === "succeeded")
                 void client.invalidateQueries({ queryKey: ["job", job.id] });
+              if (status === "succeeded" && job.rigUuid) void invalidateCourse(client, job.rigUuid);
               void client.invalidateQueries({ queryKey: ["jobs"] });
             }}
           />
@@ -120,21 +142,21 @@ function DecisionBar({ job, data }: { job: Job; data: JobChanges | undefined }) 
                 keep.mutate(job.id);
               }}
             >
-              <Icon name="keep" size="sm" /> {activityCopy.keep}
+              <Icon name="keep" size="sm" /> {text.keep}
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
                 <Button
                   variant="outline"
-                  disabled={!data || !!reason || reverting || keep.isPending || revert.isPending}
+                  disabled={!ready || !!reason || reverting || keep.isPending || revert.isPending}
                 >
-                  <Icon name="revert" size="sm" /> {activityCopy.undo}
+                  <Icon name="revert" size="sm" /> {text.undo}
                 </Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>{activityCopy.undoTheseChanges}</DialogTitle>
-                  <DialogDescription>{undoHint(data?.totals.files ?? 0)}</DialogDescription>
+                  <DialogTitle>{text.title}</DialogTitle>
+                  <DialogDescription>{text.body}</DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
                   <DialogClose asChild>
@@ -153,7 +175,7 @@ function DecisionBar({ job, data }: { job: Job; data: JobChanges | undefined }) 
                       });
                     }}
                   >
-                    {activityCopy.confirmUndo}
+                    {text.confirm}
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -179,6 +201,12 @@ export function ChangesView({ job, commitCount }: { job: Job; commitCount: numbe
     commitCount,
   });
   const changes = query.data;
+  const loaded = query.isError ? undefined : changes;
+  const reason = loaded?.commits.some(({ state }) => state === "missing")
+    ? activityCopy.missingCommitHint
+    : loaded?.commits.some(({ onBranch }) => !onBranch)
+      ? activityCopy.offBranchHint
+      : undefined;
   const totals = changes?.totals;
   return (
     <section className="space-y-3" aria-label={activityCopy.reviewChanges}>
@@ -206,7 +234,18 @@ export function ChangesView({ job, commitCount }: { job: Job; commitCount: numbe
       ) : (
         <Skeleton className="h-16" aria-label={activityCopy.loadingChanges} />
       )}
-      <DecisionBar job={job} data={query.isError ? undefined : changes} />
+      <DecisionBar
+        job={job}
+        ready={loaded !== undefined}
+        reason={reason}
+        text={{
+          keep: activityCopy.keep,
+          undo: activityCopy.undo,
+          title: activityCopy.undoTheseChanges,
+          body: undoHint(loaded?.totals.files ?? 0),
+          confirm: activityCopy.confirmUndo,
+        }}
+      />
     </section>
   );
 }

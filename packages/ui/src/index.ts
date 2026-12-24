@@ -156,6 +156,20 @@ export {
   DEFAULT_BEAT_STEPPER_LABELS,
 } from "./patterns/beat-stepper.tsx";
 export {
+  BuildIndicator,
+  type BuildIndicatorProps,
+  type BuildIndicatorState,
+} from "./patterns/build-indicator.tsx";
+export {
+  BUILD_STATE_STYLE,
+  type BuildRunState,
+  BuildStateBadge,
+  BuildStatus,
+  type BuildStatusLabels,
+  type BuildStatusProps,
+  DEFAULT_BUILD_STATUS_LABELS,
+} from "./patterns/build-status.tsx";
+export {
   DepthSwitcher,
   type DepthSwitcherLinkProps,
   type DepthSwitcherOption,

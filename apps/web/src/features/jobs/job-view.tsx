@@ -1,22 +1,27 @@
-import { type Job, ulidSchema } from "@learn-rig/contract";
+import { initialWorkState, type Job, reduceWork, ulidSchema, workNow } from "@learn-rig/contract";
 import { Badge, Button, Heading, JobStatus, Skeleton, TaskProgressList, Text } from "@learn-rig/ui";
-import { useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../../api/client.js";
-import { jobPending, useCancelJob, useJob } from "../../api/queries.js";
+import { jobPending, rigQuery, useCancelJob, useJob } from "../../api/queries.js";
 import { activityCopy } from "../../copy/activity.js";
 import {
+  buildCopy,
   commandHint,
   gateCounts,
   moreIssues,
-  partLabel,
   taskTitle,
   unknownCode,
 } from "../../copy/index.js";
 import * as paths from "../../routes/paths.js";
 
+import { BuildPanel } from "../build/build-panel.js";
+import { hasBuildPanel } from "../build/describe.js";
+import { NowLine, nowFromWork, scopeLabel } from "../build/now-line.js";
 import { ErrorView } from "../shell/error-view.js";
 import { SessionExpired } from "../shell/session-expired.js";
+import { BuildParts, PartOf } from "./build-parts.js";
 import { ChangesView } from "./changes-view.js";
 import { cliCommand, exitMeaning, opLabel } from "./describe.js";
 import { JobOutput, useJobOutput } from "./job-output.js";
@@ -62,6 +67,22 @@ function JobPage({ job }: { job: Job }) {
   const output = useJobOutput();
   const stream = useJobStream(job.id, output);
   const summary = useMemo(() => summarizeProgress(stream.events), [stream.events]);
+  const course = useQuery({
+    ...rigQuery(job.rigUuid ?? ""),
+    enabled: job.rigUuid !== null,
+  }).data;
+  // A build is shown with the part that runs; its own log only names the parts.
+  const panel = hasBuildPanel(job.build) ? job.build : undefined;
+  const child = stream.child;
+  const childId = child && `${child.job.id} ${child.job.status}`;
+  const client = useQueryClient();
+  useEffect(() => {
+    if (childId) void client.invalidateQueries({ queryKey: ["jobs", "parent", job.id] });
+  }, [client, childId, job.id]);
+  const childSummary = useMemo(() => child && summarizeProgress(child.events), [child]);
+  const tasks = childSummary ? childSummary.tasks : summary.tasks;
+  const current = child?.events ?? stream.events;
+  const work = useMemo(() => workNow(current.reduce(reduceWork, initialWorkState)), [current]);
   const logStart = stream.events.find((event) => event.type === "job_start");
   const recorded = summary.job;
   const progress = stream.events.length > 0 ? recorded : job.progress;
@@ -87,40 +108,48 @@ function JobPage({ job }: { job: Job }) {
       <header className="space-y-3">
         <Heading level={1}>{taskTitle(opLabel(job.op))}</Heading>
         {dryRun && <Badge>{activityCopy.preview}</Badge>}
-        <JobStatus
-          op={
-            job.rigUuid ? (
-              <Link className="text-accent underline" to={paths.course(job.rigUuid)}>
-                {rigName}
-              </Link>
-            ) : (
-              (rigName ?? activityCopy.taskStatus)
-            )
-          }
-          status={job.status}
-          decision={job.decision ?? undefined}
-          labels={{
-            decision: {
-              pending: activityCopy.pending,
-              kept: activityCopy.kept,
-              reverted: activityCopy.undone,
-            },
-          }}
-          startedAt={job.startedAt ?? undefined}
-          endedAt={job.endedAt ?? undefined}
-          progress={progress && { done: progress.tasksEnded, total: progress.tasksPlanned }}
-          actions={
-            jobPending(job.status) && (
-              <Button
-                variant="outline"
-                disabled={cancel.isPending}
-                onClick={() => cancel.mutate(job.id)}
-              >
-                {activityCopy.stopTask}
-              </Button>
-            )
-          }
-        />
+        {panel ? (
+          <BuildPanel course={panel.rig} build={panel} />
+        ) : (
+          <JobStatus
+            op={
+              job.rigUuid ? (
+                <Link className="text-accent underline" to={paths.course(job.rigUuid)}>
+                  {rigName}
+                </Link>
+              ) : (
+                (rigName ?? activityCopy.taskStatus)
+              )
+            }
+            status={job.status}
+            decision={job.decision ?? undefined}
+            labels={{
+              decision: {
+                pending: activityCopy.pending,
+                kept: activityCopy.kept,
+                reverted: activityCopy.undone,
+              },
+              ...(job.build && { status: { [job.status]: buildCopy.state[job.build.state] } }),
+            }}
+            startedAt={job.startedAt ?? undefined}
+            endedAt={job.endedAt ?? undefined}
+            progress={progress && { done: progress.tasksEnded, total: progress.tasksPlanned }}
+            actions={
+              jobPending(job.status) && (
+                <Button
+                  variant="outline"
+                  disabled={cancel.isPending}
+                  onClick={() => cancel.mutate(job.id)}
+                >
+                  {activityCopy.stopTask}
+                </Button>
+              )
+            }
+          />
+        )}
+        {work && !job.build && jobPending(job.status) && (
+          <NowLine now={nowFromWork(work, course)} />
+        )}
         <Text className="text-fg-muted">
           {job.origin === "shell" ? activityCopy.startedHere : activityCopy.startedFromCli} ·{" "}
           {usd.format(progress?.costUsd ?? 0)}
@@ -137,6 +166,7 @@ function JobPage({ job }: { job: Job }) {
             )
           </Text>
         )}
+        {job.parentJobId && <PartOf parent={job.parentJobId} />}
         {reverts && (
           <Text>
             {activityCopy.undoesTask}{" "}
@@ -167,6 +197,8 @@ function JobPage({ job }: { job: Job }) {
         {job.status === "interrupted" && <Text>{activityCopy.interrupted}</Text>}
       </header>
 
+      <BuildParts job={job} course={course} live={jobPending(job.status)} />
+
       <section className="space-y-2" aria-label={activityCopy.taskDetails}>
         <Heading level={2}>{activityCopy.output}</Heading>
         {stream.connection === "connecting" && (
@@ -194,12 +226,12 @@ function JobPage({ job }: { job: Job }) {
 
       <section className="space-y-2" aria-label={activityCopy.progress}>
         <Heading level={2}>{activityCopy.progress}</Heading>
-        {summary.tasks.length > 0 ? (
+        {tasks.length > 0 ? (
           <TaskProgressList
-            tasks={summary.tasks.map((task) => ({
+            tasks={tasks.map((task) => ({
               ...task,
               id: task.taskId,
-              label: partLabel(task.scope),
+              label: scopeLabel(task.scope, course),
               commitShort: task.commit?.sha.slice(0, 7),
               detail: (task.error || task.lastGate) && <TaskDetail task={task} />,
             }))}

@@ -520,6 +520,10 @@ Undo it with: rig revert 01M9PM70DQCE7VAY26G6EWRFPB
 Other task lines include `no changes`, `failed: <reason>` and `cancelled`. Diagnostic logs go
 to stderr (see [Environment variables](#environment-variables)).
 
+`rig build` also keeps one line below the others with what it is doing now, such as
+`  subnets-and-routing/L0: reading docs.aws.amazon.com`, and rewrites it in place. It appears only
+in a terminal and never with `--json`.
+
 ### JSON output
 
 `--json` prints the job result: `jobId`, `op`, `rig` (`uuid`, `id`, `path`), `status`
@@ -1285,6 +1289,7 @@ work.
 
 If the agent reaches its usage limit, the build waits for the reset time and goes on by itself.
 Undo everything a build wrote with `rig revert <build-id>`.
+With `rig serve` running, the course page shows the build's progress, and saved lessons open at once.
 See [Course build](features/course_build.md).
 
 ## Mark drafts reviewed: `rig review`

@@ -125,6 +125,10 @@ Source spec: [spec.md](features/FEAT-005-rig_designer/spec.md)
 
 ## Rig Authoring
 
+**FEAT-027 — Live build status** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
+Source spec: [spec.md](features/FEAT-027-live_build_status/spec.md)
+In a terminal, `rig build` keeps one line below its output with what it is doing now, such as `subnets-and-routing/L0: reading docs.aws.amazon.com`. It is rewritten in place, cleared before other output, and absent without a terminal, with `--json` and in tasks of the app.
+
 **FEAT-026 — Build everything** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
 Source spec: [spec.md](features/FEAT-026-build_everything/spec.md)
 - **`rig build <rig>`** writes every unfinished part in `rig.yaml` order, one ordinary job per part under one parent job. It reads what is left from `HEAD` before each part, so a new build continues an earlier one and the plan may change in between. One build per course; other jobs can use the course between parts. `--dry-run [--json]` shows parts and totals without an agent, lock or file.
@@ -132,7 +136,7 @@ Source spec: [spec.md](features/FEAT-026-build_everything/spec.md)
 - **Stopping and waiting:** `--pause-after-part` ends the build after each part (exit 0). A usage limit with a known reset time is waited out; without one, or three times in a row without a commit, the build pauses. `--max-total-usd` pauses before the total is passed. Five failures in a row stop the build. Lessons that failed are listed, work that needs them is skipped, and the exit code is 1.
 - **Sources:** lessons and refreshes start from the topic's planned pages; challenges get their text in the prompt. In a course with planned pages **and** private sources, `author` and `refresh` have no live web access: learn-rig opens the pages and stages them. A lesson can ask for a site or page, saved in `sources.yaml` and shown by `rig status`.
 - **`rig revert <build id>`** (also a `rig revise` id) undoes all its jobs in one commit; a job id undoes one part. It refuses a running build and files changed by later jobs, and names what to undo first.
-- **State:** job-log events `build_plan`, `part_start`, `part_end`, `build_state`; pause switch in `<home>/builds/`; table `build` (schema version 6), filled on import. `rig status` lists what the latest build couldn't write (`unwritten` in JSON). The app shows a build as "Write every part" but can't start one yet (FEAT-027).
+- **State:** job-log events `build_plan`, `part_start`, `part_end`, `build_state`; pause switch in `<home>/builds/`; table `build` (schema version 6), filled on import. `rig status` lists what the latest build couldn't write (`unwritten` in JSON). The app follows and continues builds (FEAT-027).
 
 **FEAT-011 — Shell operations and change review** *(updated: 2026-12-17 by implement)*
 Source spec: [spec.md](features/FEAT-011-jobs_ui/spec.md)
@@ -154,6 +158,14 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 ---
 
 ## Learning Shell
+
+**FEAT-027 — Live build status** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
+Source spec: [spec.md](features/FEAT-027-live_build_status/spec.md)
+- **Course page:** a card shows a build's part, lessons and challenges written, what is happening now (only a site's host) and, after ten lessons, a range for the time left. It offers the pause switch, Stop (asks first), Continue, Try these again and Hide. Continue is the page's one ink button unless the outline waits for review. Lessons become links as soon as they are saved.
+- **Header:** a link on every page for running, waiting and paused builds. It opens the course, or Activity for several builds. On a phone it sits beside the search.
+- **Activity:** a build is one task with its own state; its page lists the parts in order, shows the running part's work, and offers Keep everything and Undo this build once it has ended. Parts link back to it.
+- **Alerts:** one message per build when it finishes, pauses or stops. Browser notifications are opt-in, per browser, and name only the course.
+- The app can't start a course's first build yet (FEAT-028, FEAT-029).
 
 **FEAT-020 — Your journey** *(updated: 2026-12-21 by fix)*
 
@@ -218,6 +230,10 @@ Source spec: [spec.md](features/FEAT-009-shell_reader/spec.md)
 - **Issue reports** are append-only learner events tied to the displayed layer or overlay hash, on beats, bridge rows and follow-up questions. A question report lists the question's prompt as its subject. The shell shows open reports in the lesson and in Course tools and supports dismissal. Repeated reports for the same target, hash and reason share one event.
 - **Search and settings:** search is the FEAT-017 command centre and results page. Theme, game elements and per-course comparison preferences persist in the learner database. Cached appearance is applied before React renders. The lesson mode is a learner setting (FEAT-019).
 
+**FEAT-027 — Live build status** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
+Source spec: [spec.md](features/FEAT-027-live_build_status/spec.md)
+`POST /api/jobs` accepts `build` (`approve`, `pauseAfterPart`, `maxTotalUsd`). `GET /api/builds/active`, `POST /api/builds/:id/pause-after-part` and `POST /api/builds/:id/dismiss` report and control builds, also those from a terminal. A course is busy only while a part runs, a second build gets `409 build_running`, and a waiting build takes no slot. The server follows the parts of `build`, `new` and `revise`, reloads a course after commits, and sends `child` and `content` over the job's socket. Totals come from the course, so retries never change them. Job lists leave out children unless `parent` is given.
+
 **FEAT-008 — Local server, catalog, search and jobs** *(updated: 2026-12-23 by implement)*
 Source spec: [spec.md](features/FEAT-008-store_server_jobs/spec.md)
 `rig serve` starts a loopback-only server, creates or migrates the learner database, and prints a per-launch session URL. The token-protected API serves the catalog, node and layer content, learner settings, and accent-insensitive search with prefixes, aliases, and active bridges. Catalog records and learner history survive missing or unregistered folders. Shell jobs run allowlisted CLI operations with a WebSocket stream, cancellation, Keep, and Revert, and the server imports CLI jobs from their logs. A job's progress gives the planned, started and ended tasks; the planned total comes from the log's `job_plan` event. Pages under `/visuals/` get their own policy (no network, `sandbox allow-scripts`, framed only by the shell) and never fall back to the shell (FEAT-017).
@@ -229,6 +245,10 @@ The workspace builds, typechecks and tests the pnpm packages together. The shell
 ---
 
 ## Design System
+
+**FEAT-027 — Live build status** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
+Source spec: [spec.md](features/FEAT-027-live_build_status/spec.md)
+`BuildStatus` is a card with a heading, one state badge, progress and slots; only the heading and state are announced. `BuildIndicator` is the header link with a progress ring or state icon. Neither has looping motion. `JobStatus` counts items as "2 of 5 done".
 
 **FEAT-020 — Journey patterns** *(updated: 2026-12-20 by implement)*
 

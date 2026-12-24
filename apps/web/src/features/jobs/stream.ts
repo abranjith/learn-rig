@@ -7,22 +7,37 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, openJobSocket } from "../../api/client.js";
-import { invalidateJobContent, jobPending } from "../../api/queries.js";
+import { invalidateCourse, invalidateJobContent, jobPending } from "../../api/queries.js";
 import { SESSION_EXPIRED } from "../../api/token.js";
 import { activityCopy } from "../../copy/activity.js";
 
 type Connection = "connecting" | "open" | "closed" | "failed";
 const backoff = [500, 1000, 2000, 4000, 8000];
 
+/** Jobs that change the course without a commit in their own log. */
+const CONTENT_OPS = new Set(["review", "approve", "revise", "build"]);
+
 interface StreamState {
   events: JobLogEvent[];
+  /** The job inside this one that runs now, or the last one that did. */
+  child: { job: Job; events: JobLogEvent[] } | undefined;
   connection: Connection;
   lastError: Error | undefined;
   truncated: boolean;
 }
 
+/** Adds an event. Of a task's tools only the latest matters, and a long job uses thousands. */
+function append(events: readonly JobLogEvent[], event: JobLogEvent): JobLogEvent[] {
+  const kept =
+    event.type === "agent_event"
+      ? events.filter((old) => old.type !== "agent_event" || old.taskId !== event.taskId)
+      : events;
+  return [...kept, event];
+}
+
 const initial: StreamState = {
   events: [],
+  child: undefined,
   connection: "connecting",
   lastError: undefined,
   truncated: false,
@@ -54,6 +69,7 @@ export function useJobStream(
     let retry: ReturnType<typeof setTimeout> | undefined;
     let attempts = 0;
     let lastSeq = -1;
+    let child: { id: string; lastSeq: number } | undefined;
     let job = client.getQueryData<Job>(["job", id]);
     setState(initial);
 
@@ -102,11 +118,13 @@ export function useJobStream(
             if (message.job.id !== id) return;
             updateJob(message.job);
             lastSeq = message.events.at(-1)?.seq ?? -1;
+            child = undefined;
             latest.current.onReset();
             latest.current.onOutput(message.output);
             setState((current) => ({
               ...current,
               events: message.events,
+              child: undefined,
               truncated: message.truncated,
             }));
             if (size.current) sendMessage({ type: "resize", ...size.current });
@@ -117,11 +135,32 @@ export function useJobStream(
           case "status":
             updateJob(message.job);
             break;
+          case "child": {
+            const { job: next, events } = message;
+            child = { id: next.id, lastSeq: events.at(-1)?.seq ?? -1 };
+            setState((current) => ({ ...current, child: { job: next, events } }));
+            break;
+          }
+          case "content":
+            void invalidateCourse(client, message.rig);
+            break;
           case "event":
+            if (child && message.event.jobId === child.id) {
+              if (message.event.seq <= child.lastSeq) break;
+              child.lastSeq = message.event.seq;
+              setState((current) => ({
+                ...current,
+                child: current.child && {
+                  ...current.child,
+                  events: append(current.child.events, message.event),
+                },
+              }));
+              break;
+            }
             if (message.event.jobId !== id || message.event.seq <= lastSeq) break;
             lastSeq = message.event.seq;
             if (message.event.type === "job_end") running.current = false;
-            setState((current) => ({ ...current, events: [...current.events, message.event] }));
+            setState((current) => ({ ...current, events: append(current.events, message.event) }));
             break;
           case "error":
             setState((current) => ({ ...current, lastError: new Error(message.message) }));
@@ -137,8 +176,7 @@ export function useJobStream(
           void client.invalidateQueries({ queryKey: ["job", id] });
           void client.invalidateQueries({ queryKey: ["jobs"] });
           void client.invalidateQueries({ queryKey: ["job-changes", id] });
-          if (job?.commits.length || job?.op === "review" || job?.op === "approve")
-            invalidateJobContent(client);
+          if (job?.commits.length || CONTENT_OPS.has(job?.op ?? "")) invalidateJobContent(client);
         } else if (code === 4401) {
           fail(new ApiError(401, "unauthorized", SESSION_EXPIRED));
         } else if (code === 4404) {

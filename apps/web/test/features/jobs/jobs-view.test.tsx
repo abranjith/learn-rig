@@ -3,7 +3,7 @@ import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-li
 import type { PropsWithChildren } from "react";
 import { expect, it, vi } from "vitest";
 import { useJobs } from "../../../src/api/queries.js";
-import { detail, fakeApi, rig, settings } from "../../support/fake-api.js";
+import { build, detail, fakeApi, rig, settings } from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 import { id, jobFixture } from "./fixtures.js";
 
@@ -97,4 +97,31 @@ it("stops polling once no listed jobs are active", async () => {
     unmount();
     vi.useRealTimers();
   }
+});
+
+it("shows a build by its own state, and asks only for jobs of their own", async () => {
+  const builds = [
+    jobFixture({ op: "build", build: { ...build, state: "paused", reason: "review" } }),
+    jobFixture({
+      id: alternate,
+      op: "build",
+      status: "failed",
+      build: { ...build, state: "finished", reason: "incomplete" },
+    }),
+  ];
+  const requests = fakeApi((url) => {
+    if (url.pathname === "/api/settings") return Response.json(settings);
+    if (url.pathname === "/api/rigs") return Response.json({ rigs: [rig], unreadable: [] });
+    return Response.json(builds);
+  });
+  renderShell("/activity");
+  const table = within(await screen.findByRole("table", { name: "Task history" }));
+  expect(
+    table
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => row.querySelector('[data-slot="badge"]')?.textContent),
+  ).toEqual(["Paused", "Finished"]);
+  expect(table.getAllByRole("link", { name: "Build the course" })).toHaveLength(2);
+  expect(requests.mock.calls.some(([url]) => url.searchParams.has("parent"))).toBe(false);
 });

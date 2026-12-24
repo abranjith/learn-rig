@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { loadRig, validateRig } from "@learn-rig/contract";
+import { type JobLogEvent, loadRig, validateRig } from "@learn-rig/contract";
 import { createFsReader, type SourceRegistry } from "@learn-rig/contract/node";
 import {
   ANY_PUBLIC_HOST,
@@ -38,6 +38,7 @@ import { homeFor } from "./home.js";
 import { type CliIo, readCliVersion } from "./main.js";
 import { createProgressPrinter, formatDryRun, formatJobSummary } from "./progress.js";
 import { resolveRig } from "./resolve-rig.js";
+import { createStatusLine, trackBuild } from "./status-line.js";
 
 /** The common op flags (plan §5), as commander parses them. */
 export interface OpFlags {
@@ -390,6 +391,10 @@ export async function prepareOpRun(
     }
   }
   const json = flags.json === true;
+  const line = createStatusLine(io, json);
+  const out = line?.io ?? io;
+  const print = createProgressPrinter((text) => out.stdout.write(`${text}\n`));
+  const track = line && trackBuild(line.status);
   return {
     rigDir,
     json,
@@ -402,7 +407,7 @@ export async function prepareOpRun(
     },
     env: {
       ...createRunnerEnv({
-        io,
+        io: out,
         config,
         layout: ctx.layout,
         agent: op.agent,
@@ -413,8 +418,11 @@ export async function prepareOpRun(
       ...(json
         ? {}
         : {
-            onEvent: createProgressPrinter((line) => io.stdout.write(`${line}\n`)),
-            onPlan: (lines: readonly string[]) => io.stdout.write(`${lines.join("\n")}\n`),
+            onEvent: (event: JobLogEvent) => {
+              print(event);
+              track?.(event);
+            },
+            onPlan: (lines: readonly string[]) => out.stdout.write(`${lines.join("\n")}\n`),
           }),
     },
   };

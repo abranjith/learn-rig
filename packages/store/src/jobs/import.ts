@@ -94,6 +94,30 @@ export function summarizeJobLog(events: readonly JobLogEvent[]) {
   };
 }
 
+/** Updates a known job from its events, for a reader that follows its log instead of importing. */
+export function saveJobLog(
+  database: LearnerDatabase,
+  id: string,
+  events: readonly JobLogEvent[],
+  clock: Clock,
+): boolean {
+  const repo = createJobRepository(database, clock);
+  const row = repo.getJob(id);
+  const summary = summarizeJobLog(events);
+  if (!row || summary?.id !== id) return false;
+  const { rigId: _rigId, commits: _commits, ...prior } = row;
+  return repo.upsertImported(
+    {
+      ...prior,
+      status: summary.final?.status ?? "running",
+      exitCode: summary.final?.exitCode ?? null,
+      startedAt: summary.startedAt,
+      endedAt: summary.final ? summary.endedAt : null,
+    },
+    summary.commits,
+  );
+}
+
 export async function importJobLogs(
   database: LearnerDatabase,
   {

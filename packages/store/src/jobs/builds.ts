@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Clock, LearnerDatabase } from "../db/open.js";
 import { build, job, rig } from "../db/schema.js";
 import {
@@ -62,13 +62,29 @@ export function createBuildRepository(database: LearnerDatabase, clock: Clock) {
     },
     /** The jobs a build ran, oldest first. */
     listBuildChildren(id: string): JobRecord[] {
+      return jobs.childJobs(id);
+    },
+    /** The newest build of a course, also when it never got as far as a state. */
+    newestBuild(rigUuid: string): string | undefined {
       return db
         .select({ id: job.id })
         .from(job)
-        .where(eq(job.parentJobId, id))
-        .orderBy(asc(job.id))
-        .all()
-        .flatMap((child) => jobs.getJob(child.id) ?? []);
+        .where(and(eq(job.rigUuid, rigUuid), eq(job.op, "build")))
+        .orderBy(desc(job.id))
+        .limit(1)
+        .get()?.id;
+    },
+    /** The newest build of every course. */
+    newestBuilds(): Pick<JobRow, "id" | "status">[] {
+      const newest = new Map<string | null, Pick<JobRow, "id" | "status">>();
+      for (const { rigUuid, ...row } of db
+        .select({ id: job.id, status: job.status, rigUuid: job.rigUuid })
+        .from(job)
+        .where(and(eq(job.op, "build"), isNotNull(job.rigUuid)))
+        .orderBy(job.id)
+        .all())
+        newest.set(rigUuid, row);
+      return [...newest.values()];
     },
     setBuildState(id: string, status: BuildStatus): boolean {
       return saveBuildState(database, id, status, new Date(clock()));

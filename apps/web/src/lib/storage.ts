@@ -23,6 +23,14 @@ function write(key: string, value: string) {
   }
 }
 
+function remove(key: string) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Nothing to remove when browser storage is unavailable.
+  }
+}
+
 export function appearance(theme: unknown, calm: unknown): ThemeAttributes {
   return {
     theme: typeof theme === "string" && isThemePreference(theme) ? theme : "system",
@@ -142,6 +150,16 @@ export function readHowItWorksDismissed() {
 
 export function dismissHowItWorks() {
   write(HOW_IT_WORKS, "dismissed");
+}
+
+const BUILD_NOTIFICATIONS = "learn-rig.build-notifications";
+/** Whether to notify about builds. Kept per browser, as the browser's own permission is. */
+export function readBuildNotifications() {
+  return read(BUILD_NOTIFICATIONS) === "on";
+}
+export function writeBuildNotifications(on: boolean) {
+  if (on) write(BUILD_NOTIFICATIONS, "on");
+  else remove(BUILD_NOTIFICATIONS);
 }
 
 const SEEN_LEVEL = "learn-rig:seen-level";

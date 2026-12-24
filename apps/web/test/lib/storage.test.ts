@@ -4,11 +4,13 @@ import {
   clearRecentSearches,
   dismissHowItWorks,
   readAppearance,
+  readBuildNotifications,
   readHowItWorksDismissed,
   readLessonMode,
   readRecentSearches,
   takeLegacyReaderMode,
   writeAppearance,
+  writeBuildNotifications,
   writeLessonMode,
 } from "../../src/lib/storage.js";
 
@@ -133,4 +135,27 @@ it("accepts only positive whole levels", () => {
   }
   writeSeenLevel(4);
   expect(readSeenLevel()).toBe(4);
+});
+
+describe("build notifications", () => {
+  it("are off until they are turned on, and store only that", () => {
+    expect(readBuildNotifications()).toBe(false);
+    writeBuildNotifications(true);
+    expect(readBuildNotifications()).toBe(true);
+    expect(Object.entries(localStorage)).toEqual([["learn-rig.build-notifications", "on"]]);
+    writeBuildNotifications(false);
+    expect(localStorage).toHaveLength(0);
+    localStorage.setItem("learn-rig.build-notifications", "true");
+    expect(readBuildNotifications()).toBe(false);
+  });
+
+  it("stay off when storage is blocked", () => {
+    for (const method of ["getItem", "setItem", "removeItem"] as const)
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new Error("blocked");
+      });
+    expect(() => writeBuildNotifications(true)).not.toThrow();
+    expect(() => writeBuildNotifications(false)).not.toThrow();
+    expect(readBuildNotifications()).toBe(false);
+  });
 });

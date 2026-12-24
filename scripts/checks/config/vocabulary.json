@@ -1,6 +1,6 @@
 {
   "banned": [
-    { "term": "rig", "pattern": "rigs?" },
+    { "term": "rig", "pattern": "(?<!learn-)rigs?" },
     { "term": "node", "pattern": "nodes?" },
     { "term": "track", "pattern": "tracks?" },
     { "term": "layer", "pattern": "layers?" },

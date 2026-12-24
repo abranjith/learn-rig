@@ -46,17 +46,32 @@ export function blockProps(b: FlowBlock) {
     accessibleName: hidden ? hiddenLabel : topicLabel(b.title, stateLabel.toLowerCase()),
   };
 }
-export function FlowMapView({ rig }: { rig: AvailableRig }) {
+export function FlowMapView({
+  rig,
+  quiet = false,
+}: {
+  rig: AvailableRig;
+  /** The page's ink button is somewhere else. */
+  quiet?: boolean;
+}) {
   const { layout, progress } = useCourseLayout(rig);
   if (progress.isPending) return <Skeleton className="h-64" aria-label={copy.loading} />;
   return (
     <>
       {progress.error && <ErrorView error={progress.error} retry={() => void progress.refetch()} />}
-      <CourseMap key={rig.uuid} rig={rig} layout={layout} />
+      <CourseMap key={rig.uuid} rig={rig} layout={layout} quiet={quiet} />
     </>
   );
 }
-function CourseMap({ rig, layout }: { rig: AvailableRig; layout: LaneLayout }) {
+function CourseMap({
+  rig,
+  layout,
+  quiet,
+}: {
+  rig: AvailableRig;
+  layout: LaneLayout;
+  quiet: boolean;
+}) {
   const [selected, setSelected] = useState<string>();
   const [narrow, setNarrow] = useState(false);
   const [open, setOpen] = useState(false);
@@ -100,7 +115,7 @@ function CourseMap({ rig, layout }: { rig: AvailableRig; layout: LaneLayout }) {
   const panel = (
     <PeekPanel
       model={model}
-      secondary={rig.hasPendingChangeSet && !narrow}
+      secondary={(quiet || rig.hasPendingChangeSet) && !narrow}
       close={narrow ? () => setOpen(false) : undefined}
     />
   );

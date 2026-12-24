@@ -1,8 +1,10 @@
 import { Button, Heading, SegmentedControl } from "@learn-rig/ui";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { useArena } from "../../api/queries.js";
+import { useArena, useCourseBuild } from "../../api/queries.js";
 import { courseCopy as copy } from "../../copy/course.js";
 import * as paths from "../../routes/paths.js";
+import { BuildPanel } from "../build/build-panel.js";
+import { canContinue } from "../build/describe.js";
 import { CourseHeader } from "./course-header.js";
 import { CourseShell, unavailable } from "./course-shell.js";
 import { ExplainWith } from "./explain-with.js";
@@ -33,10 +35,12 @@ export function CourseView() {
 function Course({ rig }: { rig: AvailableRig }) {
   const { layout } = useCourseLayout(rig);
   const arena = useArena(rig.uuid);
+  const { build } = useCourseBuild(rig.uuid);
   const { hash } = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const proposed = rig.curriculum.status === "proposed";
+  const reviewOutline = proposed || rig.hasPendingChangeSet;
   const view =
     proposed || /^#(chapter|track)-/.test(hash) ? "list" : parseCourseView(params.get("view"));
   return (
@@ -45,6 +49,7 @@ function Course({ rig }: { rig: AvailableRig }) {
         rig={rig}
         summary={courseSummary(layout, arena.isSuccess ? arena.data : undefined)}
       />
+      <BuildPanel course={rig.uuid} quiet={reviewOutline} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <ExplainWith rig={rig.uuid} bridges={rig.manifest.bridges} />
         {!proposed && (
@@ -63,7 +68,7 @@ function Course({ rig }: { rig: AvailableRig }) {
           />
         )}
       </div>
-      {(proposed || rig.hasPendingChangeSet) && (
+      {reviewOutline && (
         <section className="space-y-2 rounded-xl bg-hl-yellow-soft p-4">
           <Heading level={2}>{proposed ? copy.outlineReady : copy.changes}</Heading>
           <p>{copy.reviewHint}</p>
@@ -72,7 +77,11 @@ function Course({ rig }: { rig: AvailableRig }) {
           </Button>
         </section>
       )}
-      {view === "map" ? <FlowMapView rig={rig} /> : <TopicList rig={rig} />}
+      {view === "map" ? (
+        <FlowMapView rig={rig} quiet={canContinue(build) && !build?.dismissed} />
+      ) : (
+        <TopicList rig={rig} />
+      )}
       <MoreInCourse rig={rig} />
     </>
   );

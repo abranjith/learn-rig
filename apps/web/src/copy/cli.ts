@@ -14,6 +14,7 @@ export const cli = {
   explainWith: "bridge",
   task: "job",
   preview: "--dry-run",
+  build: "rig build",
 };
 
 const valueOptions: Readonly<Record<string, readonly string[]>> = {
@@ -88,6 +89,11 @@ export function cliCommand(rigId: string, op: string, args: Record<string, unkno
   }
   if (op === "author" || op === "refresh")
     for (const key of boolOptions[op]) if (args[key] === true) command.push(flag(key));
+  if (op === "build") {
+    for (const key of ["approve", "pauseAfterPart"])
+      if (args[key] === true) command.push(flag(key));
+    addOption("maxTotalUsd", args.maxTotalUsd);
+  }
   if (op === "review" && args.bridges === false) command.push("--no-bridges");
   const flags = jobFlagsSchema.safeParse(args.flags).data;
   if (flags) {

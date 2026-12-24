@@ -1,4 +1,4 @@
-import { type Job, type JobRequest, nextPhase } from "@learn-rig/contract";
+import { type Job, nextPhase } from "@learn-rig/contract";
 import {
   Button,
   Checkbox,
@@ -39,6 +39,7 @@ import { ErrorView } from "../shell/error-view.js";
 import { opLabel } from "./describe.js";
 import {
   buildJobRequest,
+  type CourseToolRequest,
   type FieldIssues,
   mapJobIssues,
   opDefaults,
@@ -47,7 +48,7 @@ import {
 
 type Scope = "rig" | "track" | "node";
 type FixedAuthor = { level: string; node: string };
-type OnStarted = (job: Job, request: JobRequest) => void;
+type OnStarted = (job: Job, request: CourseToolRequest) => void;
 
 const defaultSize = { cols: 100, rows: 30 };
 const scopes: { id: Scope; label: string }[] = [

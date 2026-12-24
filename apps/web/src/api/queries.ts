@@ -3,6 +3,11 @@ import {
   type AnswerResult,
   answerResultSchema,
   arenaSchema,
+  type BuildRequestArgs,
+  type BuildSummary,
+  buildListSchema,
+  buildRequestArgsSchema,
+  buildSummarySchema,
   type FlagGroup,
   type FlagRequest,
   type FollowUpAnswers,
@@ -21,6 +26,8 @@ import {
   questionDrawSchema,
   type RatingRequest,
   type ReviewRunRequest,
+  type RigDetail,
+  type RigSummary,
   ratingResultSchema,
   replayAnswerResultSchema,
   replayStartSchema,
@@ -185,6 +192,26 @@ export function jobPending(status: string | undefined) {
   return status === "queued" || status === "running";
 }
 
+const COURSE_KEYS = new Set<unknown>(["rig", "node", "layer", "arena", "mastery"]);
+
+/** Refetches what is shown of one course, however the page names it, after it was written to. */
+export function invalidateCourse(client: QueryClient, uuid: string) {
+  const names = new Set<unknown>([uuid]);
+  for (const { uuid: id, id: name } of client.getQueryData<{ rigs: readonly RigSummary[] }>(
+    rigListKey,
+  )?.rigs ?? [])
+    if (id === uuid) names.add(name);
+  for (const [, detail] of client.getQueriesData<RigDetail>({ queryKey: ["rig"] }))
+    if (detail?.uuid === uuid) names.add(detail.id);
+  return Promise.all([
+    client.invalidateQueries({
+      predicate: ({ queryKey: [type, course] }) => COURSE_KEYS.has(type) && names.has(course),
+    }),
+    client.invalidateQueries({ queryKey: rigListKey }),
+    client.invalidateQueries({ queryKey: ["search"] }),
+  ]);
+}
+
 export function invalidateJobContent(client: QueryClient) {
   void client.invalidateQueries({ queryKey: ["rig"] });
   void client.invalidateQueries({ queryKey: rigListKey });
@@ -250,6 +277,119 @@ export function useRecentJobs(rig: string) {
     refetchOnWindowFocus: "always",
   });
 }
+
+/** The jobs inside another one, in the order they ran. */
+export function useChildJobs(
+  parent: string,
+  { enabled, live }: { enabled: boolean; live: boolean },
+) {
+  return useQuery({
+    queryKey: ["jobs", "parent", parent],
+    enabled,
+    queryFn: ({ signal }) =>
+      apiFetch(`/api/jobs?${new URLSearchParams({ parent, limit: "100" })}`, jobListSchema, {
+        signal,
+      }),
+    select: (jobs) => jobs.toReversed(),
+    refetchInterval: live ? 3000 : false,
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Builds (FEAT-027)
+
+export const activeBuildsKey = ["builds", "active"] as const;
+
+export const isBuildActive = ({ state }: Pick<BuildSummary, "state">) =>
+  state === "running" || state === "waiting";
+
+/** The builds that run, wait or are paused. Asked for in the background too, for notifications. */
+export function useActiveBuilds() {
+  return useQuery({
+    queryKey: activeBuildsKey,
+    queryFn: ({ signal }) => apiFetch("/api/builds/active", buildListSchema, { signal }),
+    refetchInterval: ({ state: { data } }) =>
+      data?.some(({ state }) => state === "running")
+        ? 3000
+        : data?.some(({ state }) => state === "waiting")
+          ? 15_000
+          : 30_000,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: "always",
+  });
+}
+
+/** The newest build of a course, also when it has ended, and the options it was started with. */
+export function useCourseBuild(uuid: string): {
+  build: BuildSummary | undefined;
+  args: BuildRequestArgs;
+} {
+  const active = useActiveBuilds().data?.find(({ rig }) => rig === uuid);
+  const newest = useQuery({
+    queryKey: ["jobs", uuid, "build"],
+    queryFn: ({ signal }) =>
+      apiFetch(
+        `/api/jobs?${new URLSearchParams({ rig: uuid, op: "build", limit: "1" })}`,
+        jobListSchema,
+        { signal },
+      ),
+  }).data?.[0];
+  const { pauseAfterPart, maxTotalUsd } = newest?.args ?? {};
+  return {
+    build: active ?? newest?.build,
+    args: buildRequestArgsSchema.safeParse({ pauseAfterPart, maxTotalUsd }).data ?? {},
+  };
+}
+
+export function useStartBuild() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ rig, args }: { rig: string; args: BuildRequestArgs }) =>
+      apiFetch("/api/jobs", jobSchema, jsonRequest("POST", { op: "build", rig, args })),
+    onSuccess: (job) => {
+      client.setQueryData(["job", job.id], job);
+      void client.invalidateQueries({ queryKey: ["jobs"] });
+      return client.invalidateQueries({ queryKey: activeBuildsKey });
+    },
+  });
+}
+
+function useBuildControl<T extends { id: string }>(
+  request: (input: T) => { path: string; body: unknown },
+) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: T) => {
+      const { path, body } = request(input);
+      return apiFetch(
+        `/api/builds/${encodeURIComponent(input.id)}/${path}`,
+        buildSummarySchema,
+        jsonRequest("POST", body),
+      );
+    },
+    onSuccess: (build) => {
+      client.setQueryData<BuildSummary[]>(activeBuildsKey, (builds) =>
+        builds
+          ?.map((item) => (item.id === build.id ? build : item))
+          .filter(({ dismissed }) => !dismissed),
+      );
+    },
+    onSettled: (_build, _error, { id }) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: activeBuildsKey }),
+        client.invalidateQueries({ queryKey: ["jobs"] }),
+        client.invalidateQueries({ queryKey: ["job", id] }),
+      ]),
+  });
+}
+
+export const usePauseAfterPart = () =>
+  useBuildControl(({ enabled }: { id: string; enabled: boolean }) => ({
+    path: "pause-after-part",
+    body: { enabled },
+  }));
+export const useDismissBuild = () =>
+  useBuildControl((_build: { id: string }) => ({ path: "dismiss", body: {} }));
 
 export function useCancelJob() {
   const client = useQueryClient();

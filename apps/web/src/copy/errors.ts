@@ -4,6 +4,8 @@ export const messages = new Map([
   ["ambiguous_rig", "More than one course has that name. Open it from Home."],
   ["layer_missing", "This depth isn't written yet."],
   ["rig_busy", "This course already has a task running. Try again when it finishes."],
+  ["build_running", "This course is already being built."],
+  ["not_paused", "This build is no longer paused."],
   ["too_many_jobs", "Too many tasks are running. Try again when one finishes."],
   ["not_a_repository", "The course folder is outside a Git repository."],
   ["git_failed", "Git could not read this task's changes."],

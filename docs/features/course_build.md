@@ -87,6 +87,17 @@ starts only if its own limit still fits in what is left, so the build pauses bef
 it passes the total. The total must cover at least one task. Continuing starts a new
 limit.
 
+## See what is happening now
+
+In a terminal, the last line shows what the build is doing, and changes in place:
+
+```text
+  subnets-and-routing/L0: reading docs.aws.amazon.com
+```
+
+It isn't printed with `--json` or when the output goes to a file. You can also
+[follow the build in the app](jobs_ui.md#follow-a-build), wherever you started it.
+
 ## When the agent's usage limit is reached
 
 If the agent says when the limit resets, the build waits until then and continues by

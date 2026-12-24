@@ -2,6 +2,8 @@ import { realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
+  BUILD_SETUP_OPS,
+  type BuildSummary,
   checkPlanEdits,
   type Job,
   type JobLogEvent,
@@ -13,21 +15,32 @@ import {
 import {
   type CatalogRow,
   type Clock,
+  createBuildRepository,
   createJobRepository,
   type HomeContext,
   importJobLogs,
   isFinalJob,
+  isUndoGroup,
   type JobRecord,
   jobLiveness,
   type LearnerDatabase,
   pathKey,
   processExists,
+  readBuildControl,
   readJobEvents,
+  rigLockHeld,
+  saveJobLog,
   summarizeJobLog,
+  writeBuildControl,
 } from "@learn-rig/store";
+import { BuildHistory } from "../builds/history.js";
+import { currentBuildState, endedBuildState, phaseOf, summarizeBuild } from "../builds/summary.js";
 import { ApiError, validate } from "../errors.js";
 import type { ServerLogger } from "../logger.js";
 import { buildGradeArgv, buildJobArgv, type GradeJobFiles } from "./argv.js";
+import { CompactLog, compactEvents } from "./compact.js";
+import { type FollowerUpdate, JobFollower, PARENT_OPS } from "./follower.js";
+import { LiveContent } from "./live-content.js";
 import { JobOutput } from "./output.js";
 import type { PtyFactory, PtyProcess } from "./pty.js";
 import { JobTail } from "./tail.js";
@@ -65,7 +78,10 @@ export interface JobRunnerOptions {
   findRig(uuid: string): CatalogRow | undefined;
   /** The course as last read, to refuse plan edits that can't work before a process starts. */
   loadedRig?(uuid: string): Rig | undefined;
+  /** Reloads a course after a job. */
   refresh(uuid: string): Promise<void>;
+  /** Reloads a course while a job still writes it. */
+  refreshSoon?(uuid: string): Promise<void>;
   logger: ServerLogger;
   env?: NodeJS.ProcessEnv;
   hostname?: string;
@@ -77,6 +93,8 @@ export interface JobRunnerOptions {
 export type JobUpdate =
   | { type: "output"; data: string }
   | { type: "event"; event: JobLogEvent }
+  | { type: "child"; job: Job; events: readonly JobLogEvent[] }
+  | { type: "content"; rig: string }
   | { type: "status"; job: Job };
 
 export interface JobSnapshot {
@@ -94,7 +112,10 @@ interface RunningJob {
   process: PtyProcess;
   tail: JobTail;
   output: JobOutput;
-  events: JobLogEvent[];
+  log: CompactLog;
+  content: LiveContent | undefined;
+  /** A build that waits runs no part, so it takes no place among the running jobs. */
+  waiting: boolean;
   subscribers: Set<Subscriber>;
   done: Promise<void>;
   settle(): void;
@@ -112,6 +133,13 @@ const emptyProgress = () => ({
   tasksEnded: 0,
   costUsd: 0,
 });
+
+/** Jobs that change the course without commits in their own log, or in a way that needs a reload. */
+const RELOAD_OPS: readonly string[] = ["review", "approve", ...PARENT_OPS];
+const PARENTS: readonly string[] = PARENT_OPS;
+const SETUP_OPS: readonly string[] = BUILD_SETUP_OPS;
+const MAX_RUNNING = 4;
+const ACTIVE_RECONCILE_MS = 2000;
 
 function serialize(row: JobRecord, progress?: Job["progress"]): Job {
   return {
@@ -132,14 +160,25 @@ function serialize(row: JobRecord, progress?: Job["progress"]): Job {
 export class JobRunner {
   readonly #options: JobRunnerOptions;
   readonly #repo: ReturnType<typeof createJobRepository>;
+  readonly #builds: ReturnType<typeof createBuildRepository>;
   readonly #sessions = new Map<string, RunningJob>();
   readonly #active = new Set<string>();
+  /** Jobs whose rows this server keeps itself. The import reads this set while it runs. */
+  readonly #own = new Set<string>();
+  /** By the id of the parent job. */
+  readonly #followers = new Map<string, JobFollower>();
+  readonly #watchers = new Map<string, Set<Subscriber>>();
+  /** What the newest build of each course did, once it has ended. */
+  readonly #histories = new Map<string, BuildHistory>();
+  readonly #pauseAfterPart = new Map<string, boolean>();
+  #reconciledAt = Number.NEGATIVE_INFINITY;
   #importing: Promise<{ imported: number; skipped: number }> | undefined;
   #closed = false;
 
   constructor(options: JobRunnerOptions) {
     this.#options = options;
     this.#repo = createJobRepository(options.db, options.clock);
+    this.#builds = createBuildRepository(options.db, options.clock);
   }
 
   start(input: unknown): Job {
@@ -170,7 +209,12 @@ export class JobRunner {
         }
         if (request.op !== "revert") return;
         const target = this.#repo.getJob(request.args.job);
-        if (!target || target.rigUuid !== request.rig || target.decision !== "pending") {
+        if (
+          !target ||
+          target.rigUuid !== request.rig ||
+          this.#decision(target) !== "pending" ||
+          !isFinalJob(target.status)
+        ) {
           throw new ApiError(
             409,
             "not_pending",
@@ -227,20 +271,22 @@ export class JobRunner {
     if (pathKey(home.platform, actualPath) !== pathKey(home.platform, rig.path)) {
       throw new ApiError(409, "rig_unavailable", "Rig folder changed; rebuild the index");
     }
-    // A grade reads the working tree and commits nothing: it neither waits nor blocks (D1).
-    for (const id of this.#active) {
-      const other = this.#sessions.get(id)?.request;
-      if (other?.rig === request.rig && other.op !== "grade" && request.op !== "grade") {
-        throw new ApiError(409, "rig_busy", "A shell job is already running for this rig");
-      }
-    }
-    if (this.#active.size >= 4)
+    const others = [...this.#active].flatMap((id) => this.#sessions.get(id) ?? []);
+    this.#checkFree(
+      request,
+      others.map((other) => other.request),
+    );
+    if (others.filter(({ waiting }) => !waiting).length >= MAX_RUNNING)
       throw new ApiError(409, "too_many_jobs", "Four shell jobs are already running");
     spec.check?.();
 
     const id = ulidSchema.parse(spec.id ?? this.#options.newJobId());
     const { file, args } = this.#options.rigCommand;
     this.#repo.insertShellJob({ id, rigUuid: request.rig, op: request.op, args: spec.args });
+    const isBuild = request.op === "build";
+    // Saved before the process says so, so the app shows the build at once.
+    if (isBuild)
+      this.#builds.setBuildState(id, { state: "running", reason: null, continuesAt: null });
     let child: PtyProcess;
     try {
       child = this.#options.pty.spawn(file, [...args, ...spec.argv(actualPath, id)], {
@@ -260,6 +306,7 @@ export class JobRunner {
         exitCode: null,
         endedAt: new Date(this.#options.clock()),
       });
+      if (isBuild) this.#saveEndedBuild(id, "failed");
       logger.error(
         { jobId: id, reason: error instanceof Error ? error.name : "unknown" },
         "could not start job process",
@@ -277,16 +324,27 @@ export class JobRunner {
       process: child,
       tail: new JobTail(home.layout.jobs, id),
       output: new JobOutput(),
-      events: [],
+      log: new CompactLog(),
+      content: undefined,
+      waiting: false,
       subscribers: new Set(),
       done,
       settle,
       cancelled: false,
       exiting: false,
     };
+    const { refreshSoon } = this.#options;
+    if (refreshSoon && request.op !== "grade")
+      session.content = new LiveContent(
+        () => refreshSoon(request.rig),
+        () => this.#broadcast(session, { type: "content", rig: request.rig }),
+      );
     this.#sessions.set(id, session);
     this.#active.add(id);
+    this.#own.add(id);
     this.#repo.markRunning(id);
+    if (PARENTS.includes(request.op))
+      this.#follow({ id, op: request.op, rigUuid: request.rig }, session);
     session.interval = setInterval(() => {
       session.polling ??= this.#poll(session).finally(() => {
         delete session.polling;
@@ -306,21 +364,124 @@ export class JobRunner {
     return this.require(id);
   }
 
-  #broadcast(session: RunningJob, update: JobUpdate): void {
-    for (const subscriber of session.subscribers) {
+  /** Refuses a job for a course that another one is using. */
+  #checkFree(request: SessionRequest, active: readonly SessionRequest[]): void {
+    // A grade reads the working tree and commits nothing: it neither waits nor blocks (D1).
+    if (request.op === "grade") return;
+    const others = active.filter(({ rig, op }) => rig === request.rig && op !== "grade");
+    if (
+      request.op === "build" &&
+      (others.some(({ op }) => op === "build") || this.#lockHeld(request.rig, true))
+    )
+      throw new ApiError(409, "build_running", "This rig is already being built");
+    // A build needs its course only while a part runs, and then holds the lock.
+    if (others.some(({ op }) => op !== "build" || this.#lockHeld(request.rig, false)))
+      throw new ApiError(409, "rig_busy", "A shell job is already running for this rig");
+  }
+
+  #liveness() {
+    return {
+      hostname: this.#options.hostname ?? hostname(),
+      isAlive: this.#options.isAlive ?? processExists,
+    };
+  }
+
+  #lockHeld(uuid: string, build: boolean): boolean {
+    return rigLockHeld(this.#options.home.layout.locks, uuid, { ...this.#liveness(), build });
+  }
+
+  #liveJobs() {
+    return jobLiveness({ locksDir: this.#options.home.layout.locks, ...this.#liveness() });
+  }
+
+  #broadcast({ subscribers }: Pick<RunningJob, "subscribers">, update: JobUpdate): void {
+    for (const subscriber of subscribers) {
       try {
         subscriber(update);
       } catch {
-        session.subscribers.delete(subscriber);
+        subscribers.delete(subscriber);
       }
     }
+  }
+
+  /** Follows the jobs inside a parent job. */
+  #follow(
+    parent: { readonly id: string; readonly op: string; readonly rigUuid: string | null },
+    session?: RunningJob,
+  ): void {
+    const { home, logger, refreshSoon } = this.#options;
+    const { id, op } = parent;
+    const follower = new JobFollower({
+      parent,
+      session: session !== undefined,
+      jobsDir: home.layout.jobs,
+      logger,
+      reconcile: () => this.#importFresh(),
+      childJobs: () => this.#repo.childJobs(id),
+      liveJobs: () => this.#liveJobs(),
+      claim: (child) => this.#own.add(child),
+      release: (child) => this.#own.delete(child),
+      saveChild: (child, events) => {
+        saveJobLog(this.#options.db, child, events, this.#options.clock);
+      },
+      ...(refreshSoon ? { refreshSoon } : {}),
+      onParentEvent: (event) => {
+        // The import leaves the jobs of this server alone, so their state is saved here.
+        if (!session || op !== "build" || event.type !== "build_state") return;
+        session.waiting = event.state === "waiting";
+        this.#builds.setBuildState(id, {
+          state: event.state,
+          reason: event.reason ?? null,
+          continuesAt: event.continuesAt === undefined ? null : new Date(event.continuesAt),
+        });
+      },
+      emit: (update) => this.#emit(id, update),
+      onEnd: () => {
+        this.#unfollow(parent, follower);
+        void this.#importFresh().catch(() => {
+          logger.warn({ jobId: id }, "could not import a job that ended");
+        });
+      },
+    });
+    this.#followers.set(id, follower);
+    follower.start();
+    if (op === "build" && !session)
+      void readBuildControl(home.layout.builds, id).then((control) => {
+        if (control && !this.#pauseAfterPart.has(id))
+          this.#pauseAfterPart.set(id, control.pauseAfterPart);
+      });
+  }
+
+  #unfollow({ id, op }: { id: string; op: string }, follower: JobFollower): void {
+    this.#followers.delete(id);
+    if (op === "build") this.#histories.set(id, follower.history);
+  }
+
+  #emit(parent: string, update: FollowerUpdate): void {
+    const subscribers = this.#watchers.get(parent);
+    if (!subscribers) return;
+    if (update.type !== "child") {
+      this.#broadcast({ subscribers }, update);
+      return;
+    }
+    const job = this.get(update.id, update.events);
+    if (job) this.#broadcast({ subscribers }, { type: "child", job, events: update.events });
+  }
+
+  /** Saves how a build ended, when its process didn't say so. */
+  #saveEndedBuild(id: string, status: Job["status"]): void {
+    const stored = this.#builds.getBuild(id);
+    const ended = endedBuildState(status);
+    if (ended && (!stored || stored.state === "running" || stored.state === "waiting"))
+      this.#builds.setBuildState(id, ended);
   }
 
   async #poll(session: RunningJob): Promise<void> {
     try {
       await session.tail.poll((event) => {
-        session.events.push(event);
-        this.#broadcast(session, { type: "event", event });
+        const visible = session.log.add(event);
+        if (visible) this.#broadcast(session, { type: "event", event: visible });
+        session.content?.see(event);
       });
     } catch {
       this.#options.logger.warn({ jobId: session.id }, "could not read job log");
@@ -336,15 +497,18 @@ export class JobRunner {
     try {
       await session.polling;
       await this.#poll(session);
-      const summary = summarizeJobLog(session.events);
+      const follower = this.#followers.get(id);
+      if (follower) {
+        await follower.stop({ drain: true });
+        this.#unfollow({ id, op: request.op }, follower);
+        // The jobs inside it have ended too, or lost their process with it.
+        await this.#importFresh();
+      }
+      const summary = summarizeJobLog(session.log.events());
       const status =
         summary?.final?.status ??
         (session.cancelled ? "cancelled" : exitCode === 0 ? "succeeded" : "failed");
-      if (
-        request.op !== "grade" &&
-        // The jobs inside a `revise` make its commits, so its own log has none.
-        (summary?.commits.length || ["review", "approve", "revise"].includes(request.op))
-      ) {
+      if (request.op !== "grade" && (summary?.commits.length || RELOAD_OPS.includes(request.op))) {
         await this.#options.refresh(request.rig).catch(() => {
           this.#options.logger.error({ jobId: id }, "could not refresh the catalog after the job");
         });
@@ -355,6 +519,7 @@ export class JobRunner {
         endedAt: summary?.final ? summary.endedAt : new Date(this.#options.clock()),
         ...(summary ? { summary } : {}),
       });
+      if (request.op === "build") this.#saveEndedBuild(id, status);
       if (request.op === "revert" && status === "succeeded" && !request.flags?.dryRun) {
         this.#repo.linkRevert(request.args.job, id);
       }
@@ -370,6 +535,7 @@ export class JobRunner {
       this.#options.logger.error({ jobId: id }, "could not finalize job");
     } finally {
       this.#active.delete(id);
+      this.#own.delete(id);
       session.expiration = setTimeout(
         () => {
           this.#sessions.delete(id);
@@ -381,17 +547,115 @@ export class JobRunner {
     }
   }
 
-  get(id: string): Job | undefined {
+  /** `events` are those of a job inside another one, when they are at hand. */
+  get(id: string, events?: readonly JobLogEvent[]): Job | undefined {
     const row = this.#repo.getJob(id);
     if (!row) return undefined;
-    const session = this.#sessions.get(id);
-    if (!session) return serialize(row);
-    const summary = summarizeJobLog(session.events);
+    const log = this.#sessions.get(id)?.log.events() ?? events ?? this.#followed(id);
+    if (!log) return this.#serialize(row);
+    const summary = summarizeJobLog(log);
     const commits =
       summary && !isFinalJob(row.status)
         ? [...new Map(summary.commits.map((commit) => [commit.sha, commit])).values()]
         : row.commits;
-    return serialize({ ...row, commits }, summary?.progress ?? emptyProgress());
+    return this.#serialize({ ...row, commits }, summary?.progress ?? emptyProgress());
+  }
+
+  #followed(id: string): readonly JobLogEvent[] | undefined {
+    if (!this.#own.has(id)) return undefined;
+    for (const follower of this.#followers.values()) {
+      const child = follower.child();
+      if (child?.id === id) return child.events;
+    }
+    return undefined;
+  }
+
+  #serialize(row: JobRecord, progress?: Job["progress"]): Job {
+    const build = row.op === "build" ? this.#summary(row) : undefined;
+    return {
+      ...serialize({ ...row, decision: this.#decision(row) }, progress),
+      ...(build ? { build } : {}),
+    };
+  }
+
+  /** A job made of others has no commits, so theirs say whether it can be kept or undone. */
+  #decision(row: JobRecord): Job["decision"] {
+    if (row.decision !== null || !isUndoGroup(row.op) || !isFinalJob(row.status))
+      return row.decision;
+    const decisions = this.#repo
+      .childJobs(row.id)
+      .filter(
+        ({ op, commits }) => commits.length > 0 && !(row.op === "build" && SETUP_OPS.includes(op)),
+      )
+      .map(({ decision }) => decision);
+    if (decisions.length === 0) return null;
+    if (decisions.includes("pending")) return "pending";
+    return decisions.every((decision) => decision === "reverted") ? "reverted" : "kept";
+  }
+
+  #summary(job: JobRecord): BuildSummary | undefined {
+    const { findRig, loadedRig } = this.#options;
+    const { id, rigUuid, args } = job;
+    if (rigUuid === null) return undefined;
+    const follower = this.#followers.get(id);
+    return summarizeBuild({
+      job,
+      stored: this.#builds.getBuild(id),
+      latest: this.#builds.newestBuild(rigUuid) === id,
+      pauseAfterPart: this.#pauseAfterPart.get(id) ?? args.pauseAfterPart === true,
+      course: findRig(rigUuid),
+      rig: loadedRig?.(rigUuid),
+      children: () => this.#repo.childJobs(id),
+      history: follower?.history ?? this.#histories.get(id),
+      now: follower?.workNow(),
+    });
+  }
+
+  #requireBuild(id: string): { job: JobRecord; summary: BuildSummary } {
+    const job = this.#repo.getJob(id);
+    const summary = job?.op === "build" ? this.#summary(job) : undefined;
+    if (!job || !summary) throw new ApiError(404, "not_found", "Build not found");
+    return { job, summary };
+  }
+
+  /** The newest build of each course that runs, waits or is paused, in that order. */
+  async activeBuilds(): Promise<BuildSummary[]> {
+    // Every open page asks for this, and only a terminal build needs the import.
+    if (performance.now() - this.#reconciledAt >= ACTIVE_RECONCILE_MS) await this.reconcile();
+    const order = ["running", "waiting", "paused"];
+    return this.#builds
+      .listActiveBuilds()
+      .flatMap(({ id }) => {
+        const job = this.#repo.getJob(id);
+        return (job && this.#summary(job)) ?? [];
+      })
+      .filter(
+        ({ latest, state, progress }) =>
+          latest &&
+          order.includes(state) &&
+          !(state === "paused" && progress?.unfinished === false),
+      )
+      .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.id < b.id ? 1 : -1));
+  }
+
+  async setPauseAfterPart(id: string, enabled: boolean): Promise<BuildSummary> {
+    const { job } = this.#requireBuild(id);
+    const { state } = currentBuildState(job.status, this.#builds.getBuild(id));
+    if (
+      (state !== "running" && state !== "waiting") ||
+      !(await writeBuildControl(this.#options.home.layout.builds, id, { pauseAfterPart: enabled }))
+    )
+      throw new ApiError(409, "not_running", "This build isn't running");
+    this.#pauseAfterPart.set(id, enabled);
+    return this.#requireBuild(id).summary;
+  }
+
+  dismissBuild(id: string): BuildSummary {
+    const { summary } = this.#requireBuild(id);
+    if (summary.state !== "paused")
+      throw new ApiError(409, "not_paused", "Only a paused build can be hidden");
+    this.#builds.dismissBuild(id);
+    return this.#requireBuild(id).summary;
   }
 
   require(id: string): Job {
@@ -401,7 +665,7 @@ export class JobRunner {
   }
 
   list(options: Parameters<ReturnType<typeof createJobRepository>["listJobs"]>[0]): Job[] {
-    return this.#repo.listJobs(options).map((row) => serialize(row));
+    return this.#repo.listJobs(options).map((row) => this.#serialize(row));
   }
 
   async snapshot(id: string): Promise<JobSnapshot | undefined> {
@@ -412,13 +676,13 @@ export class JobRunner {
         job: this.require(id),
         output: session.output.text(),
         truncated: session.output.truncated,
-        events: [...session.events],
+        events: session.log.events(),
       };
     }
     const job = this.get(id);
     if (!job) return undefined;
     const log = await readJobEvents(this.#options.home.layout.jobs, id);
-    const events = log?.events.filter(({ jobId }) => jobId === id) ?? [];
+    const events = compactEvents(log?.events.filter(({ jobId }) => jobId === id) ?? []);
     const progress = summarizeJobLog(events)?.progress;
     return {
       type: "snapshot",
@@ -426,6 +690,20 @@ export class JobRunner {
       output: "",
       truncated: false,
       events,
+    };
+  }
+
+  /** Hears of the jobs inside a parent job, starting with the one that runs now. */
+  watchChildren(id: string, receive: Subscriber): () => void {
+    const watchers = this.#watchers.get(id) ?? new Set();
+    this.#watchers.set(id, watchers);
+    watchers.add(receive);
+    const child = this.#followers.get(id)?.child();
+    const job = child && this.get(child.id, child.events);
+    if (job) receive({ type: "child", job, events: child.events });
+    return () => {
+      watchers.delete(receive);
+      if (watchers.size === 0 && this.#watchers.get(id) === watchers) this.#watchers.delete(id);
     };
   }
 
@@ -479,12 +757,14 @@ export class JobRunner {
   }
 
   acknowledge(id: string): Job {
-    this.require(id);
+    const { decision } = this.require(id);
     const reverting = [...this.#active].some((active) => {
       const request = this.#sessions.get(active)?.request;
       return request?.op === "revert" && request.args.job === id;
     });
-    if (reverting || !this.#repo.acknowledge(id))
+    // Only the jobs with commits are pending, which for a group are the ones inside it.
+    const inside = this.#repo.childJobs(id).map((child) => child.id);
+    if (reverting || decision !== "pending" || !this.#repo.acknowledge(id, ...inside))
       throw new ApiError(409, "not_pending", "This job has no changes awaiting Keep");
     return this.require(id);
   }
@@ -498,22 +778,62 @@ export class JobRunner {
   reconcile(): Promise<{ imported: number; skipped: number }> {
     if (this.#importing) return this.#importing;
     if (this.#closed) return Promise.resolve({ imported: 0, skipped: 0 });
+    return this.#import();
+  }
+
+  /** Resolves after an import that started later than the call. */
+  async #importFresh(): Promise<void> {
+    await this.#importing?.catch(() => undefined);
+    await (this.#importing ?? this.#import());
+  }
+
+  #import(): Promise<{ imported: number; skipped: number }> {
     const { db, home, clock, logger } = this.#options;
     this.#importing = importJobLogs(db, {
       jobsDir: home.layout.jobs,
       clock,
-      live: () =>
-        jobLiveness({
-          locksDir: home.layout.locks,
-          hostname: this.#options.hostname ?? hostname(),
-          isAlive: this.#options.isAlive ?? processExists,
-        }),
-      activeShell: this.#active,
+      live: () => this.#liveJobs(),
+      activeShell: this.#own,
       warn: (id, reason) => logger.warn({ jobId: id, reason }, "job log import"),
-    }).finally(() => {
-      this.#importing = undefined;
-    });
+    })
+      .then(async (result) => {
+        if (!this.#closed) this.#followNew();
+        await this.#loadHistories();
+        this.#reconciledAt = performance.now();
+        return result;
+      })
+      .finally(() => {
+        this.#importing = undefined;
+      });
     return this.#importing;
+  }
+
+  #followNew(): void {
+    for (const parent of this.#repo.runningJobs(PARENT_OPS))
+      if (!this.#own.has(parent.id) && !this.#followers.has(parent.id)) this.#follow(parent);
+  }
+
+  /** Reads what the newest build of each course did, once, unless it was followed here. */
+  async #loadHistories(): Promise<void> {
+    const newest = this.#builds.newestBuilds();
+    const ids = new Set(newest.map(({ id }) => id));
+    for (const id of this.#histories.keys()) if (!ids.has(id)) this.#histories.delete(id);
+    for (const { id, status } of newest) {
+      if (!isFinalJob(status) || this.#histories.has(id) || this.#own.has(id)) continue;
+      const history = new BuildHistory();
+      this.#histories.set(id, history);
+      const jobsDir = this.#options.home.layout.jobs;
+      try {
+        await new JobTail(jobsDir, id).poll((event) => history.addParent(event));
+        const children = this.#repo.childJobs(id);
+        const last = children.findLast((child) => phaseOf(child) !== undefined);
+        for (const child of children)
+          if (child === last || !history.isSettled(child.id))
+            await new JobTail(jobsDir, child.id).poll((event) => history.addChild(child.id, event));
+      } catch {
+        this.#options.logger.warn({ jobId: id }, "could not read what a build did");
+      }
+    }
   }
 
   async stopAll(): Promise<void> {
@@ -533,6 +853,10 @@ export class JobRunner {
       await this.#finish(session, null);
     }
     await Promise.all(active.map(({ done }) => done));
+    for (const [id, follower] of this.#followers) {
+      this.#followers.delete(id);
+      await follower.stop();
+    }
     await this.#importing?.catch(() => undefined);
     for (const session of this.#sessions.values()) clearTimeout(session.expiration);
   }

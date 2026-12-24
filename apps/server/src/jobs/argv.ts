@@ -12,6 +12,15 @@ export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string
   const boolean = (name: string, enabled: boolean | undefined) => {
     if (enabled) argv.push(`--${name}`);
   };
+  if (request.op === "build") {
+    boolean("approve", request.args.approve);
+    boolean("pause-after-part", request.args.pauseAfterPart);
+    option("max-total-usd", request.args.maxTotalUsd);
+    // The only flag a build takes: the learner's consent to a Git folder.
+    boolean("git-init", request.flags?.gitInit);
+    argv.push(`--job-id=${jobId}`);
+    return argv;
+  }
   switch (request.op) {
     case "author":
       option("level", request.args.level);

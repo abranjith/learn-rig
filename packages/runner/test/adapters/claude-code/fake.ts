@@ -17,6 +17,7 @@ export interface FakeConfig {
   versionOutput?: string;
   fixture?: string;
   sequence?: string[];
+  outputs?: Record<string, string>[];
   lines?: string[];
   readPages?: string[];
   delayMs?: number;

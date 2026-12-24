@@ -1,14 +1,15 @@
-import { type JobLogEvent, jobLogEventSchema } from "@learn-rig/contract";
-import { act, fireEvent, screen, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { type Job, type JobLogEvent, jobLogEventSchema } from "@learn-rig/contract";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cliCommand } from "../../../src/features/jobs/describe.js";
-import { fakeApi, rig, settings } from "../../support/fake-api.js";
+import { build, detail, fakeApi, rig, settings } from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 import { id, jobFixture } from "./fixtures.js";
 
 const mock = vi.hoisted(() => ({
   callbacks: undefined as { onReset(): void; onOutput(data: string): void } | undefined,
   events: [] as JobLogEvent[],
+  child: undefined as { job: Job; events: JobLogEvent[] } | undefined,
   input: vi.fn(),
 }));
 vi.mock("../../../src/features/jobs/stream.js", () => ({
@@ -16,6 +17,7 @@ vi.mock("../../../src/features/jobs/stream.js", () => ({
     mock.callbacks = callbacks;
     return {
       events: mock.events,
+      child: mock.child,
       connection: "open",
       send: mock.input,
       resize() {},
@@ -55,6 +57,7 @@ const taskEvent = jobLogEventSchema.parse({
 
 beforeEach(() => {
   mock.events = [];
+  mock.child = undefined;
   mock.callbacks = undefined;
 });
 it("renders a running terminal, switches to plain text and cancels", async () => {
@@ -66,9 +69,7 @@ it("renders a running terminal, switches to plain text and cancels", async () =>
   renderShell(route);
   const terminal = await screen.findByRole("region", { name: "Output from the command line" });
   expect(terminal.dataset.enabled).toBe("true");
-  expect(
-    within(screen.getByRole("region", { name: "Progress" })).getByText("Part · topic"),
-  ).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Progress" })).getByText("topic")).toBeTruthy();
   act(() => mock.callbacks?.onOutput("\x1b[31mReviewing\x1b[0m"));
   fireEvent.click(screen.getByRole("switch", { name: "Show as text" }));
   expect(screen.getByRole("region", { name: "Output from the command line" }).textContent).toBe(
@@ -81,6 +82,51 @@ it("renders a running terminal, switches to plain text and cancels", async () =>
       ([url, init]) => url.pathname.endsWith("/cancel") && init.method === "POST",
     ),
   ).toBe(true);
+});
+
+it("says what the running task is doing, without announcing every step", async () => {
+  const event = (seq: number, data: object) =>
+    jobLogEventSchema.parse({
+      v: 1,
+      jobId: id,
+      at: taskEvent.at,
+      taskId: "topic",
+      attempt: 1,
+      seq,
+      ...data,
+    });
+  mock.events = [
+    event(0, { type: "task_start", scope: "node:first-topic/L0" }),
+    event(1, {
+      type: "agent_event",
+      event: {
+        type: "tool_call",
+        seq: 0,
+        tool: { kind: "web_fetch", url: "https://docs.example.org/page" },
+      },
+    }),
+  ];
+  const served: Record<string, unknown> = {
+    [apiRoute]: jobFixture({ status: "running" }),
+    [`/api/rigs/${rig.uuid}`]: detail,
+  };
+  serveJob(served);
+  const { unmount } = renderShell(route);
+  // The first text can still name the scope, because the course loads after the task.
+  const line = await screen.findByText(
+    "Reading docs.example.org for First topic (Start)",
+    {},
+    { timeout: 4000 },
+  );
+  expect(line.closest('[role="status"], [aria-live]')).toBeNull();
+  expect(
+    within(screen.getByRole("region", { name: "Progress" })).getByText("First topic (Start)"),
+  ).toBeTruthy();
+  unmount();
+  served[apiRoute] = jobFixture({ status: "succeeded" });
+  renderShell(route);
+  expect(await screen.findByText("Succeeded")).toBeTruthy();
+  expect(screen.queryByTestId("now-line")).toBeNull();
 });
 
 it.each([
@@ -110,7 +156,7 @@ it("shows CLI progress and links between a revert and its original job", async (
   });
   renderShell(route);
   expect(await screen.findByText(/output was not recorded/)).toBeTruthy();
-  expect(screen.getByText("Part · topic")).toBeTruthy();
+  expect(screen.getByText("topic")).toBeTruthy();
   expect(screen.getByRole("link", { name: original }).getAttribute("href")).toBe(
     `/activity/${original}`,
   );
@@ -156,6 +202,13 @@ it.each([
     "rig new tea --license CC-BY-4.0 --avoid forum.example",
   ],
   ["new", { id: "tea", research: false }, "rig new tea --no-research"],
+  ["build", { approve: true }, "rig build paper --approve"],
+  [
+    "build",
+    { pauseAfterPart: true, maxTotalUsd: 20 },
+    "rig build paper --pause-after-part --max-total-usd 20",
+  ],
+  ["build", { pauseAfterPart: false }, "rig build paper"],
   ["research", { mode: "open", redo: false }, "rig research paper"],
   [
     "research",
@@ -208,4 +261,113 @@ it("links a grade job to the attempt it graded", async () => {
   expect(screen.getByRole("link", { name: "Open attempt" }).getAttribute("href")).toBe(
     "/courses/00000000-0000-4000-8000-000000000001/challenges/sc-one?attempt=7",
   );
+});
+
+describe("a build", () => {
+  const one = "01ARZ3NDEKTSV4RRFFQ69G5FB1";
+  const two = "01ARZ3NDEKTSV4RRFFQ69G5FB2";
+  const part = (partId: string, overrides: Partial<Job> = {}) =>
+    jobFixture({
+      id: partId,
+      op: "author",
+      parentJobId: id,
+      args: { phase: "phase-one" },
+      ...overrides,
+    });
+  /** Newest first, as the server lists them. */
+  const parts = [part(two, { status: "running" }), part(one, { decision: "pending" })];
+  const serve = (job: Job, routes: Record<string, unknown> = {}) =>
+    serveJob({
+      [apiRoute]: job,
+      "/api/jobs": parts,
+      [`/api/rigs/${rig.uuid}`]: detail,
+      ...routes,
+    });
+  const summary = { ...build, id };
+
+  it("shows its state, its parts in order and the work of the running part", async () => {
+    mock.events = [];
+    mock.child = { job: part(two), events: [{ ...taskEvent, jobId: two }] };
+    serve(jobFixture({ op: "build", status: "running", build: summary }));
+    renderShell(route);
+    expect(await screen.findByText("Writing your course")).toBeTruthy();
+    expect(document.querySelector('[data-pattern="job-status"]')).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open task" })).toBeNull();
+    const list = within(await screen.findByRole("region", { name: "Parts" }));
+    const rows = list.getAllByRole("listitem");
+    await waitFor(() =>
+      expect(rows.map((row) => row.textContent)).toEqual([
+        "First phaseSucceededPending",
+        "First phaseRunning—",
+      ]),
+    );
+    expect(list.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      `/activity/${one}`,
+      `/activity/${two}`,
+    ]);
+    expect(
+      within(screen.getByRole("region", { name: "Progress" })).getByText("topic"),
+    ).toBeTruthy();
+    // Nothing can be kept or undone while it runs.
+    expect(list.queryByRole("button")).toBeNull();
+  });
+
+  it("shows the build's state when there is nothing left to do", async () => {
+    serve(
+      jobFixture({ op: "build", build: { ...summary, state: "finished", reason: "complete" } }),
+    );
+    renderShell(route);
+    expect(await screen.findByText("Finished")).toBeTruthy();
+    expect(document.querySelector('[data-pattern="build-status"]')).toBeNull();
+  });
+
+  const decided = (op: string) =>
+    jobFixture({
+      op,
+      decision: "pending",
+      ...(op === "build"
+        ? { build: { ...summary, state: "finished", reason: "complete" } as const }
+        : {}),
+    });
+
+  it.each([
+    ["build", "Undo this build", "Undo this build?", "Undo this build"],
+    ["revise", "Undo", "Undo these changes?", "Confirm undo"],
+  ])("undoes a whole %s after a question", async (op, undo, title, confirm) => {
+    const revert = "01ARZ3NDEKTSV4RRFFQ69G5FB9";
+    const request = serve(decided(op), {
+      [`POST ${apiRoute}/revert`]: jobFixture({ id: revert, op: "revert", status: "running" }),
+      [`/api/jobs/${revert}`]: jobFixture({ id: revert, op: "revert", status: "running" }),
+    });
+    renderShell(route);
+    const list = within(await screen.findByRole("region", { name: "Parts" }));
+    fireEvent.click(await list.findByRole("button", { name: undo }));
+    const dialog = within(await screen.findByRole("dialog", { name: title }));
+    expect(dialog.getByText(/^This removes everything this/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: confirm }));
+    expect(await screen.findByText("Undoing changes…")).toBeTruthy();
+    // Each part has its own changes; the whole build loads none.
+    expect(request.mock.calls.some(([url]) => url.pathname.endsWith("/changes"))).toBe(false);
+  });
+
+  it("keeps a whole build", async () => {
+    const request = serve(decided("build"), {
+      [`POST ${apiRoute}/ack`]: { ...decided("build"), decision: "kept" },
+    });
+    renderShell(route);
+    fireEvent.click(await screen.findByRole("button", { name: "Keep everything" }));
+    expect(await screen.findByText("Changes kept")).toBeTruthy();
+    expect(request.mock.calls.some(([url]) => url.pathname.endsWith("/ack"))).toBe(true);
+  });
+
+  it("links a part back to its build", async () => {
+    serveJob({
+      [`/api/jobs/${one}`]: part(one),
+      [apiRoute]: jobFixture({ op: "build", build: summary }),
+    });
+    renderShell(`/activity/${one}`);
+    const link = await screen.findByRole("link", { name: "Build the course" });
+    expect(link.getAttribute("href")).toBe(route);
+    expect(link.parentElement?.textContent).toBe("Part of Build the course");
+  });
 });

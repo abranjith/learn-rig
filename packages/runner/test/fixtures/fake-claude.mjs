@@ -10,6 +10,8 @@
 //   fixture        a .jsonl file whose lines are printed to stdout
 //   sequence       .jsonl files used one per run, in order (the last repeats); `--version` calls
 //                  do not count. The run counter is kept in `<config>.state`
+//   outputs        one entry per run, in order (the last repeats): the files to write before
+//                  anything is printed, as { "<path under the current folder>": "<text>" }
 //   lines          lines to print (after the fixture's)
 //   readPages      addresses to open with the page tool named in mcp.json, before anything is
 //                  printed; the results go into the report as `pages`
@@ -20,7 +22,8 @@
 //   stderr         text written to stderr
 //   exitCode       exit code of a run (default 0)
 //   versionExitCode exit code of `--version` (default 0)
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, win32 } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { execa } from "execa";
@@ -107,7 +110,7 @@ if (config.childPidFile) {
   writeFileSync(config.childPidFile, String(child.pid));
 }
 
-function nextInSequence() {
+function countRun() {
   const statePath = `${configPath}.state`;
   let run = 0;
   try {
@@ -116,12 +119,34 @@ function nextInSequence() {
     // First run.
   }
   writeFileSync(statePath, String(run + 1));
-  return config.sequence[Math.min(run, config.sequence.length - 1)];
+  return run;
+}
+const isList = (value) => Array.isArray(value) && value.length > 0;
+const run = isList(config.sequence) || isList(config.outputs) ? countRun() : 0;
+const forRun = (list) => list[Math.min(run, list.length - 1)];
+
+if (isList(config.outputs)) {
+  const files = Object.entries(forRun(config.outputs));
+  for (const [path] of files) {
+    if (
+      path === "" ||
+      isAbsolute(path) ||
+      win32.isAbsolute(path) ||
+      /^[a-z]:/i.test(path) ||
+      path.split(/[\\/]/).includes("..")
+    ) {
+      process.stderr.write(`unsafe output path: ${path}\n`);
+      process.exit(2);
+    }
+  }
+  for (const [path, text] of files) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text);
+  }
 }
 
 const lines = [];
-const fixture =
-  Array.isArray(config.sequence) && config.sequence.length > 0 ? nextInSequence() : config.fixture;
+const fixture = isList(config.sequence) ? forRun(config.sequence) : config.fixture;
 if (fixture) {
   lines.push(
     ...readFileSync(fixture, "utf8")

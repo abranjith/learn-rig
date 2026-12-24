@@ -85,6 +85,10 @@ In **Course tools**, **Reports** groups open reports by lesson or comparison. Qu
 
 If the content changed while you were reading, select **Reload** in the dialog. Check the updated lesson before reporting it again.
 
+### Keep an eye on a build
+
+While a course is being written, the header shows a small link beside **Your journey** with the lessons that are ready, such as "83 of 214". It opens the course. With more than one build, it opens **Activity**. When a build is paused, use the X next to the link to hide it. On a phone the link sits beside the search and shows only its icon. [Follow a build](jobs_ui.md#follow-a-build)
+
 ### Find content
 
 Select the search field in the header or press `/`, Ctrl+K or ⌘+K outside a text field. Search finds lessons, courses, pages, actions and the meanings of words. **See all results** opens the results page at `/search`. [Search-first shell and Home](search_first_shell.md#search)

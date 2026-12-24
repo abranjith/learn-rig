@@ -16,16 +16,24 @@ export const GRADE_FIXTURES = ["grade-round-1.jsonl", "grade-round-2.jsonl"].map
   fileURLToPath(new URL(`fixtures/${name}`, import.meta.url)),
 );
 
+/** What the fake agent prints and writes; see `fake-claude.mjs` for the fields. */
+export interface FakeAgent {
+  readonly sequence?: readonly string[];
+  readonly fixture?: string;
+  readonly outputs?: readonly Readonly<Record<string, string>>[];
+  readonly delayMs?: number;
+}
+
 /**
  * Puts a fake `claude` on a new PATH folder: a POSIX script and a `claude.cmd` for Windows, both
  * running `fake-claude.mjs` with its config. The real agent is never used.
  */
-export async function installFakeClaude(root: string, sequence: readonly string[]) {
+export async function installFakeClaude(root: string, agent: FakeAgent) {
   const folder = join(root, "fake-claude");
   const bin = join(folder, "bin");
   const config = join(folder, "config.json");
   await mkdir(bin, { recursive: true });
-  await writeFile(config, JSON.stringify({ sequence }));
+  await writeFile(config, JSON.stringify(agent));
   const script = join(bin, "claude");
   await writeFile(
     script,
@@ -40,11 +48,12 @@ export async function installFakeClaude(root: string, sequence: readonly string[
 }
 
 /** The environment with `folder` first on PATH (whatever the variable's case on Windows). */
-function withPathFirst(folder: string): Record<string, string> {
+export function withPathFirst(folder: string): Record<string, string> {
   const key = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
   return { [key]: `${folder}${delimiter}${process.env[key] ?? ""}` };
 }
 
+type SmokeEnv = ReturnType<typeof smokeEnv>;
 export function smokeEnv(root: string) {
   return {
     LEARN_RIG_HOME: join(root, "home"),
@@ -57,26 +66,38 @@ export function smokeEnv(root: string) {
   };
 }
 
+async function addSmokeRigs(root: string, env: SmokeEnv) {
+  const fixtures = new URL("../fixtures/rigs/", import.meta.url);
+  const repo = join(root, "paper-rigs");
+  for (const name of ["aws-mini", "spanish-mini", "swimming-mini"]) {
+    const folder = join(name === "swimming-mini" ? root : repo, name);
+    await cp(new URL(`${name}/`, fixtures), folder, { recursive: true });
+    await execa(process.execPath, [cli, "add", folder], { env });
+  }
+  await execa("git", ["init", "-b", "main"], { cwd: repo, env });
+  await execa("git", ["add", "--", "aws-mini", "spanish-mini"], { cwd: repo, env });
+  await execa("git", ["commit", "-m", "Add paper rigs"], { cwd: repo, env });
+}
+
 // biome-ignore lint/style/noDefaultExport: Playwright loads the setup through its default export.
-export default async function startSmokeServer() {
+export default function startSmokeServer() {
+  return startServer(addSmokeRigs, { sequence: GRADE_FIXTURES });
+}
+
+/** Starts `rig serve` with its own home, the courses that `addRigs` adds and a fake agent. */
+export async function startServer(
+  addRigs: (root: string, env: SmokeEnv) => Promise<void>,
+  agent: FakeAgent,
+) {
   const root = await mkdtemp(join(tmpdir(), "learn-rig-e2e-"));
   const previousUrl = process.env.LEARN_RIG_E2E_URL;
   const previousRoot = process.env.LEARN_RIG_E2E_ROOT;
-  const fixtures = new URL("../fixtures/rigs/", import.meta.url);
   const env = smokeEnv(root);
-  const repo = join(root, "paper-rigs");
   let stop: (() => Promise<void>) | undefined;
   try {
-    for (const name of ["aws-mini", "spanish-mini", "swimming-mini"]) {
-      const folder = join(name === "swimming-mini" ? root : repo, name);
-      await cp(new URL(`${name}/`, fixtures), folder, { recursive: true });
-      await execa(process.execPath, [cli, "add", folder], { env });
-    }
-    await execa("git", ["init", "-b", "main"], { cwd: repo, env });
-    await execa("git", ["add", "--", "aws-mini", "spanish-mini"], { cwd: repo, env });
-    await execa("git", ["commit", "-m", "Add paper rigs"], { cwd: repo, env });
+    await addRigs(root, env);
     await execa(process.execPath, [cli, "config", "set", "git-init", "ask"], { env });
-    const bin = await installFakeClaude(root, GRADE_FIXTURES);
+    const bin = await installFakeClaude(root, agent);
     const child = execa(process.execPath, [cli, "serve", "--no-open", "--port", "0", "--json"], {
       env: { ...env, ...withPathFirst(bin) },
       stderr: "inherit",

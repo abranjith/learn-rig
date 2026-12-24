@@ -1,4 +1,5 @@
 import type {
+  BuildSummary,
   LayerResponse,
   NodeDetail,
   Profile,
@@ -221,10 +222,47 @@ export const emptyDraw: QuestionDraw = {
   replayable: false,
 };
 
+export const build: BuildSummary = {
+  id: "01ARZ3NDEKTSV4RRFFQ69G5FB0",
+  rig: rig.uuid,
+  title: rig.title,
+  origin: "shell",
+  state: "running",
+  reason: null,
+  continuesAt: null,
+  pauseAfterPart: false,
+  dismissed: false,
+  latest: true,
+  startedAt: 1,
+  endedAt: null,
+  contentAt: 1,
+  progress: {
+    part: {
+      id: "phase-one",
+      title: "First phase",
+      unit: "lesson",
+      number: 2,
+      of: 9,
+      done: 3,
+      total: 8,
+    },
+    lessons: { done: 83, total: 214 },
+    challenges: { done: 0, total: 0 },
+    now: null,
+    timeLeft: null,
+    unwritten: [],
+    unwrittenCount: 0,
+    unfinished: true,
+  },
+};
+
 /** Answers for the progress routes every page touches (header, map, questions). */
 export function progressDefaults(url: URL, init?: RequestInit): Response | undefined {
   const path = url.pathname;
   if (path === "/api/today") return Response.json(today);
+  // Every page asks for builds; a test that has one answers `/api/builds/active` itself.
+  if (path === "/api/builds/active" || url.searchParams.get("op") === "build")
+    return Response.json([]);
   if (path === "/api/profile") return Response.json(profile);
   if (path.endsWith("/mastery")) return Response.json(mastery);
   if (path.endsWith("/questions") && (init?.method ?? "GET") === "GET")
@@ -235,11 +273,32 @@ export function progressDefaults(url: URL, init?: RequestInit): Response | undef
 
 export function fakeApi(
   handler: (url: URL, init: RequestInit) => Response | Promise<Response>,
-  { progress = true }: { progress?: boolean } = {},
+  {
+    progress = true,
+    builds,
+    jobs,
+  }: {
+    progress?: boolean;
+    /** Answers `/api/builds/active`; a status answers with an error. */
+    builds?: () => readonly BuildSummary[] | number;
+    /** Answers the question for a course's newest build. */
+    jobs?: () => readonly unknown[];
+  } = {},
 ) {
   sessionStorage.setItem("learn-rig.session-token", "test");
+  const buildAnswer = (url: URL) => {
+    if (builds && url.pathname === "/api/builds/active") {
+      const answer = builds();
+      return typeof answer === "number"
+        ? new Response(null, { status: answer })
+        : Response.json(answer);
+    }
+    return jobs && url.searchParams.get("op") === "build" ? Response.json(jobs()) : undefined;
+  };
   const fetcher = vi.fn((url: URL, init: RequestInit) =>
-    Promise.resolve((progress && progressDefaults(url, init)) || handler(url, init)),
+    Promise.resolve(
+      buildAnswer(url) || (progress && progressDefaults(url, init)) || handler(url, init),
+    ),
   );
   vi.stubGlobal("fetch", fetcher);
   return fetcher;

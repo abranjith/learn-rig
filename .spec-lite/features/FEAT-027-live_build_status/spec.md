@@ -196,39 +196,39 @@ export const buildSummarySchema = z.object({
 
 ### TASK-001: Every running task says what it is doing now
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Add `status/work.ts` (section 2.1).
   - Add `NowLine` (`features/build/now-line.tsx`), which turns a `WorkNow` plus titles into the text of section 6.2. It shows a new text at most every 2 seconds, so it doesn't flicker. It is **not** a live region: a screen reader must not hear every step.
   - On the task page (`job-view.tsx`), show `NowLine` under `JobStatus` while the job is running, from `reduceWork` over `stream.events`. Topic titles and depth labels come from `rigQuery(job.rigUuid)`. Fall back to the scope text when the topic isn't found.
   - Fix the word clash described in DEVIATION D3: change the default progress label in `DEFAULT_JOB_STATUS_LABELS`, `partLabel` and the budget label, and update their tests, `vocabulary.md`, and the glossary entries of section 6.6. Run `pnpm skills:sync`.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - `work.test.ts`: every row of the table in 2.1; two tasks at once (`others` = 1, and the newest change wins); a retry leaves the number of tasks unchanged; a lower or equal `seq` is ignored; an unknown tool; a bad URL gives no site; every scope form in the runner (`node:x/L0`, `node:x/L0/bridges`, `node:x/L0/quiz`, `node:x/cards`, `node:x/scenarios`, `node:x/refresh`, `curriculum`, `rig`).
   - `job-view.test.tsx`: the line appears for a running task, names the topic, disappears at the end, and has no `role="status"` or `aria-live`.
   - The existing copy test passes, and `job-status.test.tsx` expects "3 of 7 done".
-- [ ] **Documentation Update**: Invoke **Document** update mode for Activity and tasks (`docs/features/jobs_ui.md`), plain vocabulary and the design system.
+- [x] **Documentation Update**: Invoke **Document** update mode for Activity and tasks (`docs/features/jobs_ui.md`), plain vocabulary and the design system.
 - **Verify**: `pnpm vitest run packages/contract/test/status apps/web/test/features/jobs apps/web/test/copy packages/ui/test/patterns/job-status.test.tsx` and `pnpm check vocabulary` pass.
 
 ### TASK-002: Saved lessons appear while a task is still running
 
 Today `JobRunner.#finish` reloads the course once, when the task ends.
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `RigCache.refreshSoon(uuid): Promise<void>`: groups calls per course. The first call waits `max(1000 ms, 4 × the duration of the last live refresh)`; calls during that wait join it; a call during a refresh causes exactly one more. The promise resolves after a refresh that started later than the call. `close()` clears timers.
   - A live refresh must not make other requests fail. Today `exclusive()` throws `409 rebuild_running` while anything is in flight, so adding a course during a build would fail at random. Make `exclusive()` wait for a live refresh and refuse only for another requested rebuild.
   - `refreshCatalog` gains `keepLoaded?: boolean`, used only by `refreshSoon`. The runner writes files into the rig folder while the server may read them. If the course can't be loaded, or its manifest or outline has an error, and there is a previously loaded copy, keep that copy and its index rows. The next refresh corrects it.
   - `JobRunner.#poll`: after a `commit` event of a non-`grade` job, call `refreshSoon`, then broadcast `{ type: "content", rig }`. Also refresh after a `task_end` that isn't `succeeded` if a refresh already happened in this job: a failed commit restores files that a refresh may have read. Keep the refresh at the end of the job.
   - Client: `invalidateCourse(client, uuid)` in `queries.ts` invalidates `["rig", …]`, `["node", …]`, `["layer", …]`, `["arena", …]` and `["mastery", …]` for that course (matching uuid or human id), plus `rigListKey` and `["search"]`. `useJobStream` calls it on `content`.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - `rig-cache.test.ts`: ten calls in one window cause one refresh; a call during a refresh causes one more; `exclusive()` waits for a live refresh; a second requested rebuild still gets 409; nothing runs after close.
   - `refresh.test.ts`: with `keepLoaded`, an unreadable or half-written `curriculum.yaml` keeps the course `available` with its index rows. Without it, today's result.
   - `jobs.test.ts`: a commit event refreshes once and sends `content` after the refresh, not before; a `grade` job never does.
   - `stream.test.tsx`: `content` invalidates that course only.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the local server (`docs/features/local_server.md`, including its WebSocket section) and architecture.
+- [x] **Documentation Update**: Invoke **Document** update mode for the local server (`docs/features/local_server.md`, including its WebSocket section) and architecture.
 - **Verify**: the tests above pass. By hand, copy a paper rig, give it 60 topics and 200 lesson files with a script, run one refresh, and note the logged duration in the pull request. It must be under 2 seconds.
 
 ### TASK-003: Start, continue and stop a build through the server
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Add the `build` op (section 2.4). `buildJobArgv` gives `build <rig path> [--approve] [--pause-after-part] [--max-total-usd=<n>] [--git-init] --job-id=<id>`. This variant allows only the `gitInit` flag; narrow the type instead of casting.
   - **The course is busy only while a part runs.** In `#launch`, an active `build` session blocks another job on its course only when `rigLockHeld(locksDir, uuid)` is true. This new synchronous helper reads `<locks>/<uuid>.lock` and checks the holder with the same rules as `jobLiveness`. The lock is the truth: if a part starts just after the check, the CLI refuses with exit 3 and changes nothing. Other sessions block as today.
   - A `build` request for a course that already has a live build (from the app or a terminal) gets `409 build_running`.
@@ -237,16 +237,16 @@ Today `JobRunner.#finish` reloads the course once, when the task ends.
   - `#finish` reloads the course only when the job's own log has commits. A parent job's own log has none, so do it for every op in `PARENT_OPS` (TASK-004).
   - Stop uses the existing `cancel` (Ctrl+C, then a kill after ten seconds). Closing the server stops its builds in the same way.
   - Client: `useStartBuild()` posts `{ op: "build", rig, args }` and invalidates `["builds", "active"]` and `["jobs"]`. Add `build` to `opLabel`, `cliCommand` and `opAvailability`: a waiting build doesn't make the course busy.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - `jobs.test.ts`: exact argv for each option; unknown args and any flag except `gitInit` give 422 with no process; while a build waits (no lock file) `revise` is accepted, and with a live lock it gets `409 rig_busy`; a stale lock doesn't block; a second build gets `409 build_running`; three running tasks plus a waiting build leave room for one more; build events of a shell session reach the store; the course is reloaded at the end although the build has no commits of its own.
   - `ops.test.ts`: `cliCommand` for a build with and without options.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the local server and Activity and tasks.
+- [x] **Documentation Update**: Invoke **Document** update mode for the local server and Activity and tasks.
 - **Verify**: `pnpm vitest run apps/server/test/jobs.test.ts apps/web/test/features/jobs/ops.test.ts` passes.
 - **Depends on**: TASK-002
 
 ### TASK-004: Follow a build's parts, wherever it was started
 
-- [ ] **Implementation**: `JobFollower` in `apps/server/src/jobs/follower.ts`, one per live parent job. `PARENT_OPS = ["build", "new", "revise"]`. A parent job has the name of its command. `rig new` and `rig revise` group their research steps the same way (FEAT-024, FEAT-025), so they get live progress too, and FEAT-029 builds on it. A `new` or `revise` that has no children behaves as today.
+- [x] **Implementation**: `JobFollower` in `apps/server/src/jobs/follower.ts`, one per live parent job. `PARENT_OPS = ["build", "new", "revise"]`. A parent job has the name of its command. `rig new` and `rig revise` group their research steps the same way (FEAT-024, FEAT-025), so they get live progress too, and FEAT-029 builds on it. A `new` or `revise` that has no children behaves as today.
   - **Start:** when `JobRunner` starts a parent op, and whenever `reconcile()` finds a running parent job that isn't followed. That covers a build started in a terminal, and one that was already running when the server started.
   - **Find children:** `repo.childJobs(parentId)` after a reconcile, at most every 2 seconds while no child runs, and every 5 seconds while the build waits.
   - **Follow the running child** with a `JobTail` every 250 ms. Reduce with `reduceWork`, call `refreshSoon` on each commit (as TASK-002), and update the child's row on start and on each commit.
@@ -256,18 +256,18 @@ Today `JobRunner.#finish` reloads the course once, when the task ends.
   - **Remember for the summary:** finish times without waiting periods, and the lessons that couldn't be written. On start, read the logs of children that already ended.
   - `ws.ts`: for a parent job, send `child` after the snapshot and forward `child`, `event` and `content` from the follower. The socket closes when the *parent* ends.
   - `useJobStream`: keep `child: { job, events }` with its own last `seq`. Accept events whose `jobId` is the current child. A new `child` message replaces the old one. A `snapshot` clears the child.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - `follower.test.ts` with an injected clock, real log files and fake locks: a child is found and followed; the second child replaces the first; retries don't change the totals; events are filtered as described; a commit refreshes the course; a parent whose lock disappears becomes `interrupted`.
   - **A waiting build started in the terminal survives a server restart:** create the lock and logs, start a second runner on the same home, and check that the build is still running and followed.
   - `ws.test.ts`: `snapshot`, `child`, child events, then a second `child`; a snapshot of a child with 5,000 agent events stays under 1 MiB; the socket stays open when a child ends.
   - `stream.test.tsx`: events of an unknown job are ignored; the child's `seq` doesn't affect the parent's.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the local server and architecture.
+- [x] **Documentation Update**: Invoke **Document** update mode for the local server and architecture.
 - **Verify**: `pnpm vitest run apps/server/test/follower.test.ts apps/server/test/ws.test.ts apps/web/test/features/jobs/stream.test.tsx` passes.
 - **Depends on**: TASK-001, TASK-003
 
 ### TASK-005: Build status, pause and dismiss in the API
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `timeLeft` and `buildSummarySchema` (sections 2.2 and 2.3), with `buildTotals` and `buildParts` from FEAT-026.
   - `summarizeBuild(job)` in `apps/server/src/builds/summary.ts` combines the stored state, the follower, the loaded course and the control file. For an ended build it reads the logs of the parent and its children once and caches the result by id. Totals are always worked out from the course as it is now.
   - `JobRunner.get`, `list` and `snapshot` fill `build` for builds. `GET /api/jobs` supports `op` and `parent`.
@@ -281,17 +281,17 @@ Today `JobRunner.#finish` reloads the course once, when the task ends.
 
     An id that isn't a build gives 404.
   - Client: `useActiveBuilds()` with key `["builds", "active"]`. It refetches every 3 seconds while one runs, every 15 while one waits and otherwise every 30, on window focus, and in the background (needed for notifications). `useCourseBuild(uuid)` returns that course's active build, or else `build` from `GET /api/jobs?rig=<uuid>&op=build&limit=1`. Also `usePauseAfterPart()` and `useDismissBuild()`.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - `time-left.test.ts`: 9 and 10 finished lessons; a steady pace; a slower recent pace widens the range; one 8-hour gap is capped; both units and their boundary; nothing remaining.
   - `builds.test.ts`: every state and reason, including the `job.status` fallbacks; **a retry doesn't change the total**; a paused build replaced by a newer one isn't active; dismissing; a terminal build; `part` for a flashcards part; `unwritten` drops a lesson that was written later; the lists with and without `parent`.
   - **Server security:** each new route, and `POST /api/jobs` with `build`, refuses a missing token (401), a foreign origin (403), a path or unknown key in the body (422) and a malformed id (422), starts no process and leaves the control file alone.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the local server.
+- [x] **Documentation Update**: Invoke **Document** update mode for the local server.
 - **Verify**: `pnpm vitest run packages/contract/test/status apps/server/test/builds.test.ts` passes.
 - **Depends on**: TASK-004
 
 ### TASK-006: Build status on the course page
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `BuildStatus` pattern in `packages/ui`: a card with a heading, one `Badge` for the state, a `Progress` bar with its text, and slots for the now line, time left, hint, `problems` list, controls and actions. Only the heading and state sit in a `role="status"` region, so changes of state are announced and progress is not. No looping animation. All text comes in through props; defaults go in `DEFAULT_BUILD_STATUS_LABELS`.
   - `BuildPanel` (`features/build/build-panel.tsx`) for one course, placed in `course-view.tsx` right after `CourseHeader`. It shows:
 
@@ -309,69 +309,69 @@ Today `JobRunner.#finish` reloads the course once, when the task ends.
   - Continue is the ink button, unless the page also shows the "review the outline" section, which then keeps it.
   - **Stop building** asks first (`Dialog`). It isn't offered for a terminal build, whose hint says how to stop it.
   - **The map updates itself:** `BuildPanel` and the header share `useActiveBuilds()`. `BuildAlerts` (mounted in `Layout` by TASK-009; mount an effect-only version now) calls `invalidateCourse` whenever a build's `contentAt` changes. So the map, a chapter list or a "not written yet" lesson page updates on any page.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - `build-status.test.tsx`: the region contains the heading and state but not the progress text; the bar has a name and value.
   - `build-panel.test.tsx`: each row of the table; **every state and reason** shows its text from section 6; flashcards part; time left only when present; Continue sends the right body; the switch calls the route while running and nothing after; a terminal build has no Stop; errors are shown; the outline section keeps the ink button.
   - `course-view.test.tsx`: when `contentAt` changes, the course is fetched again and a new lesson becomes a link.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the course page (`docs/features/course_flow_map.md`), Activity and tasks, and the design system.
+- [x] **Documentation Update**: Invoke **Document** update mode for the course page (`docs/features/course_flow_map.md`), Activity and tasks, and the design system.
 - **Verify**: the tests above pass. `build-status.stories.tsx` has a story per state and a `Themes` story, and `pnpm --filter @learn-rig/ui test:stories` passes with axe in Paper and Graphite. `scripts/skills/design-skill.test.ts` passes after adding the pattern to `components.md`.
 - **Depends on**: TASK-005
 
 ### TASK-007: Build indicator in the header
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `BuildIndicator` pattern: a pill of the same height as the journey chip, with a small static progress ring and short text. It supports `asChild` for a router link, like `NextTopicCard`. An icon and text carry the state, not colour alone.
   - `BuildChip` (`features/build/build-chip.tsx`) in `layout.tsx`, before `JourneyChip`. One active build links to its course; several show their number and link to Activity. With exactly one build that is paused, an `IconButton` next to it hides it. On narrow headers the text is hidden and the accessible name stays.
   - It renders nothing while loading, on an error, or without active builds. The header must not move when it appears: it sits in the right-hand group, which already aligns to the end.
-- [ ] **Unit Tests**: running, waiting, paused and several builds; the link target; hiding calls the route and removes the chip; nothing for no builds or a failed request; the accessible name in each state; game elements on and off.
-- [ ] **Documentation Update**: Invoke **Document** update mode for the learning shell and the design system.
+- [x] **Unit Tests**: running, waiting, paused and several builds; the link target; hiding calls the route and removes the chip; nothing for no builds or a failed request; the accessible name in each state; game elements on and off.
+- [x] **Documentation Update**: Invoke **Document** update mode for the learning shell and the design system.
 - **Verify**: `pnpm vitest run apps/web/test/features/build/build-chip.test.tsx apps/web/test/features/shell` passes. Stories, both themes and axe as in TASK-006.
 - **Depends on**: TASK-005
 
 ### TASK-008: A build as one task in Activity
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Activity and **Recent tasks** list only tasks without a parent. `JobRunBadge` uses the build's state for a build. This matters: a build that paused has job status `succeeded`, and one with a few unwritten lessons has `failed`.
   - The task page of a build shows `BuildPanel` in place of `JobStatus`, then **Parts** (`build-parts.tsx`): each child in order with its title, status and decision, linking to its own task page. Below it, **Progress** lists the tasks of the part that is running, from `stream.child`. The terminal output and usage stay as they are.
   - The task page of a child links back to its build.
   - **Keep and Undo for a whole build**, and in the same way for a `revise` that has children. A `new` task offers neither. Such a task has no commits of its own, so `serialize` derives its `decision` from its children that have commits: `null` until the build ends or if there are none, `pending` if any is pending, `reverted` if all are, otherwise `kept`. `POST /api/jobs/:id/ack` keeps every pending child. `POST /api/jobs/:id/revert` runs `rig revert <build id> --rig=<path>`. That is one `revert` job with one commit. After it ends, reconcile (FEAT-026's import marks the build and its parts as undone) and reload the course. No diff is loaded for a whole build; each part's page has its own.
-- [ ] **Unit Tests**:
+- [x] **Unit Tests**:
   - `jobs-view.test.tsx`: children aren't listed; the badges for a paused build and for one with gaps.
   - `job-view.test.tsx`: parts in order; the current part's tasks; the link back; Keep and Undo with the confirmation; a running build has neither.
   - `jobs.test.ts`: the derived decision for each mix of children; ack changes only pending children; undoing a running build gets `409 not_pending`; after an undo the parts are `reverted`.
-- [ ] **Documentation Update**: Invoke **Document** update mode for Activity and tasks and the local server.
+- [x] **Documentation Update**: Invoke **Document** update mode for Activity and tasks and the local server.
 - **Verify**: `pnpm vitest run apps/web/test/features/jobs apps/server/test/jobs.test.ts` passes.
 - **Depends on**: TASK-006
 
 ### TASK-009: Tell the learner when a build finishes, pauses or stops
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - `BuildAlerts` in `Layout` compares each result of `useActiveBuilds()` with the one before. When a build that was running or waiting becomes paused or leaves the list, it reads `GET /api/jobs/:id` and announces `build.state`. The first result after loading the app announces nothing, and each build and state is announced once.
   - **Page visible:** the shell toast (`useShowToast`), with **Open course**. **Page hidden, with notifications on:** `new Notification(title, { body, tag })`, with `tag` = build id and state, so several tabs show one. A click focuses the window and opens the course. **Hidden without notifications:** keep the toast until the page is visible.
   - The switch in `BuildPanel` calls `Notification.requestPermission()` only when the learner turns it on. If the browser refuses, the switch goes back and the hint of section 6.4 appears. Without the API, there is no switch. Turning it off removes the stored value.
-- [ ] **Unit Tests** (with a fake `Notification`): finished, finished with gaps, paused for each reason and stopped; nothing on first load; never twice; visible, hidden with and without permission; permission is requested only on a click; denied; API missing; the click opens the course.
-- [ ] **Documentation Update**: Invoke **Document** update mode for Activity and tasks and the learning shell.
+- [x] **Unit Tests** (with a fake `Notification`): finished, finished with gaps, paused for each reason and stopped; nothing on first load; never twice; visible, hidden with and without permission; permission is requested only on a click; denied; API missing; the click opens the course.
+- [x] **Documentation Update**: Invoke **Document** update mode for Activity and tasks and the learning shell.
 - **Verify**: `pnpm vitest run apps/web/test/features/build` passes. By hand in Chrome on `http://127.0.0.1`: allow notifications, switch to another window, and finish a scripted build.
 - **Depends on**: TASK-006
 
 ### TASK-010: The same status line in the terminal
 
-- [ ] **Implementation**: `rig build` prints its parts through FEAT-026's output. Add one line below it that is rewritten in place, built with the same `reduceWork` and `workNow`: `  subnets-and-routing/L0: reading docs.aws.amazon.com`. The CLI keeps exact names, as `learn-rig-voice` asks. Print it only when stdout is a terminal, `--json` is absent and `LEARN_RIG_SHELL_JOB` isn't set; in the app's terminal it would fill the saved output. Clear it before any other line and at the end. If FEAT-026 already has its own wording for what is happening now, replace that instead of adding a second one.
-- [ ] **Unit Tests**: the line for each action; cleared before a permanent line; absent without a terminal, with `--json` and in an app task.
-- [ ] **Documentation Update**: Invoke **Document** update mode for usage (progress output).
+- [x] **Implementation**: `rig build` prints its parts through FEAT-026's output. Add one line below it that is rewritten in place, built with the same `reduceWork` and `workNow`: `  subnets-and-routing/L0: reading docs.aws.amazon.com`. The CLI keeps exact names, as `learn-rig-voice` asks. Print it only when stdout is a terminal, `--json` is absent and `LEARN_RIG_SHELL_JOB` isn't set; in the app's terminal it would fill the saved output. Clear it before any other line and at the end. If FEAT-026 already has its own wording for what is happening now, replace that instead of adding a second one.
+- [x] **Unit Tests**: the line for each action; cleared before a permanent line; absent without a terminal, with `--json` and in an app task.
+- [x] **Documentation Update**: Invoke **Document** update mode for usage (progress output).
 - **Verify**: `pnpm vitest run apps/cli/test` for the printer's test file passes.
 - **Depends on**: TASK-001
 
 ### TASK-011: Follow a build from start to finish in the browser
 
-- [ ] **Implementation**:
+- [x] **Implementation**:
   - Let `fake-claude.mjs` write files: an optional `outputs` list in its config, one entry per run like `sequence`, mapping a path to its text. It writes them under the current folder before printing. Refuse absolute paths and `..`. An `author` run needs the lesson, its questions and `sources.json`; the exact paths are in `packages/runner/src/author/stage.ts` and `collect.ts`.
   - `e2e/build.spec.ts` uses its own server and a copy of `swimming-mini` (its citations are optional, so no page is read). Give the copy its own Git repository, two `author` parts for different chapters or depths, and remove the lessons those parts write. Use concurrency 1 and a delay in the fake agent, so the test can act during a part.
   - Flow: `POST /api/jobs` with a build and "pause after each part" → the course page shows the part and the count → the first lesson becomes a link and opens **while the build runs** → the header shows the build → it pauses → **Continue** → it finishes with a toast and the header is empty.
   - Second test: start `rig build` as a separate process. It appears in the header within 35 seconds, or at once after a window focus.
   - Add `build-status` (running) and `build-indicator` (running) to `e2e/ui/patterns.spec.ts`. The changed task label also changes the `job-running` screenshots. Regenerate the Linux baselines with `scripts/ui-baselines.sh`.
-- [ ] **Unit Tests**: `fake-claude.mjs` writes `outputs` in order and refuses unsafe paths (in the existing process test of the fixture, or a new small one).
-- [ ] **Documentation Update**: Invoke **Document** update mode for all areas named above, and check that no page still says "2 of 5 parts".
+- [x] **Unit Tests**: `fake-claude.mjs` writes `outputs` in order and refuses unsafe paths (in the existing process test of the fixture, or a new small one).
+- [x] **Documentation Update**: Invoke **Document** update mode for all areas named above, and check that no page still says "2 of 5 parts".
 - **Verify**: `pnpm build`, then `pnpm e2e --project=chromium e2e/build.spec.ts`. Then the full `pnpm verify` alone, after the last documentation edit.
 - **Depends on**: TASK-006, TASK-007, TASK-008, TASK-009
 
@@ -553,16 +553,16 @@ These names match the FEAT-024 and FEAT-026 specs. Until FEAT-026 exists, server
 
 ## 11. State Tracking
 
-- [ ] TASK-001: Every running task says what it is doing now
-- [ ] TASK-002: Saved lessons appear while a task is still running
-- [ ] TASK-003: Start, continue and stop a build through the server
-- [ ] TASK-004: Follow a build's parts, wherever it was started
-- [ ] TASK-005: Build status, pause and dismiss in the API
-- [ ] TASK-006: Build status on the course page
-- [ ] TASK-007: Build indicator in the header
-- [ ] TASK-008: A build as one task in Activity
-- [ ] TASK-009: Tell the learner when a build finishes, pauses or stops
-- [ ] TASK-010: The same status line in the terminal
-- [ ] TASK-011: Follow a build from start to finish in the browser
+- [x] TASK-001: Every running task says what it is doing now
+- [x] TASK-002: Saved lessons appear while a task is still running
+- [x] TASK-003: Start, continue and stop a build through the server
+- [x] TASK-004: Follow a build's parts, wherever it was started
+- [x] TASK-005: Build status, pause and dismiss in the API
+- [x] TASK-006: Build status on the course page
+- [x] TASK-007: Build indicator in the header
+- [x] TASK-008: A build as one task in Activity
+- [x] TASK-009: Tell the learner when a build finishes, pauses or stops
+- [x] TASK-010: The same status line in the terminal
+- [x] TASK-011: Follow a build from start to finish in the browser
 
 Legend: [ ] Not started | [/] In progress | [x] Completed
