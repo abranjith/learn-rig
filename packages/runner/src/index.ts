@@ -22,6 +22,7 @@ export {
   designerManifestGates,
 } from "./designer/gates.js";
 export { type DesignerNotes, designerNotesSchema, parseDesignerNotes } from "./designer/notes.js";
+export { agreedNames, openWebProblems } from "./designer/open-web.js";
 export {
   bridgeFromCompare,
   citationModeFor,
@@ -173,7 +174,6 @@ export { getOp, OPS } from "./ops/registry.js";
 export {
   RESEARCH_BUDGET_USD,
   researchOp,
-  researchRangeProblem,
 } from "./ops/research.js";
 export {
   earlierBuildToUndo,
@@ -233,7 +233,6 @@ export {
 } from "./pipeline/parent-job.js";
 export { createSpendingLimit, type SpendingLimit } from "./pipeline/spending.js";
 export type { TaskResult, TaskStatus, TaskStop } from "./pipeline/task.js";
-export { appliedRig } from "./plan/approval.js";
 export { type OpenPageResult, openPages, type PageToOpen } from "./plan/open-pages.js";
 export {
   buildSandboxProfile,
@@ -242,7 +241,15 @@ export {
 } from "./profile/build-profile.js";
 export { checkSources, type SourceCheck } from "./refresh/check.js";
 export { checkRefreshScope, citedRecords } from "./refresh/cited.js";
-export { describeRefresh, type RefreshReport, refreshReport } from "./refresh/report.js";
+export { planRefresh } from "./refresh/plan.js";
+export {
+  describeRefresh,
+  type RefreshPreviewReport,
+  type RefreshReport,
+  refreshPreview,
+  refreshReport,
+  rewriteLines,
+} from "./refresh/report.js";
 export {
   type CheckedPage,
   type CheckedPages,
@@ -254,6 +261,7 @@ export {
   type RefusedPage,
 } from "./research/check-proposed.js";
 export { hasOwnSources } from "./research/notes.js";
+export { researchRangeProblem, topicsToResearch } from "./research/target.js";
 export { loadSkill, SKILLS_DIR } from "./skills/load.js";
 export {
   checkStartPages,

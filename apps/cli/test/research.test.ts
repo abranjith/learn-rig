@@ -1,7 +1,7 @@
 // @module-tag git
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadRig } from "@learn-rig/contract";
+import { checkNames, loadRig } from "@learn-rig/contract";
 import { createFsReader } from "@learn-rig/contract/node";
 import type { AgentEventDraft } from "@learn-rig/runner";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -43,12 +43,19 @@ const FAILED: AgentEventDraft[] = [
 ];
 
 type Special = Parameters<typeof researchAgent>[1];
-function research(args: readonly string[] = [], special?: Special) {
+/** The flag that agrees to the names of this search: the course has a folder of the learner's own. */
+async function agreement(args: readonly string[] = []): Promise<string[]> {
+  const { rig: loaded } = await loadRig(await createFsReader(repo.rigDir));
+  if (loaded === undefined) throw new Error("the course does not load");
+  const tracks = args.filter((_, index) => args[index - 1] === "--track");
+  const scope = { for: "sources", ...(tracks.length === 0 ? {} : { chapters: tracks }) } as const;
+  return ["--share-names", (await checkNames(loaded, scope, {})).digest];
+}
+async function research(args: readonly string[] = [], special?: Special) {
   const adapter = researchAgent(web, special);
   const services = { adapter, openWeb: web.env };
-  return rig(["research", repo.rigDir, ...args], { env: repo.env, homedir: home, services }).then(
-    (result) => ({ ...result, adapter }),
-  );
+  const command = ["research", repo.rigDir, ...args, ...(await agreement(args))];
+  return { ...(await rig(command, { env: repo.env, homedir: home, services })), adapter };
 }
 const subjects = async () =>
   (await repo.git("log", "--format=%s")).split("\n").filter((line) => line.startsWith("rig "));
@@ -69,7 +76,8 @@ describe("rig research", { timeout: 60_000 }, () => {
     expect(first.code).toBe(0);
     expect(await subjects()).toHaveLength(3);
     expect((await subjects()).at(-1)).toBe("rig plan-edit: raise the contract range to ^1.3.0");
-    expect(first.out).toContain("Topic titles and summaries may appear in web searches.");
+    // Only the names the learner agreed to are shared, so the general notice would be wrong.
+    expect(first.out).not.toContain("summaries may appear in web searches");
     expect(first.out).toContain("Freestyle breathing: saved");
     expect(first.out).toContain("Starting well: saved");
     expect(first.out).toContain(
@@ -192,7 +200,7 @@ describe("rig research", { timeout: 60_000 }, () => {
   });
 
   it("does not raise the range for a run that can't start", async () => {
-    const result = await rig(["research", repo.rigDir], {
+    const result = await rig(["research", repo.rigDir, ...(await agreement())], {
       env: repo.env,
       services: { adapter: researchAgent(web), openWeb: web.env },
     });

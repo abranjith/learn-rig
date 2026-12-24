@@ -1,14 +1,15 @@
 import {
   type CoursePlan,
   coursePlan,
+  courseUpdate,
   levelId,
   loadRig,
   type Manifest,
   type Rig,
 } from "@learn-rig/contract";
 import { createFsReader } from "@learn-rig/contract/node";
-import { formatChanges } from "./curriculum-print.js";
 import { formatPlan } from "./plan-print.js";
+import { formatUpdate } from "./update-print.js";
 
 /** What several commands print about a course as it is on disk. */
 
@@ -34,6 +35,6 @@ export function planText(rig: Rig, rigArg: string, plan: CoursePlan = coursePlan
     ...rig.manifest.levels.map(({ label }, index) => [levelId(index), label] as const),
     ...rig.manifest.bridges.map(({ id, label }) => [id, label] as const),
   ]);
-  const changeSet = rig.curriculum?.pendingChangeSet;
-  return `${formatPlan(plan, rigArg, labels)}${changeSet === undefined ? "" : formatChanges(changeSet.changes)}`;
+  const update = courseUpdate(rig);
+  return `${formatPlan(plan, rigArg, labels)}${update === null ? "" : `\n${formatUpdate(update, rig, rigArg)}`}`;
 }

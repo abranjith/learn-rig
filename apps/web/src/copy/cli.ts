@@ -73,7 +73,7 @@ export function cliCommand(rigId: string, op: string, args: Record<string, unkno
       command.push("plan", "edit", quote(rigId));
       for (const edit of edits) {
         const [name, value] = planEditFlag(edit);
-        command.push(`--${name}`, quote(value));
+        command.push(`--${name}`, ...(value === undefined ? [] : [quote(value)]));
       }
     }
   }

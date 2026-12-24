@@ -4,14 +4,19 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
   BUILD_SETUP_OPS,
+  type BuildProblem,
   type BuildSummary,
+  checkNames,
   checkPlanEdits,
   type Job,
   type JobLogEvent,
   type JobRequest,
   jobRequestSchema,
+  openWebRun,
+  type PlanEditProblem,
   type Rig,
   ulidSchema,
+  updatePath,
 } from "@learn-rig/contract";
 import {
   type CatalogRow,
@@ -194,6 +199,39 @@ interface LaunchSpec {
   check?: () => void;
 }
 
+function refuseEdits(
+  problems: readonly PlanEditProblem[],
+  path: (problem: PlanEditProblem) => string,
+): void {
+  if (problems.length === 0) return;
+  throw new ApiError(
+    409,
+    "plan_edit_refused",
+    "The plan was not changed",
+    problems.map((problem) => ({
+      path: path(problem),
+      message: problem.message,
+      code: problem.code,
+    })),
+  );
+}
+
+/** Refuses what this course can't take, or not yet (FEAT-030 section 1.1). */
+function checkCourse(rig: Rig, request: JobRequest): void {
+  if (request.op === "plan-edit")
+    refuseEdits(checkPlanEdits(rig, request.args.edits), ({ index }) => `args.edits.${index}`);
+  if (request.op === "revise" && request.args.deepen !== undefined)
+    refuseEdits(
+      checkPlanEdits(rig, [{ type: "deepen", ...request.args.deepen }]),
+      () => "args.deepen",
+    );
+  const { path } = updatePath(rig, request);
+  if (path === "plan")
+    throw new ApiError(409, "needs_plan", "These lessons need sources and a plan first");
+  if (path === "preview")
+    throw new ApiError(409, "needs_preview", "Check the sources and look at the result first");
+}
+
 export class JobRunner {
   readonly #options: JobRunnerOptions;
   readonly #repo: ReturnType<typeof createJobRepository>;
@@ -218,6 +256,26 @@ export class JobRunner {
     this.#builds = createBuildRepository(options.db, options.clock);
   }
 
+  /**
+   * Starts what the app asked for. First it refuses an open-web run on a course with the
+   * learner's own sources when they didn't agree to exactly the names it would use; the op
+   * checks that again, and its check is the one that counts.
+   */
+  async request(input: unknown): Promise<Job> {
+    const request = validate(jobRequestSchema, input);
+    if (request.op === "revise" || request.op === "research") {
+      const rig = this.#options.loadedRig?.(request.rig);
+      const run = rig === undefined ? null : openWebRun(rig, request);
+      if (run && (await checkNames(run.rig, run.scope, request.args)).state !== "agreed")
+        throw new ApiError(
+          409,
+          "names_changed",
+          "Agree to the names this course may share for this run",
+        );
+    }
+    return this.start(request);
+  }
+
   start(input: unknown): Job {
     if (this.#closed) throw new ApiError(409, "not_running", "The server is shutting down");
     const request = validate(jobRequestSchema, input);
@@ -227,23 +285,9 @@ export class JobRunner {
       argv: (rigPath, id) => buildJobArgv(request, rigPath, id),
       terminal: request.terminal,
       check: () => {
-        if (request.op === "plan-edit") {
-          const rig = this.#options.loadedRig?.(request.rig);
-          // The command checks the committed course again, and has the last word.
-          const problems = rig === undefined ? [] : checkPlanEdits(rig, request.args.edits);
-          if (problems.length > 0) {
-            throw new ApiError(
-              409,
-              "plan_edit_refused",
-              "The plan was not changed",
-              problems.map(({ index, code, message }) => ({
-                path: `args.edits.${index}`,
-                message,
-                code,
-              })),
-            );
-          }
-        }
+        const rig = this.#options.loadedRig?.(request.rig);
+        // The command checks the committed course again, and has the last word.
+        if (rig !== undefined) checkCourse(rig, request);
         if (request.op !== "revert") return;
         const target = this.#repo.getJob(request.args.job);
         if (
@@ -754,6 +798,13 @@ export class JobRunner {
     const id = this.#builds.newestBuild(rigUuid);
     const job = id === undefined ? undefined : this.#repo.getJob(id);
     return (job && this.#summary(job)) ?? null;
+  }
+
+  /** What the newest build of a course couldn't write; `latestBuild` reads its logs first. */
+  buildProblems(rigUuid: string): { failed: BuildProblem[]; skipped: BuildProblem[] } | undefined {
+    const id = this.#builds.newestBuild(rigUuid);
+    if (id === undefined) return undefined;
+    return (this.#followers.get(id)?.history ?? this.#histories.get(id))?.problems();
   }
 
   /** The newest build of each course that runs, waits or is paused, in that order. */

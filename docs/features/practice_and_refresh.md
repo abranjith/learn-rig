@@ -35,9 +35,22 @@ rig refresh tea-brewing --track basics
 
 `rig quiz` takes `--count` from 1 to 6 and defaults to 2. `rig assess` covers the whole rig by default. Repeat `--track` to select tracks or pass `--node` to select a single node. For cards, `--level` limits which rows are used. For scenarios, `--level` sets the readiness requirement, which defaults to L0. Scenario `--count` is the total active scenarios wanted per boss, from 1 to 6 with a default of 4. `--limit` caps assess and refresh tasks in curriculum order.
 
-Run `rig refresh --check-only` to inspect the working tree, including uncommitted edits. It works outside Git, needs no agent and writes no files or job log. Each cited record is `unchanged`, `changed` or `unreadable`. A missing source registration appears as an unreadable record. Use `--json` for counts, changed and unreadable records, affected layers and overlays, and skipped units. Give `--track` or `--node` to narrow a check or regeneration.
+Run `rig refresh --check-only` to inspect the working tree, including uncommitted edits. It works outside Git, needs no agent and writes no files or job log. Each cited record is `unchanged`, `changed` or `unreadable`. A missing source registration appears as an unreadable record. Use `--json` for counts, changed and unreadable records, affected layers and overlays, skipped units, the exact `rewrite` list and its `digest`. Give `--track` or `--node` to narrow a check or regeneration.
 
-Without `--check-only`, refresh reads the committed rig. The plan shows the source report, the task count and spending ceiling, and how many reviewed layers will return to `draft`. `--include-unreadable` also schedules material that cites unreadable records. The agent must replace those citations or drop the unsupported claims. `--dry-run` replays sources and previews the plan and invocations without calling the agent or committing. Review drafts with `rig review <rig>`, or restore the files from a job with `rig revert <job-id>`. [Runner op pipeline](runner_op_pipeline.md)
+Without `--check-only`, refresh reads the committed rig and shows its list before it writes: the source report, the lessons and comparisons it would rewrite, and how many of those lessons a person had checked. They return to `draft`. In a terminal it then asks `Rewrite 3 lessons and 1 comparison now?`. On yes it reads the sources once more and rewrites only when the list is still the same. If a source changed in the meantime, it stops with exit code 3 and rewrites nothing.
+
+- **`--yes`** rewrites without asking.
+- **`--expect <digest>`** rewrites only when the list still has this digest. Get it from `rig refresh --check-only --json` on a committed rig, or from `rig refresh --json`.
+- **Without a terminal** and without one of these flags, `rig refresh` prints the list and exits with 3 when there is something to rewrite. **Scripts that ran `rig refresh` before need `--yes` now.**
+- **Nothing to rewrite** prints `nothing to rewrite: every cited source is unchanged` and exits with 0.
+
+The job log keeps the list as one `refresh_plan` event: addresses, ids and counts, never text from a source. A check started by the app is a job too, without tasks, agent or commits.
+
+`--include-unreadable` also schedules material that cites unreadable records. The agent must replace those citations or drop the unsupported claims. `--dry-run` replays sources and previews the plan and invocations without calling the agent or committing. Review drafts with `rig review <rig>`, or restore the files from a job with `rig revert <job-id>`. [Runner op pipeline](runner_op_pipeline.md)
+
+### Check sources in the app
+
+In **Course tools**, **Check sources again** runs the check and shows the same list. The **Rewrite** button there passes the list's digest, so the app rewrites what you saw or nothing. The app has no way to rewrite because of a changed source without that list. [Check sources, then decide](jobs_ui.md#check-sources-then-decide)
 
 ## Inputs and outputs
 

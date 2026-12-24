@@ -169,6 +169,7 @@ export {
   type BuildStatusProps,
   DEFAULT_BUILD_STATUS_LABELS,
 } from "./patterns/build-status.tsx";
+export * from "./patterns/change-list.tsx";
 export {
   DepthSwitcher,
   type DepthSwitcherLinkProps,

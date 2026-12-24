@@ -136,24 +136,11 @@ describe("a change", () => {
   it.each([
     ["Block docs.example.org", { type: "block-site", site: "docs.example.org" }],
     ["Allow bad.example.org", { type: "allow-site", site: "bad.example.org" }],
-    [
-      "Add https://ask.example.org/a",
-      { type: "add-page", topic: "soil", url: "https://ask.example.org/a" },
-    ],
   ])("%s sends one edit", async (name, edit) => {
     const { sent } = openWithTask(
       response({
         plan: {
           avoid: ["bad.example.org"],
-          openRequests: [
-            {
-              topic: "soil",
-              title: "Soil",
-              depth: "L0",
-              reason: "Facts.",
-              page: "https://ask.example.org/a",
-            },
-          ],
         },
       }),
       { args: args(edit) },

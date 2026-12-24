@@ -257,6 +257,9 @@ on whether the topic list is approved.
   proposals. A second `rig revise` **replaces** the pending set (the Designer sees the earlier
   one and carries over what still applies).
 
+  By default this run searches the web too, and sources are found for what it adds. See
+  [Changing an approved course](#changing-an-approved-course).
+
 #### Changing a proposed plan with research
 
 On a proposed plan, `rig revise` works like `rig new`: one parent job with a job for each step.
@@ -283,6 +286,100 @@ Steps 2 and 3 are left out when no topic needs them, for example when your note 
 - **`--no-research`** changes the outline in one job with your own sources and no open web. Text the
   Designer writes from your notes becomes part of the outline, so a later run on the web can see it.
 
+### Changing an approved course
+
+`rig revise` on an approved course prepares an **update**. Lessons, sources and the outline stay as
+they are until you run `rig approve`. Besides the changes above, an update can hold:
+
+- **new chapters** (`add-track`), each with all its topics;
+- **new parts** (`add-phase`), so that the new lessons get written. The Designer only names chapters to
+  go deeper in. learn-rig works out the parts: one for each depth that no part covers yet, plus
+  challenges and flashcards for a new chapter when the course has them;
+- **the sources** of its topics, and **the sites** those are on. Only learn-rig writes these two;
+- **what it leaves out**, with the reason.
+
+An update needs the contract range `^1.4.0`, because older versions of learn-rig can't read it.
+
+**Finding its sources.** `rig research <rig> --pending` looks for sources for the update, one chapter at
+a time: for its new topics, and for topics in chapters that go deeper. What it finds is saved in the
+update, never in the course. Chapters that finish at the same time keep each other's sources, and a
+chapter that fails doesn't affect the others. `--track <id>` does one chapter again. Your own notes are
+matched in a step of their own without web access, as always.
+
+A new note replaces the update. Sources already found for topics that are still in it are kept.
+
+**The command.** `rig revise` runs one parent job, as `rig new` does, with a job for each step:
+
+1. Raise the `contract` range to `^1.4.0`, only when it is older.
+2. Work out the changes from your note. This is left out with `--deepen` alone.
+3. Plan deeper lessons for each `--deepen <chapter>`, without an agent. The default is the first depth
+   of the course that no part covers for that chapter. `--to <depth>` plans every depth up to that one.
+4. Find sources on the web, one chapter at a time.
+5. Match your own notes, when the course names a folder or server of yours, without web access.
+
+- When step 2 or 3 fails, no update is saved, and the command exits with 1 or 2.
+- When a chapter in step 4 fails, the update is kept. The command exits with 1 and names the chapter and
+  the command that tries again.
+- `rig revert <job-id>` with the parent's id undoes every step in one commit.
+- `--no-research` leaves out steps 4 and 5, and step 2 works with your own sources only. An update made
+  this way can be approved without sources.
+- In a course with sources of your own, the command first asks which names a search may use. The list has
+  every name ticked. Without a terminal it stops with exit code 3 and prints the names and the
+  `--share-names` command to go on with.
+- `rig plan <rig>` shows the update at any time, and `--json` has it as `update`.
+- `rig author` still writes a depth that no part covers, and prints a note that `rig revise --deepen`
+  would research and plan it first.
+
+### What may appear in web searches
+
+A run that searches the web never holds lessons, questions, source records, your notes, job logs or
+`rig.yaml`. For an update, learn-rig gives it one generated file about the course, with short ids such as
+`c1` and `t4` in place of the real ones.
+
+How much that file says depends on whether the course has **sources of your own**: a folder or server it
+may read, or a source record or planned source from one. Names and summaries may then have come from your
+notes.
+
+| What the run sees                                               | Only web sources | Sources of your own                     |
+| --------------------------------------------------------------- | ---------------- | --------------------------------------- |
+| Your note, goal, prior knowledge, time, comparisons             | Yes              | Yes                                     |
+| Starting pages, allowed and blocked sites                       | Yes              | Yes                                     |
+| Address and title of planned web pages                          | Yes              | Yes, except for topics you keep private |
+| Titles of the course, chapters and topics, and names of depths  | Yes              | Only the names you agreed to share      |
+| Summaries, prerequisites, who the course is for, depth guidance | Yes              | No                                      |
+
+- **You agree to the exact names, for one run.** The agreement is a digest of the list. When a name
+  changes, the run doesn't start (exit 3) and asks again. This also holds for `rig research` without
+  `--pending`.
+- **A name you keep private** is replaced by `(kept private)`. A private chapter keeps its topics private
+  too. These topics get sources only from your own material.
+- **Without an agreement** nothing goes to the web. Use `--no-research` to work with your own sources.
+- **A limit:** learn-rig sees from the files whether a course has sources of your own. When you took them
+  out by hand, it can't know that a title once came from them.
+
+### What needs a plan after approval
+
+An approved course can be used while you change it. Small additions start at once; anything that
+changes the outline or its depth waits as a plan that you approve first.
+
+| Request on an approved course                                                              | What happens                                                         |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Extra questions, flashcards or challenges                                                  | Starts at once                                                       |
+| Write a lesson, a chapter or a part that a part of the course covers                       | Starts at once                                                       |
+| Rewrite a lesson that is already written                                                   | Starts at once                                                       |
+| Add a comparison, or write comparisons only                                                | Starts at once                                                       |
+| Mark lessons as checked                                                                    | Starts at once                                                       |
+| Instant plan edits: sites, pages, parts that haven't started, answers to site requests     | Starts at once                                                       |
+| Check sources (`rig refresh --check-only`)                                                 | Starts at once and never changes the course                          |
+| Add, remove, rename, move or reorder topics, add or remove a chapter, change prerequisites | Needs a plan                                                         |
+| Write a lesson at a depth that no part covers for its chapter                              | Needs a plan for the whole chapter, because depth is set per chapter |
+| Rewrite lessons because their sources changed                                              | Shows what would be rewritten first                                  |
+
+A part **covers** a chapter at a depth when it writes lessons (not only comparisons) at that depth,
+and lists the chapter or has no chapter list. A course without any parts never needs a plan for a
+lesson. The app and the server follow this table (`updatePath` in the contract); `rig author` only
+prints a note, so scripts keep working.
+
 ### `rig plan edit`: change the plan yourself
 
 `rig plan edit <rig>` changes a plan right away. No agent runs, and nothing is written by a model.
@@ -301,6 +398,25 @@ or not at all**, in one commit that `rig revert <job-id>` undoes. The flags are 
   its challenge.
 
 After approval these changes go through [`rig revise`](#rig-revise-change-the-design).
+
+**Changes that wait for approval:**
+
+- **`--discard-changes`** drops all of them. The course stays as it is, with its newer contract range.
+- **`--remove-new <id>`** takes out one new topic or chapter. Its sources, its parts and sites nothing
+  else needs go too. A topic that needed it now needs what it needed. A new chapter keeps its overview,
+  its challenge and at least one more topic; to remove those, remove the chapter.
+- **`--add-page`, `--remove-page` and `--block-site`** also change the sources that wait.
+- When no change is left, nothing waits any more.
+
+**Requests from lessons** ([where they come from](authoring.md#review-site-requests)):
+
+- **`--allow-request <site>`** allows the site. Lessons that asked can then be rewritten; nothing is
+  rewritten by itself. **`--allow-request <address>`** opens the page and adds it to the topic that asked.
+  Write `<topic>=<address>` when only one of several topics should get it.
+- **`--refuse-request <site>`** deletes the requests for a site and blocks it. It is refused while a
+  lesson cites the site. For a page, only the request is deleted.
+- **`--dismiss-request`** deletes the requests for something that is allowed by now, when you want to
+  keep the lessons as they are.
 
 **Depth and build order:**
 
@@ -346,8 +462,16 @@ After approval these changes go through [`rig revise`](#rig-revise-change-the-de
 - **A page that doesn't open stops approval** with exit 1, and nothing changes. The output names each
   page, its topics, the reason and the command that removes it. Run `rig approve` again to try the
   pages once more.
-- **An approved list with a pending change set:** the changes are applied and the pending set
-  is removed. A renamed node's folder moves from `nodes/<old>/` to `nodes/<new>/` byte for
+- **An approved list with an update that waits:** everything in it is applied in one commit: the topics,
+  new parts at the end of the build order, sources, sites, and what was left out (in `research.yaml`).
+  - Every planned page of the update must open first, under the sites the course will have. If one
+    doesn't, nothing changes, and the output names each page.
+  - A topic of a researched update that has no source stops the command (exit 3). Add a page, take the
+    topic out with `rig plan edit --remove-new`, or run `rig research <rig> --pending`.
+  - `rig build <rig> --approve` does the same, then writes the new parts. A finished part that covers
+    every chapter opens again when a chapter is added.
+
+  A renamed node's folder moves from `nodes/<old>/` to `nodes/<new>/` byte for
   byte. Lesson files carry no node id, so their content hashes, and your progress tied to
   them, survive the rename. A file in a renamed folder that is not UTF-8 text stops the
   command (exit 3) and asks you to move the folder with `git mv`.
@@ -531,10 +655,10 @@ With `--no-research`:
 - **Proposed:** a unified diff of `curriculum.yaml`, the new outline, notes (from the Designer, and
   the topics removed with their sources), the number of new topics without sources and
   `Next: rig approve <rig> when it looks right, or revise it again.`
-- **Approved:** `Proposed change set ("<note>"):` with one line per change (for example
-  `+ add "Steeping time" (steeping-time) to brewing`, `~ rename a → b`, `- retire c`), a diff
-  of `curriculum.yaml` as it will be after approval, the notes, and `Run rig approve <rig> to
-  apply it, or rig revert <job-id> to drop it.`
+- **Approved:** `Changes waiting for approval` with your note, how many topics, lessons and challenges it
+  adds, what needs your attention, the topics by chapter with their sources (`+` new, `~` changed or
+  deeper, `-` removed), new sites, new parts and what was left out. Then
+  `Changes are ready. Nothing in the rig has changed yet.` and how to approve, change or drop it.
 
 ### What `rig approve` prints
 
@@ -575,6 +699,8 @@ One line per queued phase (`queued phase bridge-<id>-l<n>: <label> bridge, L<n>`
 | A file to move on approval is not UTF-8 text                                                | 3    |
 | A topic of a researched plan has no source                                                  | 3    |
 | `rig revise` saved the outline, but not all sources                                         | 1    |
+| `rig revise --deepen` on a chapter that has every depth, or on a proposed course            | 2    |
+| No agreement to share names from a course with sources of your own, or the names changed    | 3    |
 | A planned page didn't open on approval                                                      | 1    |
 
 All the op checks of [Op Pipeline](runner_op_pipeline.md#how-an-op-runs) apply as well.
@@ -612,5 +738,5 @@ The app's form runs the same command. It has the same checks and steps, and it u
   with `rig sources add`.
 - **Starting pages must be readable as plain HTML or text.** A page that needs JavaScript to
   show its text, or a PDF, can't be a starting page.
-- **A pending change set is dropped only with `rig revert`**, or replaced by another
-  `rig revise`.
+- **There is one update at a time.** Another note replaces it. To drop it, run
+  `rig plan edit <rig> --discard-changes`.

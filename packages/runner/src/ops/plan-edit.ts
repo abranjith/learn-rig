@@ -4,6 +4,7 @@ import {
   CONTRACT_VERSION,
   type ContractRangeEdit,
   checkPlanEdits,
+  type DeepenEdit,
   error,
   lessonRequests,
   type OpenedPage,
@@ -29,7 +30,7 @@ export { setContractRange } from "../plan/write-plan.js";
  * that can be undone. It runs no agent and works on proposed and approved courses.
  */
 
-type AnyEdit = PlanEdit | ContractRangeEdit;
+type AnyEdit = PlanEdit | ContractRangeEdit | DeepenEdit;
 
 /** What `planReport` holds, also in the JSON result of a job. */
 export interface PlanEditReport {
@@ -58,13 +59,22 @@ function headOf(ctx: OpContext<PlanEditArgs>): Rig {
 
 const isRange = (edit: AnyEdit): edit is ContractRangeEdit => edit.type === "contract-range";
 
+/** The page an edit adds, with its topic when the edit names one; undefined for other edits. */
+function pageToAdd(edit: AnyEdit): { url: string; topic?: string } | undefined {
+  if (edit.type === "add-page") return { url: edit.url, topic: edit.topic };
+  if (edit.type !== "answer-request" || edit.answer !== "allow") return undefined;
+  const { target } = edit;
+  if (target.type !== "page") return undefined;
+  return { url: target.url, ...(target.node === undefined ? {} : { topic: target.node }) };
+}
+
 /** Stands in for pages that aren't opened yet, to see which topics the edits touch. */
 function unopenedPages(edits: readonly AnyEdit[]): Map<number, OpenedPage> {
   return new Map(
     edits.flatMap((edit, index) => {
-      if (edit.type !== "add-page") return [];
-      const address = pageAddress(edit.url);
-      if ("problem" in address) return [];
+      const page = pageToAdd(edit);
+      const address = page === undefined ? undefined : pageAddress(page.url);
+      if (address === undefined || "problem" in address) return [];
       const { url } = address;
       return [[index, { url, title: url, mediaType: "text/html", openedAt: "", chars: 0 }]];
     }),
@@ -99,9 +109,11 @@ function subject(notes: readonly PlanEditNote[], raised: readonly string[]): str
 /** Opens the pages to add under the blocks that hold at the end of the list. */
 async function openAdded(ctx: OpContext<PlanEditArgs>, rig: Rig, edits: readonly AnyEdit[]) {
   const wanted = edits.flatMap((edit, index) => {
-    if (edit.type !== "add-page") return [];
-    const address = pageAddress(edit.url);
-    return "problem" in address ? [] : [{ index, topic: edit.topic, url: address.url }];
+    const page = pageToAdd(edit);
+    const address = page === undefined ? undefined : pageAddress(page.url);
+    return address === undefined || "problem" in address
+      ? []
+      : [{ index, topic: page?.topic, url: address.url }];
   });
   const pages = new Map<number, OpenedPage>();
   const problems: PlanEditProblem[] = [];
@@ -111,7 +123,7 @@ async function openAdded(ctx: OpContext<PlanEditArgs>, rig: Rig, edits: readonly
   const after = changed(rig, edits, unopenedPages(edits)).next ?? rig;
   const blocked = blockedSites(after);
   const read = await openPages(
-    wanted.map(({ url, topic }) => ({ url, topics: [topic] })),
+    wanted.map(({ url, topic }) => ({ url, topics: topic === undefined ? [] : [topic] })),
     { openPage: (url) => ctx.openPage(url, { blocked }) },
     { taskId: TASK_ID, clock: ctx.now, log: ctx.recordPlanningEvent, signal: ctx.signal },
   );
@@ -130,7 +142,7 @@ async function openAdded(ctx: OpContext<PlanEditArgs>, rig: Rig, edits: readonly
 
 export const planEditOp: DeterministicOpDefinition<PlanEditArgs> = {
   name: "plan-edit",
-  version: "1.1.0",
+  version: "1.2.0",
   mode: "deterministic",
   argsSchema: planEditArgsSchema as z.ZodType<PlanEditArgs>,
   requiresApproved: false,
@@ -154,10 +166,12 @@ export const planEditOp: DeterministicOpDefinition<PlanEditArgs> = {
     const { edits } = ctx.args;
     const { next, notes } = changed(rig, edits, unopenedPages(edits));
     // The addresses stand for titles that only the opened pages can give.
-    const known = notes.filter(({ index }) => edits[index]?.type !== "add-page");
-    const adding = applyPlanEdits(rig, edits).notes.filter(
-      ({ index }) => edits[index]?.type === "add-page",
-    );
+    const opens = ({ index }: PlanEditNote) => {
+      const edit = edits[index];
+      return edit !== undefined && pageToAdd(edit) !== undefined;
+    };
+    const known = notes.filter((note) => !opens(note));
+    const adding = applyPlanEdits(rig, edits).notes.filter(opens);
     reports.set(ctx, { notes: [...known, ...adding].sort((a, b) => a.index - b.index) });
     if (next === undefined) {
       return [];
@@ -212,7 +226,7 @@ export const planEditOp: DeterministicOpDefinition<PlanEditArgs> = {
   async describeDryRun(ctx) {
     const rig = headOf(ctx);
     const { edits } = ctx.args;
-    const adding = edits.some(({ type }) => type === "add-page");
+    const adding = edits.some((edit) => pageToAdd(edit) !== undefined);
     return [
       ...edits
         .filter(isRange)

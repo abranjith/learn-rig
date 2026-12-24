@@ -135,7 +135,7 @@ describe("rig plan edit", { timeout: 60_000 }, () => {
 });
 
 it("every flag of the plan has an edit, and none is there twice", () => {
-  const sample = (value: string) => (value.includes("=") ? "a=b" : "a");
+  const sample = (value = "") => (value.includes("=") ? "a=b" : "a");
   const types = EDIT_FLAGS.map(({ value, edit: make }) => make(sample(value)).type);
   const all: Record<PlanEdit["type"], true> = {
     "remove-topic": true,
@@ -149,8 +149,12 @@ it("every flag of the plan has an edit, and none is there twice", () => {
     "allow-site": true,
     "add-page": true,
     "remove-page": true,
+    "discard-update": true,
+    "remove-new": true,
+    "answer-request": true,
   };
-  expect([...types].sort()).toEqual(Object.keys(all).sort());
+  expect([...new Set(types)].sort()).toEqual(Object.keys(all).sort());
+  expect(types).toHaveLength(Object.keys(all).length + 2);
 });
 
 it("names the lesson after allowing its requested site", async () => {
@@ -164,5 +168,5 @@ it("names the lesson after allowing its requested site", async () => {
     },
   });
   const result = await edit(["--allow-site", "new.example"]);
-  expect(result.out).toContain("--node soil --level L0 --regenerate");
+  expect(result.out).toContain("--level L0 --node soil --regenerate");
 }, 60000);

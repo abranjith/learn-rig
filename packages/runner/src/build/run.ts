@@ -13,6 +13,7 @@ import {
   loadRig,
   parseJobLog,
   phaseJob,
+  previewUpdate,
   type Rig,
   rangeExcludesBefore,
   ulidSchema,
@@ -233,12 +234,13 @@ export async function runBuild(input: BuildInput, env: BuildEnv): Promise<BuildR
   const lock = await lockBuild(env, uuid, buildId);
   try {
     take(await committed(input, env));
-    if (args.approve && rig.curriculum?.status === "approved")
-      result.warnings.push(
-        "The course is already approved. Use rig approve for waiting changes or sites.",
-      );
-    const firstPart = result.parts.find((part) => part.state !== "done");
-    if (!firstPart && rig.curriculum?.status === "approved") return result;
+    /** `--approve` applies the changes that wait, as it approves a proposed plan. */
+    const updates = args.approve && rig.curriculum?.pendingChangeSet !== undefined;
+    if (args.approve && rig.curriculum?.status === "approved" && !updates)
+      result.warnings.push("The course is already approved. Use rig approve for waiting sites.");
+    const ahead = updates ? partsOf(previewUpdate(rig).after) : result.parts;
+    const firstPart = ahead.find((part) => part.state !== "done");
+    if (!firstPart && rig.curriculum?.status === "approved" && !updates) return result;
     if (firstPart) {
       const { budgetUsd } = settingsFor(rig, firstPart, options);
       if (args.maxTotalUsd !== undefined && args.maxTotalUsd < budgetUsd)
@@ -439,7 +441,13 @@ export async function runBuild(input: BuildInput, env: BuildEnv): Promise<BuildR
       running();
       await control?.create(buildId, { rigUuid: uuid, pauseAfterPart: pause });
       try {
-        await prepare(approveOp, {}, () => rig.curriculum?.status === "proposed");
+        await prepare(
+          approveOp,
+          {},
+          () =>
+            rig.curriculum?.status === "proposed" ||
+            (updates && rig.curriculum?.pendingChangeSet !== undefined),
+        );
       } catch (cause) {
         if (cause instanceof PipelineError)
           return finish("stopped", "approval_failed", cause.exitCode, cause.message);

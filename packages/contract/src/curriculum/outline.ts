@@ -57,5 +57,14 @@ export function describeChange(change: Change): string {
       return `→ ${change.id} requires ${
         change.requires.length === 0 ? "nothing" : change.requires.join(", ")
       }`;
+    case "add-track": {
+      const { track, afterTrack } = change;
+      const topics = track.nodes.length === 1 ? "1 topic" : `${track.nodes.length} topics`;
+      return `+ add chapter "${track.title}" (${track.id}) with ${topics}${
+        afterTrack === undefined ? "" : ` after ${afterTrack}`
+      }`;
+    }
+    case "add-phase":
+      return `+ add part "${change.phase.title}" (${change.phase.id})`;
   }
 }

@@ -1,6 +1,12 @@
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { apiErrorSchema, jobSchema } from "@learn-rig/contract";
+import {
+  apiErrorSchema,
+  jobSchema,
+  openWebNames,
+  openWebNamesDigest,
+  type Rig,
+} from "@learn-rig/contract";
 import { createBuildRepository, createJobRepository } from "@learn-rig/store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
@@ -101,7 +107,7 @@ it("starts a validated job with an argument array and records commits, output an
   const result = await post("/api/jobs", {
     op: "revise",
     rig: uuid,
-    args: { note: "-preserve -- literally" },
+    args: { note: "-preserve -- literally", noResearch: true },
   });
   expect(result.status).toBe(202);
   const started = jobSchema.parse(await result.json());
@@ -110,6 +116,7 @@ it("starts a validated job with an argument array and records commits, output an
     "rig-entry.js",
     "revise",
     context.cache.resolve(uuid).path,
+    "--no-research",
     "--",
     "-preserve -- literally",
     `--job-id=${started.id}`,
@@ -244,12 +251,16 @@ describe("changes to a plan", () => {
   });
 
   it("starts research with a flag for each chapter", async () => {
-    const response = await send({ op: "research", rig: uuid, args: { tracks: ["networking"] } });
+    const rig = context.cache.get(uuid)?.rig as Rig;
+    const names = openWebNames(rig, { for: "sources", chapters: ["networking"] });
+    const args = { tracks: ["networking"], shareNames: await openWebNamesDigest(names) };
+    const response = await send({ op: "research", rig: uuid, args });
     expect(response.status).toBe(202);
-    expect(fake.spawns[0]?.args.slice(1, 4)).toEqual([
+    expect(fake.spawns[0]?.args.slice(1, 5)).toEqual([
       "research",
       context.cache.resolve(uuid).path,
       "--track=networking",
+      `--share-names=${args.shareNames}`,
     ]);
   });
 
@@ -275,7 +286,7 @@ describe("changes to a plan", () => {
     const page = "https://www.example.org/private-page";
     const note = "My private reason";
     const bodies = [
-      { op: "revise", rig: uuid, args: { note } },
+      { op: "revise", rig: uuid, args: { note, noResearch: true } },
       request([{ type: "add-page", topic, url: page }]),
       { op: "revise", rig: uuid, args: { note, unknown: true } },
     ];
@@ -436,7 +447,11 @@ describe("saved work of a running job", () => {
   it("tells clients after the course was reloaded, not before", async () => {
     let ready = () => {};
     refreshSoon.mockImplementation(() => new Promise<void>((resolve) => (ready = resolve)));
-    const { id } = jobs.start({ op: "author", rig: uuid, args: { level: "L1" } });
+    const { id } = jobs.start({
+      op: "author",
+      rig: uuid,
+      args: { level: "L1", tracks: ["networking"] },
+    });
     const seen: string[] = [];
     jobs.subscribe(id, (update) => seen.push(update.type));
     await new LogWriter(context.home, id).add(

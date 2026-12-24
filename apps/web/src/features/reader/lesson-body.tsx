@@ -20,10 +20,13 @@ import { useLayer, useMastery, useQuestions } from "../../api/queries.js";
 import { depthLabel, loadingDepth, missingDepth, stepTitle } from "../../copy/index.js";
 import { lessonCopy, reportStep, sourceLabels } from "../../copy/lesson.js";
 import { terms } from "../../copy/terms.js";
+import { updateCopy } from "../../copy/update.js";
 import * as paths from "../../routes/paths.js";
+import { chaptersToPlan } from "../course/depth-plan.js";
 import type { AvailableRig } from "../course/types.js";
 import { useGameChrome } from "../game/use-game-chrome.js";
 import { OpDialog } from "../jobs/op-dialog.js";
+import { GoDeeperDialog } from "../plan/go-deeper.js";
 import { FollowUps } from "../practice/follow-ups.js";
 import { useLayerRead } from "../practice/use-layer-read.js";
 import { ErrorView } from "../shell/error-view.js";
@@ -91,6 +94,8 @@ export function LessonBody({
   const reached: StageId[] = mode === "step" && complete ? ["learn"] : [];
   const stage = useLessonStage(ready ? stages : [], reached);
   const label = depthLabel(rig.manifest.levels, levelIndex(level) ?? 0);
+  /** The chapters to plan first when no part covers this depth yet. */
+  const toPlan = node.retired ? [] : chaptersToPlan(rig, { level, node: node.canonicalId });
   if (query.isPending)
     return (
       <>
@@ -110,7 +115,14 @@ export function LessonBody({
           {error instanceof ApiError && error.code === "layer_missing" ? (
             <>
               <Text role="alert">{missingDepth(label)}</Text>
-              {!node.retired && rig.curriculum.status === "approved" && (
+              {toPlan.length > 0 && (
+                <GoDeeperDialog
+                  rig={rig}
+                  preset={{ chapters: toPlan, level }}
+                  trigger={<Button>{updateCopy.planDepth(label)}</Button>}
+                />
+              )}
+              {!node.retired && rig.curriculum.status === "approved" && toPlan.length === 0 && (
                 <OpDialog
                   rig={rig}
                   op="author"

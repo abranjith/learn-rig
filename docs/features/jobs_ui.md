@@ -15,14 +15,14 @@ Use **Course** to switch courses. Select **Decision** to see only tasks awaiting
 
 Open **Course tools** on the course page. Select **Open the plan** to approve, change or build the course on its [plan page](plan_page.md). You can check learner feedback under **Reports** and look for course errors and warnings under **Problems**.
 
-Choose an action under **Write and improve**. You can also find an action in search. Selecting it opens **Course tools** without starting a task. Fill in the form and select the button with the action’s name. If an action is unavailable, the app explains why. You can **Add a comparison** before approving the plan. The other five actions require an approved plan. **Write the next part** is unavailable when no parts remain that the app can write.
+Choose an action under **Write and improve**. You can also find an action in search. Selecting it opens **Course tools** without starting a task. Fill in the form and select the button with the action’s name. If an action is unavailable, the app explains why. You can **Add a comparison** before approving the plan. The other five actions require an approved plan. **Go deeper** writes at once when the course has that depth. If it doesn't, the button becomes **Plan** followed by the depth's name, and you [review a plan first](plan_page.md#change-an-approved-course). While changes wait for you, the plan's link is **Review changes**. **Write the next part** is unavailable when no parts remain that the app can write.
 
 | Action                  | Form fields                                                                                                                                                                                                                                           | CLI equivalent                                                         |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | **Write the next part** | Review the next part and its status. Set a limit for a smaller batch.                                                                                                                                                                                 | `rig next <rig>`                                                       |
 | **Go deeper**           | Choose a depth and the whole course, one or more chapters, or one topic. The form picks the first depth with missing lessons, or the first depth if all lessons exist. You can select **Comparisons only** or **Rewrite lessons that already exist**. | `rig author <rig> --level <level>`                                     |
 | **Add practice**        | Choose **Flashcards** (the default) or **Challenges**. You can narrow the scope to chapters or one topic. Choose a depth for flashcards or a count from 1 to 6 for challenges.                                                                        | `rig assess <rig> --what cards` or `rig assess <rig> --what scenarios` |
-| **Check sources again** | Choose the whole course, one chapter, or one topic. **Check only (no changes, no agent)** reports source changes by default. Clear it to update content. You can also retry unreadable sources.                                                       | `rig refresh <rig> --check-only` or `rig refresh <rig>`                |
+| **Check sources again** | Choose the whole course, one chapter, or one topic. You can also retry unreadable sources. This only checks. [See the result first](#check-sources-then-decide)                                                                                       | `rig refresh <rig> --check-only`                                       |
 | **Add a comparison**    | Enter a comparison name and label. Use lowercase letters and digits joined by hyphens for the name. **What it maps from** defaults to the label.                                                                                                      | `rig bridge add <rig> <bridge> --label <text>`                         |
 | **Mark as checked**     | Choose the whole course, one chapter, or one topic. Clear **Include comparisons** to leave them out. Choose a depth to limit the review to those lessons.                                                                                             | `rig review <rig>`                                                     |
 
@@ -35,6 +35,16 @@ At the end of a lesson, look for **Write** followed by the next depth’s name. 
 ### Follow a task
 
 After you start a task under **Write and improve**, its details open in **Activity**. You can return to `/activity/<id>` to see its status and reported cost.
+
+#### Check sources, then decide
+
+**Check sources again** never rewrites anything by itself. When the check ends, its page shows **Sources checked** with these lists.
+
+- **What changed** names each changed source and when it was last read.
+- **Lessons to rewrite** shows the topics, depths and comparisons that use those sources, by chapter. It also says when a person had checked a lesson, because it will need checking again.
+- **Could not be read** gives the reason for each source. Lessons that use one stay as they are.
+
+Select **Rewrite** followed by the number of lessons to go ahead. The agent rewrites that list and nothing else. If a source changed again in the meantime, nothing is rewritten and you can select **Check again**. **Course tools** keeps the result until you rewrite the lessons or check again.
 
 Changes to a plan, requests to the agent and builds started on the [plan page](plan_page.md) are followed there. Older links to `/courses/<course>?job=<id>` redirect to `/courses/<course>/tools?job=<id>`.
 

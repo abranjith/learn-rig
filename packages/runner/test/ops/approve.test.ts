@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import type { CourseOptions } from "../../../contract/test/helpers/course.js";
 import { plannedPage, webRecord } from "../../../contract/test/helpers/course.js";
+import { agreedNames } from "../../src/designer/open-web.js";
 import {
   type ApproveReport,
   approveOp,
@@ -83,7 +84,7 @@ describe("rig approve", { timeout: 60_000 }, () => {
     expect(getOp("approve")).toBe(approveOp);
     expect(approveOp).toMatchObject({
       mode: "deterministic",
-      version: "1.1.0",
+      version: "1.2.0",
       requiresApproved: false,
       exactWrites: true,
     });
@@ -251,7 +252,9 @@ describe("approveStatus and planApproval", () => {
   });
 
   it("plans nothing without a rig", () => {
-    expect(planApproval(undefined, "status: proposed\n")).toEqual({ kind: "nothing" });
+    expect(planApproval(undefined, { curriculum: "status: proposed\n" })).toEqual({
+      kind: "nothing",
+    });
   });
 });
 
@@ -491,7 +494,13 @@ describe("approving waiting sites", { timeout: 60_000 }, () => {
     const edit = (edits: object[]) =>
       runJob(planEditOp, t.rigDir, { edits }, {}, testEnv(t, dirs, extra));
     await edit([{ type: "contract-range", range: "^1.3.0" }]);
-    const found = await runJob(researchOp, t.rigDir, {}, {}, testEnv(t, dirs, extra));
+    const found = await runJob(
+      researchOp,
+      t.rigDir,
+      await agreedNames(await loadAt(t.rigDir), { for: "sources" }),
+      {},
+      testEnv(t, dirs, extra),
+    );
     expect(found.exitCode).toBe(0);
     expect(domains(await loadAt(t.rigDir))).toEqual([]);
     await edit([{ type: "block-site", site: "two.example.com" }]);

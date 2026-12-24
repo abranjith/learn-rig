@@ -23,14 +23,23 @@ const MODES: Readonly<Record<string, Readonly<Record<string, object>>>> = {
     "a proposed plan": { note: "More on wind" },
     "a proposed plan without research": { note: "More on wind", noResearch: true },
     "an approved course": { note: "More on wind" },
+    "an approved course without research": { note: "More on wind", noResearch: true },
   },
   research: {
     open: { mode: "open", redo: false },
     "in the notes": { mode: "notes", redo: false },
+    "open for waiting changes": { mode: "open", redo: false, pending: true },
+    "in the notes for waiting changes": { mode: "notes", redo: false, pending: true },
   },
 };
 /** Runs that search the open web. */
-const OPEN_RUNS = ["new with research", "research open", "revise a proposed plan"];
+const OPEN_RUNS = [
+  "new with research",
+  "research open",
+  "research open for waiting changes",
+  "revise a proposed plan",
+  "revise an approved course",
+];
 
 /** Everything a course can allow, so nothing is missing by accident. */
 const POLICY: SourcePolicy = {
@@ -54,7 +63,7 @@ const agentOps = [...Object.values(OPS), gradeOp].flatMap((op) =>
 );
 const runs = agentOps.flatMap((op) =>
   Object.entries(MODES[op.name] ?? { "": {} }).map(([mode, args]) => {
-    const status = mode === "an approved course" ? "approved" : "proposed";
+    const status = mode.startsWith("an approved course") ? "approved" : "proposed";
     const head = { manifest: { sourcePolicy: POLICY }, curriculum: { status } } as never;
     const capabilities = capabilitiesOf(op, { args, head });
     const policy = op.policyFor?.({ args, head }, POLICY) ?? POLICY;
@@ -92,9 +101,12 @@ describe("what a run may reach", () => {
   });
 
   it("the run in the learner's notes has no web at all", () => {
-    const notes = runs.find(({ run }) => run === "research in the notes");
-    expect(notes?.profile.web).toEqual({ fetchDomains: [], search: false, open: false });
-    expect(notes?.profile.localSources).toHaveLength(1);
-    expect(notes?.profile.mcpServers).toHaveLength(1);
+    const notes = runs.filter(({ run }) => run.startsWith("research in the notes"));
+    expect(notes).toHaveLength(2);
+    for (const { profile } of notes) {
+      expect(profile.web).toEqual({ fetchDomains: [], search: false, open: false });
+      expect(profile.localSources).toHaveLength(1);
+      expect(profile.mcpServers).toHaveLength(1);
+    }
   });
 });

@@ -19,6 +19,7 @@ const STORIES = [
   ["combo", "patterns-game--combo"],
   ["job-running", "patterns-jobstatus--running"],
   ["build-status", "patterns-buildstatus--running"],
+  ["change-list", "patterns-change-list--update"],
   ["build-indicator", "patterns-buildindicator--running"],
   ["sources-open", "patterns-sourcespanel--open"],
 ] as const;

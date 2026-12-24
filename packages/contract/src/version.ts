@@ -1,5 +1,5 @@
 /** Version of the Rig Contract implemented by this package. */
-export const CONTRACT_VERSION = "1.3.0";
+export const CONTRACT_VERSION = "1.4.0";
 
 /**
  * The first contract version of each optional field or file added after 1.0.0. A rig that uses
@@ -10,10 +10,11 @@ export const FIELD_SINCE = {
   planned: "1.3.0",
   requests: "1.3.0",
   research: "1.3.0",
+  update: "1.4.0",
 } as const satisfies Readonly<Record<string, string>>;
 
-/** Additions that live outside the manifest. */
-export type ResearchField = Exclude<keyof typeof FIELD_SINCE, "startPages">;
+/** Additions of 1.3 that live outside the manifest. */
+export type ResearchField = Exclude<keyof typeof FIELD_SINCE, "startPages" | "update">;
 
 /** File name of a rig's manifest; a folder containing it is a rig. */
 export const RIG_MANIFEST_FILE = "rig.yaml";

@@ -33,8 +33,12 @@ import { describeApiError } from "../../api/errors.js";
 import { jobPending, useRecentJobs, useStartJob } from "../../api/queries.js";
 import { activityCopy } from "../../copy/activity.js";
 import { choose, phaseState, terms, writeDepth } from "../../copy/index.js";
+import { refreshCopy } from "../../copy/refresh.js";
+import { updateCopy } from "../../copy/update.js";
 import * as paths from "../../routes/paths.js";
+import { chaptersToPlan } from "../course/depth-plan.js";
 import type { AvailableRig } from "../course/types.js";
+import { type DeeperPreset, GoDeeperContent } from "../plan/go-deeper.js";
 import { ErrorView } from "../shell/error-view.js";
 import { opLabel } from "./describe.js";
 import {
@@ -79,6 +83,7 @@ function OpForm({
   preset,
   close,
   onStarted,
+  onPlan,
 }: {
   rig: AvailableRig;
   op: RigOperation;
@@ -86,6 +91,8 @@ function OpForm({
   preset: Readonly<Record<string, unknown>> | undefined;
   close: () => void;
   onStarted: OnStarted | undefined;
+  /** The chosen depth isn't part of the course yet, so it is planned first. */
+  onPlan: (preset: DeeperPreset) => void;
 }) {
   const [form, setForm] = useState<Record<string, unknown>>(() => ({
     ...opDefaults(rig, op),
@@ -133,14 +140,16 @@ function OpForm({
         }
       : {}),
   };
-  const agent =
-    op === "next" ||
-    op === "author" ||
-    op === "assess" ||
-    (op === "refresh" && form.checkOnly !== true);
+  const agent = op === "next" || op === "author" || op === "assess";
   const busyJob = recent.data?.find(
     ({ origin, status }) => origin === "shell" && jobPending(status),
   );
+  /** Chapters where the chosen lessons need a plan before they can be written. */
+  const toPlan =
+    result.ok && !scopeRequired && result.request.op === "author"
+      ? chaptersToPlan(rig, result.request.args)
+      : [];
+  const planLevel = levels.find(({ id }) => toPlan.length > 0 && id === form.level);
   const fieldNames = new Set<string>();
 
   function put(name: string, value: string | boolean | readonly string[], advanced = false) {
@@ -369,8 +378,8 @@ function OpForm({
     case "refresh":
       fields = (
         <>
+          <Text>{refreshCopy.dialogHint}</Text>
           {scopeControls}
-          {check("checkOnly", activityCopy.checkOnly)}
           {check("includeUnreadable", activityCopy.retrySources)}
           {limit()}
         </>
@@ -410,7 +419,7 @@ function OpForm({
         max: 8,
       })}
       {check("gitInit", activityCopy.initGit, true)}
-      {check("dryRun", activityCopy.preview, true)}
+      {op !== "refresh" && check("dryRun", activityCopy.preview, true)}
     </>
   );
   const error = start.error;
@@ -423,6 +432,10 @@ function OpForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!result.ok || scopeRequired || start.isPending) return;
+    if (planLevel) {
+      onPlan({ chapters: toPlan, level: planLevel.id });
+      return;
+    }
     const request = result.request;
     start.mutate(request, {
       onSuccess: (job) => {
@@ -445,7 +458,8 @@ function OpForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       {fields}
-      {agent && (
+      {planLevel && <Text role="status">{updateCopy.planDepthHint(planLevel.title)}</Text>}
+      {agent && !planLevel && (
         <Text tone="muted" size="sm">
           {activityCopy.costHint}
         </Text>
@@ -489,7 +503,11 @@ function OpForm({
           </Button>
         </DialogClose>
         <Button type="submit" disabled={!result.ok || scopeRequired || start.isPending}>
-          {op === "assess" && form.what === "scenarios" ? terms.addChallenges : opLabel(op)}
+          {planLevel
+            ? updateCopy.planDepth(planLevel.title)
+            : op === "assess" && form.what === "scenarios"
+              ? terms.addChallenges
+              : opLabel(op)}
         </Button>
       </DialogFooter>
     </form>
@@ -517,8 +535,12 @@ export function OpDialog({
   onStarted?: OnStarted;
 }) {
   const [local, setLocal] = useState(false);
+  const [planning, setPlanning] = useState<DeeperPreset>();
   const open = controlled ?? local;
-  const setOpen = onOpenChange ?? setLocal;
+  const setOpen = (next: boolean) => {
+    setPlanning(undefined);
+    (onOpenChange ?? setLocal)(next);
+  };
   const level = fixed && rig.manifest.levels.find(({ id }) => id === fixed.level);
   const node =
     fixed &&
@@ -527,19 +549,29 @@ export function OpDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            {fixed
-              ? writeDepth(level?.label ?? terms.depth)
-              : op === "assess" && preset?.what === "scenarios"
-                ? terms.addChallenges
-                : opLabel(op)}
-          </DialogTitle>
-          <DialogDescription>
-            {fixed ? (node ? node.title : fixed.node) : rig.title}
-          </DialogDescription>
-        </DialogHeader>
-        <OpForm {...{ rig, op, fixed, preset, onStarted }} close={() => setOpen(false)} />
+        {planning ? (
+          <GoDeeperContent rig={rig} preset={planning} close={() => setOpen(false)} />
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>
+                {fixed
+                  ? writeDepth(level?.label ?? terms.depth)
+                  : op === "assess" && preset?.what === "scenarios"
+                    ? terms.addChallenges
+                    : opLabel(op)}
+              </DialogTitle>
+              <DialogDescription>
+                {fixed ? (node ? node.title : fixed.node) : rig.title}
+              </DialogDescription>
+            </DialogHeader>
+            <OpForm
+              {...{ rig, op, fixed, preset, onStarted }}
+              close={() => setOpen(false)}
+              onPlan={setPlanning}
+            />
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

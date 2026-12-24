@@ -1,4 +1,4 @@
-import { coursePlan, loadRig, sortDiagnostics } from "@learn-rig/contract";
+import { coursePlan, courseUpdate, loadRig, sortDiagnostics } from "@learn-rig/contract";
 import { createFsReader } from "@learn-rig/contract/node";
 import type { Command } from "commander";
 import { planText } from "../course-text.js";
@@ -25,7 +25,9 @@ async function plan(rigArg: string, options: { json?: boolean }, io: CliIo): Pro
   }
   const result = coursePlan(rig);
   io.stdout.write(
-    options.json === true ? `${JSON.stringify(result, null, 2)}\n` : planText(rig, rigArg, result),
+    options.json === true
+      ? `${JSON.stringify({ ...result, update: courseUpdate(rig) }, null, 2)}\n`
+      : planText(rig, rigArg, result),
   );
 }
 

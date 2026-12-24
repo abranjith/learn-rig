@@ -28,21 +28,24 @@ export const authorOp: AgentOpDefinition<AuthorArgs> = {
     const problems = (args.tracks ?? [])
       .filter((id) => !tracks.some((track) => track.id === id))
       .map((id) => `unknown or retired track "${id}"`);
-    if (args.node === undefined) return problems;
-    const node = tracks
-      .flatMap((track) => track.nodes)
-      .find((entry) => !entry.retired && entry.id === args.node);
-    if (node === undefined) return [`unknown or retired node "${args.node}"`];
-    if (node.role === "boss") return ["boss nodes get scenarios from rig assess"];
-    if (
-      !args.bridgesOnly &&
-      node.role === "concept" &&
-      depth > 0 &&
-      !rig.content.get(node.id)?.layers.some((layer) => layer.level === depth - 1)
-    ) {
-      return [`write ${levelId(depth - 1)} first for ${node.id}`];
+    const nodes = tracks.flatMap((track) => track.nodes).filter(({ retired }) => !retired);
+    const wanted = args.node === undefined ? (args.nodes ?? []) : [args.node];
+    for (const id of new Set(wanted)) {
+      const node = nodes.find((entry) => entry.id === id);
+      if (node === undefined) {
+        problems.push(`unknown or retired node "${id}"`);
+      } else if (node.role === "boss") {
+        problems.push("boss nodes get scenarios from rig assess");
+      } else if (
+        !args.bridgesOnly &&
+        node.role === "concept" &&
+        depth > 0 &&
+        !rig.content.get(id)?.layers.some((layer) => layer.level === depth - 1)
+      ) {
+        problems.push(`write ${levelId(depth - 1)} first for ${id}`);
+      }
     }
-    return problems;
+    return [...new Set(problems)];
   },
   async planTasks(ctx) {
     return ctx.head === undefined ? [] : planAuthor(ctx.head, ctx.args).tasks;
@@ -57,7 +60,8 @@ export const authorOp: AgentOpDefinition<AuthorArgs> = {
       groups.set(reason, group);
     }
     const { args } = ctx;
-    const scope = args.node ?? args.tracks?.join(", ") ?? ctx.head.manifest.id;
+    const scope =
+      args.node ?? args.nodes?.join(", ") ?? args.tracks?.join(", ") ?? ctx.head.manifest.id;
     const reviewed = tasks.filter((task) => {
       const data = task.data as AuthorTaskData;
       return (

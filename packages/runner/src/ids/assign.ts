@@ -41,7 +41,11 @@ function seqLength(doc: Document, path: readonly (string | number)[]): number {
  * defines an id.
  */
 const NODE_REF_KEYS = new Set(["requires", "after", "order"]);
-const TRACK_REF_KEYS = new Set(["track", "toTrack"]);
+const TRACK_REF_KEYS = new Set(["track", "toTrack", "afterTrack"]);
+
+/** Places in a pending change set where a common key refers to an id (Rig Contract 1.4). */
+const NEW_PART_ARGS = "pendingChangeSet.changes.phase.args";
+const UPDATE_SOURCES = "pendingChangeSet.sources";
 
 /** The string value of a scalar node, if it is one. */
 function scalarString(node: unknown): string | undefined {
@@ -164,6 +168,12 @@ function assignCurriculum(
       define(nodes, ["pendingChangeSet", "changes", c, "node", "id"], nodeRenames);
     } else if (type === "rename") {
       define(nodes, ["pendingChangeSet", "changes", c, "newId"], nodeRenames);
+    } else if (type === "add-track") {
+      const track = ["pendingChangeSet", "changes", c, "track"];
+      define(tracks, [...track, "id"], trackRenames);
+      for (let n = 0; n < seqLength(doc, [...track, "nodes"]); n += 1) {
+        define(nodes, [...track, "nodes", n, "id"], nodeRenames);
+      }
     }
   }
   if (nodeRenames.size > 0 || trackRenames.size > 0) {
@@ -176,6 +186,10 @@ function assignCurriculum(
         if (TRACK_REF_KEYS.has(key)) {
           edits.push(...renameEdits(pair.value, trackRenames));
         } else if (NODE_REF_KEYS.has(key)) {
+          edits.push(...renameEdits(pair.value, nodeRenames));
+        } else if (key === "tracks" && keyChain(path).join(".") === NEW_PART_ARGS) {
+          edits.push(...renameEdits(pair.value, trackRenames));
+        } else if (key === "node" && keyChain(path).join(".") === UPDATE_SOURCES) {
           edits.push(...renameEdits(pair.value, nodeRenames));
         } else if (key === "id") {
           // Only a change's `id` refers to a node; every other `id` is a definition.

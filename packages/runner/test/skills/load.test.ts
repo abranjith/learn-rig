@@ -74,12 +74,12 @@ describe("loadSkill", () => {
 
 it.each([
   ["new", "1.2.0"],
-  ["revise", "1.3.0"],
-  ["research", "1.1.0"],
+  ["revise", "1.4.0"],
+  ["research", "1.2.0"],
   ["author", "1.2.0"],
   ["quiz", "1.1.0"],
   ["assess", "1.2.0"],
-  ["refresh", "1.2.0"],
+  ["refresh", "1.3.0"],
   ["grade", "1.1.0"],
 ])("loads learner-facing %s at %s", async (op, version) => {
   const skill = await loadSkill(op, version, SKILLS_DIR);

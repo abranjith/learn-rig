@@ -127,7 +127,6 @@ export const activityCopy = {
   challenges: terms.challenges,
   scopeHint: "Choose chapters or one topic.",
   count: "Count",
-  checkOnly: "Check only (no changes, no agent)",
   retrySources: "Also retry unreadable sources",
   includeComparisons: "Include comparisons",
   comparisonName: "Comparison name",

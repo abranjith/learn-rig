@@ -35,7 +35,9 @@ describe("rig plan", { timeout: 60_000 }, () => {
 
   it("--json prints the plan", async () => {
     const result = await rig(["plan", join(FIXTURES, "aws-mini"), "--json"]);
-    expect(coursePlanSchema.parse(JSON.parse(result.out))).toMatchObject({ id: "aws-mini" });
+    const { update, ...plan } = JSON.parse(result.out);
+    expect(coursePlanSchema.parse(plan)).toMatchObject({ id: "aws-mini" });
+    expect(update).toBeNull();
   });
 
   it("shows a proposed course, and an approved one with a waiting change", async () => {
@@ -51,8 +53,11 @@ describe("rig plan", { timeout: 60_000 }, () => {
     const pending = await rig(["plan", rigDir]);
     expect(pending.err).toBe("");
     expect(pending.out).toContain(
-      `A change to the topics is waiting. To apply it, run rig approve ${rigDir}`,
+      `Changes are waiting for approval. To apply them, run rig approve ${rigDir}`,
     );
+    expect(pending.out).toContain('~ Servers (servers): was "EC2 instances"');
+    const json = JSON.parse((await rig(["plan", rigDir, "--json"])).out);
+    expect(json.update).toMatchObject({ note: "a better name" });
   });
 
   it("exits 1 with the problems of files that don't load", async () => {

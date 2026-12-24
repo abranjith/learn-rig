@@ -20,6 +20,7 @@ import * as paths from "../../routes/paths.js";
 import { BuildPanel } from "../build/build-panel.js";
 import { hasBuildPanel } from "../build/describe.js";
 import { NowLine, nowFromWork, scopeLabel } from "../build/now-line.js";
+import { SiteRequestsLink } from "../plan/site-requests.js";
 import { ErrorView } from "../shell/error-view.js";
 import { SessionExpired } from "../shell/session-expired.js";
 import { BuildParts, PartOf } from "./build-parts.js";
@@ -27,6 +28,7 @@ import { ChangesView } from "./changes-view.js";
 import { cliCommand, exitMeaning, opLabel } from "./describe.js";
 import { JobOutput, useJobOutput } from "./job-output.js";
 import { summarizeProgress, type TaskProgress } from "./progress.js";
+import { isStaleRefresh, RefreshPreview } from "./refresh-preview.js";
 import { useJobStream } from "./stream.js";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -151,6 +153,7 @@ function JobPage({ job }: { job: Job }) {
             }
           />
         )}
+        {job.build?.state === "finished" && <SiteRequestsLink rig={job.build.rig} />}
         {work && !job.build && jobPending(job.status) && (
           <NowLine now={nowFromWork(work, course)} />
         )}
@@ -195,7 +198,7 @@ function JobPage({ job }: { job: Job }) {
           </Text>
         )}
         {cancel.error && <ErrorView error={cancel.error} />}
-        {job.status === "failed" && (
+        {job.status === "failed" && !isStaleRefresh(job, stream.events) && (
           <div className="space-y-1">
             <Text>
               {activityCopy.exitCode} {job.exitCode ?? unknownCode}. {exitMeaning(job.exitCode)}
@@ -208,6 +211,7 @@ function JobPage({ job }: { job: Job }) {
         {job.status === "interrupted" && <Text>{activityCopy.interrupted}</Text>}
       </header>
 
+      {job.op === "refresh" && <RefreshPreview job={job} events={stream.events} course={course} />}
       <BuildParts job={job} course={course} live={jobPending(job.status)} />
 
       <section className="space-y-2" aria-label={activityCopy.taskDetails}>

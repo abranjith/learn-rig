@@ -1,16 +1,19 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { hostAllowed } from "@learn-rig/contract";
 import type { AgentEventDraft } from "../../src/agent/types.js";
 import type { RunnerEnv } from "../../src/pipeline/context.js";
 import type { WebPageRead } from "../../src/sources/read-web.js";
+import { FIXTURES } from "./temp-repo.js";
 import { readEvents, usageEvent, type Workspace, workspaceAgent } from "./test-ops.js";
+import { UPDATE } from "./update.js";
 
 /**
  * A small fake web for research runs: every page exists, unless its address holds one of the
  * words below. A scripted agent opens pages through the same page tool hook as a real one.
  */
 
+const TOPIC = /- id: (\S+)\n\s+title: (.+)/g;
 const LONG = "A sentence a lesson can use. ".repeat(80);
 
 export function fakePage(address: string): WebPageRead {
@@ -92,13 +95,15 @@ export function propose(
   topic: string,
   pages: readonly (string | Proposed)[],
 ): void {
-  const list = pages.map((page) => ({
-    title: "",
-    why: "It explains the idea.",
-    ...(typeof page === "string" ? { url: page } : page),
-  }));
+  // A run that only sees short ids has the one comparison of the paper course as `b1`.
+  const short = !isNotesRun(ws) && ws.read("course.json").includes('"b1"');
+  const list = pages.map((page): Proposed => {
+    const entry = typeof page === "string" ? { url: page } : page;
+    const bridge = short && entry.bridge === "azure" ? { bridge: "b1" } : {};
+    return { title: "", why: "It explains the idea.", ...entry, ...bridge };
+  });
   for (const { url } of list) web.open(ws, url);
-  writeIn(ws, `planned/${topic}.json`, JSON.stringify(list));
+  writeIn(ws, `planned/${nameIn(ws, topic)}.json`, JSON.stringify(list));
 }
 
 export function writeIn(ws: Workspace, path: string, text: string): void {
@@ -115,8 +120,33 @@ export interface StagedTopic {
   comparisonsWithoutPage: string[];
 }
 
+/** The topic ids of the paper courses, whose runs only see short ids. */
+const IDS = new Map(
+  [
+    ...["aws-mini", "swimming-mini", "spanish-mini"].map((rig) =>
+      readFileSync(join(FIXTURES, rig, "curriculum.yaml"), "utf8"),
+    ),
+    UPDATE,
+  ].flatMap((text) =>
+    [...text.replaceAll("\r\n", "\n").matchAll(TOPIC)].map(([, id, title]) => [
+      title,
+      id as string,
+    ]),
+  ),
+);
+
+const staged = (ws: Workspace) =>
+  (JSON.parse(ws.read("topics.json")) as { topics: (StagedTopic & { title: string })[] }).topics;
+const courseId = ({ id, title }: { id: string; title: string }) =>
+  /^t\d+$/.test(id) ? (IDS.get(title) ?? id) : id;
+
+/** The topics a run is asked for, with the course's ids. */
 export const topicsIn = (ws: Workspace): StagedTopic[] =>
-  (JSON.parse(ws.read("topics.json")) as { topics: StagedTopic[] }).topics;
+  staged(ws).map((topic) => ({ ...topic, id: courseId(topic) }));
+
+/** The name a topic has in this run. */
+export const nameIn = (ws: Workspace, topic: string): string =>
+  staged(ws).find((entry) => courseId(entry) === topic)?.id ?? topic;
 
 /** True for a run that matches the learner's own notes. */
 export const isNotesRun = (ws: Workspace) => ws.spec.prompt.startsWith("Mode: notes");

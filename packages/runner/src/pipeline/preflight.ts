@@ -175,7 +175,7 @@ export async function preflight<Args>(
     });
   }
 
-  if (op.mode === "agent") {
+  if (op.mode === "agent" && !(result.args !== undefined && op.runsWithoutAgent?.(result.args))) {
     if (result.args !== undefined) {
       problems.push(...sourceProblems(op, result.args, rig, env));
     }

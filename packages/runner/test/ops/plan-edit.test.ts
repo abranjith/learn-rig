@@ -1,11 +1,18 @@
 // @module-tag git
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadRig, type PlanEdit, planEditArgsSchema, validateRig } from "@learn-rig/contract";
+import {
+  loadRig,
+  type PlanEdit,
+  planEditArgsSchema,
+  type Rig,
+  validateRig,
+} from "@learn-rig/contract";
 import { createFsReader } from "@learn-rig/contract/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CourseOptions } from "../../../contract/test/helpers/course.js";
 import { webRecord } from "../../../contract/test/helpers/course.js";
+import { agreedNames } from "../../src/designer/open-web.js";
 import { jobLogPath } from "../../src/job/log.js";
 import { type PlanEditReport, planEditOp, setContractRange } from "../../src/ops/plan-edit.js";
 import { researchOp } from "../../src/ops/research.js";
@@ -89,7 +96,9 @@ describe("plan-edit", { timeout: 60_000 }, () => {
     const researched = await runJob(
       researchOp,
       temp.rigDir,
-      {},
+      await agreedNames((await loadRig(await createFsReader(temp.rigDir))).rig as Rig, {
+        for: "sources",
+      }),
       {},
       testEnv(temp, dirs, { adapter: researchAgent(web), skillsDir: SKILLS_DIR, ...web.env }),
     );

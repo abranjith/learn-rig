@@ -60,14 +60,23 @@ it("submits selected author scope and level, then opens the job page", async () 
   });
 });
 
-it("defaults Refresh to check only and shows the cost note when unchecked", async () => {
-  setup();
+it("always checks sources first", async () => {
+  const { request } = setup();
   const form = await dialog("Check sources again");
-  const check = form.getByRole("checkbox", { name: "Check only (no changes, no agent)" });
-  expect(check.getAttribute("aria-checked")).toBe("true");
+  expect(form.queryByRole("checkbox", { name: /Check only/ })).toBeNull();
   expect(form.queryByText(/uses your plan's quota/)).toBeNull();
-  fireEvent.click(check);
-  expect(form.getByText(/uses your plan's quota/)).toBeTruthy();
+  expect(form.getByText(/You see the list before anything is rewritten/)).toBeTruthy();
+  fireEvent.click(form.getByRole("checkbox", { name: "Also retry unreadable sources" }));
+  fireEvent.click(form.getByText("Advanced"));
+  expect(form.queryByRole("switch", { name: "Preview (changes nothing)" })).toBeNull();
+  fireEvent.click(form.getByRole("button", { name: "Check sources again" }));
+  await waitFor(() => {
+    const body = request.mock.calls.find(([, init]) => init.method === "POST")?.[1].body;
+    expect(JSON.parse(String(body))).toMatchObject({
+      op: "refresh",
+      args: { checkOnly: true, includeUnreadable: true },
+    });
+  });
 });
 
 it("shows a live job link when the start races with another job", async () => {

@@ -5,7 +5,7 @@ import { type CoursePlan, isThin, type PlannedSource } from "@learn-rig/contract
  * an agent, so every value is printed as one plain line without control characters.
  */
 
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** One line of plain text: escape sequences and other control characters are removed. */
 export function plain(value: string): string {
@@ -38,7 +38,7 @@ function origin({ via }: PlannedSource): string {
   }
 }
 
-function section(title: string, lines: readonly string[]): string[] {
+export function section(title: string, lines: readonly string[]): string[] {
   return lines.length === 0 ? [] : ["", title, ...lines.map((line) => `  ${line}`)];
 }
 
@@ -58,6 +58,12 @@ function attention(plan: CoursePlan): string[] {
   ];
 }
 
+/** The title of a planned source, where it is, and how old it is. */
+export function sourceLine(source: PlannedSource): string {
+  const short = isThin(source) ? ", short page" : "";
+  return `${plain(source.title)} [${plain(origin(source))}] ${pageAge(source)}${short}`;
+}
+
 /** The course's own names for its depths and comparisons, by id. */
 export type PlanLabels = ReadonlyMap<string, string>;
 
@@ -74,11 +80,7 @@ function chapterLines(chapter: CoursePlan["chapters"][number], labels: PlanLabel
       `- ${plain(topic.title)}${notes.length === 0 ? "" : ` (${notes.join("; ")})`}`,
       ...(topic.summary === undefined ? [] : [`    ${plain(topic.summary)}`]),
       ...topic.sources.flatMap((source) => {
-        const short = isThin(source);
-        return [
-          `    * ${plain(source.title)} [${plain(origin(source))}] ${pageAge(source)}${short ? ", short page" : ""}${comparison(source)}`,
-          `      ${plain(source.why)}`,
-        ];
+        return [`    * ${sourceLine(source)}${comparison(source)}`, `      ${plain(source.why)}`];
       }),
       ...topic.requests.map(
         (request) =>
@@ -141,7 +143,7 @@ export function formatPlan(plan: CoursePlan, rigArg: string, labels: PlanLabels)
       ),
     ),
     ...(plan.pendingChangeSet
-      ? ["", `A change to the topics is waiting. To apply it, run rig approve ${rigArg}`]
+      ? ["", `Changes are waiting for approval. To apply them, run rig approve ${rigArg}`]
       : []),
   ];
   return `${lines.join("\n")}\n`;

@@ -184,3 +184,22 @@ it.each([
   await writeFile(file, good);
   expect((await refresh()).rigs.find((row) => row.uuid === uuid)?.availability).toBe("available");
 });
+
+it("keeps a course available when only its waiting changes no longer apply", async () => {
+  const path = join(ctx.library.path, "aws");
+  await cp(new URL("aws-mini/", fixtures), path, { recursive: true });
+  const file = join(path, "curriculum.yaml");
+  const text = await readFile(file, "utf8");
+  await writeFile(
+    file,
+    `${text.trimEnd()}\npendingChangeSet:\n  note: x\n  changes:\n    - { type: retire, id: gone }\n`,
+  );
+  const [row] = (await refresh()).rigs;
+  expect(row).toMatchObject({ availability: "available", hasPendingChangeSet: true });
+  expect(row?.diagnostics).toContainEqual(
+    expect.objectContaining({
+      severity: "error",
+      field: expect.stringContaining("pendingChangeSet"),
+    }),
+  );
+});

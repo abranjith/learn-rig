@@ -1,11 +1,16 @@
 import {
+  courseUpdate,
+  FIELD_SINCE,
+  hasPrivateSources,
   type PlanEditArgs,
+  previewUpdate,
   type ResearchArgs,
   type Rig,
   shortTopics,
   waitingSites,
 } from "@learn-rig/contract";
 import {
+  agreedNames,
   type DryRunResult,
   dryRunJob,
   hasOwnSources,
@@ -15,6 +20,7 @@ import {
   researchOp,
   researchRangeProblem,
   runJob,
+  topicsToResearch,
 } from "@learn-rig/runner";
 import type { Command } from "commander";
 import { loadRigAt } from "../course-text.js";
@@ -22,6 +28,7 @@ import { UsageError } from "../errors.js";
 import type { CliIo } from "../main.js";
 import {
   addOpOptions,
+  canPrompt,
   errorFor,
   type OpFlags,
   prepareOpRun,
@@ -29,13 +36,21 @@ import {
   withCliErrors,
 } from "../op-command.js";
 import { formatDryRun, formatJobSummary } from "../progress.js";
+import { addNameOptions, type NameFlags, nameLines, settleNames } from "../shared-names.js";
+import { formatUpdate, readyLines } from "../update-print.js";
 
-interface ResearchFlags extends OpFlags {
+interface ResearchFlags extends OpFlags, NameFlags {
   readonly track?: string[];
+  readonly pending?: boolean;
 }
 
 const SEARCH_NOTICE = "Topic titles and summaries may appear in web searches.";
-const RAISE: PlanEditArgs = { edits: [{ type: "contract-range", range: `^${PLANNED_SINCE}` }] };
+
+/** The step before a job that stores what the course's contract range doesn't cover yet. */
+export const raiseTo = (version: string): PlanEditArgs => ({
+  edits: [{ type: "contract-range", range: `^${version}` }],
+});
+export const RAISED = "updated this rig to Rig Contract 1.4 so it can hold planned changes";
 
 async function loadCourse(rigDir: string, rigArg: string): Promise<Rig> {
   const rig = await loadRigAt(rigDir);
@@ -59,7 +74,11 @@ const list = (heading: string, lines: readonly string[]) =>
   lines.length === 0 ? [] : [heading, ...lines.map((line) => `  ${line}`)];
 
 /** One line per chapter, then what still needs the learner. */
-export function researchReport(rig: Rig, result: JobResult): string[] {
+export function researchReport(
+  rig: Rig,
+  result: JobResult,
+  sites: readonly string[] = waitingSites(rig).map(({ site }) => site),
+): string[] {
   const titles = titlesOf(rig);
   const short = new Set(shortTopics(rig));
   const chapters = result.tasks.map((task) => {
@@ -74,10 +93,7 @@ export function researchReport(rig: Rig, result: JobResult): string[] {
       "Topics that need more sources:",
       [...short].map((id) => titles.get(id) ?? id),
     ),
-    ...list(
-      "Sites waiting for approval:",
-      waitingSites(rig).map(({ site }) => site),
-    ),
+    ...list("Sites waiting for approval:", sites),
   ];
 }
 
@@ -87,8 +103,12 @@ export function retryCommand(rigArg: string, args: ResearchArgs, result: JobResu
     ({ status }) => status === "failed" || status === "cancelled",
   );
   const tracks = args.redo ? unsaved.map(({ id }) => ` --track ${id}`).join("") : "";
-  return `rig research ${rigArg}${tracks}`;
+  return `rig research ${rigArg}${args.pending ? " --pending" : ""}${tracks}`;
 }
+
+/** The same command, for a chapter list the learner gave. */
+const retryLike = (rigArg: string, { pending, tracks = [] }: ResearchArgs) =>
+  `rig research ${rigArg}${pending ? " --pending" : ""}${tracks.map((id) => ` --track ${id}`).join("")}`;
 
 /** The notes pass for the chapters a search covered; undefined when it covered none. */
 function notesArgs(
@@ -97,7 +117,12 @@ function notesArgs(
 ): ResearchArgs | undefined {
   return tasks.length === 0
     ? undefined
-    : { mode: "notes", redo: args.redo, tracks: tasks.map(({ id }) => id) };
+    : {
+        mode: "notes",
+        redo: args.redo,
+        pending: args.pending,
+        tracks: tasks.map(({ id }) => id),
+      };
 }
 
 /** Why the learner's notes were not matched, and what to do; undefined when they were. */
@@ -106,6 +131,7 @@ export function notesFailure(
   rig: Rig | undefined,
   rigArg: string,
   covered?: ResearchArgs,
+  pending = covered?.pending === true,
 ): string[] | undefined {
   if (notes === undefined || (typeof notes !== "string" && notes.exitCode === 0)) {
     return undefined;
@@ -122,7 +148,7 @@ export function notesFailure(
   const tracks = failed.map((id) => ` --track ${id}`).join("") || " --track <chapter>";
   return [
     ...(reason === undefined ? [] : [reason]),
-    `Your own notes were not matched${chapters === "" ? "" : ` for: ${chapters}`}. To research a chapter again with your notes, run rig research ${rigArg}${tracks}`,
+    `Your own notes were not matched${chapters === "" ? "" : ` for: ${chapters}`}. To research a chapter again with your notes, run rig research ${rigArg}${pending ? " --pending" : ""}${tracks}`,
   ];
 }
 
@@ -136,7 +162,16 @@ async function research(rigArg: string, flags: ResearchFlags, io: CliIo): Promis
     if (!json && lines.length > 0) io.stdout.write(`${lines.join("\n")}\n`);
   };
   const rig = await loadCourse(rigDir, rigArg);
-  const chapters = (rig.curriculum?.tracks ?? []).filter(({ retired }) => !retired);
+  const pending = flags.pending === true;
+  if (pending && rig.curriculum?.pendingChangeSet === undefined) {
+    throw errorFor(
+      3,
+      `no changes are waiting in this rig; describe what you want with rig revise ${rigArg} "<note>"`,
+    );
+  }
+  /** The course the searched topics belong to. */
+  const viewed = (course: Rig) => (pending ? previewUpdate(course).after : course);
+  const chapters = (viewed(rig).curriculum?.tracks ?? []).filter(({ retired }) => !retired);
   const tracks = [...new Set(flags.track ?? [])];
   const unknown = tracks.filter((id) => !chapters.some((chapter) => chapter.id === id));
   if (unknown.length > 0) {
@@ -144,33 +179,54 @@ async function research(rigArg: string, flags: ResearchFlags, io: CliIo): Promis
       `the course has no chapter ${unknown.map((id) => `"${id}"`).join(", ")}; its chapters are ${chapters.map(({ id }) => id).join(", ")}`,
     );
   }
-  const args: ResearchArgs = {
+  const wanted: ResearchArgs = {
     mode: "open",
     redo: tracks.length > 0,
+    pending,
     ...(tracks.length === 0 ? {} : { tracks }),
   };
-  const own = hasOwnSources(rig);
+  const hasNotes = hasOwnSources(rig);
   const report = (jobs: readonly (JobResult | DryRunResult)[], after: Rig) => {
     if (json) {
       const summary = {
         jobs,
-        shortTopics: shortTopics(after),
+        shortTopics: shortTopics(viewed(after)),
         waitingSites: waitingSites(after).map(({ site }) => site),
+        ...(pending ? { update: courseUpdate(after) } : {}),
       };
       io.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
     }
   };
-  if (!args.redo && shortTopics(rig).length === 0) {
+  if (!wanted.redo && topicsToResearch(rig, pending).length === 0) {
     report([], rig);
     say(
       "Every topic has sources.",
-      `To research a chapter again, run rig research ${rigArg} --track <chapter>.`,
+      `To research a chapter again, run rig research ${rigArg}${pending ? " --pending" : ""} --track <chapter>.`,
     );
     return;
   }
 
-  say(SEARCH_NOTICE);
-  const range = researchRangeProblem(rig);
+  const scope = { for: "sources", pending, chapters: wanted.tracks } as const;
+  const own = hasPrivateSources(rig);
+  if (flags.dryRun === true && own) {
+    say(...nameLines(rig, scope, flags));
+  }
+  const names =
+    flags.dryRun === true
+      ? await agreedNames(rig, scope, flags.keepPrivate)
+      : await settleNames({
+          io,
+          rig,
+          scope,
+          flags,
+          interactive: canPrompt(io, flags),
+          command: (more) => `${retryLike(rigArg, wanted)} ${more}`,
+        });
+  const args: ResearchArgs = { ...wanted, ...names };
+  if (!own) say(SEARCH_NOTICE);
+  const range = researchRangeProblem(rig, pending);
+  const since = pending ? FIELD_SINCE.update : PLANNED_SINCE;
+  const RAISE = raiseTo(since);
   const raise = range !== undefined;
   if (raise || flags.dryRun === true) {
     // Nothing is changed for a run that could not start.
@@ -180,7 +236,7 @@ async function research(rigArg: string, flags: ResearchFlags, io: CliIo): Promis
     if (flags.dryRun === true) {
       const { jobId: _jobId, ...rest } = options;
       const edit = raise ? [await dryRunJob(planEditOp, rigDir, RAISE, rest, env)] : [];
-      const covered = own ? notesArgs(args, dry.tasks) : undefined;
+      const covered = hasNotes ? notesArgs(args, dry.tasks) : undefined;
       const { jobId: _id, ...forNotes } = options;
       const notes =
         covered === undefined
@@ -205,6 +261,7 @@ async function research(rigArg: string, flags: ResearchFlags, io: CliIo): Promis
     const edited = await withCliErrors(() => runJob(planEditOp, rigDir, RAISE, rest, env));
     jobs.push(edited);
     say(formatJobSummary(edited).trimEnd());
+    if (pending && edited.exitCode === 0) say(RAISED);
     if (edited.exitCode !== 0) {
       report(jobs, rig);
       throw errorFor(edited.exitCode, edited.stop?.message ?? "the contract range was not raised");
@@ -215,7 +272,7 @@ async function research(rigArg: string, flags: ResearchFlags, io: CliIo): Promis
   say(formatJobSummary(result).trimEnd());
   // Nothing more starts once the user or a limit stopped the search.
   const covered =
-    own && result.stop === undefined && result.status !== "cancelled"
+    hasNotes && result.stop === undefined && result.status !== "cancelled"
       ? notesArgs(args, result.tasks)
       : undefined;
   let notes: JobResult | string | undefined;
@@ -229,8 +286,16 @@ async function research(rigArg: string, flags: ResearchFlags, io: CliIo): Promis
   }
   const after = await loadCourse(rigDir, rigArg);
   report(jobs, after);
-  say(...researchReport(after, result));
-  const notesProblem = notesFailure(notes, after, rigArg, covered);
+  const update = pending ? courseUpdate(after) : null;
+  say(
+    ...researchReport(
+      viewed(after),
+      result,
+      update?.sites.map(({ host }) => host),
+    ),
+  );
+  if (update !== null) say(formatUpdate(update, after, rigArg), ...readyLines(rigArg));
+  const notesProblem = notesFailure(notes, viewed(after), rigArg, covered);
   if (result.exitCode !== 0) {
     const retry = `run \`${retryCommand(rigArg, args, result)}\` to try again`;
     throw errorFor(
@@ -255,7 +320,9 @@ export function registerResearch(program: Command, io: CliIo): void {
       "--track <id>",
       "research every topic of this chapter again (repeatable)",
       (value: string, previous: string[] = []) => [...previous, value],
-    );
+    )
+    .option("--pending", "find sources for the changes that wait for approval");
+  addNameOptions(command);
   addOpOptions(command, { agent: true }).action((rigArg: string, flags: ResearchFlags) =>
     research(rigArg, flags, io),
   );

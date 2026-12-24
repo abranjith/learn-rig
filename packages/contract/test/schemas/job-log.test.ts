@@ -158,6 +158,32 @@ const EVERY_EVENT: JobLogEvent[] = [
     result: "refused",
     problem: { code: "home_page", message: "it ended at the site's home page" },
   },
+  {
+    ...base,
+    seq: 15,
+    type: "refresh_plan",
+    digest: HASH,
+    checked: 5,
+    unchanged: 3,
+    changed: [
+      {
+        node: "vpc-basics",
+        recordId: "s2",
+        via: { type: "web", tool: "web", url: "https://docs.example.com/a" },
+        fetchedAt: "2026-12-01T00:00:00Z",
+      },
+    ],
+    unreadable: [
+      {
+        node: "vpc-basics",
+        recordId: "n1",
+        via: { type: "local", source: "notes", path: "a.md" },
+        code: "not_found",
+      },
+    ],
+    rewrite: [{ node: "vpc-basics", levels: ["L0"], bridges: ["azure"], checkedByPerson: ["L0"] }],
+    leftAlone: [{ node: "vpc-basics", levels: ["L1"], bridges: [] }],
+  },
 ];
 
 const toText = (events: readonly unknown[]) => events.map((e) => `${JSON.stringify(e)}\n`).join("");

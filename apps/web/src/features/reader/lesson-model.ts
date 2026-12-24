@@ -2,6 +2,7 @@ import type { LayerResponse, NodeDetail } from "@learn-rig/contract";
 import type { BeatMode, SourceEntry } from "@learn-rig/ui";
 import { depthLabel } from "../../copy/depth.js";
 import { lessonCopy, stageLearn, stageLearnStep } from "../../copy/lesson.js";
+import { chaptersToPlan } from "../course/depth-plan.js";
 import { type AvailableRig, writtenLevels } from "../course/types.js";
 import { sourceEntry } from "./sources.js";
 
@@ -132,7 +133,8 @@ export interface HandOff {
   /** `hidden`: the map still hides this topic, so the page must not name it. */
   readonly next?: { id: string; title: string; level: string; hidden?: true };
   readonly deeper?: string;
-  readonly writeNext?: { id: string; label: string };
+  /** With `plan`, no part covers that depth yet for these chapters. */
+  readonly writeNext?: { id: string; label: string; plan?: readonly string[] };
   readonly end: boolean;
 }
 
@@ -187,13 +189,20 @@ export function handOff(
   const deeper = node.layers.some(({ levelId }) => levelId === following?.id)
     ? following?.id
     : undefined;
+  const toPlan = following
+    ? chaptersToPlan(rig, { level: following.id, node: node.canonicalId })
+    : [];
   const writeNext =
     !deeper &&
     following &&
     node.role === "concept" &&
     !node.retired &&
     rig.curriculum.status === "approved"
-      ? { id: following.id, label: depthLabel(rig.manifest.levels, index + 1) }
+      ? {
+          id: following.id,
+          label: depthLabel(rig.manifest.levels, index + 1),
+          ...(toPlan.length > 0 ? { plan: toPlan } : {}),
+        }
       : undefined;
   return {
     ...(next ? { next } : {}),

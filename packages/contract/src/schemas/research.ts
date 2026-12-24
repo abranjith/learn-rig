@@ -26,16 +26,20 @@ export const researchReferenceSchema = z.strictObject({
 });
 export type ResearchReference = z.infer<typeof researchReferenceSchema>;
 
+/** Something the outline, or an update of it, leaves out, and why. */
+export const leftOutSchema = z.strictObject({
+  title: z.string().min(1).max(200),
+  why: z.string().min(1).max(300),
+});
+export type LeftOut = z.infer<typeof leftOutSchema>;
+
 /**
  * `research.yaml` at the rig root (Rig Contract 1.3, optional): what the outline left out, the
  * references behind it, sites the learner doesn't want and questions for the learner. Only an op
  * with a single task writes it, so parallel tasks never conflict on it.
  */
 export const researchFileSchema = z.strictObject({
-  leftOut: z
-    .array(z.strictObject({ title: z.string().min(1).max(200), why: z.string().min(1).max(300) }))
-    .max(MAX_LEFT_OUT)
-    .default([]),
+  leftOut: z.array(leftOutSchema).max(MAX_LEFT_OUT).default([]),
   references: z.array(researchReferenceSchema).max(MAX_REFERENCES).default([]),
   avoid: z.array(hostnameSchema).max(MAX_AVOIDED_SITES).default([]),
   questions: z.array(z.string().min(1).max(500)).max(MAX_RESEARCH_QUESTIONS).default([]),

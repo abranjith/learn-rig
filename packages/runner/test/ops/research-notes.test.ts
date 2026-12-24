@@ -15,6 +15,7 @@ import { parse, stringify } from "yaml";
 import { buildClaudeInvocation } from "../../src/adapters/claude-code/invocation.js";
 import type { AgentAdapter } from "../../src/agent/adapter.js";
 import type { AgentEventDraft, AgentInfo, AgentRunSpec } from "../../src/agent/types.js";
+import { agreedNames } from "../../src/designer/open-web.js";
 import { researchOp } from "../../src/ops/research.js";
 import { runJob } from "../../src/pipeline/job.js";
 import { SKILLS_DIR } from "../../src/skills/load.js";
@@ -67,11 +68,14 @@ const change = (dir: string, file: string, from: string, to: string) => {
 };
 const raise = (dir: string) => change(dir, "rig.yaml", "contract: ^1.0.0", "contract: ^1.3.0");
 
-const run = (adapter: AgentAdapter, args: Record<string, unknown> = {}) =>
+const run = async (adapter: AgentAdapter, args: Record<string, unknown> = {}) =>
   runJob(
     researchOp,
     temp.rigDir,
-    args,
+    {
+      ...args,
+      ...(args.mode === "notes" ? {} : await agreedNames(await rig(), { for: "sources" })),
+    },
     {},
     testEnv(temp, dirs, {
       adapter,

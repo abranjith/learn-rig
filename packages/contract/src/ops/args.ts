@@ -43,14 +43,18 @@ export const authorArgsSchema = z
     level: levelIdSchema,
     tracks: z.array(contentIdSchema).min(1).max(50).optional(),
     node: contentIdSchema.optional(),
+    /** Several topics, such as the ones that asked for a site that is allowed now. */
+    nodes: z.array(contentIdSchema).min(1).max(50).optional(),
     bridgesOnly: z.boolean().default(false),
     regenerate: z.boolean().default(false),
     limit: taskLimit,
     phase: contentIdSchema.optional(),
   })
-  .refine((args) => args.tracks === undefined || args.node === undefined, {
-    message: "give --track or --node, not both",
-  });
+  .refine(
+    ({ tracks, node, nodes }) =>
+      [tracks, node, nodes].filter((scope) => scope !== undefined).length <= 1,
+    { message: "give --track or --node, not both" },
+  );
 export type AuthorArgs = z.infer<typeof authorArgsSchema>;
 
 const practiceCount = z.number().int().min(1).max(6);
@@ -89,6 +93,8 @@ export const refreshArgsSchema = z
     checkOnly: z.boolean().default(false),
     includeUnreadable: z.boolean().default(false),
     limit: taskLimit,
+    /** The digest of the preview the user agreed to; another result writes nothing. */
+    expect: contentHashSchema.optional(),
   })
   .refine((args) => args.track === undefined || args.node === undefined, {
     message: "give --track or --node, not both",
@@ -219,13 +225,42 @@ export type NewArgsInput = z.input<typeof newArgsSchema>;
 
 const noteSchema = z.string().trim().min(1, { message: "the note must not be empty" }).max(2000);
 
+/** The names an open-web run may use, in a course with sources of the learner's own. */
+const sharedNamesArgs = {
+  /** The digest of the names the learner agreed to share for this run. */
+  shareNames: contentHashSchema.optional(),
+  /** Names left out of it: ids of the course, chapters and topics, and depths such as `l1`. */
+  keepPrivate: z.array(contentIdSchema).min(1).max(500).optional(),
+};
+
 /** `rig revise <rig> "<note>" [--no-research]`. */
 export const reviseArgsSchema = z.strictObject({
   note: noteSchema,
   /** Work without the open web, with the learner's own sources, and find no sources afterwards. */
   noResearch: z.boolean().optional(),
+  ...sharedNamesArgs,
 });
 export type ReviseArgs = z.infer<typeof reviseArgsSchema>;
+
+/**
+ * What the server accepts for `rig revise`: a note, chapters of an approved course to go deeper
+ * in, or both.
+ */
+export const reviseRequestSchema = reviseArgsSchema
+  .extend({
+    note: noteSchema.optional(),
+    deepen: z
+      .strictObject({
+        tracks: z.array(contentIdSchema).min(1).max(50),
+        /** Each chapter's next depth when absent. */
+        to: levelIdSchema.optional(),
+      })
+      .optional(),
+  })
+  .refine(({ note, deepen }) => note !== undefined || deepen !== undefined, {
+    message: "give a note, or chapters to go deeper in",
+  });
+export type ReviseRequest = z.infer<typeof reviseRequestSchema>;
 
 /**
  * `rig grade <rig> --scenario <id> …` (one round), or `rig grade <rig> --calibrate`
@@ -261,6 +296,9 @@ export const researchArgsSchema = z.strictObject({
   topics: z.array(contentIdSchema).min(1).max(500).optional(),
   /** What the learner asked for, as guidance for the search. */
   note: noteSchema.optional(),
+  /** Find sources for the changes that wait for approval, and save them with those changes. */
+  pending: z.boolean().default(false),
+  ...sharedNamesArgs,
 });
 export type ResearchArgs = z.infer<typeof researchArgsSchema>;
 
@@ -268,7 +306,9 @@ export type ResearchArgs = z.infer<typeof researchArgsSchema>;
  * What the server accepts for `rig research`. Without `tracks`, only topics that need sources are
  * researched. With them, every web page planned in those chapters is replaced.
  */
-export const researchRequestSchema = researchArgsSchema.pick({ tracks: true });
+export const researchRequestSchema = researchArgsSchema
+  .pick({ tracks: true, shareNames: true, keepPrivate: true })
+  .extend({ pending: z.boolean().optional() });
 export type ResearchRequest = z.infer<typeof researchRequestSchema>;
 
 /** A site or a page address as the learner gives it. The plan's rules check what it means. */
@@ -301,6 +341,23 @@ const planEditOptions = [
   z.strictObject({ type: z.literal("allow-site"), site: plainText(2000) }),
   z.strictObject({ type: z.literal("add-page"), topic: contentIdSchema, url: plainText(2000) }),
   z.strictObject({ type: z.literal("remove-page"), topic: contentIdSchema, url: plainText(2048) }),
+  /** Drops the changes that wait for approval (FEAT-030). */
+  z.strictObject({ type: z.literal("discard-update") }),
+  /** Takes a topic or chapter the waiting changes add out of them again. */
+  z.strictObject({ type: z.literal("remove-new"), id: contentIdSchema }),
+  /** Answers what lessons asked for: a site, or a page of one topic or of every one that asked. */
+  z.strictObject({
+    type: z.literal("answer-request"),
+    target: z.discriminatedUnion("type", [
+      z.strictObject({ type: z.literal("site"), host: plainText(2000) }),
+      z.strictObject({
+        type: z.literal("page"),
+        url: plainText(2048),
+        node: contentIdSchema.optional(),
+      }),
+    ]),
+    answer: z.enum(["allow", "refuse", "dismiss"]),
+  }),
 ] as const;
 
 /** One exact change to a course's plan (FEAT-025). */
@@ -313,6 +370,19 @@ export const contractRangeEditSchema = z.strictObject({
   range: semverRangeSchema,
 });
 export type ContractRangeEdit = z.infer<typeof contractRangeEditSchema>;
+
+/**
+ * The first step of `rig revise --deepen`: plans deeper lessons for chapters of an approved course,
+ * together with the changes that already wait. `rig revise` then finds the sources.
+ */
+export const deepenEditSchema = z.strictObject({
+  type: z.literal("deepen"),
+  tracks: z.array(contentIdSchema).min(1).max(50),
+  /** Each chapter's next depth when absent. */
+  to: levelIdSchema.optional(),
+  noResearch: z.boolean().optional(),
+});
+export type DeepenEdit = z.infer<typeof deepenEditSchema>;
 
 export const MAX_PLAN_EDITS = 50;
 /** The edits travel as command flags, and a Windows command line holds 32,767 characters. */
@@ -332,10 +402,12 @@ export const planEditRequestSchema = z
   );
 export type PlanEditRequest = z.infer<typeof planEditRequestSchema>;
 
-/** The op's own arguments: the same edits, and the one learn-rig makes itself. */
+/** The op's own arguments: the same edits, and the ones only learn-rig's own commands make. */
 export const planEditArgsSchema = z.strictObject({
   edits: z
-    .array(z.discriminatedUnion("type", [...planEditOptions, contractRangeEditSchema]))
+    .array(
+      z.discriminatedUnion("type", [...planEditOptions, contractRangeEditSchema, deepenEditSchema]),
+    )
     .min(1)
     .max(MAX_PLAN_EDITS),
 });

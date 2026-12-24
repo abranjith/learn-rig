@@ -45,11 +45,16 @@ export const glossary: readonly GlossaryEntry[] = [
     term: terms.challenges,
     meaning: "Where you can try problems from each chapter.",
   },
+  {
+    id: "changes-to-course",
+    term: terms.changesToCourse,
+    meaning: "A plan for new, deeper or removed topics. Nothing changes until you approve it.",
+  },
   { id: "chapter", term: terms.chapter, meaning: "A group of related topics.", cli: cli.chapter },
   {
     id: "refresh",
     term: terms.refresh,
-    meaning: "Look for changes in the material behind a lesson.",
+    meaning: "Look for changes in the material behind a lesson, then choose what to rewrite.",
   },
   {
     id: "check-yourself",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { planPageState, unfinishedParts } from "../../../src/features/plan/state.js";
-import { approved, build, part, plan, response, site, topic } from "./fixture.js";
+import { approved, build, part, plan, response, site, topic, update } from "./fixture.js";
 
 const running = { op: "plan-edit", status: "running" } as const;
 const waitingSite = { siteAccess: [site("new.example.org", { state: "waiting" })] };
@@ -18,11 +18,7 @@ describe("planPageState", () => {
     ["draft", response({ plan: waitingSite }), undefined],
     ["draft", response({ build: { ...build, state: "stopped" } }), undefined],
     ["draft", response(), { ...running, status: "succeeded" }],
-    [
-      "changes",
-      response({ plan: approved, pendingChanges: [{ type: "retire", id: "soil" }] }),
-      undefined,
-    ],
+    ["changes", response({ plan: approved, update }), undefined],
     ["changes", response({ plan: { ...approved, ...done, ...waitingSite } }), undefined],
     ["ready", response({ plan: approved }), undefined],
     ["partial", response({ plan: { ...approved, ...written } as never }), undefined],

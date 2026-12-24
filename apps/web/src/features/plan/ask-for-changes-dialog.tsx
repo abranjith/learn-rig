@@ -1,4 +1,4 @@
-import { reviseArgsSchema } from "@learn-rig/contract";
+import { type OpenWeb, reviseArgsSchema } from "@learn-rig/contract";
 import {
   Button,
   Dialog,
@@ -13,10 +13,14 @@ import {
   Text,
   Textarea,
 } from "@learn-rig/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { useStartJob } from "../../api/queries.js";
+import { ApiError } from "../../api/client.js";
+import { planKey, useStartJob } from "../../api/queries.js";
 import { planCopy as copy } from "../../copy/plan.js";
+import { updateCopy } from "../../copy/update.js";
 import { ErrorView } from "../shell/error-view.js";
+import { useSharedNames, WebChoice } from "./share-names.js";
 
 const MAX_NOTE = 2000;
 /** A long question is shortened, so there is room left for the answer. */
@@ -34,6 +38,7 @@ export function AskForChangesDialog({
   rig,
   disabled,
   gitInit = false,
+  update,
   asked,
   onStarted,
 }: {
@@ -41,11 +46,16 @@ export function AskForChangesDialog({
   rig: string;
   disabled: boolean;
   gitInit?: boolean;
+  /** For an approved course, which gets changes to review: the names a search would use. */
+  update?: OpenWeb | undefined;
   /** A question of the agent to answer. Each new object opens the dialog. */
   asked?: { readonly question: string } | undefined;
   onStarted: (id: string) => void;
 }) {
+  const client = useQueryClient();
   const start = useStartJob();
+  const [web, setWeb] = useState(true);
+  const shared = useSharedNames(update);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [question, setQuestion] = useState<string>();
@@ -74,6 +84,31 @@ export function AskForChangesDialog({
     setOpen(true);
   }, [asked]);
 
+  async function submit() {
+    if (!input.success || !ready || disabled || asking.current) return;
+    asking.current = true;
+    try {
+      const choice =
+        update === undefined ? {} : web ? await shared.agreement() : { noResearch: true };
+      const job = await start.mutateAsync({
+        op: "revise",
+        rig,
+        args: { ...input.data, ...choice },
+        ...(gitInit ? { flags: { gitInit: true } } : {}),
+      });
+      setOpen(false);
+      setNote("");
+      prefix.current = "";
+      onStarted(job.id);
+    } catch (error) {
+      // The mutation shows it. The plan has the names as they are now.
+      if (error instanceof ApiError && error.code === "names_changed")
+        void client.invalidateQueries({ queryKey: planKey(rig) });
+    } finally {
+      asking.current = false;
+    }
+  }
+
   return (
     <Dialog
       open={open}
@@ -100,7 +135,9 @@ export function AskForChangesDialog({
       >
         <DialogHeader>
           <DialogTitle>{copy.askForChanges}</DialogTitle>
-          <DialogDescription>{copy.askHint}</DialogDescription>
+          <DialogDescription>
+            {update === undefined ? copy.askHint : updateCopy.askHint}
+          </DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
@@ -108,27 +145,7 @@ export function AskForChangesDialog({
             event.preventDefault();
             // React sends it on to the page around the dialog too.
             event.stopPropagation();
-            if (!input.success || !ready || disabled || asking.current) return;
-            asking.current = true;
-            start.mutate(
-              {
-                op: "revise",
-                rig,
-                args: input.data,
-                ...(gitInit ? { flags: { gitInit: true } } : {}),
-              },
-              {
-                onSuccess: (job) => {
-                  setOpen(false);
-                  setNote("");
-                  prefix.current = "";
-                  onStarted(job.id);
-                },
-                onSettled: () => {
-                  asking.current = false;
-                },
-              },
-            );
+            void submit();
           }}
         >
           {question !== undefined && (
@@ -137,10 +154,14 @@ export function AskForChangesDialog({
           <Label htmlFor={id}>{copy.whatShouldChange}</Label>
           <Textarea
             id={id}
+            {...(update === undefined ? {} : { placeholder: updateCopy.askExample })}
             value={note}
             maxLength={MAX_NOTE}
             onChange={(event) => setNote(event.target.value)}
           />
+          {update !== undefined && (
+            <WebChoice web={web} onChange={setWeb} hint={updateCopy.webOn} shared={shared} />
+          )}
           {start.error && <ErrorView error={start.error} />}
           <DialogFooter>
             <DialogClose asChild>
@@ -149,7 +170,7 @@ export function AskForChangesDialog({
               </Button>
             </DialogClose>
             <Button type="submit" disabled={!ready || disabled || start.isPending}>
-              {copy.sendRequest}
+              {update === undefined ? copy.sendRequest : updateCopy.submit}
             </Button>
           </DialogFooter>
         </form>

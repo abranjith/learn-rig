@@ -147,8 +147,14 @@ describe("focusAfter", () => {
     expect(focusAfter({ type: "remove-page", topic: "soil", url }, plan)).toEqual([
       "plan-source-soil-soil-a",
       "plan-source-soil-soil-b",
+      "plan-add-page-soil",
       "plan-menu-topic-soil",
+      "plan-changes",
       "plan-chapters",
+    ]);
+    expect(focusAfter({ type: "remove-new", id: "kits" }, plan)).toEqual([
+      "plan-changes",
+      "plan-approval",
     ]);
   });
 });

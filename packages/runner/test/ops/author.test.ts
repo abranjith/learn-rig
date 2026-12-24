@@ -252,6 +252,40 @@ describe("author pipeline", { timeout: 60_000 }, () => {
     expect(await snapshot(temp.rigDir)).toEqual(previous);
   });
 
+  it("rewrites the lessons that asked in one job, and clears only that depth's requests", async () => {
+    const topics = ["vpc-basics", node];
+    const requests = (topic: string) =>
+      parse(readFileSync(join(temp.rigDir, "nodes", topic, "sources.yaml"), "utf8")).requests;
+    for (const topic of topics) {
+      const path = join(temp.rigDir, "nodes", topic, "sources.yaml");
+      const kept = readFileSync(path, "utf8").replace(/^requests:.*/ms, "");
+      const asked = ["L0", "L1"].map(
+        (depth) => `  - { site: new.example, reason: More, depth: ${depth} }\n`,
+      );
+      writeFileSync(path, `${kept.trimEnd()}\nrequests:\n${asked.join("")}`);
+    }
+    await temp.git("commit", "-qam", "requests");
+    const result = await runJob(
+      authorOp,
+      temp.rigDir,
+      { level: "L1", nodes: topics, regenerate: true },
+      {},
+      env((ws) => {
+        writeLesson(ws);
+        writeBridgeQuestions(ws, ["azure"]);
+        return [];
+      }),
+    );
+    expect(result).toMatchObject({ exitCode: 0, commits: 2 });
+    expect(result.tasks.map(({ scope }) => scope).sort()).toEqual([
+      `node:${node}/L1`,
+      "node:vpc-basics/L1",
+    ]);
+    for (const topic of topics) {
+      expect(requests(topic)).toEqual([{ site: "new.example", reason: "More", depth: "L0" }]);
+    }
+  });
+
   it("feeds author and citation errors back to the next attempt", async () => {
     const result = await runJob(
       authorOp,

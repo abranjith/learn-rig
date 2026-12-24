@@ -1,45 +1,18 @@
 import {
-  type ApplyChangeSetResult,
   approvedSitesFor,
-  type Curriculum,
-  curriculumSchema,
+  courseUpdate,
   isResearched,
   type LessonTopic,
   lessonTopics,
-  type NodeContent,
   type Rig,
   siteOf,
   topicsWithoutSource,
+  type UpdatedCourse,
   waitingSites,
 } from "@learn-rig/contract";
-import { parse } from "yaml";
 import type { PageToOpen } from "./open-pages.js";
 
 /** What approving a course does to the sites it may read, and which pages must open first. */
-
-/** The rig as `rig approve` would leave it: the change set applied, renamed folders moved. */
-export function appliedRig(
-  rig: Rig,
-  curriculum: Curriculum,
-  renames: readonly { from: string; to: string }[],
-): Rig {
-  const moved = new Map(renames.map((rename) => [rename.from, rename.to]));
-  const content = new Map<string, NodeContent>();
-  for (const [folder, node] of rig.content) {
-    content.set(moved.get(folder) ?? folder, node);
-  }
-  return { ...rig, curriculum, content };
-}
-
-/** The course after its pending change set; undefined when the set doesn't give a valid outline. */
-export function rigAfter(
-  rig: Rig,
-  result: Pick<ApplyChangeSetResult, "text" | "renames" | "diagnostics">,
-): Rig | undefined {
-  if (result.diagnostics.length > 0) return undefined;
-  const parsed = curriculumSchema.safeParse(parse(result.text));
-  return parsed.success ? appliedRig(rig, parsed.data, result.renames) : undefined;
-}
 
 export interface SitePlan {
   /** The allowed sites after approval. */
@@ -78,6 +51,43 @@ export function sitesForApproved(rig: Rig): SitePlan | undefined {
   return { ...approvedSitesFor(rig), pages };
 }
 
+/**
+ * What approving the pending change set does to the sites: its own, and the ones the course waited
+ * for already. Every page of the set must open, and every page on such a site.
+ */
+export function sitesForUpdate(
+  rig: Rig,
+  after: Rig,
+  { renames }: Pick<UpdatedCourse, "renames">,
+): SitePlan | undefined {
+  const waiting = sitesForApproved(after);
+  const allowed = new Set(rig.manifest.sourcePolicy.web.domains);
+  const added = [
+    ...after.manifest.sourcePolicy.web.domains.filter((site) => !allowed.has(site)),
+    ...(waiting?.added ?? []),
+  ];
+  // An edit names a topic of the set by its new id, and any other by the id it still has.
+  const current = new Map(renames.map(({ from, to }) => [to, from]));
+  const pages = new Map<string, Set<string>>();
+  const add = (url: string, topic: string) =>
+    pages.set(url, (pages.get(url) ?? new Set()).add(topic));
+  for (const { node, planned } of rig.curriculum?.pendingChangeSet?.sources ?? []) {
+    for (const { via } of planned) if (via.type === "web") add(via.url, node);
+  }
+  for (const { url, topics } of waiting?.pages ?? []) {
+    for (const topic of topics) {
+      if (pages.get(url)?.has(topic) !== true) add(url, current.get(topic) ?? topic);
+    }
+  }
+  if (pages.size + added.length === 0) return undefined;
+  return {
+    sites: waiting?.sites ?? after.manifest.sourcePolicy.web.domains,
+    added,
+    problems: waiting?.problems ?? [],
+    pages: [...pages].map(([url, topics]) => ({ url, topics: [...topics] })),
+  };
+}
+
 const named = ({ node }: LessonTopic) => `"${node.title}" (${node.id})`;
 
 /** One line per chapter with topics that have no source. */
@@ -111,5 +121,20 @@ export function readinessProblems(rig: Rig): string[] {
       (site) =>
         `${site} can't be allowed, because it isn't a site name. Remove its pages with rig plan edit ${id} --remove-page <topic>=<address>`,
     ),
+  ];
+}
+
+/**
+ * Why a researched update isn't ready to be approved; empty when it is. An update made without a
+ * search has no list of sources, and needs none.
+ */
+export function updateProblems(rig: Rig | undefined): string[] {
+  const missing = (rig === undefined ? null : courseUpdate(rig))?.attention.filter(
+    ({ kind }) => kind === "no-source",
+  );
+  if (rig === undefined || missing === undefined || missing.length === 0) return [];
+  const topics = missing.map(({ title, node }) => `"${title}" (${node})`).join(", ");
+  return [
+    `cannot approve yet; no source was found for: ${topics}. Add a page with rig plan edit, remove the topic, or run rig research ${rig.manifest.id} --pending`,
   ];
 }

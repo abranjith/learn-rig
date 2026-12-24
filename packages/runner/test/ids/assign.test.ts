@@ -196,6 +196,86 @@ describe("assignIds", () => {
     expect(text).toContain("requires: [vpc-intro-2]");
   });
 
+  describe("a new chapter in a pending set", () => {
+    /** aws-mini with a retired chapter `storage`. */
+    const retired = (files["curriculum.yaml"] ?? "").replace(
+      "  - id: compute\n",
+      "  - id: storage\n    title: Storage\n    retired: true\n    nodes:\n      - { id: disks, title: Disks }\n  - id: compute\n",
+    );
+    const pending = (set: object) => `${retired}pendingChangeSet: ${JSON.stringify(set)}\n`;
+    const assign = async (set: object) => {
+      const reservations = IdReservations.fromRig(
+        await rigFrom(files, { "curriculum.yaml": retired }),
+      );
+      const { output } = run({ "curriculum.yaml": pending(set) }, "t1", reservations);
+      return (parse(output.writes["curriculum.yaml"] ?? "") as { pendingChangeSet: unknown })
+        .pendingChangeSet;
+    };
+    const part = (tracks: string[]) => ({
+      type: "add-phase",
+      phase: { id: "l1-storage", title: "More", op: "author", args: { level: "L1", tracks } },
+    });
+
+    it("a retired chapter's id gets -2, and every reference to the chapter follows", async () => {
+      const nodes = [{ id: "storage-overview", title: "O", role: "overview" }];
+      const set = (id: string) => ({
+        note: "More on storage.",
+        changes: [
+          { type: "add-track", track: { id, title: "Storage", nodes }, afterTrack: "networking" },
+          { type: "add-track", track: { id: "late", title: "Late", nodes: [] }, afterTrack: id },
+          { type: "add", track: id, node: { id: "buckets", title: "Buckets" } },
+          { type: "move", id: "instance-basics", toTrack: id },
+          part(["compute", id]),
+        ],
+      });
+      expect(await assign(set("storage"))).toEqual(set("storage-2"));
+    });
+
+    it("a former topic id gets -2, and prerequisites and sources follow", async () => {
+      const set = (id: string) => ({
+        note: "x",
+        changes: [
+          {
+            type: "add-track",
+            track: {
+              id: "security",
+              title: "Security",
+              nodes: [
+                { id, title: "Intro" },
+                { id: "keys", title: "Keys", requires: [id] },
+              ],
+            },
+          },
+          { type: "requires", id: "compute-boss", requires: [id] },
+        ],
+        sources: [
+          { node: id, planned: [{ id: "vpc-intro", title: "vpc-intro" }] },
+          { node: "keys", planned: [] },
+        ],
+      });
+      expect(await assign(set("vpc-intro"))).toEqual(set("vpc-intro-2"));
+    });
+
+    it("a reference to an active chapter never moves", async () => {
+      const set = {
+        note: "x",
+        changes: [
+          { type: "add-track", track: { id: "compute", title: "More compute", nodes: [] } },
+          { type: "add", track: "compute", node: { id: "scaling", title: "Scaling" } },
+          part(["compute"]),
+        ],
+      };
+      const [first, ...rest] = set.changes;
+      expect(await assign(set)).toEqual({
+        ...set,
+        changes: [
+          { ...first, track: { id: "compute-2", title: "More compute", nodes: [] } },
+          ...rest,
+        ],
+      });
+    });
+  });
+
   it("an unsuitable suggestion becomes a valid id", () => {
     const { output } = run({ [PRACTICE]: withNew(newItem('"Q1: Qué pasa?"', "A")) });
     expect(ids(output.writes[PRACTICE] ?? "").at(-1)).toBe("q1-que-pasa");

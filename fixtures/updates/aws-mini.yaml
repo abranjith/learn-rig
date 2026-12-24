@@ -1,0 +1,97 @@
+# A waiting update for the aws-mini paper rig (Rig Contract 1.4). Tests append it to the rig's
+# curriculum.yaml; the rig itself stays without waiting changes.
+pendingChangeSet:
+  note: Add a chapter on security and go deeper on compute.
+  changes:
+    - type: add-track
+      track:
+        id: security
+        title: Security
+        summary: Who may do what, and how you prove it.
+        nodes:
+          - id: security-overview
+            title: Security at a glance
+            role: overview
+            summary: The questions every request must answer.
+          - id: identity-policies
+            title: Identity policies
+            summary: How a request is allowed or denied.
+            requires: [security-overview]
+          - id: security-boss
+            title: Security review
+            role: boss
+            requires: [identity-policies]
+      afterTrack: networking
+    - type: add-phase
+      phase:
+        id: l1-compute-security
+        title: "Working knowledge: Compute, Security"
+        op: author
+        args: { level: L1, tracks: [compute, security] }
+    - type: add-phase
+      phase:
+        id: scenarios-security
+        title: "Challenges: Security"
+        op: assess
+        args: { what: scenarios, tracks: [security] }
+  sources:
+    - node: security-overview
+      planned:
+        - id: iam-introduction
+          via:
+            type: web
+            tool: web
+            url: https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html
+          title: What is IAM?
+          mediaType: text/html
+          why: Names the parts that decide who may do what.
+          openedAt: 2026-12-24T09:00:00Z
+          chars: 7200
+        - id: security-pillar
+          via:
+            type: web
+            tool: web
+            url: https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/welcome.html
+          title: Security Pillar
+          mediaType: text/html
+          why: Gives the design questions behind the chapter.
+          openedAt: 2026-12-24T09:01:00Z
+          chars: 5400
+    - node: identity-policies
+      planned:
+        - id: policy-evaluation
+          via:
+            type: web
+            tool: web
+            url: https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html
+          title: Policy evaluation logic
+          mediaType: text/html
+          why: Explains the order in which policies allow or deny a request.
+          openedAt: 2026-12-24T09:03:00Z
+          chars: 11800
+        - id: access-control
+          via:
+            type: web
+            tool: web
+            url: https://owasp.org/www-community/Access_Control
+          title: Access Control
+          mediaType: text/html
+          why: Shows the common mistakes in access rules, whatever the cloud.
+          openedAt: 2026-12-24T09:04:00Z
+          chars: 8600
+    - node: instance-basics
+      planned:
+        - id: instance-lifecycle
+          via:
+            type: web
+            tool: web
+            url: https://docs.aws.amazon.com/ec2/latest/userguide/ec2-instance-lifecycle.html
+          title: Instance lifecycle
+          mediaType: text/html
+          why: Covers what happens when an instance stops, starts or fails.
+          openedAt: 2026-12-24T09:06:00Z
+          chars: 9100
+  sites: [owasp.org]
+  leftOut:
+    - title: Incident response
+      why: It needs an organization with several teams, which this small course does not assume.

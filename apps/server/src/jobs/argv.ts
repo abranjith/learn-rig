@@ -1,4 +1,4 @@
-import { type JobRequest, planEditFlag } from "@learn-rig/contract";
+import { type JobRequest, type NamesAgreement, planEditFlag } from "@learn-rig/contract";
 
 export const ENCODED_REVISE_ARGV = "encoded-revise";
 
@@ -11,6 +11,10 @@ export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string
   };
   const boolean = (name: string, enabled: boolean | undefined) => {
     if (enabled) argv.push(`--${name}`);
+  };
+  const names = (args: NamesAgreement) => {
+    option("share-names", args.shareNames);
+    for (const id of args.keepPrivate ?? []) option("keep-private", id);
   };
   if (request.op === "build") {
     boolean("approve", request.args.approve);
@@ -26,6 +30,7 @@ export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string
       option("level", request.args.level);
       option("phase", request.args.phase);
       option("node", request.args.node);
+      for (const node of request.args.nodes ?? []) option("node", node);
       option("limit", request.args.limit);
       for (const track of request.args.tracks ?? []) option("track", track);
       boolean("bridges-only", request.args.bridgesOnly);
@@ -51,6 +56,7 @@ export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string
       option("limit", request.args.limit);
       boolean("check-only", request.args.checkOnly);
       boolean("include-unreadable", request.args.includeUnreadable);
+      option("expect", request.args.expect);
       break;
     case "next":
       option("limit", request.args.limit);
@@ -62,8 +68,11 @@ export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string
       boolean("no-bridges", !request.args.bridges);
       break;
     case "revise":
+      for (const track of request.args.deepen?.tracks ?? []) option("deepen", track);
+      option("to", request.args.deepen?.to);
       boolean("no-research", request.args.noResearch);
-      positionals.push("--", request.args.note);
+      names(request.args);
+      if (request.args.note !== undefined) positionals.push("--", request.args.note);
       break;
     case "bridge-add":
       argv.splice(0, 2, "bridge", "add", rigPath, request.args.bridge);
@@ -72,10 +81,16 @@ export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string
       break;
     case "plan-edit":
       argv.splice(0, 2, "plan", "edit", rigPath);
-      for (const edit of request.args.edits) option(...planEditFlag(edit));
+      for (const edit of request.args.edits) {
+        const [name, value] = planEditFlag(edit);
+        if (value === undefined) boolean(name, true);
+        else option(name, value);
+      }
       break;
     case "research":
+      boolean("pending", request.args.pending);
       for (const track of request.args.tracks ?? []) option("track", track);
+      names(request.args);
       break;
     case "revert":
       argv.splice(1, 1, request.args.job);

@@ -133,29 +133,22 @@ describe("answering a question", () => {
   });
 });
 
-describe("changes that wait for approval", () => {
+describe("sites that wait for approval", () => {
   const waiting = [
     site("a.example.org", { state: "waiting" }),
     site("b.example.org", { state: "waiting" }),
   ];
   const changed = response({
     plan: { ...approved, siteAccess: waiting },
-    pendingChanges: [
-      { type: "retire", id: "soil" },
-      { type: "move", id: "water", toTrack: "two" },
-    ],
   });
   const section = () => screen.getByRole("region", { name: "Changes ready for your review" });
 
-  it("are sentences, and one button approves them", async () => {
+  it("are listed, and one button approves them", async () => {
     const { end, sent } = openWithTask(changed, { op: "approve" });
     await heading();
-    const items = within(section()).getAllByRole("listitem");
-    expect(items.map(({ textContent }) => textContent)).toEqual([
-      "Remove “Topic soil”",
-      "Move “Topic water” to Chapter two",
-      "Allow 2 new sites: a.example.org, b.example.org",
-    ]);
+    expect(
+      within(section()).getByText("Allow 2 new sites: a.example.org, b.example.org"),
+    ).toBeTruthy();
     expect(screen.getByTestId("plan-state").textContent).toBe("Changes to review");
     expect(document.querySelectorAll('[data-variant="primary"]')).toHaveLength(1);
     fireEvent.click(button("Approve changes"));
@@ -179,20 +172,7 @@ describe("changes that wait for approval", () => {
   it("can be sites alone", async () => {
     openPlan(response({ plan: { ...approved, siteAccess: waiting.slice(0, 1) } }));
     await heading();
-    expect(within(section()).getByRole("listitem").textContent).toBe(
-      "Allow 1 new site: a.example.org",
-    );
-  });
-
-  it("are ready after a request on an approved course", async () => {
-    const { end } = openWithTask(response({ plan: approved }), { op: "revise" });
-    await heading();
-    fireEvent.click(button("Ask for changes"));
-    await type("More.");
-    fireEvent.click(button("Send request"));
-    await waitFor(() => expect(status()).toContain("The agent is updating"));
-    end("succeeded", changed);
-    await waitFor(() => expect(status()).toContain("The changes are ready for you to review."));
+    expect(within(section()).getByText("Allow 1 new site: a.example.org")).toBeTruthy();
   });
 
   it("have no button while the course is being built", async () => {

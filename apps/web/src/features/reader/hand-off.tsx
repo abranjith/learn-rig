@@ -1,4 +1,4 @@
-import { Button, Icon, NextTopicCard } from "@learn-rig/ui";
+import { Button, Icon, NextTopicCard, Text } from "@learn-rig/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -6,10 +6,12 @@ import { jobPending, useJob } from "../../api/queries.js";
 import { deeperLink, depthLabel, writeDepth } from "../../copy/index.js";
 import { lessonCopy } from "../../copy/lesson.js";
 import { mapCopy } from "../../copy/map.js";
+import { updateCopy } from "../../copy/update.js";
 import * as paths from "../../routes/paths.js";
 import type { AvailableRig } from "../course/types.js";
 import { JobTracker } from "../course-tools/job-tracker.js";
 import { OpDialog } from "../jobs/op-dialog.js";
+import { GoDeeperDialog } from "../plan/go-deeper.js";
 import { useViewTransitions } from "../shell/use-view-transitions.js";
 import { type HandOff as HandOffPlan, stageAnchor } from "./lesson-model.js";
 
@@ -55,7 +57,21 @@ export function HandOff({
                 </Link>
               </Button>
             )}
-            {writeNext && (
+            {writeNext?.plan && (
+              <div className="space-y-1">
+                <GoDeeperDialog
+                  rig={rig}
+                  preset={{ chapters: writeNext.plan, level: writeNext.id }}
+                  trigger={
+                    <Button variant="outline">{updateCopy.planDepth(writeNext.label)}</Button>
+                  }
+                />
+                <Text size="sm" tone="muted">
+                  {updateCopy.planDepthHint(writeNext.label)}
+                </Text>
+              </div>
+            )}
+            {writeNext && !writeNext.plan && (
               <OpDialog
                 rig={rig}
                 op="author"

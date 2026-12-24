@@ -58,11 +58,11 @@ Updates on a schedule, comparing two drafts, depth per topic, changing a topic's
 
 ### 1.5 Deviations from the plan
 
-- **DEVIATION 1**: Plan says `rig revise` may ask for open web while private data never meets it (section 6), but an extra confirmation step is necessary because on an approved course the topic text may have been written from private notes. Today `reviseOp.stage` (`packages/runner/src/ops/revise.ts`) hands the agent the full `rig.yaml`, `curriculum.yaml` and proposals. In a course with private sources, an open-web run gets only names the learner agrees to share for that run (section 2.4). Awaiting confirmation.
-- **DEVIATION 2**: Plan says the change set holds sources for "topics that don't exist yet" (section 4), but storing the sources of *existing* topics that go deeper there too is necessary because otherwise dropping an update would leave its sources behind in `nodes/`, and approval would cover only half of what was shown. As a result, chapter tasks do share a file (`curriculum.yaml`), so the pipeline needs a safe merge (TASK-004). Awaiting confirmation.
-- **DEVIATION 3**: Plan names only `rig new` and `rig build` as parent jobs, but `rig revise` on an approved course must be one too (FEAT-025 already does this for a proposed plan), because it now runs several ordinary jobs. It uses the same optional parent on `job_start`; no new storage. Awaiting confirmation.
-- **DEVIATION 4**: Plan doesn't list a change to `rig refresh`, but it is necessary because today the command rewrites at once. Without a terminal it will stop with exit 3 when there is something to rewrite, unless `--yes` or `--expect` is given. Scripts that call it must add `--yes`. Awaiting confirmation.
-- **DEVIATION 5**: Plan says that after approval "topic changes go through `rig revise`" (section 7), but removing a **new** topic or chapter from an update that isn't approved yet is an instant edit here, because it only takes something out of a proposal. Topics already in the course still go through `rig revise`. Awaiting confirmation.
+- **DEVIATION 1**: Plan says `rig revise` may ask for open web while private data never meets it (section 6), but an extra confirmation step is necessary because on an approved course the topic text may have been written from private notes. Today `reviseOp.stage` (`packages/runner/src/ops/revise.ts`) hands the agent the full `rig.yaml`, `curriculum.yaml` and proposals. In a course with private sources, an open-web run gets only names the learner agrees to share for that run (section 2.4). Confirmed by the user on 2026-12-24.
+- **DEVIATION 2**: Plan says the change set holds sources for "topics that don't exist yet" (section 4), but storing the sources of *existing* topics that go deeper there too is necessary because otherwise dropping an update would leave its sources behind in `nodes/`, and approval would cover only half of what was shown. As a result, chapter tasks do share a file (`curriculum.yaml`), so the pipeline needs a safe merge (TASK-004). Confirmed by the user on 2026-12-24.
+- **DEVIATION 3**: Plan names only `rig new` and `rig build` as parent jobs, but `rig revise` on an approved course must be one too (FEAT-025 already does this for a proposed plan), because it now runs several ordinary jobs. It uses the same optional parent on `job_start`; no new storage. Confirmed by the user on 2026-12-24.
+- **DEVIATION 4**: Plan doesn't list a change to `rig refresh`, but it is necessary because today the command rewrites at once. Without a terminal it will stop with exit 3 when there is something to rewrite, unless `--yes` or `--expect` is given. Scripts that call it must add `--yes`. Confirmed by the user on 2026-12-24.
+- **DEVIATION 5**: Plan says that after approval "topic changes go through `rig revise`" (section 7), but removing a **new** topic or chapter from an update that isn't approved yet is an instant edit here, because it only takes something out of a proposal. Topics already in the course still go through `rig revise`. Confirmed by the user on 2026-12-24.
 
 ## 2. Data Model (Granular)
 
@@ -643,23 +643,23 @@ General rules for every task: gates and functions in `contract` stay pure; no pa
 
 ## 8. State Tracking
 
-- [ ] TASK-001: Rig Contract 1.4 schemas, range rule and fixture
-- [ ] TASK-002: Apply an update without I/O
-- [ ] TASK-003: One view of an update, and the rule for what needs a plan
-- [ ] TASK-004: Ids and safe parallel writes for a waiting set
-- [ ] TASK-005: What an open-web run is given
-- [ ] TASK-006: `revise` proposes researched changes to an approved course
-- [ ] TASK-007: Find sources for a waiting update
-- [ ] TASK-008: `rig revise` runs the whole update from the command line
-- [ ] TASK-009: Approve, edit or drop an update
-- [ ] TASK-010: Answer site requests in one place
-- [ ] TASK-011: Refresh shows its plan before it writes
-- [ ] TASK-012: Server: requests, checks and refusals
-- [ ] TASK-013: `change-list` pattern in `@learn-rig/ui`
-- [ ] TASK-014: Plan page: review, change and approve an update
-- [ ] TASK-015: App: check sources, then decide
-- [ ] TASK-016: App: site requests in one place
-- [ ] TASK-017: Words, end-to-end flow and final check
+- [x] TASK-001: Rig Contract 1.4 schemas, range rule and fixture
+- [x] TASK-002: Apply an update without I/O
+- [x] TASK-003: One view of an update, and the rule for what needs a plan
+- [x] TASK-004: Ids and safe parallel writes for a waiting set
+- [x] TASK-005: What an open-web run is given
+- [x] TASK-006: `revise` proposes researched changes to an approved course
+- [x] TASK-007: Find sources for a waiting update
+- [x] TASK-008: `rig revise` runs the whole update from the command line
+- [x] TASK-009: Approve, edit or drop an update
+- [x] TASK-010: Answer site requests in one place
+- [x] TASK-011: Refresh shows its plan before it writes
+- [x] TASK-012: Server: requests, checks and refusals
+- [x] TASK-013: `change-list` pattern in `@learn-rig/ui`
+- [x] TASK-014: Plan page: review, change and approve an update
+- [x] TASK-015: App: check sources, then decide
+- [x] TASK-016: App: site requests in one place
+- [x] TASK-017: Words, end-to-end flow and final check
 
 Legend: [ ] Not started | [/] In progress | [x] Completed
 

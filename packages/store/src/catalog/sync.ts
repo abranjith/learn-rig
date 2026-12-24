@@ -68,6 +68,8 @@ export function planCatalog({
       problems.some(
         (diagnostic) =>
           diagnostic.severity === "error" &&
+          // The course is whole without its waiting changes, which the plan page can discard.
+          !diagnostic.field.startsWith("pendingChangeSet") &&
           [RIG_MANIFEST_FILE, CURRICULUM_FILE].includes(diagnostic.file),
       );
     const availability =

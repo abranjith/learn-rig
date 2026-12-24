@@ -29,6 +29,8 @@ If research ends early, the page says why, what was saved and what to do next. [
 1. To add a folder you already have, select **Add a course** on **Home**, then **Add a folder**. Paste the full path to the folder containing `rig.yaml`, then select **Add course**.
 2. Open a course card. Approved courses open on **Map**. Until you approve the plan, you see only **List**. If a course is unavailable, select **See what's wrong** to check its files.
 3. Select **Review the plan** to see the topics, their sources and the build order. Change what you like, then select **Approve and build**. To ask the agent for bigger changes, select **Ask for changes**. [Plan page](plan_page.md)
+   After approval, you can still ask for changes or plan a new depth. Your course stays as it is until you approve them. [Change an approved course](plan_page.md#change-an-approved-course)
+   If the course page says there are site requests to answer, select the link to allow or refuse the sites that lessons asked for. [Answer site requests](plan_page.md#answer-site-requests)
 4. Follow the change or the build on the plan page, even after a reload. Select **Open task** for details.
 
 To return to **Course tools**, expand **About this course** under **More in this course**. Check the source policy, lesson checks and available depths, then select **Open course tools** for removed topics, progress by part, reports, file problems and recent tasks.

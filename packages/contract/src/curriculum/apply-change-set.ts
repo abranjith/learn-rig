@@ -11,7 +11,7 @@ import {
   type YAMLSeq,
 } from "yaml";
 import { type Diagnostic, error } from "../diagnostics.js";
-import type { Change } from "../schemas/change-set.js";
+import type { Change, ChangeSetNode } from "../schemas/change-set.js";
 import type { Curriculum } from "../schemas/curriculum.js";
 import { CURRICULUM_FILE } from "../version.js";
 
@@ -123,11 +123,14 @@ export function applyChangeSet(text: string, curriculum: Curriculum): ApplyChang
   }
 
   const tracks: TrackState[] = [];
-  for (const item of tracksNode.items) {
+  const register = (item: unknown) => {
     const nodes = isMap(item) ? item.get("nodes", true) : undefined;
     if (isMap(item) && isSeq(nodes)) {
       tracks.push({ map: item, seq: nodes });
     }
+  };
+  for (const item of tracksNode.items) {
+    register(item);
   }
 
   const diagnostics: Diagnostic[] = [];
@@ -393,6 +396,43 @@ export function applyChangeSet(text: string, curriculum: Curriculum): ApplyChang
           }
           return;
         }
+        case "add-track": {
+          const { track, afterTrack } = change;
+          const after = afterTrack === undefined ? undefined : findTrack(afterTrack);
+          if (afterTrack !== undefined && after === undefined) {
+            unknown(afterTrack, "track");
+          } else if (after !== undefined && isRetired(after.map)) {
+            retired(afterTrack ?? "", "track");
+          }
+          const taken = takenIds();
+          if (taken.has(track.id)) {
+            fail("changeSet.add.taken", `track id \`${track.id}\` is already used`);
+          }
+          taken.add(track.id);
+          for (const node of track.nodes) {
+            if (taken.has(node.id)) {
+              fail("changeSet.add.taken", `node id \`${node.id}\` is already used`);
+            }
+            taken.add(node.id);
+          }
+          const own = new Set(track.nodes.map(({ id }) => id));
+          for (const required of new Set(track.nodes.flatMap(({ requires }) => requires))) {
+            if (!own.has(required) && findNode(required) === undefined) {
+              unknown(required, "prerequisite");
+            }
+          }
+          if (problems.length > 0) {
+            return;
+          }
+          const map = newTrack(doc, track);
+          const at = after === undefined ? -1 : tracksNode.items.indexOf(after.map);
+          tracksNode.items.splice(at === -1 ? tracksNode.items.length : at + 1, 0, map);
+          register(map);
+          return;
+        }
+        case "add-phase":
+          // Parts are in rig.yaml; `applyUpdate` adds them.
+          return;
       }
     };
     applyOne(change);
@@ -410,8 +450,21 @@ export function applyChangeSet(text: string, curriculum: Curriculum): ApplyChang
   };
 }
 
+/** A new track as YAML, with its nodes. */
+function newTrack(doc: Document, track: Extract<Change, { type: "add-track" }>["track"]): YAMLMap {
+  const map = doc.createNode({
+    id: track.id,
+    title: track.title,
+    ...(track.summary === undefined ? {} : { summary: track.summary }),
+  }) as YAMLMap;
+  const nodes = doc.createNode([]) as YAMLSeq;
+  nodes.items = track.nodes.map((node) => newNode(doc, node));
+  map.set("nodes", nodes);
+  return map;
+}
+
 /** A new node as YAML, with empty lists and the default role left out. */
-function newNode(doc: Document, node: Extract<Change, { type: "add" }>["node"]): YAMLMap {
+function newNode(doc: Document, node: ChangeSetNode): YAMLMap {
   const plain: Record<string, unknown> = { id: node.id, title: node.title };
   if (node.role !== "concept") {
     plain.role = node.role;

@@ -110,6 +110,8 @@
 - [ ] Add a folder of notes or an MCP server as a source from the app; the new-course form can only use sources that are already registered (discovered during: FEAT-029 spec)
 - [ ] Choose the folder for your courses in Settings (discovered during: FEAT-029 spec)
 - [ ] Selecting **Continue** at the moment a build pauses can answer `409 build_running`, because the page shows the pause just before the old process has ended; a second click works. Let the server wait for a build that is ending, or enable the button once the task is final (discovered during: FEAT-029 TASK-010, in FEAT-027 code)
+- [ ] After a build pauses or ends, the course page can show the last lessons without a link for up to 30 seconds: the paused state is saved before the server has reloaded the course, and `useActiveBuilds` then asks again only every 30 seconds. Save the state after the reload, or ask again soon after a build stops (discovered during: FEAT-030 end-to-end tests)
+- [ ] `apps/server/test/ws.test.ts` "from the app streams its parts until it ends" waits for exactly one `child` message and failed once in a full run when a second had already arrived; wait for at least one (discovered during: FEAT-030 final check)
 - [ ] At 320 px wide the journey chip covers part of the header's **Review** link (discovered during: FEAT-029 TASK-010 screenshots)
 - [ ] In a language course, the research agent fills the familiar side with pages that teach the learner's own language to foreigners; tell the `research` skill to add a familiar-side page only when it explains a difference the learner needs, then check with a real run (discovered during: FEAT-024 TASK-012)
 

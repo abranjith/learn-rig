@@ -11,7 +11,7 @@ import {
   refreshArgsSchema,
   researchRequestSchema,
   reviewArgsSchema,
-  reviseArgsSchema,
+  reviseRequestSchema,
 } from "../ops/args.js";
 import { commitIdSchema, jobOriginSchema } from "../schemas/job-log.js";
 import { buildRequestArgsSchema, buildSummarySchema } from "./builds.js";
@@ -71,7 +71,7 @@ export const jobRequestSchema = z
     opArgs("refresh", refreshArgsSchema),
     opArgs("next", nextArgsSchema),
     opArgs("review", reviewArgsSchema),
-    opArgs("revise", reviseArgsSchema),
+    opArgs("revise", reviseRequestSchema),
     opArgs("approve", approveArgsSchema),
     opArgs("bridge-add", bridgeAddArgsSchema),
     opArgs("plan-edit", planEditRequestSchema),

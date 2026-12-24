@@ -53,6 +53,36 @@ export const jobOriginSchema = z.enum(["cli", "shell"]);
 export const taskStatusSchema = z.enum(["succeeded", "failed", "cancelled", "skipped"]);
 export const jobStatusSchema = z.enum(["succeeded", "failed", "cancelled"]);
 
+const refreshRecord = { node: contentIdSchema, recordId: contentIdSchema, via: sourceViaSchema };
+const refreshUnits = {
+  node: contentIdSchema,
+  /** Lessons, by level id. */
+  levels: z.array(levelIdSchema),
+  /** Comparisons, by bridge id. */
+  bridges: z.array(contentIdSchema),
+};
+/**
+ * What a refresh found and would rewrite: addresses, ids and counts, never text of a page or file.
+ * The digest stands for this list, so agreeing to it agrees to nothing else.
+ */
+export const refreshPlanSchema = z.strictObject({
+  digest: contentHashSchema,
+  checked: count,
+  unchanged: count,
+  changed: z.array(z.strictObject({ ...refreshRecord, fetchedAt: timestampSchema })),
+  unreadable: z.array(z.strictObject({ ...refreshRecord, code: z.string().min(1) })),
+  rewrite: z.array(
+    z.strictObject({
+      ...refreshUnits,
+      /** Lessons a person checked; they need checking again after a rewrite. */
+      checkedByPerson: z.array(levelIdSchema),
+    }),
+  ),
+  /** Affected, but not rewritten: they cite unreadable sources, or are beyond the limit. */
+  leftAlone: z.array(z.strictObject(refreshUnits)),
+});
+export type RefreshPlan = z.infer<typeof refreshPlanSchema>;
+
 /** Why a job could not start, for the app to explain. */
 export const jobProblemCodeSchema = z.enum([
   "agent_missing",
@@ -194,6 +224,8 @@ export const jobLogEventSchema = z.discriminatedUnion("type", [
     hash: contentHashSchema.optional(),
     problem: z.strictObject({ code: z.string().min(1), message: z.string().min(1) }).optional(),
   }),
+  /** Once, after every `source_checked` of a refresh. */
+  z.strictObject({ ...base, type: z.literal("refresh_plan"), ...refreshPlanSchema.shape }),
   /** A page or note learn-rig opened, or refused to open, to check a proposed source. */
   z.strictObject({
     ...base,

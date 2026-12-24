@@ -191,9 +191,12 @@ export const structureGate: Gate = (rig) => {
     }
     // A change may name ids that earlier changes in the set introduced (FEAT-005 D5).
     const introduced = new Set<string>();
-    const known = (id: string) => nodes.has(id) || trackIds.has(id) || introduced.has(id);
+    const chapters = new Set(trackIds);
+    const known = (id: string) => nodes.has(id) || chapters.has(id) || introduced.has(id);
     for (const [c, change] of changeSet.changes.entries()) {
       const refs: [string, string][] = [];
+      /** References that must name a chapter, not a topic. */
+      const chapterRefs: [string, string][] = [];
       switch (change.type) {
         case "add":
           refs.push(["track", change.track]);
@@ -226,24 +229,47 @@ export const structureGate: Gate = (rig) => {
             refs.push([`requires[${r}]`, required]);
           }
           break;
+        case "add-track":
+          if (change.afterTrack !== undefined) {
+            chapterRefs.push(["afterTrack", change.afterTrack]);
+          }
+          // Its topics may need each other, in any order.
+          for (const node of change.track.nodes) {
+            introduced.add(node.id);
+          }
+          for (const [n, node] of change.track.nodes.entries()) {
+            for (const [r, required] of node.requires.entries()) {
+              refs.push([`track.nodes[${n}].requires[${r}]`, required]);
+            }
+          }
+          break;
+        case "add-phase":
+          for (const [t, track] of (change.phase.args.tracks ?? []).entries()) {
+            chapterRefs.push([`phase.args.tracks[${t}]`, track]);
+          }
+          break;
       }
-      for (const [key, id] of refs) {
-        if (!known(id)) {
-          out.push(
-            error(
-              "changeSet.ref.unknown",
-              FILE,
-              `pendingChangeSet.changes[${c}].${key}`,
-              `the change refers to unknown id \`${id}\``,
-              at(["pendingChangeSet", "changes", c]),
-            ),
-          );
-        }
+      const unknown = [
+        ...refs.filter(([, id]) => !known(id)),
+        ...chapterRefs.filter(([, id]) => !chapters.has(id)),
+      ];
+      for (const [key, id] of unknown) {
+        out.push(
+          error(
+            "changeSet.ref.unknown",
+            FILE,
+            `pendingChangeSet.changes[${c}].${key}`,
+            `the change refers to unknown id \`${id}\``,
+            at(["pendingChangeSet", "changes", c]),
+          ),
+        );
       }
       if (change.type === "add") {
         introduced.add(change.node.id);
       } else if (change.type === "rename") {
         introduced.add(change.newId);
+      } else if (change.type === "add-track") {
+        chapters.add(change.track.id);
       }
     }
   }

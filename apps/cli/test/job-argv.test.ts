@@ -9,6 +9,7 @@ const rig = "6a1c5601-2a1d-4ae8-b461-18b502ac55e0";
 const id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
 const path = process.cwd();
 const note = "--model=test & draft";
+const DIGEST = `sha256:${"a".repeat(64)}`;
 const values = [
   [
     "author",
@@ -33,6 +34,26 @@ const values = [
   ["review", { bridges: false, track: "one" }, { bridges: false, track: "one" }, []],
   ["revise", { note }, { research: true }, [note]],
   ["revise", { note, noResearch: true }, { research: false }, [note]],
+  ["revise", { deepen: { tracks: ["first"] } }, { deepen: ["first"], research: true }, [undefined]],
+  [
+    "revise",
+    { deepen: { tracks: ["first", "second"], to: "L2" }, shareNames: DIGEST, keepPrivate: ["one"] },
+    { deepen: ["first", "second"], to: "L2", shareNames: DIGEST, keepPrivate: ["one"] },
+    [undefined],
+  ],
+  [
+    "revise",
+    { note: '"quoted" 100% ^&|', deepen: { tracks: ["first"] } },
+    { deepen: ["first"] },
+    ['"quoted" 100% ^&|'],
+  ],
+  ["author", { level: "L1", nodes: ["a", "b"] }, { level: "L1", node: ["a", "b"] }, []],
+  [
+    "research",
+    { pending: true, tracks: ["first"], shareNames: DIGEST, keepPrivate: ["one", "two"] },
+    { pending: true, track: ["first"], shareNames: DIGEST, keepPrivate: ["one", "two"] },
+    [],
+  ],
   ["approve", {}, {}, []],
   ["research", {}, {}, []],
   ["research", { tracks: ["first", "second"] }, { track: ["first", "second"] }, []],
@@ -113,6 +134,19 @@ const EDITS: readonly PlanEdit[] = [
   { type: "allow-site", site: "https://docs.example.org/" },
   { type: "add-page", topic: "soil", url: PAGE },
   { type: "remove-page", topic: "soil", url: `${PAGE}#part` },
+  { type: "discard-update" },
+  { type: "remove-new", id: "compost" },
+  {
+    type: "answer-request",
+    target: { type: "site", host: "www.example.org" },
+    answer: "allow",
+  },
+  {
+    type: "answer-request",
+    target: { type: "page", url: PAGE, node: "soil" },
+    answer: "refuse",
+  },
+  { type: "answer-request", target: { type: "page", url: PAGE }, answer: "dismiss" },
 ];
 
 /** The edits the real command reads from the server's tokens, and its other options. */
@@ -135,7 +169,11 @@ async function editsFrom(edits: readonly PlanEdit[]) {
   });
   await root.parseAsync(shellJobArgs(argv, "1"), { from: "user" });
   expect(options).toMatchObject({ jobId: id, dryRun: true, gitInit: false });
-  return { argv, edits: Object.values(options).find(Array.isArray) };
+  const read =
+    Object.values(options).find(Array.isArray) ??
+    // The one flag without a value leaves no list of its own.
+    (options.discardChanges === true ? [{ type: "discard-update" }] : undefined);
+  return { argv, edits: read };
 }
 
 it.each(EDITS.map((edit) => [edit.type, edit] as const))(

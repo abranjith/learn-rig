@@ -4,6 +4,12 @@ export const messages = new Map([
   ["ambiguous_rig", "More than one course has that name. Open it from Home."],
   ["layer_missing", "This depth isn't written yet."],
   ["rig_busy", "This course already has a task running. Try again when it finishes."],
+  ["needs_plan", "This depth isn't part of the course yet. Plan it first."],
+  ["needs_preview", "Check the sources first, then choose what to rewrite."],
+  [
+    "names_changed",
+    "The names in this course have changed. Look at the list again before you share them.",
+  ],
   ["build_running", "This course is already being built."],
   ["not_paused", "This build is no longer paused."],
   ["too_many_jobs", "Too many tasks are running. Try again when one finishes."],

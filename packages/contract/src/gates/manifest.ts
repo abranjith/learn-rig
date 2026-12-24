@@ -1,6 +1,7 @@
 import semver from "semver";
 import { type Diagnostic, error } from "../diagnostics.js";
 import { levelIndex } from "../ids.js";
+import { usesUpdateFeatures } from "../schemas/change-set.js";
 import { FIELD_SINCE, RESEARCH_FILE, RIG_MANIFEST_FILE } from "../version.js";
 import type { Gate } from "./context.js";
 import { hostAllowed } from "./source-policy.js";
@@ -50,20 +51,22 @@ export function rangeExcludesBefore(range: string, since: string): boolean {
   return semver.validRange(range) !== null && !semver.intersects(range, `<${since}`);
 }
 
-const FEATURE_NAMES: Readonly<Record<keyof typeof FIELD_SINCE, string>> = {
-  startPages: "`startPages`",
-  planned: "`planned` in a topic's sources.yaml",
-  requests: "`requests` in a topic's sources.yaml",
-  research: `\`${RESEARCH_FILE}\``,
+const FEATURE_NEEDS: Readonly<Record<keyof typeof FIELD_SINCE, string>> = {
+  startPages: "`startPages` needs",
+  planned: "`planned` in a topic's sources.yaml needs",
+  requests: "`requests` in a topic's sources.yaml needs",
+  research: `\`${RESEARCH_FILE}\` needs`,
+  update: "`pendingChangeSet` uses new chapters, parts, sources or sites, which need",
 };
 
 /** A rig that uses a later addition declares a range that excludes the versions before it. */
 function contractRangeRules(rig: Parameters<Gate>[0]): Diagnostic[] {
   const range = rig.manifest.contract;
-  const used = (field: keyof typeof FIELD_SINCE) =>
-    field === "startPages"
-      ? (rig.manifest.startPages ?? []).length > 0
-      : rig.researchFields.has(field);
+  const used = (field: keyof typeof FIELD_SINCE) => {
+    if (field === "startPages") return (rig.manifest.startPages ?? []).length > 0;
+    if (field === "update") return usesUpdateFeatures(rig.curriculum);
+    return rig.researchFields.has(field);
+  };
   return (Object.keys(FIELD_SINCE) as (keyof typeof FIELD_SINCE)[])
     .filter((field) => used(field) && !rangeExcludesBefore(range, FIELD_SINCE[field]))
     .map((field) =>
@@ -71,7 +74,7 @@ function contractRangeRules(rig: Parameters<Gate>[0]): Diagnostic[] {
         "manifest.contract.feature",
         RIG_MANIFEST_FILE,
         "contract",
-        `${FEATURE_NAMES[field]} needs Rig Contract ${FIELD_SINCE[field]}; declare a range such as \`^${FIELD_SINCE[field]}\` (\`${range}\` also admits older versions that do not know it)`,
+        `${FEATURE_NEEDS[field]} Rig Contract ${FIELD_SINCE[field]}; declare a range such as \`^${FIELD_SINCE[field]}\` (\`${range}\` also admits older versions that do not know it)`,
         rig.locate(RIG_MANIFEST_FILE, ["contract"]),
       ),
     );

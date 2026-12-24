@@ -1,4 +1,4 @@
-import type { CoursePlan, Job, PlanResponse } from "@learn-rig/contract";
+import type { CoursePlan, CourseUpdate, Job, PlanResponse, UpdateTopic } from "@learn-rig/contract";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { build, detail, fakeApi, rig, settings } from "../../support/fake-api.js";
@@ -99,7 +99,10 @@ type Overrides = Partial<Omit<PlanResponse, "plan">> & { plan?: Partial<CoursePl
 export const response = ({ plan: changed, ...rest }: Overrides = {}): PlanResponse => ({
   rig: { uuid: rig.uuid, id: rig.id, title: rig.title },
   plan: { ...plan, ...changed },
+  openWeb: { private: false, names: [] },
+  siteRequests: [],
   pendingChanges: [],
+  update: null,
   needsGitConsent: false,
   build: null,
   ...rest,
@@ -109,6 +112,73 @@ export const approved: Partial<CoursePlan> = {
   siteAccess: [site("docs.example.org", { state: "approved" })],
 };
 export { build };
+
+export const change = (id: string, extra: Partial<UpdateTopic> = {}): UpdateTopic => ({
+  id,
+  title: `Topic ${id}`,
+  role: "concept",
+  status: "new",
+  levels: ["L0"],
+  requires: [],
+  planned: [web(`${id}-a`), web(`${id}-b`)],
+  ...extra,
+});
+/** A new chapter, and changes to a chapter that the course has. */
+export const update: CourseUpdate = {
+  note: "Add a chapter on testing.",
+  chapters: [
+    {
+      id: "testing",
+      title: "Chapter testing",
+      summary: "Find out what your soil needs.",
+      status: "new",
+      reordered: false,
+      deeper: [],
+      topics: [
+        change("why", { role: "overview" }),
+        change("kits", { summary: "What a kit measures." }),
+        change("labs"),
+        change("check", { role: "boss", levels: [], planned: [] }),
+      ],
+    },
+    {
+      id: "one",
+      title: "Chapter one",
+      status: "changed",
+      reordered: true,
+      deeper: ["L1"],
+      topics: [
+        change("soil", { status: "deeper", levels: ["L1"] }),
+        change("rain", { status: "renamed", from: "Topic water", levels: [], planned: [] }),
+        change("light", { status: "moved", from: "Chapter two", levels: [], planned: [] }),
+        change("air", {
+          status: "changed",
+          levels: [],
+          planned: [],
+          requires: ["Topic soil", "Topic light"],
+        }),
+        change("trial", { role: "boss", status: "removed", levels: [], planned: [] }),
+      ],
+    },
+  ],
+  attention: [],
+  leftOut: [{ title: "Lab chemistry", why: "Too detailed for this goal." }],
+  sites: [{ host: "tests.example.org", topics: 2 }],
+  parts: [
+    {
+      id: "p1",
+      title: "Start: Chapter testing",
+      op: "author",
+      unit: "lesson",
+      level: "L0",
+      chapters: ["Chapter testing"],
+      total: 3,
+    },
+  ],
+  size: { chapters: 1, topics: 4, lessons: 4, challenges: 1 },
+  openWebChange: false,
+  problems: [],
+};
 
 export const ids = {
   edit: "01ARZ3NDEKTSV4RRFFQ69G5FC1",

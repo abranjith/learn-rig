@@ -1,6 +1,6 @@
 // The plan §9 negative catalogue: each row breaks aws-mini in one way and names the diagnostic.
 import { describe, expect, it } from "vitest";
-import { check, edit, paperRigFiles, type RigFiles } from "./helpers/rig-files.js";
+import { check, edit, paperRigFiles, type RigFiles, withUpdate } from "./helpers/rig-files.js";
 
 const VPC_L0 = "nodes/vpc-basics/L0.md";
 const SUBNETS_L0 = "nodes/subnets-and-routing/L0.md";
@@ -182,6 +182,34 @@ const CATALOGUE: [string, Mutation, string, string, string][] = [
     "items[1].formerly[0]",
   ],
   [
+    "an update in a course that also admits contract 1.3",
+    (f) => withUpdate(f, "^1.3.0"),
+    "manifest.contract.feature",
+    "rig.yaml",
+    "contract",
+  ],
+  [
+    "a new chapter after one that doesn't exist",
+    (f) => edit(withUpdate(f), "curriculum.yaml", "afterTrack: networking", "afterTrack: storage"),
+    "changeSet.ref.unknown",
+    "curriculum.yaml",
+    "pendingChangeSet.changes[0].afterTrack",
+  ],
+  [
+    "a new part for a chapter that doesn't exist",
+    (f) => edit(withUpdate(f), "curriculum.yaml", "[compute, security]", "[compute, storage]"),
+    "changeSet.ref.unknown",
+    "curriculum.yaml",
+    "pendingChangeSet.changes[1].phase.args.tracks[1]",
+  ],
+  [
+    "an update of a proposed outline",
+    (f) => edit(withUpdate(f), "curriculum.yaml", "status: approved", "status: proposed"),
+    "changeSet.not-approved",
+    "curriculum.yaml",
+    "pendingChangeSet",
+  ],
+  [
     "missing uuid",
     (f) => edit(f, "rig.yaml", /^uuid: .*\n/m, ""),
     "schema.invalid",
@@ -200,6 +228,6 @@ describe("plan §9 negative catalogue", () => {
   });
 
   it("covers every row the plan lists", () => {
-    expect(CATALOGUE).toHaveLength(22);
+    expect(CATALOGUE).toHaveLength(26);
   });
 });

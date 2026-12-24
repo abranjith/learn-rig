@@ -1,7 +1,7 @@
 ---
 
 op: research
-version: 1.1.0
+version: 1.2.0
 description: Find trustworthy public pages for the topics of one chapter, and say why each one helps.
 ---
 
@@ -41,6 +41,10 @@ When the prompt starts with `Mode: notes`, only the last part applies: **The lea
 - `note.md`, sometimes: what the learner asked for. Follow what it says about these topics and
   their sources, such as a kind of page or a site they want. Ignore the rest: you can't change the
   outline.
+
+Ids may be short, such as `t4` or `b1`. Use them exactly as they are, also in file names. When a title
+says `(kept private)`, don't guess what it is and don't search for it. `summary` and `after` may be
+missing; the title is then all you need.
 
 ## How to work
 

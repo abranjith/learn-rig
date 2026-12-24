@@ -31,14 +31,14 @@ export const hasStarted = (plan: Pick<Plan, "chapters" | "parts">) =>
 
 /** What the page offers. The first match wins. A running task only blocks, so it comes first. */
 export function planPageState(
-  { plan, pendingChanges, build }: PlanResponse,
+  { plan, update, build }: PlanResponse,
   job?: Pick<Job, "op" | "status">,
 ): PlanPageState {
   if (job && isPlanOp(job.op) && jobPending(job.status)) return "working";
   if (build?.state === "running") return "building";
   if (build?.state === "waiting") return "waiting";
   if (plan.status === "proposed") return "draft";
-  if (pendingChanges.length > 0 || waitingSites(plan).length > 0) return "changes";
+  if (update !== null || waitingSites(plan).length > 0) return "changes";
   if (unfinishedParts(plan).length === 0) return "complete";
   return hasStarted(plan) ? "partial" : "ready";
 }

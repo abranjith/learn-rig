@@ -254,7 +254,8 @@ test("registers a folder, approves its plan, and keeps its files on removal", as
       await add.getByRole("textbox", { name: "Folder path" }).fill(folder);
       await add.getByRole("button", { name: "Add course", exact: true }).click();
       const card = page.getByTestId("rig-card").filter({ hasText: title });
-      await expect(card.getByText("Added", { exact: true })).toBeVisible();
+      // Adding a folder checks the whole course, which is slow while other specs build theirs.
+      await expect(card.getByText("Added", { exact: true })).toBeVisible({ timeout: 20_000 });
       await card.getByRole("link", { name: title }).click();
       await page.getByRole("link", { name: "Review the plan" }).click();
       await expect(page).toHaveURL(/\/plan$/);

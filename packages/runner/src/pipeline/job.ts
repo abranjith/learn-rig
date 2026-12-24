@@ -341,7 +341,7 @@ async function runTasks<Args>(
 
   let tasks: readonly TaskPlan[] = [];
   let stop: TaskStop | undefined;
-  let planError: string | undefined;
+  let planError: { message: string; exitCode: TaskStop["exitCode"] } | undefined;
   try {
     const excluded = new Set(options.exceptNodes);
     tasks = (await op.planTasks(ctx)).filter(
@@ -357,7 +357,10 @@ async function runTasks<Args>(
       if (lines.length > 0) env.onPlan(lines);
     }
   } catch (cause) {
-    planError = (cause as Error).message;
+    planError = {
+      message: (cause as Error).message,
+      exitCode: cause instanceof PipelineError ? cause.exitCode : 1,
+    };
     tasks = [];
   }
 
@@ -474,11 +477,11 @@ async function runTasks<Args>(
       : anyBad || stop !== undefined || planError !== undefined
         ? "failed"
         : "succeeded";
+  if (planError !== undefined) stop = { code: "plan_failed", ...planError };
   const exitCode: ExitCode = stop?.exitCode ?? (status === "succeeded" ? 0 : 1);
   // An op that created the rig reports its identity, read from what it committed (FEAT-005).
   const created =
     op.createsRig === true && commits > 0 ? await identityAtHead(job.repo) : undefined;
-  if (planError !== undefined) stop = { code: "plan_failed", message: planError, exitCode: 1 };
   if (stop)
     log.write({
       type: "job_stopped",

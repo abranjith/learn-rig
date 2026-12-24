@@ -77,6 +77,29 @@ describe("describeChange", () => {
     [{ type: "reorder", track: "t", order: ["a", "b", "c"] }, "⇅ reorder t: a, b, c"],
     [{ type: "requires", id: "a", requires: ["b", "c"] }, "→ a requires b, c"],
     [{ type: "requires", id: "a", requires: [] }, "→ a requires nothing"],
+    [
+      {
+        type: "add-track",
+        track: {
+          id: "security",
+          title: "Security",
+          nodes: ["a", "b", "c"].map((id) => ({ id, title: id })),
+        },
+        afterTrack: "networking",
+      },
+      '+ add chapter "Security" (security) with 3 topics after networking',
+    ],
+    [
+      { type: "add-track", track: { id: "t", title: "T", nodes: [{ id: "a", title: "A" }] } },
+      '+ add chapter "T" (t) with 1 topic',
+    ],
+    [
+      {
+        type: "add-phase",
+        phase: { id: "l1-t", title: "Practice: T", op: "author", args: { level: "L1" } },
+      },
+      '+ add part "Practice: T" (l1-t)',
+    ],
   ];
   it.each(cases)("%j → %s", (input, expected) => {
     const change: Change = changeSchema.parse(input);

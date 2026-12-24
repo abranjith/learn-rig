@@ -151,17 +151,40 @@ it("shows waiting and answered lesson requests", async () => {
   const path = join(tempDir(), "copy");
   await cp(fixture, path, { recursive: true });
   const text = await rig(["status", path]);
-  expect(text.out).toContain("subnets-and-routing L1 requested aws.amazon.com");
+  expect(text.out).toContain(
+    [
+      "Sites lessons asked for",
+      "  aws.amazon.com",
+      "    Subnets and route tables (subnets-and-routing) L1, not written: The price",
+    ].join("\n"),
+  );
+  expect(text.out.trimEnd().split("\n").at(-1)).toBe(
+    `Answer them with \`rig plan edit ${path} --allow-request <site>\` or \`--refuse-request <site>\`.`,
+  );
+  // Two lessons that ask for one site are one group.
+  const sources = join(path, "nodes/vpc-basics/sources.yaml");
+  const before = await readFile(sources, "utf8");
+  await writeFile(
+    sources,
+    `${before.trimEnd()}\nrequests:\n  - { site: aws.amazon.com, reason: Limits., depth: L1 }\n`,
+  );
+  const both = (await rig(["status", path])).out;
+  expect(both.split("  aws.amazon.com\n")).toHaveLength(2);
+  expect(both).toContain("(vpc-basics) L1: Limits.");
+  expect((await rig(["status", path, "--track", "compute"])).out).not.toContain("asked for");
   const file = join(path, "rig.yaml");
   await writeFile(
     file,
     (await readFile(file, "utf8")).replace("docs.aws.amazon.com", "aws.amazon.com"),
   );
-  expect((await rig(["status", path])).out).toContain(
-    "--node subnets-and-routing --level L1 --regenerate",
-  );
+  const ready = (await rig(["status", path])).out;
+  expect(ready).toContain("  aws.amazon.com (allowed now)\n");
+  // The other lesson isn't written, so the next build writes it with the site.
+  expect(ready).toContain("--level L1 --node vpc-basics --regenerate");
+  expect(ready).not.toContain("not written");
+  expect(ready).not.toContain("--allow-request");
   expect(JSON.parse((await rig(["status", path, "--json"])).out).siteRequests).toMatchObject([
-    { answered: true, site: "aws.amazon.com" },
+    { state: "ready", target: { type: "site", host: "aws.amazon.com" } },
   ]);
 });
 
@@ -223,7 +246,11 @@ it("lists what the latest build couldn't write, without what was written since",
     { node: "subnets-and-routing", outcome: "failed", siteRequests },
     { node: "networking-boss", outcome: "skipped" },
   ]);
-  expect(json.siteRequests).toHaveLength(1);
+  // The request in the course, and the one only the build's log has.
+  expect(json.siteRequests).toMatchObject([
+    { target: { type: "site", host: "aws.amazon.com" } },
+    { target: { type: "page", url: "https://docs.example.org/routes" }, state: "open" },
+  ]);
   const other = await rig(["status", fixture, "--track", "compute", "--json"], { homedir });
   expect(JSON.parse(other.out).unwritten).toEqual([]);
 });

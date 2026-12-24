@@ -126,6 +126,12 @@ export const detail: Extract<RigDetail, { availability: "available" }> = {
   ],
 };
 
+/** The same course with a part that writes its second depth. */
+export const deeperDetail: typeof detail = {
+  ...detail,
+  phases: detail.phases.map((phase) => ({ ...phase, args: { level: "L1" } })),
+};
+
 const hash = `sha256:${"a".repeat(64)}`;
 export const node: NodeDetail = {
   id: "first-topic",

@@ -113,7 +113,7 @@ All of them are `private`, `"type": "module"` and MIT-licensed.
 
 | Package               | Folder              | What it contains today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@learn-rig/contract` | `packages/contract` | Rig Contract (`CONTRACT_VERSION = "1.3.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig` / `parseManifest`, the validation gates (`validateRig`), the job log schema, op argument schemas, `setFrontMatterFields`, the curriculum helpers `applyChangeSet`, `curriculumOutline` and `describeChange` (`src/curriculum/`), the coverage and phase helpers (`src/coverage/`), the grade schemas (`schemas/grade.ts`), the pure grade helpers `checkGrade`, `scoreGrade` and `buildGradeResult` (`src/grade/`), and the calibration schema and gate. Browser-safe main entry; Node-only helpers (file reader, OS path rules, source registry schema) in the `./node` subpath.                                                                                                                                           |
+| `@learn-rig/contract` | `packages/contract` | Rig Contract (`CONTRACT_VERSION = "1.4.0"`): Zod schemas, the kind registry, Markdown and YAML parsing, content hashing, `loadRig` / `parseManifest`, the validation gates (`validateRig`), the job log schema, op argument schemas, `setFrontMatterFields`, the curriculum helpers `applyChangeSet`, `curriculumOutline` and `describeChange` (`src/curriculum/`), the coverage and phase helpers (`src/coverage/`), the grade schemas (`schemas/grade.ts`), the pure grade helpers `checkGrade`, `scoreGrade` and `buildGradeResult` (`src/grade/`), and the calibration schema and gate. Browser-safe main entry; Node-only helpers (file reader, OS path rules, source registry schema) in the `./node` subpath.                                                                                                                                           |
 | `@learn-rig/runner`   | `packages/runner`   | The git layer (rig reader, repository checks, commits, trailers, history, consent-only `git init`), the agent-neutral boundary (`src/agent/`) and the Claude Code adapter (`src/adapters/claude-code/`), and the op pipeline: `runJob` / `dryRunJob`, the ops registry (`OPS`: `new`, `revise`, `approve`, `bridge-add`, `author`, `quiz`, `assess`, `refresh`, `review`, `revert`), the Designer's helpers (`src/designer/`), the Author's helpers (`src/author/`), new-rig folder preparation (`src/new-rig/`), the sandbox profile builder, runner-assigned ids, the source recorder and replay checks, locks, the job log and op skill loading (`skills/`: `new`, `revise`, `author`, `quiz`, `assess`, `refresh`, `grade`). The read-only `grade` op runs outside the commit pipeline (`src/grade/`: `runGradeJob`, `runCalibration` and their dry runs). |
 | `@learn-rig/store`    | `packages/store`    | Home and library resolution, locked config writes, rig discovery and registration, SQLite migrations, catalog, derived content index, settings, job-log import, flag reads and the arena's scenario attempts and rounds (`src/arena/`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `@learn-rig/ui`       | `packages/ui`       | Design system: tokens and light/dark themes, theme runtime (`ThemeProvider`, `getThemeTokens`), per-rig accent, icon registry, owned shadcn/ui components, learning patterns, Storybook. See [Design system](features/design_system.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -176,7 +176,7 @@ flowchart TD
     JobLog["schemas/job-log.ts: jobLogEventSchema, parseJobLog"]
     OpArgs["ops/args.ts: op argument schemas"]
     FmEdit["markdown/front-matter-edit.ts: setFrontMatterFields"]
-    Curr["curriculum/: applyChangeSet, curriculumOutline, describeChange"]
+    Curr["curriculum/: applyChangeSet, applyUpdate, courseUpdate, updatePath, openWebNames, siteRequests"]
     Grade["grade/: checkGrade, scoreGrade, buildGradeResult, quoteFound"]
   end
   subgraph node["@learn-rig/contract/node"]
@@ -283,6 +283,12 @@ flowchart TD
     comments and key order are kept. Each change sees the result of the ones before it, and
     problems come back as diagnostics, never exceptions. It returns the new text and the
     renames (`nodes/<from>/` → `nodes/<to>/`).
+  - `applyUpdate` (FEAT-030) applies a whole update: the changes, new parts, sources, sites and
+    left-out topics. It returns the new text of every file, or the input unchanged and the problems.
+    Approval, the gates and the preview (`courseUpdate(rig)`) all use it, so they can't disagree.
+  - `updatePath(rig, request)` answers how a request goes on: at once, through a plan, or after a
+    preview. The app, the server and the command line share this one rule.
+  - `siteRequests(rig, logged)` groups what lessons asked for by site.
   - The structure gate accepts a change that names an id an earlier change in the same set added
     or renamed.
   - `curriculumOutline` and `describeChange` print plain-text views for the CLI (and, later, the
@@ -922,7 +928,9 @@ provides the task id, shared id reservations and any structured agent output.
     through `applyPlanEdits`, and one it removes is put back. `ownedFor` sets citations to required and
     raises the range. `planReport` is `{ requested }`, the topics whose sources should change;
   - `approved`: the agent may write only `change-set.yaml`, which becomes the curriculum's
-    `pendingChangeSet` (replacing any earlier one, staged as `pending-change-set.yaml`). Gates
+    `pendingChangeSet`. A later run replaces the set and keeps the sources of topics still in it. Unless
+    `noResearch` is set, the run is open too, and gets only what
+    [`buildOpenWebOutline`](#designer-packagesrunnersrcdesigner) allows. Gates
     (`changeSetGates`): the set applies (`designer.changeSet.apply`), the applied rig passes
     `validateRig` against HEAD and the Designer curriculum rules, and no active node requires a
     node the set retires (`node.requires.retired`, an error here).
@@ -937,6 +945,8 @@ provides the task id, shared id reservations and any structured agent output.
   one page for each comparison) and writes `planned` into each topic's `sources.yaml`. A topic that
   is still short is the soft problem `research.topic.short`. A chapter with no usable page ends as
   `failed` with `no_sources`.
+  With `pending: true` it works on the topics of the waiting change set that need sources, and
+  writes into the set through `mergePendingSources`, never into `nodes/`.
   With `mode: "notes"` the same op is a **closed** run (`src/research/notes.ts`): `capabilitiesFor`
   gives it the course's local and MCP sources, and `policyFor` takes away every web domain and search,
   so neither the agent nor learn-rig's readers can open a page. The agent matches notes to the topics
@@ -982,6 +992,8 @@ provides the task id, shared id reservations and any structured agent output.
   its track's written layers.
 - **`refresh`** (agent, approved curriculum). Source replay runs during planning. Regeneration
   uses the Author's capabilities and groups the affected levels and overlays of a node in one task.
+  With `checkOnly` it logs what it would rewrite and a digest of that list. With `expect` it rewrites
+  only when the list still has that digest.
 
 **`grade`** (`ops/grade.ts`, FEAT-012) is an agent op with no tools (`NO_TOOL_CAPABILITIES`,
 profile `NO_TOOLS`) and a $0.50 default budget. It is not in `OPS`: `runGradeJob`
@@ -1019,6 +1031,13 @@ Shared by `new` and `revise`:
   `designer.phases.first` (the phase plan starts with `author` at L0).
 - **Reference (`reference.ts`).** `reference/format.md` and `reference/kinds.md`, generated from
   the contract's schemas and the kind registry on every run, so they never drift from the gates.
+- **Open-web input (`open-web.ts`).** `buildOpenWebOutline` is the only function that puts text of an
+  approved course in front of an agent that can open the web. It copies allowed fields one by one and
+  replaces ids with handles, which `mapHandles` turns back. In a course with private sources it gives
+  only names. A name the learner didn't share becomes `(kept private)`. `openWebProblems` refuses a run
+  whose agreed digest doesn't match these names, so the op enforces it and not only the command.
+- **Waiting sources (`pending-set.ts`).** `mergePendingSources` adds what research found to the set and
+  keeps `sites` equal to what its pages need.
 - **Notes (`notes.ts`).** `notes.json`: suggested web domains with reasons, and open questions.
   An invalid file is ignored with a warning. Notes are printed, never applied, committed or
   logged.
@@ -1773,21 +1792,48 @@ sequenceDiagram
 flowchart LR
   Proposed["curriculum: proposed"] -->|"rig revise: Designer rewrites (owned fields kept)"| Proposed
   Proposed -->|"rig approve: planned pages open, sites allowed, status approved"| Approved["curriculum: approved"]
-  Approved -->|"rig revise: change set only"| Pending["approved + pendingChangeSet"]
-  Pending -->|"rig revise: replaces the set"| Pending
-  Pending -->|"rig approve: applyChangeSet, move renamed node folders"| Approved
-  Pending -->|"rig revert job-id"| Approved
+  Approved -->|"rig revise: outline, sources, notes"| Pending["approved + pendingChangeSet"]
+  Pending -->|"rig revise, rig research --pending, rig plan edit"| Pending
+  Pending -->|"rig approve or rig build --approve: applyUpdate, pages open"| Approved
+  Pending -->|"rig plan edit --discard-changes or rig revert job-id"| Approved
 ```
 
 - On a proposed plan, `runResearchedRevise` (`apps/cli/src/revise-researched.ts`) runs a parent job
   `revise` with the outline, then `research` for the topics without a source and those in the outline
   job's `planReport.requested`, then the closed notes pass. `rig new` shares these last two steps
-  (`research-steps.ts`). `--no-research` and approved courses run a single job.
+  (`research-steps.ts`). `--no-research` runs a single job.
+- On an approved course, `runApprovedRevise` (`apps/cli/src/revise-approved.ts`) runs the update
+  flow below.
 - Each step is one commit. `rig revise` prints a unified diff of `curriculum.yaml` (proposed) or
   the change list and the diff approval would make (approved), plus the Designer's notes.
 - `rig approve` prints the approved outline, the pending kind proposals and the first phase's
   command, or the applied changes and moved folders. It also lists the sites lessons may now read. On an
   approved course it allows the sites that wait, with or without a change set.
+
+**Updating an approved course (FEAT-030).** The course stays as it is until approval. One parent job
+`revise` holds the steps, and undoing it undoes them together:
+
+```mermaid
+flowchart TD
+  Ask["rig revise, Ask for changes or Go deeper"] --> Private{"Has private sources?"}
+  Private -->|yes| Names["Learner agrees to the names, bound by a digest"]
+  Private -->|no| Range
+  Names --> Range["Raise the contract range to ^1.4.0, once"]
+  Range --> Outline["Note: Designer writes the change set. Go deeper: an edit without an agent"]
+  Outline --> Research["research --pending: open web, one task per chapter"]
+  Research --> Own["Notes run: own sources, no web, only with private sources"]
+  Own --> Review["Review: plan page or rig plan"]
+  Review --> Approve["approve: applyUpdate in one commit"]
+  Approve --> Build["build: new parts and lessons"]
+```
+
+- Information flows one way. The notes run may read everything and has no web. What it finds never
+  goes into an open-web run.
+- A chapter without sources doesn't end the run. The set is kept, and approval refuses it until each
+  topic has a source.
+- The server answers `409 needs_plan` when a lesson needs a depth that no part covers, `409
+  needs_preview` when a rewrite wasn't previewed, and `409 names_changed` when the agreed names are out
+  of date. The op checks the names again.
 
 ### `rig status`, `rig next` and `rig author`
 
@@ -1826,8 +1872,10 @@ nodes. The planner replays each distinct read once with up to four reads in flig
 normalized whole-source hash is compared to the record's hash. Changed sources select
 regeneration tasks. `--include-unreadable` also selects units whose sources could not be read.
 When an overlay is rewritten, refresh reconciles its bridge questions at every written level
-of that node. A reviewed layer returns to draft when it is regenerated. The check-only path
-prints its findings without creating a job log or taking a rig lock.
+of that node. A reviewed layer returns to draft when it is regenerated. `rig refresh --check-only`
+prints its findings without creating a job log or taking a rig lock. In the app a check is a job, so
+its result is still there after a reload. A rewrite names the digest of the list the learner saw, and
+stops when the list has changed.
 
 ```mermaid
 flowchart TD
@@ -2435,13 +2483,15 @@ layer or bridge index. [Flag routes](../apps/server/src/routes/flags.ts) · [Led
   nodes, because every content op requires an approved curriculum, so `rig revise` may rewrite it
   freely and it carries no `retired` or `formerly` history.
 - **Changes to an approved curriculum wait in a change set (FEAT-005 D5, D10, D11).** On an
-  approved rig, `rig revise` writes only `pendingChangeSet` (levels, budgets and the mentor stay
-  manual edits), and its gates check that the set applies and that the result validates, so
-  `rig approve` cannot fail on it. Changes apply in order and may name ids added earlier in the
+  approved rig, `rig revise` writes only `pendingChangeSet` (depths, budgets and the mentor stay
+  manual edits), and its gates check that the set applies and that the result validates. Since
+  FEAT-030 the set also holds the sources, sites, parts and left-out topics of the update, so
+  dropping it drops everything. `rig approve` can still refuse it when a topic has no source or a page
+  doesn't open. Changes apply in order and may name ids added earlier in the
   set; `applyChangeSet` lives in the contract so the shell can preview a set without the runner.
   Approval moves renamed node folders byte for byte, keeping content hashes and the learner flags
-  tied to them. A pending set is dropped with `rig revert <revise-job>`. **Tradeoff:** a second
-  revise replaces the pending set rather than adding to it.
+  tied to them. A pending set is dropped with `rig plan edit --discard-changes` or `rig revert <revise-job>`.
+  **Tradeoff:** a second note replaces the pending set rather than adding to it. `--deepen` adds.
 - **Starting pages are hints, not sources (Rig Contract 1.1).** They need a host already in the
   policy, grant no access, and are checked with the runner's own reader before `rig new` spends
   anything. A rig that uses them declares `^1.1.0`, so older runners refuse it as incompatible

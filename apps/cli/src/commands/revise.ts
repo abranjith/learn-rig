@@ -1,15 +1,20 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { applyChangeSet, CURRICULUM_FILE, coursePlan, type Rig } from "@learn-rig/contract";
+import { CURRICULUM_FILE, coursePlan, type Rig } from "@learn-rig/contract";
 import { hasOwnSources, type JobResult, RESEARCH_BUDGET_USD, reviseOp } from "@learn-rig/runner";
 import type { Command } from "commander";
 import { loadRigAt } from "../course-text.js";
-import { formatChanges, formatOutline, unifiedDiff } from "../curriculum-print.js";
+import { formatOutline, unifiedDiff } from "../curriculum-print.js";
+import { UsageError } from "../errors.js";
 import type { CliIo } from "../main.js";
 import { addOpOptions, type OpFlags, prepareOpRun, runPreparedOp } from "../op-command.js";
+import { runApprovedRevise } from "../revise-approved.js";
 import { runResearchedRevise } from "../revise-researched.js";
+import { addNameOptions, type NameFlags } from "../shared-names.js";
 
-interface ReviseFlags extends OpFlags {
+interface ReviseFlags extends OpFlags, NameFlags {
+  readonly deepen?: string[];
+  readonly to?: string;
   /** `--no-research`. */
   readonly research?: boolean;
 }
@@ -71,33 +76,74 @@ const joined = (parts: readonly string[]) =>
     .join("\n")
     .trimEnd();
 
+const collect = (value: string, previous: string[] = []) => [...previous, value];
+
 /**
- * `rig revise <rig> "<note>"` (FEAT-005): the Designer follows the learner's note. A proposed
- * plan is rewritten, and sources are found for its new topics (FEAT-025); an approved one gets a
- * pending change set for `rig approve`.
+ * `rig revise <rig> ["<note>"]` (FEAT-005): the Designer follows the learner's note. A proposed
+ * plan is rewritten, and sources are found for its new topics (FEAT-025); an approved one gets
+ * changes with their sources, which wait for `rig approve` (FEAT-030).
  */
 export function registerRevise(program: Command, io: CliIo): void {
   const cmd = program
     .command("revise")
     .description(
-      "ask the Designer to change a rig's design: rewrites a proposed plan and finds sources for its new topics, or proposes a change set for an approved one",
+      "change a rig's plan: rewrites a proposed plan, or prepares changes to an approved one for you to review; sources for new topics are found on the web",
     )
     .argument("<rig>", "rig folder or id")
-    .argument("<note>", "what to change, in your own words")
-    .option("--no-research", "change a proposed plan without searching the web");
+    .argument("[note]", "what to change, in your own words (optional with --deepen)")
+    .option(
+      "--deepen <chapter>",
+      "plan deeper lessons for this chapter of an approved rig (repeatable)",
+      collect,
+    )
+    .option("--to <depth>", "how deep to go with --deepen, such as L1 (default: the next depth)")
+    .option("--no-research", "change the plan without searching the web");
+  addNameOptions(cmd);
   addOpOptions(cmd, { agent: true }).action(
-    async (rigArg: string, note: string, flags: ReviseFlags) => {
+    async (rigArg: string, note: string | undefined, flags: ReviseFlags) => {
+      const deepen = [...new Set(flags.deepen ?? [])];
+      const noResearch = flags.research === false;
+      if (note === undefined && deepen.length === 0) {
+        throw new UsageError(
+          `say what to change, such as rig revise ${rigArg} "Add a chapter on testing", or name a chapter with --deepen`,
+        );
+      }
+      if (flags.to !== undefined && deepen.length === 0) {
+        throw new UsageError("--to needs --deepen");
+      }
       const run = await prepareOpRun(io, { agent: true }, rigArg, flags);
       if (run === undefined) {
         return;
       }
       const before = await loadRigAt(run.rigDir);
+      if (before?.curriculum?.status === "approved") {
+        const { to } = flags;
+        await runApprovedRevise({
+          io,
+          ref: rigArg,
+          run,
+          rig: before,
+          note,
+          deepen,
+          to,
+          noResearch,
+          flags,
+        });
+        return;
+      }
+      const refused = [
+        ...(deepen.length === 0 ? [] : ["--deepen"]),
+        ...(flags.shareNames === undefined ? [] : ["--share-names"]),
+        ...(flags.keepPrivate === undefined ? [] : ["--keep-private"]),
+      ];
+      if (note === undefined || refused.length > 0) {
+        throw new UsageError(
+          `${refused.join(" and ")} ${refused.length === 1 ? "is" : "are"} for a rig that is already approved; describe what to change in the note instead`,
+        );
+      }
       const beforeText = await curriculumAt(run.rigDir);
-      const args = { note, ...(flags.research === false ? { noResearch: true } : {}) };
-      const researches =
-        flags.research !== false &&
-        before !== undefined &&
-        before.curriculum?.status !== "approved";
+      const args = { note, ...(noResearch ? { noResearch: true } : {}) };
+      const researches = !noResearch && before !== undefined;
       if (researches && flags.dryRun !== true) {
         await runResearchedRevise({ io, ref: rigArg, run, args, beforeText });
         return;
@@ -107,30 +153,13 @@ export function registerRevise(program: Command, io: CliIo): void {
         async afterSuccess(rigDir, result) {
           const after = await loadRigAt(rigDir);
           const afterText = await curriculumAt(rigDir);
-          const curriculum = after?.curriculum;
-          if (after === undefined || curriculum === undefined || afterText === undefined) {
+          if (after?.curriculum === undefined || afterText === undefined) {
             return undefined;
           }
-          if (before?.curriculum?.status !== "approved") {
-            return joined([
-              ...proposedChange(beforeText, afterText, after, result),
-              newTopicsLine(before, after, rigArg),
-              nextAfterRevise(rigArg),
-            ]);
-          }
-          const pending = curriculum.pendingChangeSet;
-          if (pending === undefined) {
-            return undefined;
-          }
-          const applied = applyChangeSet(afterText, curriculum);
           return joined([
-            `Proposed change set ("${pending.note}"):`,
-            formatChanges(pending.changes).trimEnd(),
-            beforeText === undefined || applied.diagnostics.length > 0
-              ? ""
-              : `${CURRICULUM_FILE} after approval:\n${unifiedDiff(CURRICULUM_FILE, beforeText, applied.text)}`,
-            notesText(result),
-            `Run \`rig approve ${rigArg}\` to apply it, or \`rig revert ${result.jobId}\` to drop it.`,
+            ...proposedChange(beforeText, afterText, after, result),
+            newTopicsLine(before, after, rigArg),
+            nextAfterRevise(rigArg),
           ]);
         },
       });

@@ -2,8 +2,11 @@ import type { BuildRequestArgs, PlanResponse } from "@learn-rig/contract";
 import { Button, Heading, Input, Label, Switch, Text } from "@learn-rig/ui";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useStartBuild } from "../../api/queries.js";
+import { activityCopy } from "../../copy/activity.js";
 import { buildCopy } from "../../copy/build.js";
+import { messages } from "../../copy/errors.js";
 import { planCopy as copy } from "../../copy/plan.js";
+import { updateCopy } from "../../copy/update.js";
 import { ErrorView } from "../shell/error-view.js";
 import { SECTION } from "./edits.js";
 import { type PlanState, unfinishedParts } from "./state.js";
@@ -21,8 +24,24 @@ function approvalProblem({ status, approval, size }: PlanResponse["plan"]): stri
   return approval.unusableSites.length > 0 || size.topics === 0 ? copy.blocked : undefined;
 }
 
+/** Why the waiting changes can't be approved, or why nothing can start now. */
+function updateProblem({ update }: PlanResponse, state: PlanState): string | undefined {
+  if (state === "building" || state === "waiting") return messages.get("build_running");
+  return update?.attention.some(({ kind }) => kind === "no-source")
+    ? updateCopy.approveDisabled
+    : undefined;
+}
+
 /** What a build still writes. A draft can have lessons too, from before it was changed. */
-function remaining(plan: PlanResponse["plan"]) {
+function remaining({ plan, update }: PlanResponse) {
+  const now = remainingNow(plan);
+  if (update === null) return now;
+  return {
+    parts: now.parts + update.parts.length,
+    lessons: now.lessons + update.size.lessons,
+  };
+}
+function remainingNow(plan: PlanResponse["plan"]) {
   if (plan.parts.every(({ done }) => done === 0)) return plan.size;
   const parts = unfinishedParts(plan);
   return {
@@ -34,10 +53,11 @@ function remaining(plan: PlanResponse["plan"]) {
 }
 
 function BuildForm({
-  response: { rig, plan, build },
+  response,
   state,
   label,
   disabled,
+  busy = false,
   gitInit,
   limit: lastLimit,
   onStarted,
@@ -47,11 +67,14 @@ function BuildForm({
   state: PlanState;
   label: string;
   disabled: boolean;
+  /** Another task works on the course. */
+  busy?: boolean;
   gitInit: boolean;
   limit: number | undefined;
   onStarted: () => void;
   children: ReactNode;
 }) {
+  const { rig, plan, build, update } = response;
   const start = useStartBuild();
   /** A second click can come before the first one has disabled the button. */
   const asking = useRef(false);
@@ -61,8 +84,8 @@ function BuildForm({
   const id = useId();
   const pauseAfterPart = pause ?? build?.pauseAfterPart ?? false;
   const limit = typed ?? (lastLimit === undefined ? "" : String(lastLimit));
-  const problem = approvalProblem(plan);
-  const { lessons, parts } = remaining(plan);
+  const problem = update === null ? approvalProblem(plan) : updateProblem(response, state);
+  const { lessons, parts } = remaining(response);
   return (
     <div className="space-y-4">
       {/* The dialog among the buttons has a form of its own, so it must stay outside this one. */}
@@ -79,7 +102,7 @@ function BuildForm({
             return;
           }
           const args: BuildRequestArgs = {
-            ...(state === "draft" ? { approve: true } : {}),
+            ...(state === "draft" || update !== null ? { approve: true } : {}),
             pauseAfterPart,
             ...(maxTotalUsd === undefined ? {} : { maxTotalUsd }),
           };
@@ -142,7 +165,7 @@ function BuildForm({
         {children}
       </div>
       <Text id={`${id}-hint`} size="sm" tone="muted">
-        {problem ?? (parts > 0 && copy.cost(lessons, parts))}
+        {problem ?? (busy ? activityCopy.busy : parts > 0 && copy.cost(lessons, parts))}
       </Text>
       {start.error && <ErrorView error={start.error} />}
     </div>
@@ -155,7 +178,10 @@ export function ApproveBar({
   children,
   ...props
 }: Omit<Parameters<typeof BuildForm>[0], "label">) {
-  const label = BUTTON[state];
+  const { update } = props.response;
+  // Changes that no longer apply can only be discarded or asked for again.
+  const label =
+    update === null ? BUTTON[state] : update.problems.length > 0 ? undefined : copy.approveAndBuild;
   return (
     <section
       aria-labelledby={SECTION.approval}
@@ -165,7 +191,7 @@ export function ApproveBar({
         {copy.nextStep}
       </Heading>
       {label === undefined ? (
-        <div className="flex flex-col gap-2 sm:flex-row">{children}</div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">{children}</div>
       ) : (
         <BuildForm {...props} state={state} label={label}>
           {children}

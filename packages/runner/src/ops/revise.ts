@@ -1,12 +1,19 @@
 import {
-  applyChangeSet,
+  type Change,
+  type ChangeSet,
+  type ChapterDepth,
   CURRICULUM_FILE,
   type Curriculum,
   curriculumSchema,
   type Diagnostic,
+  deriveParts,
   error,
+  FIELD_SINCE,
   FrontMatterEditError,
+  lessonTopics,
+  levelIndex,
   NODES_DIR,
+  previewUpdate,
   RESEARCH_FILE,
   type ReviseArgs,
   RIG_MANIFEST_FILE,
@@ -15,12 +22,22 @@ import {
   rangeExcludesBefore,
   reviseArgsSchema,
   setFrontMatterFields,
+  updateResearchScope,
   validateRig,
+  withDerivedSites,
 } from "@learn-rig/contract";
 import { isMap, parse, parseDocument, stringify } from "yaml";
 import { stagedFiles, stagedProposals } from "../designer/collect.js";
 import { designerCurriculumGates, designerGates } from "../designer/gates.js";
 import { parseDesignerNotes } from "../designer/notes.js";
+import {
+  buildOpenWebOutline,
+  CHANGE_SET_FILE,
+  mapHandles,
+  OUTLINE_FILE,
+  openWebProblems,
+  withHandles,
+} from "../designer/open-web.js";
 import {
   imposeOwnedFields,
   normalizeProposedCurriculum,
@@ -28,9 +45,8 @@ import {
   ownedFieldsFromHead,
   PLANNED_SINCE,
 } from "../designer/owned-fields.js";
-import { designerReference } from "../designer/reference.js";
+import { changeSetReference, designerReference } from "../designer/reference.js";
 import { parseRenames, planFolders, RENAMES_FILE, type Renames } from "../designer/renames.js";
-import { appliedRig } from "../plan/approval.js";
 import {
   type DesignerResearch,
   parseDesignerResearch,
@@ -48,6 +64,7 @@ import {
   revisedResearch,
 } from "../research/revise.js";
 import { NOTE_FILE } from "../research/stage.js";
+import { siteRules } from "../research/target.js";
 import { START_PAGES_FILE, startPagesFiles } from "../sources/check-pages.js";
 import { readExact } from "./approve.js";
 import { INTERVIEW_FILE, NOTES_FILE } from "./new.js";
@@ -71,14 +88,15 @@ import type {
  *   need other sources; `rig revise` then runs `research` for them.
  * - **approved** topic list: nothing learner-facing changes now. The agent writes a change set,
  *   which becomes the curriculum's `pendingChangeSet` (replacing any earlier one) and takes
- *   effect at `rig approve`. Gates check that it applies cleanly, so approval never fails.
+ *   effect at `rig approve`. Gates check that it applies cleanly, so approval never fails. By
+ *   default this run has the open web too (FEAT-030): it sees the course only through
+ *   `designer/open-web.ts`, and learn-rig adds the parts, sources and sites itself.
  */
 
 export type ReviseMode = "proposed" | "approved";
 
 /** Staged files of `revise`. */
-export { NOTE_FILE };
-export const CHANGE_SET_FILE = "change-set.yaml";
+export { CHANGE_SET_FILE, NOTE_FILE };
 export const PENDING_FILE = "pending-change-set.yaml";
 
 interface ReviseTaskData {
@@ -89,13 +107,15 @@ function modeOf(task: TaskPlan): ReviseMode {
   return (task.data as ReviseTaskData).mode;
 }
 
-/** True for a run on a proposed plan with the open web, and so without private sources. */
+/** True for a run with the open web, and so without private sources. */
 export function revisesOpenly({
   args,
   head,
 }: Pick<OpContext<ReviseArgs>, "args" | "head">): boolean {
-  return args.noResearch !== true && head !== undefined && head.curriculum?.status !== "approved";
+  return args.noResearch !== true && head !== undefined;
 }
+
+const isApproved = (rig: Rig | undefined) => rig?.curriculum?.status === "approved";
 
 /** What `planReport` holds for a run on a proposed plan with research. */
 export interface ReviseReport {
@@ -114,6 +134,12 @@ interface OpenProposal {
 interface Proposal {
   readonly renames: Renames;
   readonly open?: OpenProposal;
+}
+
+/** What an approved-mode run hands from `collect` to `verify`. */
+interface UpdateProposal {
+  readonly depths: readonly ChapterDepth[];
+  readonly leftOut?: unknown;
 }
 
 /**
@@ -184,7 +210,7 @@ function outside(path: string, mode: ReviseMode): Diagnostic {
 /** The HEAD curriculum text with `pendingChangeSet` set (replacing any earlier set). */
 export function withPendingChangeSet(
   text: string,
-  changeSet: { readonly note: string; readonly changes: unknown },
+  changeSet: { readonly note: string; readonly changes: unknown; readonly [key: string]: unknown },
 ): string {
   const doc = parseDocument(text, { uniqueKeys: false });
   if (!isMap(doc.contents)) {
@@ -194,8 +220,37 @@ export function withPendingChangeSet(
   return doc.toString({ lineWidth: 0, flowCollectionPadding: false });
 }
 
-/** Reads `change-set.yaml`: its `changes` list, or a diagnostic for the agent. */
-function readChanges(text: string | undefined): { changes?: unknown; problem?: Diagnostic } {
+/**
+ * The curriculum text with the agent's changes, for the id assignment. With depths alone there
+ * is no valid set yet: `completeUpdate` writes one after it added the parts for them.
+ */
+async function draftUpdate(
+  ctx: OpContext<ReviseArgs>,
+  changes: readonly unknown[],
+): Promise<Record<string, string>> {
+  const text = (await ctx.readHead(CURRICULUM_FILE)) ?? "";
+  if (changes.length > 0) {
+    return { [CURRICULUM_FILE]: withPendingChangeSet(text, { note: ctx.args.note, changes }) };
+  }
+  const doc = parseDocument(text, { uniqueKeys: false });
+  doc.delete("pendingChangeSet");
+  return { [CURRICULUM_FILE]: doc.toString({ lineWidth: 0, flowCollectionPadding: false }) };
+}
+
+interface AgentChanges {
+  readonly changes: readonly unknown[];
+  readonly depths: readonly unknown[];
+  readonly leftOut?: unknown;
+}
+
+/** Fields of the pending set that learn-rig fills in itself. */
+const RUNNER_FIELDS = ["note", "sources", "sites"];
+
+/** Reads `change-set.yaml`: what the agent may write in it, or a diagnostic for the agent. */
+function readChanges(text: string | undefined): {
+  read?: AgentChanges;
+  problem?: Diagnostic;
+} {
   const problem = (message: string) => ({
     problem: error("designer.changeSet.missing", CHANGE_SET_FILE, "changes", message),
   });
@@ -208,14 +263,20 @@ function readChanges(text: string | undefined): { changes?: unknown; problem?: D
   } catch (cause) {
     return problem(`${CHANGE_SET_FILE} is not valid YAML: ${(cause as Error).message}`);
   }
-  const changes =
+  const fields: Record<string, unknown> =
     value !== null && typeof value === "object" && !Array.isArray(value)
-      ? (value as { changes?: unknown }).changes
-      : value;
-  if (!Array.isArray(changes) || changes.length === 0) {
-    return problem(`${CHANGE_SET_FILE} must hold a non-empty \`changes\` list`);
+      ? (value as Record<string, unknown>)
+      : { changes: value };
+  const extra = Object.keys(fields).find((key) => RUNNER_FIELDS.includes(key));
+  if (extra !== undefined) {
+    const message = `leave out \`${extra}\`: learn-rig writes it`;
+    return { problem: error("designer.changeSet.field", CHANGE_SET_FILE, extra, message) };
   }
-  return { changes };
+  const { changes = [], depths = [], leftOut } = fields;
+  if (!Array.isArray(changes) || !Array.isArray(depths) || changes.length + depths.length === 0) {
+    return problem(`${CHANGE_SET_FILE} must hold a non-empty \`changes\` or \`depths\` list`);
+  }
+  return { read: { changes, depths, ...(leftOut === undefined ? {} : { leftOut }) } };
 }
 
 /** Collects a proposed-mode revision (as `new`, with HEAD's owned fields and locked proposals). */
@@ -426,6 +487,9 @@ async function collectApproved(
   task: TaskPlan,
   staging: Parameters<AgentOpDefinition<ReviseArgs>["collect"]>[2],
 ): Promise<TaskOutput> {
+  if (revisesOpenly(ctx)) {
+    return collectOpenUpdate(ctx, task, staging);
+  }
   const diagnostics: Diagnostic[] = [];
   const writes: Record<string, string> = {};
   // Every staged file but the change set must come back as it was staged.
@@ -467,15 +531,19 @@ async function collectApproved(
     }
   }
 
-  const read = readChanges(await staging.read(CHANGE_SET_FILE));
-  if (read.problem !== undefined) {
-    diagnostics.push(read.problem);
+  const { read, problem } = readChanges(await staging.read(CHANGE_SET_FILE));
+  let proposed: UpdateProposal | undefined;
+  if (read === undefined) {
+    if (problem !== undefined) diagnostics.push(problem);
   } else {
-    const headText = (await ctx.readHead(CURRICULUM_FILE)) ?? "";
-    writes[CURRICULUM_FILE] = withPendingChangeSet(headText, {
-      note: ctx.args.note,
-      changes: read.changes,
-    });
+    const part = read.changes.findIndex(
+      (change) => (change as { type?: unknown } | null)?.type === "add-phase",
+    );
+    if (part !== -1) diagnostics.push(noParts(part));
+    const mapped = readDepths(read.depths, headRig(ctx));
+    diagnostics.push(...mapped.diagnostics);
+    proposed = withLeftOut(mapped.depths, read.leftOut);
+    Object.assign(writes, await draftUpdate(ctx, read.changes));
   }
   const notes = parseDesignerNotes(await staging.read(NOTES_FILE));
   if (notes.warning !== undefined) {
@@ -483,9 +551,228 @@ async function collectApproved(
   }
   return {
     writes,
+    ...(proposed === undefined ? {} : { proposed }),
     message: "change set",
     ...(notes.lines.length === 0 ? {} : { notes: notes.lines }),
     ...(diagnostics.length === 0 ? {} : { diagnostics }),
+  };
+}
+
+const noParts = (index: number) =>
+  error(
+    "designer.changeSet.field",
+    CHANGE_SET_FILE,
+    `changes[${index}].type`,
+    "leave out `add-phase`; name chapters to go deeper in under `depths`",
+  );
+
+const withLeftOut = (depths: readonly ChapterDepth[], leftOut: unknown): UpdateProposal => ({
+  depths,
+  ...(leftOut === undefined ? {} : { leftOut }),
+});
+
+/** `depths` of a run that knows the course's ids. New chapters may be named by the agent's id. */
+function readDepths(depths: readonly unknown[], rig: Rig) {
+  const out: ChapterDepth[] = [];
+  const diagnostics: Diagnostic[] = [];
+  for (const [index, raw] of depths.entries()) {
+    const { chapter, depth } = (raw ?? {}) as { chapter?: unknown; depth?: unknown };
+    const level = levelIndex(String(depth));
+    if (typeof chapter === "string" && level !== undefined && level < rig.manifest.levels.length) {
+      out.push({ track: chapter, level: String(depth) });
+    } else {
+      const message = `give a \`chapter\` and a \`depth\` from L0 to L${rig.manifest.levels.length - 1}`;
+      diagnostics.push(
+        error("designer.changeSet.field", CHANGE_SET_FILE, `depths[${index}]`, message),
+      );
+    }
+  }
+  return { depths: out, diagnostics };
+}
+
+/** What an open run on an approved course is given. */
+const openStaging = (ctx: OpContext<ReviseArgs>) =>
+  buildOpenWebOutline({ rig: headRig(ctx), keepPrivate: ctx.args.keepPrivate });
+
+function stageOpenUpdate(ctx: OpContext<ReviseArgs>) {
+  const { outline, text } = openStaging(ctx);
+  const pages = outline.startingPages;
+  return {
+    files: {
+      [NOTE_FILE]: `${ctx.args.note}\n`,
+      [OUTLINE_FILE]: text,
+      ...startPagesFiles(pages),
+      ...changeSetReference(),
+    },
+    prompt: [
+      "Mode: approved, with research. The course exists: change it only through a change set.",
+      `Write ${CHANGE_SET_FILE} with the changes that follow the learner's note in ${NOTE_FILE}.`,
+      `${OUTLINE_FILE} describes the course. Name its chapters and topics by their short ids, such as c1 and t1.`,
+      outline.waiting === undefined
+        ? "There is no earlier change set."
+        : `Your set replaces the changes under \`waiting\` in ${OUTLINE_FILE}; carry over what still applies.`,
+      "You can search the web and open any public page.",
+      "The formats and rules are in reference/format.md.",
+      ...(pages.length > 0 ? [`Start reading at the pages in ${START_PAGES_FILE}.`] : []),
+    ].join("\n"),
+  };
+}
+
+/** Collects an open run's changes, which name the course's own topics by handle. */
+async function collectOpenUpdate(
+  ctx: OpContext<ReviseArgs>,
+  task: TaskPlan,
+  staging: Parameters<AgentOpDefinition<ReviseArgs>["collect"]>[2],
+): Promise<TaskOutput> {
+  const head = headRig(ctx);
+  const { table, text } = openStaging(ctx);
+  const diagnostics: Diagnostic[] = [];
+  const staged = await stagedFiles(staging, {
+    skip: [CHANGE_SET_FILE, NOTES_FILE, NOTE_FILE, START_PAGES_FILE],
+    skipDirs: ["reference"],
+  });
+  for (const [path, content] of Object.entries(staged)) {
+    if (path !== OUTLINE_FILE || content !== text) {
+      const message = `do not write ${path}; describe the changes in ${CHANGE_SET_FILE} instead`;
+      diagnostics.push(error("write.outside-scope", path, ROOT_FIELD, message));
+    }
+  }
+  const { read, problem } = readChanges(await staging.read(CHANGE_SET_FILE));
+  const notes = parseDesignerNotes(await staging.read(NOTES_FILE));
+  if (notes.warning !== undefined) {
+    ctx.logger.warn({ taskId: task.id }, `ignored the Designer's notes: ${notes.warning}`);
+  }
+  const mapped = read === undefined ? undefined : mapHandles(read, table, head);
+  if (problem !== undefined) diagnostics.push(problem);
+  diagnostics.push(...(mapped?.diagnostics ?? []));
+  return {
+    writes:
+      mapped === undefined || diagnostics.length > 0
+        ? {}
+        : await draftUpdate(ctx, [...mapped.changes, ...freedRequires(head, mapped.changes)]),
+    ...(mapped === undefined ? {} : { proposed: withLeftOut(mapped.depths, read?.leftOut) }),
+    message: "change set",
+    ...(notes.lines.length === 0 ? {} : { notes: notes.lines }),
+    ...(diagnostics.length === 0 ? {} : { diagnostics }),
+  };
+}
+
+/**
+ * Takes removed topics out of the prerequisites of the topics that stay. An open run may not see
+ * the prerequisites, so it can't do this itself.
+ */
+function freedRequires(head: Rig, changes: readonly Change[]): Change[] {
+  if (head.curriculum === undefined || !changes.some(({ type }) => type === "retire")) return [];
+  const set: ChangeSet = { note: "-", changes: [...changes] };
+  const { after, result } = previewUpdate({
+    ...head,
+    curriculum: { ...head.curriculum, pendingChangeSet: set },
+  });
+  if (result.diagnostics.length > 0 || after.curriculum === undefined) return [];
+  const gone = retiredTopics(after.curriculum);
+  for (const id of retiredTopics(head.curriculum)) gone.delete(id);
+  return after.curriculum.tracks.flatMap((track) =>
+    track.nodes.flatMap(({ id, retired, requires }) =>
+      track.retired || retired || !requires.some((other) => gone.has(other))
+        ? []
+        : [
+            {
+              type: "requires" as const,
+              id,
+              requires: requires.filter((other) => !gone.has(other)),
+            },
+          ],
+    ),
+  );
+}
+
+/**
+ * Completes a change set after its new topics have their ids: the parts that write its lessons,
+ * the sources an earlier search found for topics that are still in it, and the sites those need.
+ */
+async function completeUpdate(
+  ctx: OpContext<ReviseArgs>,
+  { output, assignments }: VerifyInput,
+): Promise<VerifyResult> {
+  const text = output.writes[CURRICULUM_FILE];
+  const proposal = output.proposed as UpdateProposal | undefined;
+  const head = headRig(ctx);
+  if (typeof text !== "string" || proposal === undefined) {
+    return { output };
+  }
+  const curriculum = curriculumSchema.safeParse(parse(text));
+  // The loader reports what is wrong with the changes.
+  if (!curriculum.success) {
+    return { output };
+  }
+  const { note } = ctx.args;
+  const changes = curriculum.data.pendingChangeSet?.changes ?? [];
+  const at = (set: ChangeSet): Rig => ({
+    ...head,
+    curriculum: { ...curriculum.data, pendingChangeSet: set },
+  });
+  const outline = previewUpdate(at({ note, changes }));
+  const after = outline.after.curriculum;
+  const open = revisesOpenly(ctx);
+  const set: ChangeSet = { note, changes };
+  if (outline.result.diagnostics.length === 0 && after !== undefined) {
+    const known = new Set(after.tracks.map(({ id }) => id));
+    const assigned = new Map(
+      assignments
+        .filter(({ namespace }) => namespace === "track")
+        .map((entry) => [entry.suggested, entry.assigned]),
+    );
+    const depths = proposal.depths.map(({ track, level }) => ({
+      track: assigned.get(track) ?? track,
+      level,
+    }));
+    const missing = depths.findIndex(({ track }) => !known.has(track));
+    if (missing !== -1) {
+      const message = `\`${depths[missing]?.track}\` is not a chapter of the course`;
+      const field = `depths[${missing}].chapter`;
+      return {
+        output,
+        diagnostics: [error("designer.handle.unknown", CHANGE_SET_FILE, field, message)],
+      };
+    }
+    set.changes = [
+      ...changes,
+      ...deriveParts(head, after, depths).map((phase) => ({ type: "add-phase" as const, phase })),
+    ];
+  }
+  if (set.changes.length === 0) {
+    const message = "every chapter you named already has these lessons; propose a change";
+    return {
+      output,
+      diagnostics: [error("designer.changeSet.missing", CHANGE_SET_FILE, "depths", message)],
+    };
+  }
+  if (proposal.leftOut !== undefined) set.leftOut = proposal.leftOut as ChangeSet["leftOut"];
+  if (open) {
+    const topics = new Set(
+      updateResearchScope(at(set)).flatMap(({ nodes }) => nodes.map(({ id }) => id)),
+    );
+    const kept = (head.curriculum?.pendingChangeSet?.sources ?? []).filter(({ node }) =>
+      topics.has(node),
+    );
+    const order = lessonTopics(after).map(({ node }) => node.id);
+    const { sources, sites } = withDerivedSites(kept, order, siteRules(head));
+    // Present even when empty: approval then knows that sources are still being looked for.
+    set.sources = sources;
+    if (sites.length > 0) set.sites = sites;
+  }
+  return {
+    output: {
+      ...output,
+      writes: {
+        ...output.writes,
+        [CURRICULUM_FILE]: withPendingChangeSet(
+          (await ctx.readHead(CURRICULUM_FILE)) ?? "",
+          // Without shared objects, so that the file has no YAML aliases.
+          JSON.parse(JSON.stringify(set)) as ChangeSet,
+        ),
+      },
+    },
   };
 }
 
@@ -498,10 +785,10 @@ export function changeSetGates(rig: Rig, head: Rig | undefined): Diagnostic[] {
   if (rig.curriculum === undefined || pending === undefined) {
     return [];
   }
-  // The gates see the parsed curriculum; its YAML form is equivalent for applying the set.
-  const applied = applyChangeSet(stringify(rig.curriculum), rig.curriculum);
-  if (applied.diagnostics.length > 0) {
-    return applied.diagnostics.map((d) =>
+  // The gates see the parsed course; its YAML form is equivalent for applying the set.
+  const { after, result } = previewUpdate(rig);
+  if (result.diagnostics.length > 0) {
+    return result.diagnostics.map((d) =>
       error(
         "designer.changeSet.apply",
         CURRICULUM_FILE,
@@ -511,25 +798,13 @@ export function changeSetGates(rig: Rig, head: Rig | undefined): Diagnostic[] {
       ),
     );
   }
-  const parsed = curriculumSchema.safeParse(parse(applied.text));
-  if (!parsed.success) {
-    return [
-      error(
-        "designer.changeSet.apply",
-        CURRICULUM_FILE,
-        "pendingChangeSet",
-        `the change set produces an invalid curriculum: ${parsed.error.issues[0]?.message ?? "invalid"}`,
-      ),
-    ];
-  }
-  const after = appliedRig(rig, parsed.data, applied.renames);
   const problems = [
     ...validateRig(after, head === undefined ? {} : { previous: head }),
     ...designerCurriculumGates(after),
   ].filter((d) => d.severity === "error");
   return [
     ...problems.map((d) => ({ ...d, message: `after the change set is applied: ${d.message}` })),
-    ...strandedRequires(rig.curriculum, parsed.data),
+    ...(after.curriculum === undefined ? [] : strandedRequires(rig.curriculum, after.curriculum)),
   ];
 }
 
@@ -538,16 +813,8 @@ export function changeSetGates(rig: Rig, head: Rig | undefined): Diagnostic[] {
  * warns about a retired prerequisite), so the set includes the `requires` changes it needs.
  */
 function strandedRequires(before: Curriculum, after: Curriculum): Diagnostic[] {
-  const retiredBefore = new Set(
-    before.tracks.flatMap((track) =>
-      track.nodes.filter((node) => node.retired || track.retired).map((node) => node.id),
-    ),
-  );
-  const retiredAfter = new Set(
-    after.tracks.flatMap((track) =>
-      track.nodes.filter((node) => node.retired || track.retired).map((node) => node.id),
-    ),
-  );
+  const retiredBefore = retiredTopics(before);
+  const retiredAfter = retiredTopics(after);
   const out: Diagnostic[] = [];
   for (const track of after.tracks) {
     for (const node of track.nodes) {
@@ -571,9 +838,16 @@ function strandedRequires(before: Curriculum, after: Curriculum): Diagnostic[] {
   return out;
 }
 
+const retiredTopics = ({ tracks }: Curriculum) =>
+  new Set(
+    tracks.flatMap((track) =>
+      track.nodes.filter((node) => node.retired || track.retired).map((node) => node.id),
+    ),
+  );
+
 export const reviseOp: AgentOpDefinition<ReviseArgs> = {
   name: "revise",
-  version: "1.3.0",
+  version: "1.4.0",
   mode: "agent",
   argsSchema: reviseArgsSchema,
   requiresApproved: false,
@@ -589,6 +863,26 @@ export const reviseOp: AgentOpDefinition<ReviseArgs> = {
       ? { ...reviseOp.capabilities, sources: false, openWeb: true }
       : reviseOp.capabilities;
   },
+  checkArgs({ noResearch }, rig) {
+    return isApproved(rig) &&
+      noResearch !== true &&
+      rig !== undefined &&
+      !rangeExcludesBefore(rig.manifest.contract, FIELD_SINCE.update)
+      ? [
+          `planned changes need the contract range \`^${FIELD_SINCE.update}\`; run \`rig revise\`, which raises it first`,
+        ]
+      : [];
+  },
+  async checkRepo({ args, rig }) {
+    return rig !== undefined && isApproved(rig) && revisesOpenly({ args, head: rig })
+      ? openWebProblems(rig, { for: "outline" }, args)
+      : [];
+  },
+  agentDiagnostics(ctx, task, diagnostics) {
+    return modeOf(task) === "approved" && revisesOpenly(ctx)
+      ? withHandles(diagnostics, openStaging(ctx).table)
+      : diagnostics;
+  },
   writesResearchFile: true,
   planReport: (ctx) => reports.get(ctx),
   skill: "revise",
@@ -602,6 +896,9 @@ export const reviseOp: AgentOpDefinition<ReviseArgs> = {
     const mode = modeOf(task);
     const head = headRig(ctx);
     const open = revisesOpenly(ctx);
+    if (mode === "approved" && open) {
+      return stageOpenUpdate(ctx);
+    }
     const files: Record<string, string> = {
       [NOTE_FILE]: `${ctx.args.note}\n`,
       [INTERVIEW_FILE]: interviewFromHead(head, open),
@@ -667,7 +964,9 @@ export const reviseOp: AgentOpDefinition<ReviseArgs> = {
       : collectProposed(ctx, task, staging);
   },
   async verify(ctx, task, input) {
-    return modeOf(task) === "proposed" ? followTopics(ctx, task, input) : { output: input.output };
+    return modeOf(task) === "proposed"
+      ? followTopics(ctx, task, input)
+      : completeUpdate(ctx, input);
   },
   gates(ctx, task, rig) {
     return modeOf(task) === "approved" ? changeSetGates(rig, ctx.head) : designerGates(rig);

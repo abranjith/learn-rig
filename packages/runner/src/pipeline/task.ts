@@ -102,7 +102,7 @@ export interface JobRun<Args> {
 export interface TaskStop {
   readonly code: string;
   readonly message: string;
-  readonly exitCode: 1 | 3;
+  readonly exitCode: 1 | 2 | 3;
   readonly resetsAt?: string;
 }
 
@@ -485,9 +485,15 @@ async function agentAttempt<Args>(
             profile,
             budgetUsd,
             feedback:
-              feedback === undefined || staged.retryNote === undefined
-                ? feedback
-                : { ...feedback, note: staged.retryNote },
+              feedback === undefined
+                ? undefined
+                : {
+                    ...feedback,
+                    diagnostics:
+                      op.agentDiagnostics?.(ctx, task, feedback.diagnostics) ??
+                      feedback.diagnostics,
+                    ...(staged.retryNote === undefined ? {} : { note: staged.retryNote }),
+                  },
             timeoutMs: env.agentTimeoutMs,
             pageTool: pageTool?.endpoint,
           }),
@@ -873,10 +879,10 @@ async function commitWrites<Args>(
   job: JobRun<Args>,
   task: TaskPlan,
   checked: CheckedOutput,
-): Promise<string | null> {
+): Promise<{ readonly sha: string | null; readonly paths: readonly string[] }> {
   const { op, repo, ctx } = job;
   const { output } = checked;
-  const paths = Object.keys(checked.writes);
+  let writes = checked.writes;
   const trailers: Trailers = {
     "Rig-Op": op.name,
     "Rig-Op-Version": op.version,
@@ -901,7 +907,17 @@ async function commitWrites<Args>(
         commit: current.commit,
       });
       const now = (await loadRig(reader)).rig;
-      const gate = await runGates(op, ctx, task, createOverlayReader(reader, checked.writes), {
+      if (op.rebaseWrites !== undefined) {
+        const { files } = await reader.list();
+        writes = await op.rebaseWrites(ctx, task, writes, async (path) =>
+          files.some((file) => file.path === path) ? reader.read(path) : undefined,
+        );
+        const outside = validateWrites(writes, task, op);
+        if (outside[0] !== undefined) {
+          throw new TaskCommitError(`${outside[0].code}: ${outside[0].message}`);
+        }
+      }
+      const gate = await runGates(op, ctx, task, createOverlayReader(reader, writes), {
         ...(now === undefined && job.rig === undefined
           ? {}
           : { previous: now ?? (job.rig as Rig) }),
@@ -917,6 +933,7 @@ async function commitWrites<Args>(
         );
       }
     }
+    const paths = Object.keys(writes);
     const dirty = await statusPaths(
       repo,
       paths.map((path) => repoPath(repo, path)),
@@ -929,10 +946,11 @@ async function commitWrites<Args>(
     try {
       await writeIntoRig(
         ctx.rigDir,
-        checked.writes,
+        writes,
         op.exactWrites === true || op.preserveWriteText === true,
       );
-      return await commitTask(repo, { paths, subject: subjectFor(op, task, output), trailers });
+      const subject = subjectFor(op, task, output);
+      return { sha: await commitTask(repo, { paths, subject, trailers }), paths };
     } catch (cause) {
       await restorePaths(repo, paths);
       throw cause;
@@ -1054,8 +1072,9 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
       });
     }
     let sha: string | null;
+    let paths: readonly string[];
     try {
-      sha = await commitWrites(job, task, checked);
+      ({ sha, paths } = await commitWrites(job, task, checked));
     } catch (cause) {
       return end("failed", {
         error: { code: "commit", message: (cause as Error).message },
@@ -1071,7 +1090,7 @@ export async function runTask<Args>(job: JobRun<Args>, task: TaskPlan): Promise<
       sha,
       scope: task.scope,
       committedAt: env.clock().toISOString(),
-      paths: Object.keys(checked.writes).map((path) => repoPath(job.repo, path)),
+      paths: paths.map((path) => repoPath(job.repo, path)),
     });
     state.requests = checked.output.siteRequests ?? [];
     return end("succeeded", { commit: sha, ...notes, ...stop });

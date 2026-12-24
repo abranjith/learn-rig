@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   createMemoryReader,
@@ -55,6 +56,21 @@ export function withoutResearch(files: RigFiles): RigFiles {
       path.endsWith("/sources.yaml") ? text.replace(/^(?:planned|requests):[\s\S]*$/m, "") : text,
     ]),
   );
+}
+
+let update: string | undefined;
+
+/** aws-mini with the waiting update of `fixtures/updates/aws-mini.yaml` (Rig Contract 1.4). */
+export function withUpdate(files: RigFiles, contract = "^1.4.0"): RigFiles {
+  update ??= readFileSync(
+    fileURLToPath(new URL("../../../../fixtures/updates/aws-mini.yaml", import.meta.url)),
+    "utf8",
+  ).replaceAll("\r\n", "\n");
+  return {
+    ...files,
+    "curriculum.yaml": `${files["curriculum.yaml"]}${update}`,
+    "rig.yaml": (files["rig.yaml"] ?? "").replace(/^contract: .*$/m, `contract: ${contract}`),
+  };
 }
 
 export interface Checked {

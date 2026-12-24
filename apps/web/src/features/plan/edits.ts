@@ -1,4 +1,9 @@
-import { type CoursePlan, MAX_PLANNED_SOURCES, type PlanEdit } from "@learn-rig/contract";
+import {
+  type CoursePlan,
+  MAX_PLANNED_SOURCES,
+  type PlanEdit,
+  type SiteRequestView,
+} from "@learn-rig/contract";
 
 /** One change a control on the page asks for. */
 export type PlanEditIntent =
@@ -12,7 +17,10 @@ export type PlanEditIntent =
   | { readonly type: "block-site"; readonly site: string }
   | { readonly type: "allow-site"; readonly site: string }
   | { readonly type: "add-page"; readonly topic: string; readonly url: string }
-  | { readonly type: "remove-page"; readonly topic: string; readonly url: string };
+  | { readonly type: "remove-page"; readonly topic: string; readonly url: string }
+  | Extract<PlanEdit, { type: "answer-request" }>
+  | { readonly type: "remove-new"; readonly id: string }
+  | { readonly type: "discard-update" };
 /** Up or down by one. */
 export type Step = -1 | 1;
 
@@ -127,7 +135,25 @@ export const chapterId = (chapter: string) => `plan-chapter-${chapter}`;
 export const menuId = (kind: "topic" | "chapter" | "part", id: string) => `plan-menu-${kind}-${id}`;
 export const siteId = (site: string) => `plan-site-${site}`;
 export const sourceId = (topic: string, source: string) => `plan-source-${topic}-${source}`;
+/** The section with what lessons asked for, which other pages link to. */
+export const SITE_REQUESTS = "site-requests";
+type RequestTarget = Extract<PlanEdit, { type: "answer-request" }>["target"];
+export const requestKey = (target: RequestTarget) =>
+  target.type === "site" ? target.host : `${target.node ?? ""} ${target.url}`;
+export const requestId = (target: RequestTarget) => `plan-request-${requestKey(target)}`;
+/** After an answer: the next request, or the heading when it was the last one. */
+export function focusAfterAnswer(
+  target: RequestTarget,
+  requests: readonly Pick<SiteRequestView, "target">[],
+): string[] {
+  const at = requests.findIndex((item) => requestKey(item.target) === requestKey(target));
+  const next = requests[at + 1];
+  return [...(next ? [requestId(next.target)] : []), SITE_REQUESTS, SECTION.approval];
+}
+/** The button that adds a page to a topic of the waiting changes. */
+export const addPageId = (topic: string) => `plan-add-page-${topic}`;
 export const SECTION = {
+  changes: "plan-changes",
   chapters: "plan-chapters",
   sites: "plan-sites",
   parts: "plan-build-order",
@@ -151,7 +177,9 @@ export function focusAfter(intent: PlanEditIntent, plan: CoursePlan): string[] {
     case "move-topic":
     case "add-page":
       return [
+        ...(intent.type === "add-page" ? [addPageId(intent.topic)] : []),
         ...after("topic", chapterOf(plan, intent.topic)?.topics ?? [], intent.topic),
+        ...(intent.type === "add-page" ? [SECTION.changes] : []),
         SECTION.chapters,
       ];
     case "remove-page": {
@@ -162,10 +190,17 @@ export function focusAfter(intent: PlanEditIntent, plan: CoursePlan): string[] {
       return [
         ...(source ? [sourceId(intent.topic, source.id)] : []),
         ...(next === undefined ? [] : [sourceId(intent.topic, next)]),
+        addPageId(intent.topic),
         menuId("topic", intent.topic),
+        SECTION.changes,
         SECTION.chapters,
       ];
     }
+    case "answer-request":
+      return [SITE_REQUESTS, SECTION.approval];
+    case "remove-new":
+    case "discard-update":
+      return [SECTION.changes, SECTION.approval];
     case "remove-chapter":
     case "move-chapter":
     case "drop-depth":

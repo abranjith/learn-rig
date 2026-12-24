@@ -13,10 +13,11 @@ import { z } from "zod";
 import type { LocalFolder, OpContext, TaskPlan, VerifyInput, VerifyResult } from "../ops/types.js";
 import { pageText } from "../sources/page-tool.js";
 import { normalizeVia, readMatches, readVia } from "../sources/record.js";
-import { setPlannedSources, withPlannedIds } from "../sources/sources-file.js";
+import { withPlannedIds } from "../sources/sources-file.js";
 import type { ReadProblemCode } from "../sources/types.js";
 import { plainLine } from "./check-proposed.js";
 import { PLANNED_DIR, TOPICS_FILE } from "./stage.js";
+import type { ResearchTarget, TopicSources } from "./target.js";
 
 /**
  * The notes pass of `research` (FEAT-024): matches the learner's own folders and servers to the
@@ -56,7 +57,9 @@ interface TriedNote {
 }
 
 interface TopicNotes {
-  /** Every planned source at HEAD that stays, web pages included. */
+  /** Sources the course has already, which this run does not store. */
+  readonly course: readonly PlannedSource[];
+  /** Every stored source that stays, web pages included. */
   readonly base: readonly PlannedSource[];
   /** Notes that make way once something new was found. */
   readonly replaced: readonly PlannedSource[];
@@ -76,24 +79,30 @@ export function hasOwnSources(rig: Rig): boolean {
 }
 
 /** True when the topic can still take a note, or is to be done again. */
-export function takesNotes(rig: Rig, topic: string, redo: boolean): boolean {
-  return redo || (rig.content.get(topic)?.planned ?? []).filter(isNote).length < MAX_TOPIC_NOTES;
+export function takesNotes({ stored, course }: TopicSources, redo: boolean): boolean {
+  return redo || [...course, ...stored].filter(isNote).length < MAX_TOPIC_NOTES;
 }
 
-function notesOf(rig: Rig, topic: string, redo: boolean, progress: unknown): TopicNotes {
-  const planned = rig.content.get(topic)?.planned ?? [];
+function notesOf(
+  target: ResearchTarget,
+  topic: string,
+  redo: boolean,
+  progress: unknown,
+): TopicNotes {
+  const { stored, course } = target.sourcesOf(topic);
   const isReplaced = (source: PlannedSource) => redo && isNote(source);
   return {
-    base: planned.filter((source) => !isReplaced(source)),
-    replaced: planned.filter(isReplaced),
+    course,
+    base: stored.filter((source) => !isReplaced(source)),
+    replaced: stored.filter(isReplaced),
     ...((progress as Progress | undefined)?.get(topic) ?? { found: [], tried: [], done: false }),
   };
 }
 
-const roomIn = ({ base, found }: TopicNotes) =>
+const roomIn = ({ course, base, found }: TopicNotes) =>
   Math.min(
-    MAX_TOPIC_NOTES - base.filter(isNote).length - found.length,
-    MAX_PLANNED_SOURCES - base.length - found.length,
+    MAX_TOPIC_NOTES - [...course, ...base].filter(isNote).length - found.length,
+    MAX_PLANNED_SOURCES - course.length - base.length - found.length,
   );
 const isOpen = (topic: TopicNotes) => !topic.done && roomIn(topic) > 0;
 
@@ -110,7 +119,7 @@ function locate(via: SourceVia) {
 
 /** What the agent of a notes run gets. */
 export function stageNotes(
-  rig: Rig,
+  target: ResearchTarget,
   track: Track,
   task: TaskPlan,
   redo: boolean,
@@ -119,7 +128,7 @@ export function stageNotes(
 ) {
   const nodes = new Map(track.nodes.map((node) => [node.id, node]));
   const topics = task.nodes.flatMap((id) => {
-    const notes = notesOf(rig, id, redo, progress);
+    const notes = notesOf(target, id, redo, progress);
     if (!isOpen(notes)) {
       return [];
     }
@@ -129,10 +138,9 @@ export function stageNotes(
         id,
         title: node?.title ?? id,
         ...(node?.summary === undefined ? {} : { summary: node.summary }),
-        alreadyHas: [...notes.base.filter(isNote), ...notes.found].map(({ via, title }) => ({
-          ...locate(via),
-          title,
-        })),
+        alreadyHas: [...[...notes.course, ...notes.base].filter(isNote), ...notes.found].map(
+          ({ via, title }) => ({ ...locate(via), title }),
+        ),
         alreadyTried: notes.tried,
       },
     ];
@@ -142,7 +150,7 @@ export function stageNotes(
       [TOPICS_FILE]: json({ chapter: { title: track.title }, topics }),
       [NOTE_SOURCES_FILE]: json({
         folders: folders.map(({ id, root }) => ({ source: id, folder: root })),
-        servers: rig.manifest.sourcePolicy.mcp.map((id) => ({ source: id })),
+        servers: target.rig.manifest.sourcePolicy.mcp.map((id) => ({ source: id })),
       }),
     },
     prompt: [
@@ -289,12 +297,17 @@ function readTopicFile(text: string | undefined): ProposedNote[] | string {
   return parsed.success ? parsed.data : "the file has the wrong format";
 }
 
-function invalidNotes(topic: string, reasons: readonly TriedNote[]): Diagnostic {
+function invalidNotes(
+  topic: string,
+  reasons: readonly TriedNote[],
+  target: ResearchTarget,
+): Diagnostic {
+  const { file, field } = target.fileOf(topic);
   const why = reasons.slice(0, MAX_REASONS).map(({ note, reason }) => ` ${note}: ${reason}.`);
   return error(
     "research.notes.invalid",
-    `nodes/${topic}/sources.yaml`,
-    "planned",
+    file,
+    field,
     `some notes for the topic \`${topic}\` can't be used.${why.join("")}`,
   );
 }
@@ -311,18 +324,18 @@ function listWith(topic: TopicNotes): PlannedSource[] | undefined {
 /** Checks the agent's files, and turns the notes that can be read into planned sources. */
 export async function verifyNotes(
   ctx: OpContext<{ readonly redo: boolean }>,
-  rig: Rig,
+  target: ResearchTarget,
   task: TaskPlan,
   input: VerifyInput,
 ): Promise<VerifyResult> {
   const files = input.output.proposed as Readonly<Record<string, string>>;
   const progress = new Map<string, Pick<TopicNotes, "found" | "tried" | "done">>();
-  const writes: Record<string, string> = {};
+  const lists = new Map<string, readonly PlannedSource[]>();
   const soft: Diagnostic[] = [];
   // Nothing fits is an answer; no answer is not.
   let unanswered = false;
   for (const id of task.nodes) {
-    let topic = notesOf(rig, id, ctx.args.redo, input.progress);
+    let topic = notesOf(target, id, ctx.args.redo, input.progress);
     if (isOpen(topic)) {
       const file = `${PLANNED_DIR}/${id}.json`;
       const proposed = readTopicFile(files[file]);
@@ -332,10 +345,12 @@ export async function verifyNotes(
         unanswered = true;
         refused.push({ note: file, reason: proposed });
       } else {
-        const has = new Set([...topic.base, ...found].map(({ via }) => viaKey(via)));
+        const has = new Set(
+          [...topic.course, ...topic.base, ...found].map(({ via }) => viaKey(via)),
+        );
         let room = roomIn(topic);
         for (const entry of proposed) {
-          const checked = await checkNote(rig, id, entry, task, input, ctx.now);
+          const checked = await checkNote(target.rig, id, entry, task, input, ctx.now);
           if (checked.problem !== undefined) {
             refused.push({ note: checked.note, reason: checked.problem.message });
           }
@@ -354,18 +369,17 @@ export async function verifyNotes(
         done: refused.length === 0,
       };
       if (isOpen(topic)) {
-        soft.push(invalidNotes(id, refused));
+        soft.push(invalidNotes(id, refused, target));
       }
     }
     progress.set(id, { found: topic.found, tried: topic.tried, done: topic.done });
     const list = listWith(topic);
     if (list !== undefined) {
-      const path = `nodes/${id}/sources.yaml`;
-      writes[path] = setPlannedSources(await ctx.readHead(path), list);
+      lists.set(id, list);
     }
   }
   return {
-    output: { writes, message: input.output.message },
+    output: { writes: await target.writes(lists, ctx.readHead), message: input.output.message },
     soft,
     progress,
     ...(unanswered

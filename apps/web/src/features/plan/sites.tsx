@@ -1,12 +1,12 @@
 import type { CoursePlan } from "@learn-rig/contract";
-import { Button, Heading, safeHttpsUrl, Text } from "@learn-rig/ui";
+import { Button, Heading, Text } from "@learn-rig/ui";
 import type { ReactNode } from "react";
 import { taskLabel } from "../../copy/activity.js";
 import { planCopy as copy } from "../../copy/plan.js";
 import { depthLabels } from "./chapter-list.js";
-import { shortList } from "./describe-change.js";
 import { usePlanEditing } from "./editing.js";
 import { editBlocked, type PlanEditIntent, SECTION, siteId } from "./edits.js";
+import { shortList } from "./short-list.js";
 
 function EditButton({
   id,
@@ -33,7 +33,7 @@ function EditButton({
     </Button>
   );
 }
-const Block = ({ site, id }: { site: string; id?: string }) => (
+export const Block = ({ site, id }: { site: string; id?: string }) => (
   <EditButton
     {...(id === undefined ? {} : { id })}
     text={copy.block}
@@ -50,7 +50,7 @@ const Allow = ({ site, id }: { site: string; id?: string }) => (
   />
 );
 
-function Row({
+export function Row({
   name,
   children,
   actions,
@@ -67,64 +67,6 @@ function Row({
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </li>
-  );
-}
-
-/** Requests for the same site or page as one row, with each lesson's reason. */
-function groupRequests(requests: CoursePlan["openRequests"]) {
-  const groups = new Map<string, CoursePlan["openRequests"]>();
-  for (const request of requests) {
-    const key = request.site ?? request.page ?? "";
-    groups.set(key, [...(groups.get(key) ?? []), request]);
-  }
-  return [...groups.values()];
-}
-
-function Requests({ requests }: { requests: CoursePlan["openRequests"] }) {
-  if (requests.length === 0) return null;
-  return (
-    <div>
-      <Heading level={3}>{copy.requestedSites}</Heading>
-      <ul className="divide-y divide-border">
-        {groupRequests(requests).map((group) => {
-          const [{ site, page, topic }] = group as [CoursePlan["openRequests"][number]];
-          const href = page === undefined ? undefined : safeHttpsUrl(page);
-          return (
-            <Row
-              key={site ?? page}
-              name={site ?? page ?? ""}
-              actions={
-                site !== undefined ? (
-                  <>
-                    <Allow site={site} />
-                    <Block site={site} />
-                  </>
-                ) : (
-                  href !== undefined && (
-                    <EditButton
-                      text={copy.addPageButton}
-                      name={copy.addThisPage(href)}
-                      intent={{ type: "add-page", topic, url: href }}
-                    />
-                  )
-                )
-              }
-            >
-              {group.map((request) => (
-                <Text
-                  key={`${request.topic}-${request.depth}-${request.reason}`}
-                  size="sm"
-                  tone="muted"
-                  className="wrap-anywhere"
-                >
-                  {copy.needsIt(request.title, request.reason)}
-                </Text>
-              ))}
-            </Row>
-          );
-        })}
-      </ul>
-    </div>
   );
 }
 
@@ -190,7 +132,6 @@ export function Sites({ plan }: { plan: CoursePlan }) {
           </ul>
         </div>
       )}
-      <Requests requests={plan.openRequests} />
     </section>
   );
 }

@@ -320,6 +320,10 @@ When the rig becomes its own repository:
   per-repository lock so that commits from parallel tasks (or two jobs in one repository)
   happen one at a time. Files you staged elsewhere in the repository stay staged and are not
   included.
+- **Tasks that share a file.** When another commit landed first, an op can merge its result into the
+  file as it is now, before the checks run again. Finding sources for a waiting update works this
+  way, so chapters that finish at the same time keep each other's sources. If the waiting update was
+  edited in a way that no longer fits, the task fails and changes nothing.
 - **Your git setup applies:** your hooks and signing run as for any commit.
 - **A failed task leaves the rig unchanged.** If the gates fail on the last attempt, or a hook
   rejects the commit, the files are put back exactly as they were.

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { planCopy as copy } from "../../copy/plan.js";
 import { showTopic } from "./chapter-list.js";
 import { topicId } from "./edits.js";
+import { type FindSources, FindSourcesButton } from "./find-sources.js";
 
 const SHOWN = 5;
 
@@ -27,23 +28,6 @@ function Group({ items }: { items: readonly { key: string; content: ReactNode }[
           {list(items.slice(SHOWN))}
         </details>
       )}
-    </div>
-  );
-}
-
-export interface FindSources {
-  readonly disabled: boolean;
-  readonly start: () => void;
-}
-function FindSourcesButton({ disabled, start }: FindSources) {
-  return (
-    <div className="space-y-1">
-      <Button variant="outline" disabled={disabled} onClick={start}>
-        {copy.findSources}
-      </Button>
-      <Text size="sm" tone="muted">
-        {copy.findSourcesHint}
-      </Text>
     </div>
   );
 }

@@ -12,7 +12,15 @@ import https from "node:https";
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 
-const PAGES = new Set(["one.example.org", "two.example.com"]);
+const PAGES = new Set([
+  "one.example.org",
+  "two.example.com",
+  // The sites that the paper courses cite.
+  "www.rae.es",
+  "cvc.cervantes.es",
+  "docs.aws.amazon.com",
+  "learn.microsoft.com",
+]);
 const LOCAL = new Set(["localhost", "127.0.0.1", "::1"]);
 const PUBLIC = { address: "93.184.216.34", family: 4 };
 

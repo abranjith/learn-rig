@@ -6,6 +6,8 @@ import { ApiError } from "../../api/client.js";
 import { describeApiError } from "../../api/errors.js";
 import { jobPending } from "../../api/queries.js";
 import { planCopy as copy } from "../../copy/plan.js";
+import { requestCopy } from "../../copy/requests.js";
+import { updateCopy } from "../../copy/update.js";
 import * as paths from "../../routes/paths.js";
 import { useJobStream } from "../jobs/stream.js";
 import { codesIn, refusedCodes, taskFailure } from "./failure.js";
@@ -14,37 +16,51 @@ import type { PlanTask } from "./use-plan-task.js";
 
 const { status } = copy;
 
+const answersPage = (edit: { type?: string; target?: { type?: string } } | undefined) =>
+  edit?.type === "answer-request" && edit.target?.type === "page";
+
 const addsPage = ({ args }: Pick<Job, "args">) =>
-  Array.isArray(args.edits) && args.edits.some((edit) => edit?.type === "add-page");
+  Array.isArray(args.edits) &&
+  args.edits.some(
+    (edit) => edit?.type === "add-page" || (answersPage(edit) && edit.answer === "allow"),
+  );
+
+const discards = ({ args }: Pick<Job, "args">) =>
+  Array.isArray(args.edits) && args.edits.some((edit) => edit?.type === "discard-update");
+
+/** Whether the plan is approved, and what in it or in its changes still needs attention. */
+export type PlanFacts = Pick<CoursePlan, "status"> & { readonly attention: readonly unknown[] };
 
 /** What to say about a task that runs, has worked or has failed. */
 export function taskText(
-  job: Pick<Job, "op" | "status" | "args">,
-  plan: Pick<CoursePlan, "status" | "attention">,
+  job: Pick<Job, "op" | "status" | "args"> & Partial<Pick<Job, "decision">>,
+  plan: PlanFacts,
 ): string {
   const op = job.op as PlanOp;
   if (jobPending(job.status)) {
     return {
       "plan-edit": addsPage(job) ? status.openingPage : status.saving,
       revert: status.undoing,
-      revise: status.updating,
+      revise: plan.status === "approved" ? updateCopy.preparing : status.updating,
       approve: status.approving,
       research: status.finding,
     }[op];
   }
   if (job.status === "succeeded") {
     return {
-      "plan-edit": status.saved,
+      "plan-edit": discards(job) ? updateCopy.discarded : status.saved,
       revert: status.undone,
       revise: plan.status === "approved" ? status.changesReady : status.updated,
       approve: status.approved,
       research: plan.attention.length > 0 ? status.foundSome : status.found,
     }[op];
   }
+  // A part of the work was saved, such as the changes without all of their sources.
+  const partly = plan.status === "approved" && typeof job.decision === "string";
   return {
     "plan-edit": copy.failure.other,
     revert: status.undoRefused,
-    revise: status.updateFailed,
+    revise: partly ? status.partlyReady : status.updateFailed,
     approve: status.approveFailed,
     research: status.findFailed,
   }[op];
@@ -57,9 +73,12 @@ function EditFailure({ job, openTask }: { job: Job; openTask: ReactNode }) {
   const codes = codesIn(events);
   if (codes.length === 0 && connection !== "closed" && connection !== "failed") return null;
   const { text, known } = taskFailure(codes);
+  const page = Array.isArray(job.args.edits) && job.args.edits.some(answersPage);
   return (
     <>
-      <Text>{text}</Text>
+      <Text>
+        {page && codes.includes("plan.page.unreadable") ? requestCopy.pageUnreadable : text}
+      </Text>
       {!known && openTask}
     </>
   );
@@ -74,7 +93,7 @@ function refusedText(error: Error, undoing: boolean): string {
 }
 
 /** How the learner's last change is going. Always on the page, so each new text is announced. */
-export function PlanStatus({ task, plan }: { task: PlanTask; plan: CoursePlan }) {
+export function PlanStatus({ task, plan }: { task: PlanTask; plan: PlanFacts }) {
   const { job, working, error } = task;
   const pending = job && jobPending(job.status);
   const openTask = job && (

@@ -14,7 +14,7 @@ import {
 } from "@learn-rig/ui";
 import { useId, useState } from "react";
 import { planCopy as copy } from "../../copy/plan.js";
-import { menuId } from "./edits.js";
+import { addPageId, menuId } from "./edits.js";
 
 export function AddPageDialog({
   topic,
@@ -33,7 +33,9 @@ export function AddPageDialog({
       <DialogContent
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          document.getElementById(menuId("topic", topic.id))?.querySelector("button")?.focus();
+          const menu = document.getElementById(menuId("topic", topic.id));
+          const opener = document.getElementById(addPageId(topic.id));
+          (opener ?? menu?.querySelector("button"))?.focus();
         }}
       >
         <DialogHeader>

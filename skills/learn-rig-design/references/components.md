@@ -49,6 +49,7 @@ Use the Icon registry for Lucide glyphs. Give IconButton an explicit aria-label 
 - `beat-stepper.tsx` — Move through lesson steps.
 - `build-indicator.tsx` — Show a build in the header.
 - `build-status.tsx` — Show how a course build is doing, with its controls.
+- `change-list.tsx` — List what would change, by chapter, with one status each.
 - `depth-switcher.tsx` — Switch a topic between its written depths.
 - `diff-view.tsx` — Compare edits.
 - `follow-up-question.tsx` — Ask a related question.

@@ -211,7 +211,7 @@ describe("what needs attention", () => {
 });
 
 describe("sites", () => {
-  it("come by use, with their state, the blocked ones and the requests", async () => {
+  it("come by use, with their state, and then the blocked ones", async () => {
     openPlan(
       response({
         plan: {
@@ -221,16 +221,6 @@ describe("sites", () => {
             site("big.example.org", { state: "waiting", topics: 3 }),
           ],
           avoid: ["bad.example.org"],
-          openRequests: [
-            {
-              topic: "soil",
-              title: "Soil",
-              depth: "L0",
-              reason: "Prices.",
-              site: "ask.example.org",
-            },
-            { topic: "air", title: "Air", depth: "L0", reason: "Facts.", site: "ask.example.org" },
-          ],
         },
       }),
     );
@@ -242,7 +232,6 @@ describe("sites", () => {
       "big.example.orgUsed by 3 topics · Waiting for your approvalAllowBlock",
       "small.example.orgUsed by 1 topicBlock",
       "bad.example.orgAllow",
-      "ask.example.orgSoil needs it: Prices.Air needs it: Facts.AllowBlock",
     ]);
   });
 

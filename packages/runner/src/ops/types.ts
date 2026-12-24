@@ -137,7 +137,7 @@ export interface OpContext<Args = unknown> {
     options: { readonly blocked: readonly string[]; readonly domains?: readonly string[] },
   ) => Promise<WebPageRead>;
   readonly recordPlanningEvent: (
-    event: Extract<JobLogDraft, { type: "source_checked" | "page_checked" }>,
+    event: Extract<JobLogDraft, { type: "source_checked" | "page_checked" | "refresh_plan" }>,
   ) => void;
 }
 
@@ -202,6 +202,8 @@ interface OpBase<Args> {
    * `bridge-add`, which changes only `rig.yaml` (FEAT-005 D7).
    */
   readonly requiresApproved: boolean;
+  /** True when these arguments plan no agent task, so the job needs no agent. */
+  readonly runsWithoutAgent?: (args: Args) => boolean;
   /** Refuse when the committed rig has errors (D9). Default true; `revert` turns it off. */
   readonly requiresValidHead?: boolean;
   /** Run the id-stability gate against HEAD (default true; `revert` turns it off, D10). */
@@ -242,6 +244,18 @@ interface OpBase<Args> {
    */
   checkArgs?(args: Args, rig: Rig | undefined): readonly string[];
   planTasks(ctx: OpContext<Args>): Promise<readonly TaskPlan[]>;
+  /**
+   * Called under the repository lock, before the gates run again, when `HEAD` moved since the job
+   * started: turns the task's writes into ones that keep what other tasks saved in the same
+   * files. `read` reads the commit that is `HEAD` now. An error fails the task with its message
+   * and leaves the rig alone. Without it, a task's writes replace the files.
+   */
+  rebaseWrites?(
+    ctx: OpContext<Args>,
+    task: TaskPlan,
+    writes: Readonly<Record<string, string | null>>,
+    read: (path: string) => Promise<string | undefined>,
+  ): Promise<Readonly<Record<string, string | null>>>;
   /** Extra, op-specific gates on the result. Pure. */
   gates?(ctx: OpContext<Args>, task: TaskPlan, rig: Rig): readonly Diagnostic[];
   /** Summary shown before running the plan and in dry runs. */
@@ -340,6 +354,12 @@ export interface AgentOpDefinition<Args = unknown> extends OpBase<Args> {
     folders?: readonly LocalFolder[],
   ): Promise<StagedTask>;
   collect(ctx: OpContext<Args>, task: TaskPlan, staging: StagingResult): Promise<TaskOutput>;
+  /** The problems as the agent reads them on a retry, for a run that must not see course ids. */
+  agentDiagnostics?(
+    ctx: OpContext<Args>,
+    task: TaskPlan,
+    diagnostics: readonly Diagnostic[],
+  ): readonly Diagnostic[];
 }
 
 export interface DeterministicOpDefinition<Args = unknown> extends OpBase<Args> {

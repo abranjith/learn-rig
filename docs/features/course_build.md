@@ -36,7 +36,7 @@ when the course still allows contract versions older than 1.3.0.
 ## Write every unfinished part
 
 Commit your course edits in Git. Check the plan with `rig plan <rig>`, then start
-the build. Add `--approve` to approve a proposed plan first. In the app, do both on the [plan page](plan_page.md).
+the build. Add `--approve` to approve a proposed plan, or changes that wait, first. In the app, do both on the [plan page](plan_page.md).
 
 ```sh
 rig build <rig>
@@ -56,8 +56,9 @@ the course between two parts. The build waits until they are done, then goes on.
 
 1. **Approval.** With `--approve`, the build runs [`rig approve`](rig_designer.md) on a
    proposed outline. If approval is refused, the build stops, shows the reason and
-   uses the same exit code. On an approved course the flag does nothing. Waiting
-   outline changes and sites still need `rig approve <rig>`.
+   uses the same exit code. On an approved course it does the same for
+   [changes that wait](rig_designer.md#changing-an-approved-course). Without waiting changes the flag
+   does nothing, and sites that wait still need `rig approve <rig>`.
 2. **Contract version.** If the course's `contract` range allows versions older than
    1.3.0, the build raises it once, in a commit of its own.
 3. **Old sources.** The build opens the planned web pages that were last opened more

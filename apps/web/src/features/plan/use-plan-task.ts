@@ -8,7 +8,7 @@ import {
   useRevertJob,
   useStartJob,
 } from "../../api/queries.js";
-import { focusAfter, type PlanEditIntent, toPlanEditArgs } from "./edits.js";
+import { focusAfter, focusAfterAnswer, type PlanEditIntent, toPlanEditArgs } from "./edits.js";
 import { refusedCodes } from "./failure.js";
 import { isPlanOp } from "./state.js";
 
@@ -130,7 +130,10 @@ export function usePlanTask({
       begin(request);
     },
     edit: (intent) => {
-      focus.current = focusAfter(intent, response.plan);
+      focus.current =
+        intent.type === "answer-request"
+          ? focusAfterAnswer(intent.target, response.siteRequests)
+          : focusAfter(intent, response.plan);
       begin({ op: "plan-edit", args: toPlanEditArgs(intent, response.plan) });
     },
     follow: (id) => {

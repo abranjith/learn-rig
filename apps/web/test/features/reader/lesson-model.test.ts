@@ -13,7 +13,7 @@ import {
   type StageId,
   stepSources,
 } from "../../../src/features/reader/lesson-model.js";
-import { detail, layer, node } from "../../support/fake-api.js";
+import { deeperDetail, detail, layer, node } from "../../support/fake-api.js";
 
 const ids = (stages: readonly LessonStage[]) => stages.map(({ id }) => id);
 
@@ -264,9 +264,17 @@ describe("handOff", () => {
   });
 
   it("offers to write the next depth for an active concept on an approved outline", () => {
-    expect(handOff(detail, node, "L0")).toEqual({
+    expect(handOff(deeperDetail, node, "L0")).toEqual({
       writeNext: { id: "L1", label: "Explore" },
       end: true,
+    });
+  });
+
+  it("names the chapter to plan first when no part writes the next depth", () => {
+    expect(handOff(detail, node, "L0").writeNext).toEqual({
+      id: "L1",
+      label: "Explore",
+      plan: ["track-one"],
     });
   });
 

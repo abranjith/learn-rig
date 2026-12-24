@@ -89,6 +89,37 @@ const QUESTIONS = {
     },
   })),
 };
+/** What the server says about a set of changes that removes a topic. */
+const update = {
+  note: "Drop the glide.",
+  chapters: [
+    {
+      id: "water-feel",
+      title: "Water feel",
+      status: "changed",
+      reordered: false,
+      deeper: [],
+      topics: [
+        {
+          id: "glide",
+          title: removed,
+          role: "concept",
+          status: "removed",
+          levels: [],
+          requires: [],
+          planned: [],
+        },
+      ],
+    },
+  ],
+  attention: [],
+  leftOut: [],
+  sites: [],
+  parts: [],
+  size: { chapters: 0, topics: 0, lessons: 0, challenges: 0 },
+  openWebChange: false,
+  problems: [],
+};
 const fakeAuthor: FakeAgent = {
   fixture: fileURLToPath(new URL("fixtures/author.jsonl", import.meta.url)),
   outputs: [
@@ -309,12 +340,14 @@ test.describe("the plan page", () => {
     await page.route(`**/api/rigs/${uuid}/plan`, async (route) => {
       const response = await route.fetch();
       const json = await response.json();
-      json.pendingChanges = [{ type: "retire", id: "glide" }];
+      json.update = update;
       await route.fulfill({ response, json });
     });
     await page.reload();
     await expect(page.getByTestId("plan-state")).toHaveText("Changes to review");
-    await expect(page.getByText(`Remove “${removed}”`)).toBeVisible();
+    const changes = page.getByRole("region", { name: "Changes to your course" });
+    await changes.locator("summary").first().click();
+    await expect(changes.getByText(removed, { exact: true })).toBeVisible();
     expect(await width()).toBe(360);
     await audits("changes");
   });

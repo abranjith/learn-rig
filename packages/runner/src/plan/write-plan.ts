@@ -1,10 +1,12 @@
 import {
   CURRICULUM_FILE,
   canonicalJson,
+  editYaml,
   type PhaseDef,
   RESEARCH_FILE,
   RIG_MANIFEST_FILE,
   type Rig,
+  rootOf,
   sourcesPath,
 } from "@learn-rig/contract";
 import {
@@ -17,6 +19,7 @@ import {
   type YAMLMap,
   type YAMLSeq,
 } from "yaml";
+import { replaceRequests } from "../author/site-requests.js";
 import { applyEdits } from "../ids/yaml-text.js";
 import { setPlannedSources } from "../sources/sources-file.js";
 
@@ -27,18 +30,6 @@ import { setPlannedSources } from "../sources/sources-file.js";
  */
 
 const same = (a: unknown, b: unknown) => canonicalJson(a) === canonicalJson(b);
-
-/** Changes a YAML document and keeps its byte order mark and line endings. */
-function editYaml(file: string, text: string, change: (doc: Document) => void): string {
-  const doc: Document = parseDocument(text);
-  if (doc.errors.length > 0) {
-    throw new Error(`${file} is not valid YAML`);
-  }
-  change(doc);
-  const out = doc.toString({ lineWidth: 0, flowCollectionPadding: false });
-  const lines = text.includes("\r\n") ? out.replace(/\r?\n/g, "\r\n") : out;
-  return text.startsWith("\uFEFF") && !lines.startsWith("\uFEFF") ? `\uFEFF${lines}` : lines;
-}
 
 /** Replaces the value of `contract` and keeps every other byte, also a comment behind it. */
 export function setContractRange(text: string, range: string): string {
@@ -104,16 +95,6 @@ function listIn(map: unknown, key: string, file: string): YAMLSeq {
   return seq;
 }
 
-function rootOf(doc: Document, file: string): YAMLMap {
-  if (doc.contents === null) {
-    doc.contents = doc.createNode({}) as never;
-  }
-  if (!isMap(doc.contents)) {
-    throw new Error(`${file} is not a YAML mapping`);
-  }
-  return doc.contents as YAMLMap;
-}
-
 function writeParts(doc: Document, root: YAMLMap, before: Rig, parts: readonly PhaseDef[]): void {
   const seq = listIn(root, "phases", RIG_MANIFEST_FILE);
   const old = new Map(before.manifest.phases.map((part) => [part.id, part]));
@@ -156,14 +137,60 @@ function manifestText(rig: Rig, next: Rig, text: string): string {
   return was.contract === now.contract ? edited : setContractRange(edited, now.contract);
 }
 
+/** Sets a list of objects. Entries that stay the same keep their YAML, with its comments. */
+function setEntries(
+  doc: Document,
+  map: YAMLMap,
+  key: string,
+  was: readonly unknown[],
+  now: readonly unknown[],
+): void {
+  const seq = map.get(key, true);
+  const items = new Map(
+    isSeq(seq) ? seq.items.map((item, index) => [canonicalJson(was[index] ?? null), item]) : [],
+  );
+  const list = isSeq(seq) ? seq : (doc.createNode([]) as YAMLSeq);
+  list.items = now.map((entry) => items.get(canonicalJson(entry)) ?? doc.createNode(plain(entry)));
+  list.flow = now.length === 0;
+  if (!isSeq(seq)) map.set(key, list);
+}
+
+const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+
+/** Writes the changes that wait for approval, or takes them out. */
+function writeUpdate(doc: Document, root: YAMLMap, before: Rig, next: Rig): void {
+  const was = before.curriculum?.pendingChangeSet;
+  const now = next.curriculum?.pendingChangeSet;
+  const map = root.get("pendingChangeSet", true);
+  if (now === undefined) {
+    root.delete("pendingChangeSet");
+    return;
+  }
+  if (was === undefined || !isMap(map)) {
+    root.set("pendingChangeSet", doc.createNode(plain(now)));
+    return;
+  }
+  if (was.note !== now.note) map.set("note", now.note);
+  if (!same(was.changes, now.changes)) setEntries(doc, map, "changes", was.changes, now.changes);
+  if (!same(was.sources, now.sources)) {
+    if (now.sources === undefined) map.delete("sources");
+    else setEntries(doc, map, "sources", was.sources ?? [], now.sources);
+  }
+  if (!same(was.sites, now.sites)) setValues(doc, map, ["sites"], now.sites);
+}
+
 function curriculumText(rig: Rig, next: Rig, text: string): string {
-  if (same(rig.curriculum?.tracks, next.curriculum?.tracks)) {
+  const waiting = !same(rig.curriculum?.pendingChangeSet, next.curriculum?.pendingChangeSet);
+  const outline = !same(rig.curriculum?.tracks, next.curriculum?.tracks);
+  if (!waiting && !outline) {
     return text;
   }
   const requires = new Map(
     rig.curriculum?.tracks.flatMap(({ nodes }) => nodes.map((node) => [node.id, node.requires])),
   );
   return editYaml(CURRICULUM_FILE, text, (doc) => {
+    if (waiting) writeUpdate(doc, rootOf(doc, CURRICULUM_FILE), rig, next);
+    if (!outline) return;
     const chapters = next.curriculum?.tracks ?? [];
     const seq = listIn(doc.contents, "tracks", CURRICULUM_FILE);
     arrange(
@@ -213,7 +240,13 @@ function sourcesText(rig: Rig, next: Rig, topic: string, text: string | undefine
           seq.items = seq.items.filter((item) => kept.has(idOf(item) as string));
           if (seq.items.length === 0) seq.flow = true;
         });
-  return same(was?.planned ?? [], now.planned) ? trimmed : setPlannedSources(trimmed, now.planned);
+  const planned = same(was?.planned ?? [], now.planned)
+    ? trimmed
+    : setPlannedSources(trimmed, now.planned);
+  if (same(was?.requests ?? [], now.requests)) return planned;
+  const requests = now.requests.map(({ file: _file, index: _index, ...request }) => request);
+  const depths = [...(was?.requests ?? []), ...requests].map(({ depth }) => depth);
+  return replaceRequests(planned, depths, requests);
 }
 
 /** The writes that turn the committed course `rig` into `next`; null deletes a file. */

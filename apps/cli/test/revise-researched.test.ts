@@ -208,10 +208,11 @@ describe("rig revise with research", { timeout: 90_000 }, () => {
     expect(result.err).toBe("");
     expect(runs.map(({ kind, topics }) => [kind, ...topics])).toEqual([
       ["outline"],
-      ["web", "compost"],
+      // A course with notes shows its topics to a web run under short names.
+      ["web", "t2"],
       ["notes", "compost"],
     ]);
-    expect(await urls("compost")).toEqual([...goodPages("compost"), "local"]);
+    expect(await urls("compost")).toEqual([...goodPages("t2"), "local"]);
     const open = adapter.calls.map(({ profile }) => [
       profile.web.open,
       profile.localSources.length,

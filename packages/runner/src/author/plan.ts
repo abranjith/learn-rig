@@ -75,10 +75,11 @@ export function planAuthor(rig: Rig, args: AuthorArgs): AuthorPlan {
   const skipped: { node: string; reason: string; code: string }[] = [];
   const depth = levelIndex(args.level);
   if (depth === undefined || depth >= rig.manifest.levels.length) return { tasks, skipped };
+  const chosen = args.node === undefined ? args.nodes : [args.node];
   for (const track of rig.curriculum?.tracks ?? []) {
     if (track.retired || (args.tracks !== undefined && !args.tracks.includes(track.id))) continue;
     for (const node of track.nodes) {
-      if (node.retired || (args.node !== undefined && args.node !== node.id)) continue;
+      if (node.retired || chosen?.includes(node.id) === false) continue;
       const content = rig.content.get(node.id);
       const layers = content?.layers ?? [];
       const existing = layers.some((layer) => layer.level === depth);

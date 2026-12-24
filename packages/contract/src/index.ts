@@ -6,7 +6,7 @@ export * from "./build/control.js";
 export * from "./build/parts.js";
 export { lessonRequests } from "./build/requests.js";
 export * from "./build/state.js";
-export { type Unwritten, unwrittenLessons } from "./build/unwritten.js";
+export { loggedRequests, type Unwritten, unwrittenLessons } from "./build/unwritten.js";
 export { courseWebAccess } from "./build/web-access.js";
 export * from "./coverage/applicability.js";
 export * from "./coverage/coverage.js";
@@ -17,9 +17,23 @@ export {
   applyChangeSet,
   type ChangeSetRename,
 } from "./curriculum/apply-change-set.js";
+export * from "./curriculum/apply-update.js";
+export * from "./curriculum/course-update.js";
+export * from "./curriculum/open-web-names.js";
 export { curriculumOutline, describeChange } from "./curriculum/outline.js";
+export {
+  type ChapterDepth,
+  deriveParts,
+  partCovers,
+  type TopicLevels,
+  type UpdateScope,
+  updateDepths,
+  updateResearchScope,
+} from "./curriculum/parts.js";
 export * from "./curriculum/plan.js";
 export * from "./curriculum/planned.js";
+export * from "./curriculum/site-requests.js";
+export { type UpdatePath, updatePath } from "./curriculum/update-path.js";
 export * from "./diagnostics.js";
 export { budgetsGate } from "./gates/budgets.js";
 export { calibrationGate, scenarioItems } from "./gates/calibration.js";
@@ -77,6 +91,7 @@ export type * from "./model.js";
 export * from "./ops/args.js";
 export * from "./plan/edits.js";
 export { encodedAddress, planEditFlag } from "./plan/flags.js";
+export { type OpenWebRun, openWebRun } from "./plan/open-web-run.js";
 export {
   type CitingLesson,
   lessonsCiting,
@@ -84,6 +99,7 @@ export {
   recordsInUse,
 } from "./plan/records-in-use.js";
 export * from "./plan/sites.js";
+export * from "./plan/update-sites.js";
 export * from "./progress/level.js";
 export * from "./progress/rules.js";
 export * from "./reader.js";
@@ -107,3 +123,4 @@ export { GATES, validateRig } from "./validate.js";
 export * from "./version.js";
 export * from "./web-address.js";
 export { parseYaml } from "./yaml.js";
+export { appendValues, editYaml, rootOf } from "./yaml-edit.js";

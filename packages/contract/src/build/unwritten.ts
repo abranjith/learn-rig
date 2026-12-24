@@ -1,4 +1,5 @@
 import type { RigCoverage } from "../coverage/coverage.js";
+import type { LoggedRequest } from "../curriculum/site-requests.js";
 import { DEFAULT_SCENARIOS } from "../ops/args.js";
 import type { BuildProblem } from "./state.js";
 
@@ -30,4 +31,11 @@ export function unwrittenLessons(
     ...failed.map((problem) => ({ ...problem, outcome: "failed" as const })),
     ...skipped.map((problem) => ({ ...problem, outcome: "skipped" as const })),
   ].filter((problem) => isMissing(problem, coverage));
+}
+
+/** What lessons that could not be written asked for; their files don't exist, so only logs know. */
+export function loggedRequests(problems: readonly BuildProblem[]): LoggedRequest[] {
+  return problems.flatMap(({ node, level, siteRequests = [] }) =>
+    level === undefined ? [] : siteRequests.map((request) => ({ node, depth: level, ...request })),
+  );
 }

@@ -142,17 +142,22 @@ If the author needs a source it cannot read, it finishes the lesson with the sou
 and can ask for a site. In a course that combines planned web pages with local or MCP sources,
 the author asks for a specific HTTPS page instead.
 
-Run `rig status <rig>` to see each saved request, the topic, the depth and the reason.
-If you want to use the source, choose the command that matches the request.
+`rig status <rig>` lists the requests by site or page, with each topic, depth and reason. It also has
+the requests of lessons the latest build couldn't write. Requests for blocked sites are left out.
 
-- For a site, `rig plan edit <rig> --allow-site <site>` allows the site and its subdomains.
-- For a page, `rig plan edit <rig> --add-page <topic>=<address>` adds it to the topic's plan.
-  If the site still needs approval, follow the [plan editing instructions](rig_designer.md).
+Answer them with [`rig plan edit`](rig_designer.md#rig-plan-edit-change-the-plan-yourself):
 
-Once the site is allowed or the page is in the topic's plan, `rig status` prints the
-`rig author <rig> --node <topic> --level <L> --regenerate` command. Run it when you want
-to rewrite the lesson. The rewrite replaces requests at that depth and keeps those at other
-depths. In `rig status <rig> --json`, each entry in `siteRequests` has an `answered` flag.
+- **`--allow-request <site or page>`** allows the site and the sites below it, or opens the page and adds
+  it to the topic's plan.
+- **`--refuse-request <site or page>`** deletes the requests, and blocks the site.
+- **`--dismiss-request <site or page>`** deletes the requests of a site that is allowed now, when the
+  lessons are fine without it.
+
+Once the site is allowed or the page is in the topic's plan, `rig status` prints one command per depth:
+`rig author <rig> --level <L> --node <topic> --node <topic> --regenerate`. Run it when you want to
+rewrite these lessons. The rewrite replaces requests at that depth and keeps those at other
+depths. In `rig status <rig> --json`, each entry in `siteRequests` has a `target`, a `state` (`open` or
+`ready`) and its `lessons`.
 
 ### See what a build couldn't write
 

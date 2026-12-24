@@ -1,6 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { applyChangeSet, CURRICULUM_FILE, type Manifest, type Rig } from "@learn-rig/contract";
+import {
+  applyChangeSet,
+  CURRICULUM_FILE,
+  type Manifest,
+  previewUpdate,
+  type Rig,
+} from "@learn-rig/contract";
 import { type ApproveReport, approveOp, type UnreadablePage } from "@learn-rig/runner";
 import type { Command } from "commander";
 import { loadRigAt } from "../course-text.js";
@@ -27,9 +33,22 @@ const plainEnd = (line: string) => `  ${plain(line)}`;
 
 /** Every page that didn't open, why, and how to go on. */
 function formatUnreadable(pages: readonly UnreadablePage[], rig: Rig): string {
+  const update = rig.curriculum?.pendingChangeSet !== undefined;
   const titles = new Map(
-    rig.curriculum?.tracks.flatMap(({ nodes }) => nodes.map((n) => [n.id, n.title] as const)),
+    [rig, ...(update ? [previewUpdate(rig).after] : [])].flatMap(({ curriculum }) =>
+      (curriculum?.tracks ?? []).flatMap(({ nodes }) => nodes.map((n) => [n.id, n.title] as const)),
+    ),
   );
+  if (update) {
+    return [
+      "cannot approve yet; these pages could not be opened:",
+      ...pages.map(
+        ({ url, topics, message }) =>
+          `  ${plain(url)} for ${topics.map((id) => `"${plain(titles.get(id) ?? id)}" (${id})`).join(", ")}: ${plain(message)}`,
+      ),
+      `Remove a page with rig plan edit ${rig.manifest.id} --remove-page <topic>=<address>, or run rig approve again to try once more.`,
+    ].join("\n");
+  }
   return [
     "The course was not approved, because these planned pages didn't open:",
     ...pages.flatMap(({ url, topics, message }) => [
@@ -104,7 +123,10 @@ export function registerApprove(program: Command, io: CliIo): void {
             const moved = renames.map(
               (rename) => `  moved nodes/${rename.from}/ to nodes/${rename.to}/\n`,
             );
-            return `Applied the change set ("${changeSet.note}"):\n${formatChanges(changeSet.changes)}${moved.join("")}${sites}`.trimEnd();
+            const next = changeSet.changes.some(({ type }) => type === "add-phase")
+              ? `Next: rig build ${rigArg} writes the new parts.`
+              : "";
+            return `Applied the change set ("${plain(changeSet.note)}"):\n${formatChanges(changeSet.changes)}${moved.join("")}${sites}${next}`.trimEnd();
           }
           if (before?.curriculum?.status === "approved") {
             return sites.trimEnd();

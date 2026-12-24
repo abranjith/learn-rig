@@ -2,10 +2,18 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { loadRig, parseJobLog, type Rig, shortTopics, validateRig } from "@learn-rig/contract";
+import {
+  loadRig,
+  parseJobLog,
+  type ResearchArgs,
+  type Rig,
+  shortTopics,
+  validateRig,
+} from "@learn-rig/contract";
 import { createFsReader, type SourceRegistry } from "@learn-rig/contract/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AgentAdapter } from "../../src/agent/adapter.js";
+import { agreedNames } from "../../src/designer/open-web.js";
 import { RESEARCH_BUDGET_USD, researchOp } from "../../src/ops/research.js";
 import { PipelineError } from "../../src/pipeline/context.js";
 import { runJob } from "../../src/pipeline/job.js";
@@ -24,6 +32,7 @@ import {
   type FakeWeb,
   fakeWeb,
   goodPages,
+  nameIn,
   propose,
   researchAgent,
   type StagedTopic,
@@ -67,11 +76,20 @@ const change = (dir: string, file: string, from: string, to: string) => {
 };
 const raise = (dir: string) => change(dir, "rig.yaml", "contract: ^1.0.0", "contract: ^1.3.0");
 
-const run = (adapter: AgentAdapter, args: Record<string, unknown> = {}) =>
+/** What the learner agreed to share, for a search in a course with private sources. */
+const agreed = async (args: Partial<ResearchArgs>) =>
+  args.mode === "notes" || "shareNames" in args
+    ? {}
+    : agreedNames(
+        await rig(),
+        { for: "sources", pending: args.pending, chapters: args.tracks },
+        args.keepPrivate,
+      );
+const run = async (adapter: AgentAdapter, args: Partial<ResearchArgs> = {}) =>
   runJob(
     researchOp,
     temp.rigDir,
-    args,
+    { ...args, ...(await agreed(args)) },
     {},
     testEnv(temp, dirs, {
       adapter,
@@ -202,7 +220,7 @@ describe("research", { timeout: 60_000 }, () => {
           "https://one.example.org/missing",
           "https://one.example.org/thin",
         ]);
-        writeIn(ws, "planned/side-breathing.json", "[{ not json");
+        writeIn(ws, `planned/${nameIn(ws, "side-breathing")}.json`, "[{ not json");
         // Not asked for, so it is ignored.
         writeIn(ws, "planned/breathing-boss.json", '[{"url":"https://one.example.org/boss"}]');
         return [usageEvent(0.1)];
@@ -328,7 +346,7 @@ describe("research", { timeout: 60_000 }, () => {
         seen.push(...topics);
         for (const { id } of topics) {
           propose(web, ws, id, [...goodPages(id).slice(1), "https://bad.example.net/page"]);
-          const file = `planned/${id}.json`;
+          const file = `planned/${nameIn(ws, id)}.json`;
           const list = JSON.parse(ws.read(file));
           list.push({ url: "https://one.example.org/invented", title: "x", why: "y" });
           writeIn(ws, file, JSON.stringify(list));
@@ -438,9 +456,9 @@ describe("what a research run may see", { timeout: 60_000 }, () => {
     await run(spy, { tracks: ["networking"], redo: true });
     expect(adapter.calls).toHaveLength(3);
     const text = seen.join("\n");
-    expect(text).toContain("vpc-basics");
+    expect(text).toContain("Virtual private clouds");
     expect(text).toContain("What is Azure Virtual Network?");
-    expect(text).not.toMatch(/aws-docs|secret-|SECRET-/);
+    expect(text).not.toMatch(/aws-docs|secret-|SECRET-|vpc-basics|How private|Splitting a VPC/);
     expect([...new Set(names)].sort()).toEqual(["course.json", "topics.json"]);
   });
 
@@ -474,12 +492,12 @@ describe("what a research run may see", { timeout: 60_000 }, () => {
       goal: "Design sound AWS architectures for production workloads.",
       priorKnowledge: "Several years of Azure networking and compute.",
       depths: ["Overview", "Working knowledge"],
-      comparisons: [{ id: "azure", label: "Azure" }],
+      comparisons: [{ id: "b1", familiar: "Microsoft Azure networking and compute services" }],
       preferredSites: ["docs.aws.amazon.com", "learn.microsoft.com"],
     });
     expect(topics.find(({ id }) => id === "subnets-and-routing")).toMatchObject({
       pagesNeeded: 1,
-      comparisonsWithoutPage: ["azure"],
+      comparisonsWithoutPage: ["b1"],
       alreadyHas: [{ title: "Subnet CIDR blocks" }, { title: "Planning subnets" }],
     });
   });

@@ -1,9 +1,11 @@
 import {
   CURRICULUM_FILE,
+  changeSchema,
   changeSetSchema,
   curriculumSchema,
   KIND_REGISTRY,
   type Kind,
+  levelIdSchema,
   MAX_LEVELS,
   manifestSchema,
   PROPOSAL_SECTIONS,
@@ -84,8 +86,9 @@ export function formatReference(): string {
     "  needs it (a `requires` change) in the same set.",
     "- `move`: to another track, placed like `add`. `reorder`: list every active node of the",
     "  track exactly once. `requires`: replaces a node's prerequisites.",
+    ...UPDATE_RULES,
     "",
-    schemaBlock(changeSetSchema.shape.changes),
+    schemaBlock(agentChangesSchema),
     "",
     "## proposals/<id>.md",
     "",
@@ -97,6 +100,52 @@ export function formatReference(): string {
     schemaBlock(proposalFrontMatterSchema),
     "",
   ].join("\n");
+}
+
+/** What the agent writes in `change-set.yaml`; learn-rig adds parts, sources and sites. */
+const agentChangesSchema = z.strictObject({
+  changes: z
+    .array(z.union(changeSchema.options.filter(({ shape }) => shape.type.value !== "add-phase")))
+    .optional(),
+  depths: z.array(z.strictObject({ chapter: z.string(), depth: levelIdSchema })).optional(),
+  leftOut: changeSetSchema.shape.leftOut,
+});
+
+const UPDATE_RULES = [
+  "- `add-track`: a new chapter with all its topics, after `afterTrack` (default: last). Its first",
+  "  topic has `role: overview` and its last `role: boss`; every other one has a `summary`.",
+  "- `depths`: chapters to go deeper in, each with a `chapter` and a `depth` such as `L1`.",
+  "  learn-rig then plans the lessons itself. Never write `add-phase`, `sources` or `sites`.",
+  "- `leftOut`: what you leave out on purpose, each with a `title` and a `why`. Optional.",
+];
+
+/** `reference/format.md` for a run that only sees the course's outline. */
+export function changeSetReference(): Record<string, string> {
+  return {
+    [REFERENCE_FORMAT_FILE]: [
+      "# Change set reference",
+      "",
+      "Generated from the rig contract for this run. learn-rig checks `change-set.yaml` against this",
+      "schema; errors come back to you for another attempt.",
+      "",
+      "Rules:",
+      "",
+      "- Name what the course has by its short id from `outline.yaml`, such as `c1` or `t4`. For",
+      "  something new, suggest an id: lowercase words joined by `-`, made from its title.",
+      "- Changes apply in order, and a change may name what an earlier one adds. Give at least one",
+      "  entry in `changes` or `depths`.",
+      "- `add`: a new topic in `track`, after `after` (default: just before the chapter's last one).",
+      "- `rename` (topics only): `newId` is a new id you suggest. Prefer it over `retire` and `add`",
+      "  when a topic only gets a new name.",
+      "- `retire`: a topic or chapter that leaves the course. Never delete one another way.",
+      "- `move`: to another chapter, placed like `add`. `reorder`: list every topic of the chapter",
+      "  exactly once. `requires`: replaces the topics that come before one.",
+      ...UPDATE_RULES,
+      "",
+      schemaBlock(agentChangesSchema),
+      "",
+    ].join("\n"),
+  };
 }
 
 /** `reference/kinds.md`: every registered kind, its category and one-line purpose. */

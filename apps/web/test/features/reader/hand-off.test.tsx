@@ -136,7 +136,10 @@ it("hands off to the next topic's first written depth with the ink card", async 
   expect(card.getAttribute("data-pattern")).toBe("next-topic-card");
   expect(screen.queryByText("Back to the course map")).toBeNull();
   const next = screen.getByRole("region", { name: "Next topic" });
-  expect(within(next).getByRole("button", { name: "Write Explore" })).toBeTruthy();
+  expect(within(next).getByRole("button", { name: "Plan Explore" })).toBeTruthy();
+  expect(
+    within(next).getByText("Explore isn't part of this course yet. Plan it first, then write it."),
+  ).toBeTruthy();
 });
 
 it("calls a next topic the map still hides Hidden topic, never by its title", async () => {

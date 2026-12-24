@@ -441,7 +441,13 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
     await approvedRig();
     const before = await commitCount();
     const { adapter, env } = envFor(changeSet(ADD_AND_RENAME));
-    const result = await runJob(reviseOp, rigDir, { note: "Cover gateways." }, {}, env);
+    const result = await runJob(
+      reviseOp,
+      rigDir,
+      { note: "Cover gateways.", noResearch: true },
+      {},
+      env,
+    );
     expect(result.tasks[0]?.error).toBeUndefined();
     expect(result).toMatchObject({ status: "succeeded", commits: 1 });
     expect(adapter.calls[0]?.prompt).toContain("Mode: approved");
@@ -474,7 +480,13 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
       list = ws.read("start-pages.md");
       return changeSet(ADD_AND_RENAME)(ws);
     });
-    const result = await runJob(reviseOp, rigDir, { note: "Cover gateways." }, {}, env);
+    const result = await runJob(
+      reviseOp,
+      rigDir,
+      { note: "Cover gateways.", noResearch: true },
+      {},
+      env,
+    );
     expect(result.status).toBe("succeeded");
     expect(list).toContain(
       "- https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html\n",
@@ -494,7 +506,13 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
       "",
     ].join("\n");
     const { adapter, env } = envFor((ws) => changeSet(ws.call === 0 ? bad : good)(ws));
-    const result = await runJob(reviseOp, rigDir, { note: "Drop the VPC topic." }, {}, env);
+    const result = await runJob(
+      reviseOp,
+      rigDir,
+      { note: "Drop the VPC topic.", noResearch: true },
+      {},
+      env,
+    );
     expect(result.tasks[0]?.error).toBeUndefined();
     expect(result.status).toBe("succeeded");
     expect(result.tasks[0]?.attempts).toBe(2);
@@ -510,7 +528,13 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
         }
       })(ws),
     );
-    const result = await runJob(reviseOp, rigDir, { note: "Cover gateways." }, {}, env);
+    const result = await runJob(
+      reviseOp,
+      rigDir,
+      { note: "Cover gateways.", noResearch: true },
+      {},
+      env,
+    );
     expect(result.status).toBe("succeeded");
     expect(adapter.calls[1]?.prompt).toContain("write.outside-scope");
     expect(parse(await committed("curriculum.yaml")).tracks[0].title).toBe("Networking");
@@ -521,7 +545,13 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
     const { adapter, env } = envFor((ws) =>
       ws.call === 0 ? [usageEvent(0.1)] : changeSet(ADD_AND_RENAME)(ws),
     );
-    const result = await runJob(reviseOp, rigDir, { note: "Cover gateways." }, {}, env);
+    const result = await runJob(
+      reviseOp,
+      rigDir,
+      { note: "Cover gateways.", noResearch: true },
+      {},
+      env,
+    );
     expect(result.status).toBe("succeeded");
     expect(adapter.calls[1]?.prompt).toContain("designer.changeSet.missing");
   });
@@ -529,7 +559,7 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
   it("a second revise replaces the pending set and sees the earlier one", async () => {
     await approvedRig();
     const first = envFor(changeSet(ADD_AND_RENAME));
-    await runJob(reviseOp, rigDir, { note: "Cover gateways." }, {}, first.env);
+    await runJob(reviseOp, rigDir, { note: "Cover gateways.", noResearch: true }, {}, first.env);
     let staged: string | undefined;
     const second = envFor((ws) => {
       staged = ws.read("pending-change-set.yaml");
@@ -537,7 +567,13 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
         ws,
       );
     });
-    const result = await runJob(reviseOp, rigDir, { note: "Just rename." }, {}, second.env);
+    const result = await runJob(
+      reviseOp,
+      rigDir,
+      { note: "Just rename.", noResearch: true },
+      {},
+      second.env,
+    );
     expect(result.status).toBe("succeeded");
     expect(staged).toContain("Cover gateways.");
     expect(second.adapter.calls[0]?.prompt).toContain("replaces the earlier pending set");
@@ -552,7 +588,13 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
     await approvedRig();
     const original = await committed("curriculum.yaml");
     const { env } = envFor(changeSet(ADD_AND_RENAME));
-    const result = await runJob(reviseOp, rigDir, { note: "Cover gateways." }, {}, env);
+    const result = await runJob(
+      reviseOp,
+      rigDir,
+      { note: "Cover gateways.", noResearch: true },
+      {},
+      env,
+    );
     const reverted = await runJob(revertOp, rigDir, { job: result.jobId }, {}, testEnv(temp, dirs));
     expect(reverted.status).toBe("succeeded");
     expect(await committed("curriculum.yaml")).toBe(original);
@@ -561,7 +603,9 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
   it("an empty note is refused before anything runs", async () => {
     await approvedRig();
     const { env } = envFor(changeSet(ADD_AND_RENAME));
-    await expect(runJob(reviseOp, rigDir, { note: "   " }, {}, env)).rejects.toMatchObject({
+    await expect(
+      runJob(reviseOp, rigDir, { note: "   ", noResearch: true }, {}, env),
+    ).rejects.toMatchObject({
       exitCode: 2,
     });
   });
@@ -580,7 +624,7 @@ describe("withPendingChangeSet", () => {
 
 describe("the revise skill", () => {
   it("loads at the op's version", async () => {
-    const skill = await loadSkill("revise", "1.3.0", SKILLS_DIR);
+    const skill = await loadSkill("revise", "1.4.0", SKILLS_DIR);
     expect(skill.instructions).toContain("change-set.yaml");
   });
 });

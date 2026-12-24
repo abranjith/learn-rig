@@ -23,6 +23,8 @@ import {
   type NewRigRequest,
   newRigOptionsSchema,
   nodeDetailSchema,
+  type OpenWebNamesRequest,
+  openWebSchema,
   type PlanResponse,
   planResponseSchema,
   profileSchema,
@@ -175,6 +177,22 @@ export function usePlan(rig: string) {
       apiFetch(`/api/rigs/${encodeURIComponent(rig)}/plan`, planResponseSchema, { signal }),
     refetchInterval: ({ state: { data } }) =>
       data?.build && isBuildActive(data.build) ? 5000 : false,
+  });
+}
+
+/** The names a search for this request could use, while there is a request. */
+export function useOpenWebNames(rig: string, request: OpenWebNamesRequest | undefined) {
+  return useQuery({
+    queryKey: ["open-web-names", rig, request],
+    queryFn: ({ signal }) =>
+      apiFetch(`/api/rigs/${encodeURIComponent(rig)}/open-web-names`, openWebSchema, {
+        ...jsonRequest("POST", request),
+        signal,
+      }),
+    enabled: request !== undefined,
+    // The learner agrees to this list, so it is always the newest one.
+    staleTime: 0,
+    gcTime: 0,
   });
 }
 
@@ -338,6 +356,21 @@ export function useRecentJobs(rig: string) {
     refetchInterval: ({ state }) =>
       state.data?.some(({ status }) => jobPending(status)) ? 2000 : false,
     refetchOnWindowFocus: "always",
+  });
+}
+
+/** The newest check or rewrite of a course's sources; null when there was none. */
+export function useNewestRefresh(rig: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["jobs", rig, "refresh"],
+    enabled,
+    queryFn: ({ signal }) =>
+      apiFetch(
+        `/api/jobs?${new URLSearchParams({ rig, op: "refresh", limit: "1" })}`,
+        jobListSchema,
+        { signal },
+      ),
+    select: (jobs) => jobs[0],
   });
 }
 

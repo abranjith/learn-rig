@@ -18,7 +18,8 @@ A label at the top says where the plan is: **Draft**, **Changes to review**, **A
 - **Needs your attention** lists topics without a source, questions from the agent and topics with only one source. Select a topic to jump to it.
 - **Chapters** opens one chapter at a time. Each topic shows its depths and its sources, with the reason a page was picked. **Updated** is a date the page itself states. **Opened** is the day it was read, when the page states no date.
 - **Left out** tells you what the agent decided not to cover, and why.
-- **Sites this course may read** lists each site and how many topics use it, then the sites you blocked and the sites that lessons asked for.
+- **Sites this course may read** lists each site and how many topics use it, then the sites you blocked.
+- **Site requests** lists what lessons asked for, when there is something to answer.
 - **Build order** lists the parts in the order they are written.
 
 ### Change a plan
@@ -40,13 +41,41 @@ After you approve a plan, you can still change its sites, its pages and any part
 2. Describe what to add, drop or do differently, in up to 2,000 characters. Select **Send request**.
 3. Leave the page if you like. The agent researches your request and updates the plan.
 
-A draft changes directly, and you can undo the update. For an approved course, the result waits under **Changes ready for your review**. Nothing changes in the course until you select **Approve changes**.
+A draft changes directly, and you can undo the update. An approved course stays as it is, and the result waits for you as [changes to your course](#review-changes-to-your-course).
+
+### Change an approved course
+
+1. Select **Ask for changes** on the plan page and say what to add, remove or change. To add a depth instead, choose **Go deeper** in **Course tools**, or **Plan** followed by the depth's name in a lesson.
+2. Leave **Search the web for good sources** ticked, or clear it to use only the sources the course already has.
+3. If the course uses your own notes or tools, look through **Names to share for this search**. The list has every name a search could use. Untick what you want to keep private. A topic you keep private gets sources only from your own material.
+4. Select **Plan these changes**. You can keep learning while the agent works.
+
+### Review changes to your course
+
+**Changes to your course** is at the top of the plan page. It shows what is new, deeper, moved, renamed or removed in each chapter, the sources found, and the new sites and parts. **Your current course** under it is the plan you have now.
+
+- Select **Remove** to leave out a new topic or chapter. You can also add or remove pages and block a new site.
+- If a new topic has no source, add a page, remove the topic, or select **Find sources again**. You can't approve before that.
+- **Approve and build** adds the changes and writes the new lessons. **Approve only** adds them without writing.
+- **Discard changes** drops them. The sources found for them are lost, and your course stays as it is.
+
+If the course changed in the meantime and the changes no longer fit, ask for them again or discard them. Removed topics leave the course, but your progress on them is kept.
 
 ### Find sources
 
 A course without researched sources shows **No sources planned yet**. Select **Find sources** and the agent searches the web for each chapter. Topics that already have sources keep them. You can also build the course without this step, with the sites it may already read.
 
-On an approved course, pages on new sites wait for **Approve changes**.
+On an approved course, new sites wait under **Changes ready for your review** until you select **Approve changes**.
+
+### Answer site requests
+
+A lesson can need a site the course may not read yet. **Site requests** shows each site once, with the lessons that asked and why.
+
+1. Select **Allow this site** or **Don't allow**. In a course that uses your own notes or tools, lessons ask for single pages, so the buttons are **Add this page** and **Don't add**.
+2. A lesson that is **Not written yet** is tried again by the next build.
+3. Lessons that were written without the site stay as they are. Select **Rewrite** to write them again with it, one depth at a time, or **Keep them as they are**.
+
+The course page, **Course tools** and a finished build link here with the number of requests.
 
 ### Approve and build
 

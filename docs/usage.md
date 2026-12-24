@@ -67,10 +67,10 @@ Commands:
   revert [options] <job-id>      undo everything a job or a whole build
                                  committed, in one new commit (refused when
                                  later commits changed the same files)
-  revise [options] <rig> <note>  ask the Designer to change a rig's design:
-                                 rewrites a proposed plan and finds sources for
-                                 its new topics, or proposes a change set for an
-                                 approved one
+  revise [options] <rig> [note]  change a rig's plan: rewrites a proposed plan, or
+                                 prepares changes to an approved one for you to
+                                 review; sources for new topics are found on the
+                                 web
   approve [options] <rig>        approve a proposed plan with the sites it uses,
                                  or apply its pending changes and the sites that
                                  wait, in one commit
@@ -827,8 +827,15 @@ order you type them and are saved together, in one commit, or not at all.
 | `--allow-site <site>`                    | Lets lessons read a site and the sites below it.                                          | Yes                      |
 | `--add-page <topic>=<address>`           | Opens a web page and adds it to a topic's sources.                                        | Yes                      |
 | `--remove-page <topic>=<address>`        | Removes a web page from a topic's sources.                                                | Yes                      |
+| `--discard-changes`                      | Drops the changes that wait for approval.                                                 | Yes                      |
+| `--remove-new <id>`                      | Takes a new topic or chapter out of the changes that wait, with its sources.              | Yes                      |
+| `--allow-request <site or page>`         | Lets lessons read a site a lesson asked for, or adds the page it asked for.               | Yes                      |
+| `--refuse-request <site or page>`        | Deletes the requests for a site and blocks it, or deletes the request for a page.         | Yes                      |
+| `--dismiss-request <site or page>`       | Keeps the lessons as they are, once the site or page they asked for is allowed.           | Yes                      |
 
-Every flag can be repeated. `rig plan <rig> --json` shows the ids of chapters, topics and parts.
+Every flag with a value can be repeated. `rig plan <rig> --json` shows the ids of chapters, topics and
+parts. Page changes also work on a topic whose sources wait for approval, and `--block-site` also removes
+a site's pages there. When the last change is taken out, nothing waits any more.
 
 ```text
 $ rig plan edit garden --remove-topic water --block-site lab.example.org
@@ -852,7 +859,8 @@ What each change does in detail:
 ### Find sources: `rig research`
 
 ```text
-rig research <rig> [--track <id>…] [--model <model>] [--concurrency <n>]
+rig research <rig> [--track <id>…] [--pending] [--share-names <digest>]
+             [--keep-private <id>…] [--model <model>] [--concurrency <n>]
              [--max-budget-usd <usd>] [--dry-run] [--json]
 ```
 
@@ -868,6 +876,10 @@ approved courses. It never changes the topics, the lessons or the sites the cour
   matches them to the topics of the same chapters, without any web access. A topic gets up to four.
   When nothing fits, nothing is added. With `--track`, new matches replace the earlier ones.
 - **Topic titles and summaries may appear in web searches.** The command says so before it starts.
+  In a course with notes or tools of your own, only
+  [the names you agree to share](#names-in-web-searches) do.
+- **`--pending`** finds sources for the [changes that wait for approval](#change-the-design-rig-revise)
+  instead. What it finds waits with them.
 - **One commit for each chapter.** A course made with an older version of the rig format first gets
   one small commit that raises its `contract` range. To undo both, revert the research job first.
 - **At the end** it lists each chapter, the topics that still need sources, and the sites that wait
@@ -877,15 +889,17 @@ approved courses. It never changes the topics, the lessons or the sites the cour
   chapter failed or your notes could not be matched, with the command to try again; 2 for an unknown chapter.
 
 `--dry-run` lists the range change and the chapters of each job, and runs nothing. `--json` prints
-`{ jobs, shortTopics, waitingSites }`.
+`{ jobs, shortTopics, waitingSites }`, and `update` with `--pending`.
 
 ### Change the design: `rig revise`
 
 ```text
-rig revise <rig> "<note>" [--no-research] [op flags]
+rig revise <rig> ["<note>"] [--deepen <chapter>…] [--to <depth>] [--no-research]
+           [--share-names <digest>] [--keep-private <id>…] [op flags]
 ```
 
 `rig revise` runs the Designer again with your note, in your own words. It needs Claude Code.
+The note can be left out only with `--deepen`.
 
 - **Proposed topic list:** the Designer rewrites the profile and topic list to follow the note.
   The output is a diff of `curriculum.yaml`, the new outline, the Designer's notes and
@@ -897,15 +911,53 @@ rig revise <rig> "<note>" [--no-research] [op flags]
     the plan without searching.
   - **Exit code 1 with a saved plan** means that some sources are missing. The message names the
     `rig research` command that finds them.
-- **Approved topic list:** nothing changes yet. The Designer writes a **change set** (add,
-  retire, rename, move, reorder, requires), stored as pending in `curriculum.yaml`. The output
-  lists the changes as `Proposed change set ("<note>"):`, shows `curriculum.yaml` as it will be
-  after approval, and ends with
-  ``Run `rig approve <rig>` to apply it, or `rig revert <job-id>` to drop it.``
-  A second `rig revise` replaces the pending set.
+- **Approved topic list:** nothing changes yet. learn-rig works out an **update** with new or changed
+  topics, deeper lessons and their sources. It waits in `curriculum.yaml` until you approve it. The
+  output ends with `Changes are ready. Nothing in the rig has changed yet.` and what you can do next.
+  - **One job with a step for each part of the work:** the changes, their sources from the web, and
+    matches from your own notes. `rig revert <job-id>` undoes all of them.
+  - **`--deepen <chapter>`** plans the next depth for a chapter, without an agent. Repeat it for more
+    chapters. `--to L2` goes further: every depth in between is planned too. When the chapter has
+    every depth already, the command exits with 2.
+  - **To change it,** run `rig revise` again: the new note replaces the update, and sources already found
+    for topics that stay are kept. `--deepen` adds to it.
+    [`rig plan edit`](#change-the-plan-yourself-rig-plan-edit) takes out one topic or drops everything.
+  - **When some sources are missing,** the update is kept, the command exits with 1 and prints the
+    `rig research <rig> --pending` command that finds them.
+  - `--deepen`, `--share-names` and `--keep-private` are only for approved courses.
 
 `rig revise` can't change the sources, starting pages, your interview answers, the license or
-the bridges. See [`rig revise`](features/rig_designer.md#rig-revise-change-the-design).
+the bridges. See [`rig revise`](features/rig_designer.md#rig-revise-change-the-design) and
+[Changing an approved course](features/rig_designer.md#changing-an-approved-course).
+
+```text
+$ rig revise garden --deepen soil
+Chapter and topic titles may appear in web searches.
+…
+Changes waiting for approval
+You asked: "Go deeper: Soil"
+Adds 0 topics, 3 lessons and 0 challenges in 1 part
+…
+Changes are ready. Nothing in the rig has changed yet.
+Next: `rig approve garden` to apply them, `rig revise garden "<note>"` to change them, or
+`rig plan edit garden --discard-changes` to drop them.
+```
+
+#### Names in web searches
+
+A course with your own notes or tools may have names that come from them. A web search needs names, so
+you agree to the exact list first, for that one run.
+
+- **In a terminal,** you get a list with every name ticked. Untick a name to keep it private.
+- **Without a terminal,** the command exits with 3. It prints the names and the same command with
+  `--share-names <digest>`, which agrees to them.
+- **`--keep-private <id>`** leaves out a name: a course, chapter or topic by its id, or a depth such
+  as `l1`. A private chapter keeps its topics private too. Topics you keep private get sources only from
+  your own notes.
+- When a name changed since you agreed, the command stops and asks again.
+- `--dry-run` shows the names and starts nothing. `--no-research` searches nothing.
+
+See [What may appear in web searches](features/rig_designer.md#what-may-appear-in-web-searches).
 
 ### Lock it in: `rig approve`
 
@@ -918,8 +970,15 @@ rig approve <rig> [--json] [--dry-run] [--git-init | --no-git-init]
 - **A proposed topic list** is marked approved. This unlocks ops that need an approved topic
   list, such as `rig author` and `rig review`. The output is `Approved topic list (approved):`
   with the outline, any open kind proposals, and `Next:` with the command for the first phase.
-- **A pending change set** is applied and removed: `Applied the change set ("<note>"):` with the
-  changes, and `moved nodes/<old>/ to nodes/<new>/` for each renamed node.
+- **Waiting changes** are applied and removed, all in one commit: the topics, new parts, their sources
+  and the sites those need. Every planned page of the changes must open first. The output is
+  `Applied the change set ("<note>"):` with the changes, and `moved nodes/<old>/ to nodes/<new>/` for
+  each renamed topic. Nothing is changed in two cases:
+  - **A topic has no source:** `cannot approve yet; no source was found for: …`, exit code 3. Add a page,
+    remove the topic, or run `rig research <rig> --pending`. Changes made with `--no-research` don't need
+    sources.
+  - **A page doesn't open:** `cannot approve yet; these pages could not be opened:` with one line for each
+    page, exit code 1.
 - **A researched plan** is checked first. Every topic except a chapter's challenge needs a source, or
   the command exits with 3 and lists the topics. Then learn-rig opens every planned page. When all of
   them open, lessons may read the sites of the plan, and the output lists the new ones. When one doesn't,
@@ -930,7 +989,7 @@ rig approve <rig> [--json] [--dry-run] [--git-init | --no-git-init]
 
 ```text
 $ pnpm rig approve <rig> --dry-run
-dry run: approve 1.1.0 on <rig-id> (job 01M9SGVTAVC920DJAY3C5VS4R0)
+dry run: approve 1.2.0 on <rig-id> (job 01M9SGVTAVC920DJAY3C5VS4R0)
 settings: concurrency 2
 gates: rig loader, contract gates, id stability against HEAD
 task approve (curriculum)
@@ -938,7 +997,7 @@ task approve (curriculum)
 note: would approve the proposed curriculum (status: approved)
 no problems: a real run would start
 $ pnpm rig approve <rig>
-approve 1.1.0 on <rig-id> (job 01M9SGV2QN8TYSSEQSRM1TJTDK)
+approve 1.2.0 on <rig-id> (job 01M9SGV2QN8TYSSEQSRM1TJTDK)
   approve: started
   approve: no changes
 the curriculum is already approved; nothing to approve
@@ -995,13 +1054,13 @@ error: required option '--label <text>' not specified
 ## Write lessons with `rig author`
 
 ```text
-rig author <rig> --level <L> [--track <id> … | --node <id>] [--limit <n>]
+rig author <rig> --level <L> [--track <id> … | --node <id> …] [--limit <n>]
     [--bridges-only] [--regenerate]
 ```
 
 Start with a [clean, committed rig](#before-you-run-an-op) and an approved topic list. Choose a
 level declared in `rig.yaml`. Omit `--track` and `--node` to cover the rig, repeat `--track` to
-select up to 50 tracks, or use `--node` for one node. Active concept nodes get lessons at each
+select up to 50 tracks, or use `--node` for one node (repeat it for up to 50). Active concept nodes get lessons at each
 declared level and track overview nodes get L0. Boss nodes are reserved for scenarios. To
 write a deeper layer, the preceding layer must already be committed. A track or rig run skips
 blocked nodes. A single concept selected with `--node` fails with exit 2 if its preceding layer
@@ -1151,6 +1210,7 @@ exit code are in
 ```text
 rig refresh <rig> [--track <id> | --node <id>] --check-only [--include-unreadable] [--json]
 rig refresh <rig> [--track <id> | --node <id>] [--include-unreadable] [--limit <n>]
+            [--yes | --expect <digest>]
 ```
 
 Start with `--check-only`. The command reads the working tree and checks each cited source for
@@ -1169,6 +1229,15 @@ the citations from the committed rig and schedules one task per node with affect
 `--include-unreadable` also schedules material that cites unreadable sources, for rewriting with
 readable citations or removal of unsupported claims. `--limit` accepts 1 to 500 node tasks. A dry
 run replays the source reads and previews the regeneration plan without running the agent.
+
+The command lists what it would rewrite, then asks, for example
+`Rewrite 3 lessons and 1 comparison now?`. It rewrites only that list: when a source changes before the
+rewrite starts, it stops with exit code 3.
+
+- **`--yes`** doesn't ask. Scripts need it: without a terminal, the command prints the list and exits
+  with 3 when there is something to rewrite.
+- **`--expect <digest>`** rewrites only the list with this digest, which `--json` prints.
+- **When nothing changed,** it says so and exits with 0.
 
 ```sh
 pnpm rig refresh tea-brewing --dry-run
@@ -1287,7 +1356,7 @@ work.
 
 | Option                  | What it does                                                         |
 | ----------------------- | -------------------------------------------------------------------- |
-| `--approve`             | Approves a proposed outline first                                    |
+| `--approve`             | Approves a proposed outline or waiting changes first                 |
 | `--pause-after-part`    | Ends after each part, so you can look at it, and prints how to go on |
 | `--max-total-usd <usd>` | Pauses the build before it spends more than this in total            |
 
@@ -1613,6 +1682,21 @@ progress by course. Use **Review** for review and **Practise again** for extra p
 Open **Settings** → **What words mean** to find definitions and matching command-line terms.
 [Learning shell guide](features/learning_shell.md)
 
+### Change a course after you approve it
+
+Your course stays as it is while the agent works and until you approve the changes.
+
+1. Open the plan with **View plan** and select **Ask for changes**. Say what to add, remove or change.
+   To add a depth, choose **Go deeper** in **Course tools**, or **Plan** followed by the depth's name in a lesson.
+2. If the course uses your own notes or tools, untick any name you want to keep out of web searches.
+3. Select **Plan these changes**. You can leave the page and keep learning.
+4. Read **Changes to your course** on the plan page. Select **Remove** to leave out a new topic.
+5. Select **Approve and build** to add the changes and write the new lessons, or **Discard changes**
+   to drop them.
+
+When a lesson needs a site the course may not read, answer it under **Site requests** on the plan page.
+On the command line, use [`rig revise`](#change-the-design-rig-revise). [Plan page](features/plan_page.md#change-an-approved-course)
+
 ### Run operations from the shell
 
 Expand **About this course** to see how lessons link to sources and how many a person has
@@ -1627,16 +1711,16 @@ checked. Choose **Open course tools** there or **Course tools** in the course he
 
 Under **Write and improve**, choose a task to run its `rig` command.
 
-| Action              | Command          |
-| ------------------- | ---------------- |
-| Write the next part | `rig next`       |
-| Go deeper           | `rig author`     |
-| Add practice        | `rig assess`     |
-| Check sources again | `rig refresh`    |
-| Add a comparison    | `rig bridge add` |
-| Mark as checked     | `rig review`     |
+| Action              | Command               |
+| ------------------- | --------------------- |
+| Write the next part | `rig next`            |
+| Go deeper           | `rig revise --deepen` |
+| Add practice        | `rig assess`          |
+| Check sources again | `rig refresh`         |
+| Add a comparison    | `rig bridge add`      |
+| Mark as checked     | `rig review`          |
 
-1. Choose what to change. **Check sources again** starts with **Check only** selected. Open **Advanced** to adjust the model, budget for each item, concurrency or Git setup. Select **Preview (changes nothing)** for a preview (`--dry-run`). Confirm the action in the dialog. [Task options](features/jobs_ui.md#start-an-operation)
+1. Choose what to change. **Check sources again** changes nothing by itself. It shows what no longer matches its sources, and you choose whether to rewrite it. Open **Advanced** to adjust the model, budget for each item, concurrency or Git setup. Select **Preview (changes nothing)** for a preview (`--dry-run`). Confirm the action in the dialog. [Task options](features/jobs_ui.md#start-an-operation)
 2. Follow **Progress** to see how many parts have finished. If the task asks a question, click the terminal and type your answer. Use **Show as text** to read or copy output. **Stop task** preserves completed commits.
 3. Open **Review changes** and expand a file to see what changed. **Keep** records your decision. **Undo**, followed by **Confirm undo**, runs `rig revert` to restore the files in a new commit. Undo is unavailable if a commit is missing or off the current branch. Later edits to the same files can also prevent undo. [When rig revert refuses](#when-rig-revert-refuses)
 

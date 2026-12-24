@@ -2,7 +2,14 @@ import type { NodeDetail } from "@learn-rig/contract";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { lesson as readerPath } from "../../../src/routes/paths.js";
-import { detail, fakeApi, layer, node, rig, settings } from "../../support/fake-api.js";
+import {
+  deeperDetail as detail,
+  fakeApi,
+  layer,
+  node,
+  rig,
+  settings,
+} from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 import { id, jobFixture } from "../jobs/fixtures.js";
 

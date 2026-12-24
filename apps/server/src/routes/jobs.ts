@@ -16,7 +16,9 @@ export function mountJobRoutes(
   logger: ServerLogger,
   cache?: RigCache,
 ): void {
-  app.post("/api/jobs", async (c) => c.json(jobs.start(await jsonBody(c, jobRequestSchema)), 202));
+  app.post("/api/jobs", async (c) =>
+    c.json(await jobs.request(await jsonBody(c, jobRequestSchema)), 202),
+  );
   app.get("/api/jobs", async (c) => {
     const { rig, op, parent, limit, before } = validate(jobListQuerySchema, c.req.query());
     await jobs.reconcile();

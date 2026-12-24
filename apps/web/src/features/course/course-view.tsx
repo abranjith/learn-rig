@@ -5,6 +5,7 @@ import { courseCopy as copy } from "../../copy/course.js";
 import * as paths from "../../routes/paths.js";
 import { BuildPanel } from "../build/build-panel.js";
 import { canContinue } from "../build/describe.js";
+import { SiteRequestsLink } from "../plan/site-requests.js";
 import { CourseHeader } from "./course-header.js";
 import { CourseShell, unavailable } from "./course-shell.js";
 import { ExplainWith } from "./explain-with.js";
@@ -50,6 +51,7 @@ function Course({ rig }: { rig: AvailableRig }) {
         summary={courseSummary(layout, arena.isSuccess ? arena.data : undefined)}
       />
       <BuildPanel course={rig.uuid} quiet={needsReview} />
+      <SiteRequestsLink rig={rig.uuid} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <ExplainWith rig={rig.uuid} bridges={rig.manifest.bridges} />
         {!proposed && (

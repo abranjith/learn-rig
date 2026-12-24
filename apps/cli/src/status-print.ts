@@ -1,4 +1,4 @@
-import type { lessonRequests } from "@learn-rig/contract";
+import type { lessonRequests, SiteRequestView } from "@learn-rig/contract";
 import {
   type Cell,
   DEFAULT_SCENARIOS,
@@ -10,7 +10,7 @@ import type { FlagResult } from "./flags.js";
 import { plain as clean } from "./plan-print.js";
 
 export interface StatusReport {
-  siteRequests: ReturnType<typeof lessonRequests>;
+  siteRequests: SiteRequestView[];
   /** What the latest `rig build` couldn't write and is still missing. */
   unwritten: Unwritten[];
   rig: { id: string; uuid: string; title: string; path: string };
@@ -160,13 +160,64 @@ export function formatStatus(report: StatusReport, rigArg: string, plain: boolea
   return `${lines.join("\n")}\n`;
 }
 
-export function requestLines(requests: ReturnType<typeof lessonRequests>, rigArg: string) {
-  return requests.flatMap(({ node, depth, site, page, reason, answered }) => [
-    `${node} ${depth} requested ${clean(site ?? page ?? "")} for ${clean(reason)}`,
-    ...(answered
+/** One command per depth that writes these lessons again. */
+function rewriteCommands(
+  lessons: readonly { readonly node: string; readonly level: string }[],
+  rigArg: string,
+): string[] {
+  const depths = new Map<string, Set<string>>();
+  for (const { node, level } of lessons) {
+    depths.set(level, (depths.get(level) ?? new Set()).add(node));
+  }
+  return [...depths]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(
+      ([level, nodes]) =>
+        `rig author ${rigArg} --level ${level} ${[...nodes].map((node) => `--node ${node}`).join(" ")} --regenerate`,
+    );
+}
+
+/** The sites and pages lessons asked for, one group each, and how to answer them. */
+export function requestLines(requests: readonly SiteRequestView[], rigArg: string): string[] {
+  if (requests.length === 0) return [];
+  const group = ({ target, state, lessons }: SiteRequestView) => {
+    const name = clean(target.type === "site" ? target.host : target.url);
+    const ready = target.type === "site" ? "allowed now" : "in the plan now";
+    return [
+      `  ${name}${state === "ready" ? ` (${ready})` : ""}`,
+      ...lessons.map(
+        ({ node, title, level, reason, written }) =>
+          `    ${clean(title)} (${node}) ${level}${written ? "" : ", not written"}: ${clean(reason)}`,
+      ),
+      ...(state === "ready"
+        ? rewriteCommands(lessons, rigArg).map((command) => `    To rewrite: ${command}`)
+        : []),
+    ];
+  };
+  return [
+    "",
+    "Sites lessons asked for",
+    ...requests.flatMap(group),
+    ...(requests.some(({ state }) => state === "open")
       ? [
-          `To rewrite this lesson, run rig author ${rigArg} --node ${node} --level ${depth} --regenerate`,
+          `Answer them with \`rig plan edit ${rigArg} --allow-request <site>\` or \`--refuse-request <site>\`.`,
         ]
       : []),
-  ]);
+  ];
+}
+
+/** After an answer: the lessons that may use what they asked for, and how to rewrite them. */
+export function answeredLines(
+  requests: ReturnType<typeof lessonRequests>,
+  rigArg: string,
+): string[] {
+  if (requests.length === 0) return [];
+  const lessons = requests.map(({ node, depth }) => ({ node, level: depth }));
+  return [
+    ...requests.map(
+      ({ node, depth, site, page, reason }) =>
+        `${node} ${depth} asked for ${clean(site ?? page ?? "")}: ${clean(reason)}`,
+    ),
+    ...rewriteCommands(lessons, rigArg).map((command) => `To rewrite, run ${command}`),
+  ];
 }

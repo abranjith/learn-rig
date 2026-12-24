@@ -52,6 +52,7 @@ export const terms = {
   plan: "Plan",
   leftOut: "Left out",
   siteRequest: "Site request",
+  changesToCourse: "Changes to your course",
   practiseAgain: "Practise again",
   beatYourBest: "Beat your best",
   rank: "Rank",

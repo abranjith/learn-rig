@@ -33,7 +33,7 @@ function editing(file: string, edit: (text: string) => string) {
 }
 
 describe("rig revise", { timeout: 60_000 }, () => {
-  it("on an approved rig prints the change list, the diff after approval and how to drop it", async () => {
+  it("on an approved rig --no-research prints the changes and how to go on", async () => {
     const repo = await gitRig("aws-mini");
     const homedir = tempDir("learn-rig-home-");
     await rig(["sources", "add", "aws-docs", "--mcp-command", "docs-server"], { homedir });
@@ -41,17 +41,16 @@ describe("rig revise", { timeout: 60_000 }, () => {
       "change-set.yaml",
       () => "changes:\n  - { type: rename, id: subnets-and-routing, newId: subnets }\n",
     );
-    const result = await rig(["revise", repo.rigDir, "Shorter ids, please."], {
+    const result = await rig(["revise", repo.rigDir, "Shorter ids, please.", "--no-research"], {
       homedir,
       env: repo.env,
       services: { adapter },
     });
     expect(result.err).toBe("");
     expect(result.code).toBe(0);
-    expect(result.out).toContain('Proposed change set ("Shorter ids, please."):');
-    expect(result.out).toContain("~ rename subnets-and-routing → subnets");
-    expect(result.out).toContain("curriculum.yaml after approval:");
-    expect(result.out).toContain("+      - id: subnets");
+    expect(result.out).toContain('You asked: "Shorter ids, please."');
+    expect(result.out).toContain("Changes the outline only. No new lessons.");
+    expect(result.out).toContain("(subnets): was ");
     expect(result.out).toMatch(/rig revert [0-9A-Z]{26}/);
     expect(result.out).toContain(`rig approve ${repo.rigDir}`);
   });

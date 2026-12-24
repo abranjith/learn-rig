@@ -1,10 +1,11 @@
 import {
   countDiagnostics,
-  lessonRequests,
   loadRig,
+  loggedRequests,
   nextPhase,
   phaseStates,
   rigCoverage,
+  siteRequests,
   unwrittenLessons,
   validateRig,
 } from "@learn-rig/contract";
@@ -46,11 +47,16 @@ async function status(
   const { id, uuid, title } = rig.manifest;
   const shown = track === undefined ? coverage : rigCoverage(rig, track);
   const { jobs } = homeLayout(library.home.path, toPathPlatform(process.platform));
+  const unwritten = unwrittenLessons(await latestBuild(jobs, uuid), shown);
+  const inTrack = new Set(shown.tracks.flatMap(({ nodes }) => nodes.map((node) => node.id)));
   const report: StatusReport = {
     rig: { id, uuid, title, path },
     coverage: shown,
-    siteRequests: lessonRequests(rig, track),
-    unwritten: unwrittenLessons(await latestBuild(jobs, uuid), shown),
+    siteRequests: siteRequests(rig, loggedRequests(unwritten)).flatMap((view) => {
+      const lessons = view.lessons.filter(({ node }) => inTrack.has(node));
+      return lessons.length === 0 ? [] : [{ ...view, lessons }];
+    }),
+    unwritten,
     phases,
     next: nextPhase(phases)?.id ?? null,
     flags: currentFlags(

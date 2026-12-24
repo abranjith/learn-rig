@@ -74,8 +74,6 @@ export const planCopy = {
   usedBy: (n: Name) => `Used by ${plural(n, "topic")}`,
   waitingSite: "Waiting for your approval",
   blockedSites: "Blocked sites",
-  requestedSites: "Sites that lessons asked for",
-  needsIt: (topic: Name, reason: Name) => `${topic} needs it: ${reason}`,
   noSites: "This plan uses no websites.",
   siteCited: (lessons: Name) =>
     `Lessons already use this site: ${lessons}. Rewrite them before you block it.`,
@@ -108,7 +106,6 @@ export const planCopy = {
   blockSite: (site: Name) => `Block ${site}`,
   allow: "Allow",
   allowSite: (site: Name) => `Allow ${site}`,
-  addThisPage: (page: Name) => `Add ${page}`,
   cancel: "Cancel",
 
   status: {
@@ -123,6 +120,8 @@ export const planCopy = {
     changesReady: "The changes are ready for you to review.",
     updateFailed: `The plan could not be updated. It is as it was. ${tryAgainOrDescribe}`,
     approving: "Approving the changes…",
+    partlyReady:
+      "Some sources could not be found. See what needs your attention, or find sources again.",
     approved: "Changes approved. Continue building to write the new lessons.",
     approveFailed: "The changes could not be approved. Nothing was changed.",
     finding: `Finding sources, chapter by chapter. ${takesMinutes}`,
@@ -138,6 +137,8 @@ export const planCopy = {
     siteBlocked: "That page is on a blocked site. Allow the site first, or try another page.",
     changed: "The plan changed in the meantime. Check it and try again.",
     partStarted: "That part has already started, so it stays in the plan.",
+    keepsRole:
+      "Every chapter keeps its overview, its challenge and at least one topic. Remove the whole chapter instead.",
     order:
       "The build order stays as it was, because each part builds on the lessons before it. Try another order.",
     other: "Your change wasn't saved. The plan is as it was.",
@@ -153,13 +154,6 @@ export const planCopy = {
   changesReady: "Changes ready for your review",
   changesHint: "Nothing changes in the course until you approve.",
   approveChanges: "Approve changes",
-  added: (topic: Name, chapter: Name) => `Add “${topic}” to ${chapter}`,
-  removed: (topic: Name) => `Remove “${topic}”`,
-  renamed: (before: Name, after: Name) => `Rename “${before}” to “${after}”`,
-  renamedAddress: (topic: Name) => `Change the web address of “${topic}”`,
-  moved: (topic: Name, chapter: Name) => `Move “${topic}” to ${chapter}`,
-  reordered: (chapter: Name) => `Change the order of topics in ${chapter}`,
-  requires: (topic: Name) => `Change what to learn before “${topic}”`,
   allowSites: (sites: Name, n: Name) =>
     `Allow ${Number(n) === 1 ? "1 new site" : `${n} new sites`}: ${sites}`,
 

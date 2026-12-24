@@ -4,7 +4,9 @@ import {
   approveArgsSchema,
   bridgeAddArgsSchema,
   newArgsSchema,
+  researchRequestSchema,
   reviseArgsSchema,
+  reviseRequestSchema,
 } from "../../src/index.js";
 
 const DIR = "/srv/learn-rig/rigs/demo";
@@ -120,5 +122,44 @@ describe("JSON Schema export", () => {
   ])("%s converts", (_name, schema) => {
     const json = z.toJSONSchema(schema, { io: "input" });
     expect(json.type).toBe("object");
+  });
+});
+
+describe("reviseRequestSchema", () => {
+  const deepen = { tracks: ["networking"] };
+  it("takes a note, chapters to go deeper in, or both", () => {
+    for (const args of [
+      { note: "Add testing" },
+      { deepen },
+      { note: "Add testing", deepen: { ...deepen, to: "L1" }, noResearch: true },
+      { deepen, shareNames: `sha256:${"a".repeat(64)}`, keepPrivate: ["networking", "l1"] },
+    ]) {
+      expect(reviseRequestSchema.parse(args)).toEqual(args);
+    }
+  });
+  it.each([
+    [{}],
+    [{ noResearch: true }],
+    [{ note: "  ", deepen }],
+    [{ note: "x".repeat(2001) }],
+    [{ deepen: { tracks: [] } }],
+    [{ deepen: { tracks: ["../networking"] } }],
+    [{ deepen: { tracks: ["networking"], to: "deep" } }],
+    [{ deepen: { ...deepen, noResearch: true } }],
+    [{ deepen, shareNames: "yes" }],
+    [{ deepen, extra: true }],
+  ])("refuses %j", (args) => {
+    expect(reviseRequestSchema.safeParse(args).success).toBe(false);
+  });
+});
+
+describe("researchRequestSchema", () => {
+  it("leaves out what only learn-rig's own commands set", () => {
+    const args = { pending: true, tracks: ["networking"], keepPrivate: ["l1"] };
+    expect(researchRequestSchema.parse(args)).toEqual(args);
+    expect(researchRequestSchema.parse({})).toEqual({});
+    for (const extra of [{ mode: "notes" }, { redo: true }, { topics: ["a"] }, { note: "x" }]) {
+      expect(researchRequestSchema.safeParse(extra).success).toBe(false);
+    }
   });
 });

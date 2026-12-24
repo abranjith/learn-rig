@@ -11,6 +11,8 @@ Small, hand-written rigs that prove the Rig Contract works for very different su
 
 - **Only `aws-mini` uses Rig Contract 1.3.** The other two stay as they were, which proves that
   older rigs still validate.
+- **No rig has waiting changes.** `fixtures/updates/aws-mini.yaml` holds a `pendingChangeSet` with
+  everything Rig Contract 1.4 adds. Tests append it to `aws-mini`'s curriculum; it is not a rig.
 - **Calibration cases:** `aws-mini` and `swimming-mini` each have a `calibration/<scenario>.yaml`
   (Rig Contract 1.2) with three hand-graded answers (`strong`, `partial` at exactly the pass mark,
   and `weak` with a blank section). `rig grade <rig> --calibrate` grades them and reports the

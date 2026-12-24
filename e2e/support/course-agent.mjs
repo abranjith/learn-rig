@@ -1,4 +1,5 @@
-// A fake `claude` that makes a small course: an outline, sources for it and its lessons. Run as
+// A fake `claude` that makes a small course: an outline, sources for it and its lessons. It also
+// adds topics to an approved course, and rewrites a lesson as it is. Run as
 // `node course-agent.mjs <config.json> <claude args…>`, like `fake-claude.mjs`, which only prints
 // recorded lines. The config comes as an argument because the runner passes the agent only an
 // allowlisted environment.
@@ -7,11 +8,12 @@
 //   control  a folder. Before the work named `outline`, `chapter-<title>` or `lesson-<topic id>` the
 //            agent makes `<name>.reached` there, with its process id. While `<name>.hold` exists, it waits.
 //   report   a file that gets one JSON line per run: { op, argv, envKeys, pid }
+//   searches a file that gets one JSON line per search for sources: { op, web, given }
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseDocument } from "yaml";
+import { parse, parseDocument } from "yaml";
 
 // The runner has the client of its own page tool.
 const runner = createRequire(new URL("../../packages/runner/package.json", import.meta.url));
@@ -139,6 +141,32 @@ const CURRICULUM = {
   ],
 };
 
+/**
+ * Writes the lesson `current/L0.md` again with its rows and questions, as if its sources still said
+ * the same. Its name in `current/` and `out/` differs between writing and refreshing.
+ */
+function rewriteLesson(questions) {
+  const body = read("current/L0.md").replace(/^---\n[\s\S]*?\n---\n/, "");
+  write("out/L0.md", body);
+  const { items } = parse(read(`current/${questions}`));
+  const tests = /\{#(b\d+)/.exec(body)[1];
+  const more = Array.from({ length: Math.max(0, 4 - items.length) }, (_, n) => question(n, tests));
+  write(`out/${questions}`, { items: [...items, ...more] });
+}
+const question = (n, tests, topic = "more") => ({
+  id: `q-${topic}-${n}`,
+  tests,
+  payload: {
+    prompt: `What does cup ${n} show?`,
+    options: [
+      { id: "a", text: "A change you can see" },
+      { id: "b", text: "Nothing at all" },
+    ],
+    answer: ["a"],
+    explanation: "The colour changes first.",
+  },
+});
+
 /** What to do, by the title of the skill the run was given. */
 const ops = {
   async "Design a new rig"() {
@@ -161,6 +189,16 @@ const ops = {
   },
   async "Find sources for a chapter"() {
     const work = JSON.parse(read("topics.json"));
+    if (config.searches) {
+      const course = existsSync("course.json") ? read("course.json") : "";
+      const given = { op, web: pages !== undefined, given: `${course}${read("topics.json")}` };
+      appendFileSync(config.searches, `${JSON.stringify(given)}\n`);
+    }
+    if (!pages) {
+      // The learner's own material has nothing for these topics.
+      for (const { id } of work.topics) write(`planned/${id}.json`, []);
+      return;
+    }
     await reach(`chapter-${work.chapter.title.toLowerCase()}`);
     for (const { id } of work.topics) {
       const urls = [`https://one.example.org/${id}`, `https://two.example.com/${id}`];
@@ -174,6 +212,11 @@ const ops = {
   async "Author a lesson"() {
     const topic = /^# Author (\S+) at/m.exec(read("task.md"))[1];
     await reach(`lesson-${topic}`);
+    if (existsSync("current/L0.md")) {
+      rewriteLesson("questions.yaml");
+      write("sources.json", []);
+      return;
+    }
     // A course without sources of its own may open the approved sites itself.
     const url = /https:\/\/[^"\s]+/.exec(read("context/planned-sources.md"))[0];
     tool(
@@ -188,21 +231,52 @@ const ops = {
     );
     const hunch = "::::hunch\nWhat changes first?\n\n:::reveal\nThe colour.\n:::\n::::";
     write("out/L0.md", `${[hunch, ...beats].join("\n\n")}\n`);
-    write("out/questions.yaml", {
-      items: [1, 2, 3, 4].map((n) => ({
-        id: `q-${topic}-${n}`,
-        tests: "b1",
-        payload: {
-          prompt: `What does cup ${n} show?`,
-          options: [
-            { id: "a", text: "A change you can see" },
-            { id: "b", text: "Nothing at all" },
-          ],
-          answer: ["a"],
-          explanation: "The colour changes first.",
-        },
+    write("out/questions.yaml", { items: [1, 2, 3, 4].map((n) => question(n, "b1", topic)) });
+    // A course with comparisons wants one for each of them too.
+    const bridges = new Set(
+      [...read("task.md").matchAll(/out\/bridges\/([a-z0-9-]+)\.md/g)].map(([, id]) => id),
+    );
+    if (bridges.size === 0) return;
+    for (const id of bridges)
+      write(
+        `out/bridges/${id}.md`,
+        '---\naliases: [Familiar term]\n---\n\n:::mapping\n::map[Both say the same.]{#m1 from="Known" to="New" cite="page"}\n:::\n\n:::breaks\nThe word order differs.\n:::\n',
+      );
+    write("out/bridge-questions.yaml", {
+      items: [...bridges].map((bridge, n) => ({
+        ...question(n, "m1", `${topic}-${bridge}`),
+        bridge,
       })),
     });
+  },
+  /** Adds two topics to the first chapter of an approved course. */
+  async "Revise a rig's design"() {
+    const { chapters } = parse(read("outline.yaml"));
+    await reach("changes");
+    write("change-set.yaml", {
+      changes: [
+        ["there-is", "Saying that something is there"],
+        ["set-phrases", "Set phrases to learn by heart"],
+      ].map(([id, title]) => ({
+        type: "add",
+        track: chapters[0].id,
+        node: { id, title, summary: `About: ${title}.` },
+      })),
+      leftOut: [{ title: "The past tense", why: "It is a subject of its own." }],
+    });
+  },
+  async "Refresh lessons"() {
+    const changed = read("context/changed-sources.md");
+    const records = parse(read("context/sources.yaml")).records.filter(({ id }) =>
+      changed.includes(`"id": "${id}"`),
+    );
+    for (const { via } of records)
+      tool("WebFetch", { url: via.url, prompt: "What does it say now?" }, "The rule is the same.");
+    rewriteLesson("L0.questions.yaml");
+    write(
+      "sources.json",
+      records.map(({ id, via }) => ({ id, via })),
+    );
   },
 };
 
