@@ -3,7 +3,6 @@ import { Button, Heading, safeHttpsUrl, Text } from "@learn-rig/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { usePlan, useStartJob } from "../../api/queries.js";
-import { taskLabel } from "../../copy/activity.js";
 import { requestCopy as copy } from "../../copy/requests.js";
 import * as paths from "../../routes/paths.js";
 import { ErrorView } from "../shell/error-view.js";
@@ -29,7 +28,7 @@ export function useAnswerToast({ job, working }: PlanTask) {
   /** The task this page saw running, so a reload doesn't say it again. */
   const seen = useRef<string>(undefined);
   useEffect(() => {
-    if (!job || job.op !== "plan-edit") return;
+    if (job?.op !== "plan-edit") return;
     if (working) {
       seen.current = job.id;
       return;

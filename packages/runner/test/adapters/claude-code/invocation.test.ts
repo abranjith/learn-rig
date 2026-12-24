@@ -396,6 +396,6 @@ it.each([40, 60])("explains Windows command limits for 100 sites of length %i", 
   else
     expect(problem).toMatchObject({
       code: "argv_too_long",
-      message: expect.stringContaining("rig plan edit"),
+      message: expect.stringMatching(/computer's command line.*rig plan edit.*--block-site/),
     });
 });

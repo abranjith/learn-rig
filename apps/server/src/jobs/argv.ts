@@ -1,11 +1,14 @@
 import { type JobRequest, type NamesAgreement, planEditFlag } from "@learn-rig/contract";
 
-export const ENCODED_REVISE_ARGV = "encoded-revise";
-
 /** Builds tokens for the real Commander commands using an absolute path from the catalog. */
-export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string): string[] {
+export function buildJobArgv(
+  request: JobRequest,
+  rigPath: string,
+  jobId: string,
+  noteFile?: string,
+): string[] {
   const argv: string[] = [request.op, rigPath];
-  const positionals: string[] = [];
+
   const option = (name: string, value: string | number | undefined) => {
     if (value !== undefined) argv.push(`--${name}=${value}`);
   };
@@ -72,7 +75,10 @@ export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string
       option("to", request.args.deepen?.to);
       boolean("no-research", request.args.noResearch);
       names(request.args);
-      if (request.args.note !== undefined) positionals.push("--", request.args.note);
+      if (request.args.note !== undefined) {
+        if (!noteFile) throw new Error("Missing private note file");
+        option("note-file", noteFile);
+      }
       break;
     case "bridge-add":
       argv.splice(0, 2, "bridge", "add", rigPath, request.args.bridge);
@@ -105,7 +111,7 @@ export function buildJobArgv(request: JobRequest, rigPath: string, jobId: string
   if (request.flags?.gitInit !== undefined)
     argv.push(request.flags.gitInit ? "--git-init" : "--no-git-init");
   boolean("dry-run", request.flags?.dryRun);
-  argv.push(...positionals, `--job-id=${jobId}`);
+  argv.push(`--job-id=${jobId}`);
   return argv;
 }
 

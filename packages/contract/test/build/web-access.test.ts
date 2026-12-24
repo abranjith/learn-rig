@@ -17,5 +17,8 @@ it.each([
       content: new Map([["a", { planned: type === "none" ? [] : [{ via: { type } }] }]]),
     } as unknown as Rig;
     expect(courseWebAccess(rig)).toBe(expected);
+    expect(courseWebAccess({ ...rig, research: {} } as Rig)).toBe(
+      local || mcp ? "provided" : "live",
+    );
   },
 );

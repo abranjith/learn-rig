@@ -140,10 +140,13 @@ Read the plan with `pnpm rig plan tea-brewing`, then say what to change in your 
 pnpm rig revise tea-brewing "fewer history topics; add a track on water temperature"
 ```
 
-The Designer rewrites the proposal, then an agent looks for sources for the new topics. `rig revise`
-prints a diff of `curriculum.yaml` and the new outline. Run it as often as you like. Your
-note may appear in web searches. If it exits with code 1 after saving the outline, some sources could not be found: run
+The Designer rewrites the proposal. `rig revise` shows what changed in `curriculum.yaml` and prints
+the new outline. For this example, an agent also looks for sources for the new topics. Your note
+may appear in web searches. If the command exits with code 1 after saving the outline, run
 `pnpm rig research tea-brewing` to try again.
+
+If you added your own notes or tools, the Designer changes the draft without searching the web.
+Run `pnpm rig research tea-brewing` separately to choose which names to share before the search.
 
 For an exact change, use `rig plan edit`. It runs no agent. For example, this stops the course from
 ever reading a site, and removes that site's pages from the plan:

@@ -181,6 +181,8 @@ The API accepts `build`, `author`, `assess`, `quiz`, `refresh`, `next`, `review`
 | `POST /api/jobs/:id/ack`    | Keeps pending changes and sets the decision to `kept`.                                                                                                                                                                                  |
 | `POST /api/jobs/:id/revert` | Starts a new job to undo the pending changes and returns `202`. A successful revert sets the original job's decision to `reverted` and links it to the revert job.                                                                      |
 
+The job list and individual job status routes share the latest job log import with build requests for two seconds. A job started from another terminal may take that long to appear. `GET /api/jobs/:id/changes` checks for new commits on every request.
+
 Send `{}` as the JSON body for Cancel, Keep, and Revert. Cancel requires a running shell terminal. Keep and Revert require a pending decision, which a job has when it finishes with commits. The normal Git preconditions still apply to a revert. A job record's `status` describes execution, while its `decision` describes the disposition of its commits. [Job log and status details](runner_op_pipeline.md#the-job-log)
 
 ### Create a course
@@ -252,7 +254,9 @@ The types are `remove-topic`, `remove-chapter`, `order-topics`, `order-chapters`
 
 Before it starts a process, the server checks the edits on the course as it last read it. When the course can't take one, the answer is `409 plan_edit_refused` and nothing starts. `error.issues` has one entry for each problem, with `path` (`args.edits.<index>`), a stable `code` such as `plan.topic.unknown` and a `message` for the learner. The command then checks the committed course again and has the last word. A page to add is opened only by the command, so a page that can't be read fails the job.
 
-A `revise` job accepts `"noResearch": true`. Without it, revising a proposed plan is a parent job, and its commits belong to the jobs inside it.
+A `revise` job accepts `"noResearch": true` to change a plan without searching the web. A proposed plan with private sources always uses this mode. Start a separate `research` job to choose which names to share. When a revision includes research, its commits belong to the jobs inside it.
+
+The server passes a revision note to the CLI in a private file at `<home>/creating/<job-id>/answers.json`. The CLI reads and deletes the file. The note stays out of process arguments, saved job arguments and job logs, including the logs of child jobs.
 
 A `revise` job takes a `note`, chapters to go deeper in, or both: `{"deepen":{"tracks":["compute"],"to":"L1"}}`. Without `to`, each chapter gets its next depth. Chapters can only go deeper in an approved course, where the result waits as changes until the learner approves it. A depth the course already has gets `409 plan_edit_refused`.
 

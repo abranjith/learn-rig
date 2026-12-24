@@ -47,7 +47,7 @@ Source spec: [spec.md](features/FEAT-002-rig_contract/spec.md)
 **FEAT-023 — Safe open-web access** *(updated: 2026-12-23 by implement; the live isolation test has not run yet, deferred to the end of all features)*
 Source spec: [spec.md](features/FEAT-023-safe_open_web_access/spec.md)
 - Every web read of the runner (sources, `rig refresh`, starting pages) refuses private, local and reserved addresses and local names, also after a redirect, with the reason `private_address`. Proxy environment variables are not used.
-- An op may ask for the open web (`openWeb`), but only `new`, `revise` and `research`, and never together with local, MCP or web sources. `new` with research and `research` ask for it (FEAT-024), and so does `revise` on a proposed plan (FEAT-025).
+- An op may ask for the open web (`openWeb`), but only `new`, `revise` and `research`, and never together with local, MCP or web sources. `new` with research and `research` ask for it (FEAT-024), and so does `revise` on a proposed plan without private sources (FEAT-025).
 - An open-web attempt gets learn-rig's own `read_page` tool (at most 20,000 characters per page) and web search; the agent's own web tool is denied. The job log records every host contacted or refused as `web_page`.
 
 **FEAT-003 — Agent adapter boundary and Claude Code adapter** *(updated: 2026-12-12 by implement)*
@@ -96,10 +96,10 @@ Every op runs through one pipeline in `@learn-rig/runner` (`runJob` / `dryRunJob
 
 ## Rig Designer
 
-**FEAT-030 — Updates through a plan** *(updated: 2026-12-24 by implement; not yet run with a real agent)*
+**FEAT-030 — Updates through a plan** *(updated: 2026-12-24 by fix)*
 Source spec: [spec.md](features/FEAT-030-updates_through_a_plan/spec.md)
 - **An approved course changes only on approval.** `rig revise <rig> "<note>"` writes an update into `pendingChangeSet`: new chapters and topics, removals, moves, renames, new parts, sources, sites and left-out topics. `--deepen <chapter>… [--to <depth>]` plans deeper lessons without an outline agent. It is one parent job: raise the contract range once, write the changes, find sources (`research --pending`), then match private notes. `rig revert <parent>` undoes them together. When some sources are missing the update is kept and the exit code is 1.
-- **Privacy:** an open-web run on a course with private sources gets only the names the learner agreed to for that run. The CLI asks with a checkbox list, or exits 3 without a terminal and names `--share-names <digest>`; `--keep-private <id>` holds names back. The op checks the digest itself. The notes run has no web, and nothing it finds goes into an open-web run.
+- **Privacy:** the app passes revision notes in a private file deleted after reading. Task arguments and logs omit the note. An open-web run on a course with private sources gets only the names the learner agreed to for that run. The CLI asks with a checkbox list, or exits 3 without a terminal and names `--share-names <digest>`; `--keep-private <id>` holds names back. The op checks the digest itself. The notes run has no web, and nothing it finds goes into an open-web run.
 - **Approval** (`rig approve`, `rig build --approve`) applies the whole update in one commit or changes nothing. A topic without a source (exit 3) or a page that doesn't open (exit 1) blocks it. `rig plan edit` can take a new topic or chapter out of the update, add or remove its pages, block its sites, or drop it with `--discard-changes`.
 - **What needs a plan:** new lessons at a depth that no part covers. The API answers `409 needs_plan`, `409 needs_preview` for a rewrite without a preview, and `409 names_changed` for an outdated agreement.
 - **Refresh** lists what it would rewrite and asks. Without a terminal it exits 3 when there is something to rewrite, unless `--yes` or `--expect <digest>` is given.
@@ -107,11 +107,11 @@ Source spec: [spec.md](features/FEAT-030-updates_through_a_plan/spec.md)
 - **App:** the plan page shows **Changes to your course** above **Your current course**, with Remove, Approve and build, Approve only, Discard changes and Find sources again. Ask for changes and Go deeper (from a lesson or Course tools) show the names to share. A source check shows its result and the button that rewrites exactly that list. **Site requests** are answered on the plan page.
 - **API:** `GET /api/rigs/:rig/plan` also returns `update`, `openWeb` and `siteRequests`; `POST /api/rigs/:rig/open-web-names` returns the names one request would use.
 
-**FEAT-025 — Plan edits and approval** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
+**FEAT-025 — Plan edits and approval** *(updated: 2026-12-24 by fix)*
 Source spec: [spec.md](features/FEAT-025-plan_edits_and_approval/spec.md)
 - **`rig plan edit <rig> <changes…>`** (op `plan-edit`, no agent): removes topics or chapters with their planned sources, orders topics, chapters and parts, drops a chapter's depth, removes a part, blocks or allows a site, adds or removes a page. All changes are one commit, in the given order, or none is made. An added page is opened first. What lessons already use can't be removed. The pure rules live in the contract (`src/plan/`), shared by the CLI and the server.
 - **`rig approve`** refuses (exit 3) a researched plan with a topic that has no source, opens every planned page, and adds the plan's sites to the source policy in the same commit. A page that doesn't open blocks approval (exit 1). On an approved course it applies the pending change set and the sites that wait.
-- **`rig revise`** on a proposed researched plan has open web access, may name topics to research, and then finds sources for those and for new topics in jobs of its own. When only some are found, the outline stays and the exit code is 1. `--no-research` keeps the older behavior. Private sources stay out of every open-web run.
+- **`rig revise`** on a private draft works offline. Use Find sources or run `rig research` separately to choose names to share. On a public draft it has open web access, may name topics to research, and then finds sources for those and for new topics in jobs of its own. When only some are found, the outline stays and the exit code is 1. `--no-research` keeps the older behavior. Private sources stay out of every open-web run.
 - **Server:** the job API accepts `plan-edit` and answers `409 plan_edit_refused`, with a code per problem, before starting a job that can't apply.
 
 **FEAT-024 — Researched plan** *(updated: 2026-12-23 by implement; trial with real agents passed on three subjects)*
@@ -119,7 +119,7 @@ Source spec: [spec.md](features/FEAT-024-researched_plan/spec.md)
 - **`rig new` researches first.** Without any source it runs three kinds of job under one parent job: the outline (`new`, with open web access), then `research` (one task and one commit per chapter), then a notes pass when the learner gave local folders or MCP sources. `--avoid <site>` names sites research must not use. `--no-research` keeps the older behavior. With research, `--search`/`--no-search` change nothing and the command says so. A failed later job keeps the outline and names the command to continue.
 - **`rig research <rig> [--track <id>…]`** finds two to four pages for each lesson topic that has fewer than two counted sources, also in an existing course. Nothing to do → exit 0. It raises the course's contract range to `^1.3.0` when needed. `--track` researches a chapter again; its old web pages are replaced only where a new counted page was found.
 - **Checks:** learn-rig opens every proposed page itself. It refuses pages that are unreadable, end at a site's home page, sit on an avoided site, or that the agent never opened. A page under 1,500 characters is kept as thin and not counted. A short topic goes back to the agent on attempts 1 and 2 and is saved with a warning at the end. Topics that passed are kept when the budget, a usage limit or an agent error ends the run.
-- **Privacy:** an open-web run never gets the learner's local folders, MCP sources, or the ids, titles and reasons of private planned sources. The notes pass gets those sources and has no web access. Its log leaves out what the agent wrote and every tool argument.
+- **Privacy:** the app passes revision notes in a private file deleted after reading. Task arguments and logs omit the note. An open-web run never gets the learner's local folders, MCP sources, or the ids, titles and reasons of private planned sources. The notes pass gets those sources and has no web access. Its log leaves out what the agent wrote and every tool argument.
 - **`rig plan <rig> [--json]`** prints the chapters, topics, planned sources, sites and open questions.
 - **Budget:** $3 per chapter (`RESEARCH_BUDGET_USD`), set from the trial, where a chapter cost $0.85 to $1.60.
 
@@ -140,12 +140,12 @@ Source spec: [spec.md](features/FEAT-005-rig_designer/spec.md)
 Source spec: [spec.md](features/FEAT-027-live_build_status/spec.md)
 In a terminal, `rig build` keeps one line below its output with what it is doing now, such as `subnets-and-routing/L0: reading docs.aws.amazon.com`. It is rewritten in place, cleared before other output, and absent without a terminal, with `--json` and in tasks of the app.
 
-**FEAT-026 — Build everything** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
+**FEAT-026 — Build everything** *(updated: 2026-12-24 by fix)*
 Source spec: [spec.md](features/FEAT-026-build_everything/spec.md)
 - **`rig build <rig>`** writes every unfinished part in `rig.yaml` order, one ordinary job per part under one parent job. It reads what is left from `HEAD` before each part, so a new build continues an earlier one and the plan may change in between. One build per course; other jobs can use the course between parts. `--dry-run [--json]` shows parts and totals without an agent, lock or file.
 - **Before the first part:** `--approve` approves a proposed outline, the contract range is raised once to allow 1.3 keys, and planned pages opened over seven days ago are checked (advisory). Undoing the build keeps the approval and the range.
 - **Stopping and waiting:** `--pause-after-part` ends the build after each part (exit 0). A usage limit with a known reset time is waited out; without one, or three times in a row without a commit, the build pauses. `--max-total-usd` pauses before the total is passed. Five failures in a row stop the build. Lessons that failed are listed, work that needs them is skipped, and the exit code is 1.
-- **Sources:** lessons and refreshes start from the topic's planned pages; challenges get their text in the prompt. In a course with planned pages **and** private sources, `author` and `refresh` have no live web access: learn-rig opens the pages and stages them. A lesson can ask for a site or page, saved in `sources.yaml` and shown by `rig status`.
+- **Sources:** lessons and refreshes start from the topic's planned pages; challenges get their text in the prompt. In a course with private sources and either a research record or active planned web pages, `author` and `refresh` have no live web access: learn-rig opens the pages and stages them. A lesson can ask for a site or page, saved in `sources.yaml` and shown by `rig status`.
 - **`rig revert <build id>`** (also a `rig revise` id) undoes all its jobs in one commit; a job id undoes one part. It refuses a running build and files changed by later jobs, and names what to undo first.
 - **State:** job-log events `build_plan`, `part_start`, `part_end`, `build_state`; pause switch in `<home>/builds/`; table `build` (schema version 6), filled on import. `rig status` lists what the latest build couldn't write (`unwritten` in JSON). The app follows and continues builds (FEAT-027).
 
@@ -170,10 +170,10 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 
 ## Learning Shell
 
-**FEAT-029 — Create a course in the app** *(updated: 2026-12-24 by implement; not yet run with a real agent)*
+**FEAT-029 — Create a course in the app** *(updated: 2026-12-24 by fix)*
 Source spec: [spec.md](features/FEAT-029-create_course_in_app/spec.md)
 - **Home → Add a course** offers **Create a new course** or **Add a folder**. Search has the action too. The form at `/create-course` asks for the topic, optional answers, a short name, registered sources, sites, pages, a model and a total limit. It asks for a Git tick when the library isn't in a repository. Answers stay in session storage until the course exists, without the tick.
-- **Progress** at `/create-course/:id`: two or three stages, one line on what happens now, and **Stop research**. When it ends while the page is open, the plan opens. Otherwise the page says why it ended, what was saved, and what to do. Home shows a row for each running creation; Activity shows the short name until the course exists.
+- **Progress** at `/create-course/:id`: two or three stages, one line on what happens now, and **Stop research**. When it ends while the page is open, the plan opens. Otherwise the page says why it ended, what was saved, and what to do. Retrying chapters with private sources asks which names to share. Home shows a row for each running creation; Activity shows the short name until the course exists.
 - **Server:** `GET /api/new-rig-options` and `POST /api/rigs/new` start `rig new`; `POST /api/jobs` still refuses `new`. The answers go to `<home>/creating/<job>/answers.json`, deleted once read, when the job ends and at startup. The job gets its course at the first commit, or at the next import after a crash.
 - **`rig new`:** checks the agent before creating anything, reuses an empty folder or one with only an empty `.git`, takes `--max-total-usd`, and leaves the answers and the agent's text out of its log. An app job that can't start logs `job_problem` with a code.
 - **After a crash** the job is `interrupted` and the short name works again. A work folder that is still in use is removed at a later start.

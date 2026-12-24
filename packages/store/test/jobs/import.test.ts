@@ -132,6 +132,15 @@ it("reconciles live, interrupted, committed and reverted jobs across repeated im
     expect(warnings).toEqual([first]);
     expect(repo.getJob(third)?.status).toBe("running");
     expect((await sync([third])).imported).toBe(0);
+    expect(warnings).toEqual([first]);
+    await writeFile(
+      join(folder, `${first}.jsonl`),
+      [start(first, "new"), "broken again", commit(first), end(first, "succeeded", uuid)].join(
+        "\n",
+      ),
+    );
+    await sync([third]);
+    expect(warnings).toEqual([first, first]);
     expect(repo.getJob(first)).toMatchObject({
       rigUuid: null,
       decision: "reverted",

@@ -278,6 +278,9 @@ export const researchOp: AgentOpDefinition<ResearchArgs> = {
     webSearch: true,
     openWeb: true,
   },
+  logArgs({ note: _note, ...args }) {
+    return args;
+  },
   capabilitiesFor({ args }) {
     return args.mode === "notes"
       ? { ...researchOp.capabilities, sources: true, webSearch: false, openWeb: false }

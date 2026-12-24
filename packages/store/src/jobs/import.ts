@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { type JobLogEvent, parseJobLog, ulidSchema } from "@learn-rig/contract";
 import { and, eq } from "drizzle-orm";
@@ -118,6 +118,10 @@ export function saveJobLog(
   );
 }
 
+// A final log may name a course that has not reached the catalog yet.
+type Unlinked = { size: number; mtimeMs: number; uuid: string | undefined };
+const unlinkedLogs = new WeakMap<LearnerDatabase, Map<string, Unlinked>>();
+
 export async function importJobLogs(
   database: LearnerDatabase,
   {
@@ -152,15 +156,55 @@ export async function importJobLogs(
     .map((file) => file.name.slice(0, -6))
     .filter((id) => ulidSchema.safeParse(id).success)
     .sort();
+  const known = new Map(
+    db
+      .select({
+        id: job.id,
+        status: job.status,
+        rigUuid: job.rigUuid,
+        op: job.op,
+        origin: job.origin,
+        parentJobId: job.parentJobId,
+        buildId: build.jobId,
+      })
+      .from(job)
+      .leftJoin(build, eq(build.jobId, job.id))
+      .all()
+      .map((row) => [row.id, row]),
+  );
+  const catalog = new Set(
+    db
+      .select({ uuid: rig.uuid })
+      .from(rig)
+      .all()
+      .map((row) => row.uuid),
+  );
+  const previous = unlinkedLogs.get(database);
+  const unlinked = new Map<string, Unlinked>();
   const added = new Set<string>();
   for (const id of ids) {
     if (activeShell?.has(id)) continue;
-    const prior = repo.getJob(id);
+    const prior = known.get(id);
     // A build the server ran itself may have ended before its state was saved.
-    const stateMissing =
-      prior?.op === "build" &&
-      !db.select({ id: build.jobId }).from(build).where(eq(build.jobId, id)).get();
+    const stateMissing = prior?.op === "build" && prior.buildId === null;
     if (prior && isFinalJob(prior.status) && prior.rigUuid !== null && !stateMissing) continue;
+    const path = join(jobsDir, `${id}.jsonl`);
+    const info =
+      !prior || prior.rigUuid === null ? await stat(path).catch(() => undefined) : undefined;
+    const cached = previous?.get(path);
+    if (
+      prior &&
+      isFinalJob(prior.status) &&
+      !stateMissing &&
+      cached &&
+      info &&
+      cached.size === info.size &&
+      cached.mtimeMs === info.mtimeMs &&
+      (!cached.uuid || !catalog.has(cached.uuid))
+    ) {
+      unlinked.set(path, cached);
+      continue;
+    }
     const parsed = await readJobEvents(jobsDir, id);
     const summary = parsed && summarizeJobLog(parsed.events);
     if (!parsed || !summary || summary.id !== id || summary.op.length > 64) {
@@ -175,10 +219,10 @@ export async function importJobLogs(
     }
     if (parsed.invalidLines.length > 0) warn?.(id, "some job log lines could not be read");
     const uuid = summary.rigUuid;
-    const catalog = uuid
-      ? db.select({ uuid: rig.uuid }).from(rig).where(eq(rig.uuid, uuid)).get()
-      : undefined;
-    if (prior && isFinalJob(prior.status) && !catalog && !stateMissing) continue;
+    const linked = uuid && catalog.has(uuid);
+    if (!linked && summary.final && info)
+      unlinked.set(path, { size: info.size, mtimeMs: info.mtimeMs, uuid: uuid ?? undefined });
+    if (prior && isFinalJob(prior.status) && !linked && !stateMissing) continue;
     const status = summary.final?.status ?? (running.has(id) ? "running" : "interrupted");
     const changed = repo.upsertImported(
       {
@@ -187,8 +231,11 @@ export async function importJobLogs(
         opVersion: summary.opVersion,
         origin: summary.origin,
         // The app keeps less of a new course's arguments than the log does.
-        args: prior?.op === "new" && prior.origin === "shell" ? prior.args : summary.args,
-        rigUuid: catalog?.uuid ?? null,
+        args:
+          prior?.op === "new" && prior.origin === "shell"
+            ? (repo.getJob(id)?.args ?? {})
+            : summary.args,
+        rigUuid: linked ? (uuid ?? null) : null,
         parentJobId:
           summary.parent !== undefined && repo.canBeParent(summary.parent, id)
             ? summary.parent
@@ -207,11 +254,12 @@ export async function importJobLogs(
     if (changed || moved) imported++;
     if (!prior) added.add(id);
   }
+  unlinkedLogs.set(database, unlinked);
   // A parent's log can appear after its children were imported. Only then are their logs read
   // again: they are the jobs without a parent that started after it.
   const [oldest] = added;
   for (const id of oldest === undefined ? [] : ids.filter((id) => id > oldest)) {
-    if (added.has(id) || repo.getJob(id)?.parentJobId !== null) continue;
+    if (added.has(id) || known.get(id)?.parentJobId !== null) continue;
     const parent = summarizeJobLog((await readJobEvents(jobsDir, id))?.events ?? [])?.parent;
     if (parent !== undefined && added.has(parent) && repo.linkParent(id, parent)) imported++;
   }

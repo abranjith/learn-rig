@@ -1,5 +1,5 @@
 // @module-tag git
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadRig, parseJobLog, type Rig, validateRig } from "@learn-rig/contract";
 import { createFsReader } from "@learn-rig/contract/node";
@@ -75,7 +75,7 @@ function agent(revise: (ws: Workspace) => void, behavior: Behavior = {}) {
     if (existsSync(join(ws.dir, "interview.json"))) {
       runs.push({ kind: "outline", topics: [], note });
       revise(ws);
-      return [usageEvent(0.2)];
+      return [{ type: "text", text: note }, usageEvent(0.2)];
     }
     const topics = topicsIn(ws).map(({ id }) => id);
     runs.push({ kind: isNotesRun(ws) ? "notes" : "web", topics, note });
@@ -134,6 +134,7 @@ describe("rig revise with research", { timeout: 90_000 }, () => {
     expect(await urls("soil")).toEqual(["https://www.example.org/soil"]);
     expect(await subjects()).toHaveLength(2);
 
+    expect(JSON.stringify(starts())).not.toContain("Add a topic on compost.");
     const [parent, ...children] = starts();
     expect(parent).toMatchObject({ op: "revise" });
     expect(children.map((event) => [event?.op, event?.parent])).toEqual([
@@ -201,27 +202,51 @@ describe("rig revise with research", { timeout: 90_000 }, () => {
     expect(result.out).toContain("Proposed topic list (proposed):");
   });
 
-  it("matches the learner's notes to the same topics, in a run without web access", async () => {
+  it("changes a private draft without sending the outline to the web", async () => {
     await start(true);
-    const { adapter, runs } = agent(addCompost, { notes: (ws) => matchNotes(ws, ["compost"]) });
+    const { adapter } = agent(addCompost);
     const result = await revise(adapter, "Add a topic on compost.");
-    expect(result.err).toBe("");
-    expect(runs.map(({ kind, topics }) => [kind, ...topics])).toEqual([
-      ["outline"],
-      // A course with notes shows its topics to a web run under short names.
-      ["web", "t2"],
-      ["notes", "compost"],
-    ]);
-    expect(await urls("compost")).toEqual([...goodPages("t2"), "local"]);
-    const open = adapter.calls.map(({ profile }) => [
-      profile.web.open,
-      profile.localSources.length,
-    ]);
-    expect(open).toEqual([
-      [true, 0],
-      [true, 0],
-      [false, 1],
-    ]);
+    expect(result.code).toBe(0);
+    expect(result.out).toContain("rig research");
+    expect(adapter.calls).toHaveLength(1);
+    expect(adapter.calls[0]?.profile.web).toMatchObject({
+      open: false,
+      search: false,
+      fetchDomains: [],
+    });
+    expect(await urls("compost")).toEqual([]);
+  });
+
+  it("consumes an app note once and keeps it out of the task log", async () => {
+    await start();
+    const { adapter, runs } = agent(addCompost);
+    const dir = join(home, "learn-rig", "creating", "01ARZ3NDEKTSV4RRFFQ69G5FAV");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "answers.json");
+    const note = '-"quoted words" & 100%';
+    writeFileSync(file, JSON.stringify({ note }));
+    const result = await rig(
+      [
+        "revise",
+        repo.rigDir,
+        "--no-research",
+        "--note-file",
+        file,
+        "--job-id=01ARZ3NDEKTSV4RRFFQ69G5FAV",
+      ],
+      {
+        env: { ...repo.env, LEARN_RIG_SHELL_JOB: "1" } as Record<string, string>,
+        homedir: home,
+        services: { adapter, openWeb: web.env },
+      },
+    );
+    expect(result.code).toBe(0);
+    expect(existsSync(file)).toBe(false);
+    expect(runs[0]?.note).toBe(note);
+    expect(starts()[0]?.args).not.toHaveProperty("note");
+    expect(
+      readFileSync(join(home, "learn-rig", "jobs", "01ARZ3NDEKTSV4RRFFQ69G5FAV.jsonl"), "utf8"),
+    ).not.toContain("quoted words");
   });
 
   it("--no-research is one job that searches nothing", async () => {

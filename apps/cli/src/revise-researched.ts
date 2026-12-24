@@ -104,7 +104,7 @@ export async function runResearchedRevise(input: ResearchedRevise): Promise<void
         op: reviseOp.name,
         opVersion: reviseOp.version,
         rigDir,
-        logArgs: args,
+        logArgs: {},
         ...(jobId === undefined ? {} : { jobId }),
         ...(origin === undefined ? {} : { origin }),
       },

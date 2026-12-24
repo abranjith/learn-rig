@@ -113,9 +113,11 @@ export function sandboxPolicy(
   rig: Rig | undefined,
   policy: SourcePolicy,
 ): SourcePolicy {
+  if (op.name === "revise" && op.capabilities.sources)
+    return { ...policy, web: { ...policy.web, domains: [], search: false } };
   if (
     !op.capabilities.sources ||
-    ["new", "revise", "research"].includes(op.name) ||
+    ["new", "research"].includes(op.name) ||
     !rig ||
     courseWebAccess(rig) === "live"
   )

@@ -1,6 +1,7 @@
 import type { BuildPart, BuildTotals } from "@learn-rig/contract";
+import { plain } from "./plan-print.js";
 export function partTitle(part: BuildPart) {
-  return `Part ${part.index} of ${part.of}: ${part.title}`;
+  return `Part ${part.index} of ${part.of}: ${plain(part.title)}`;
 }
 export function printPlan(parts: BuildPart[], { lessons, challenges }: BuildTotals) {
   return [

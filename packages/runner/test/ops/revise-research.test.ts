@@ -114,14 +114,14 @@ const request = (ws: Workspace, topics: unknown) =>
 const file = (path: string) => join(temp.rigDir, path);
 
 describe("revise with the open web", { timeout: 90_000 }, () => {
-  it("shows nothing from a private source, only how many there are", async () => {
+  it("shows the public draft and its planned pages", async () => {
     await start(
       {
         domains: ["www.example.org"],
         startPages: ["https://www.example.org/start"],
         avoid: ["bad.example.net"],
       },
-      true,
+      false,
     );
     let seen = "";
     const result = await revise((ws) => {
@@ -130,11 +130,6 @@ describe("revise with the open web", { timeout: 90_000 }, () => {
       }
       seen += JSON.stringify(ws.spec);
       const { topics } = JSON.parse(ws.read("current-sources.json"));
-      expect(topics[1]).toEqual({
-        id: "soil",
-        pages: [{ url: "https://www.example.org/soil", title: "Page page" }],
-        ownNotes: 1,
-      });
       expect(topics.map(({ id }: { id: string }) => id)).not.toContain("roots-boss");
       expect(ws.read("start-pages.md")).toContain("https://www.example.org/start");
       expect(JSON.parse(ws.read("interview.json"))).toMatchObject({ research: true });
@@ -148,17 +143,21 @@ describe("revise with the open web", { timeout: 90_000 }, () => {
       localSources: [],
       mcpServers: [],
     });
-    // What it didn't see stays in the course.
-    const after = await rig();
-    expect(after.manifest.sourcePolicy.local).toEqual(["coaching-notes"]);
-    expect(after.content.get("soil")?.planned.map(({ title }) => title)).toContain("SECRET-TITLE");
   });
 
-  it("a private source can't come back through an edited rig.yaml", async () => {
+  it("refuses to stage a private draft for an open run", async () => {
     await start({}, true);
-    const result = await revise((ws) => {
-      ws.write("rig.yaml", ws.read("rig.yaml").replace("A small garden", "A herb garden"));
-    });
+    await expect(revise(retitle)).rejects.toThrow(/no-research/);
+  });
+
+  it("keeps private sources when editing a closed draft", async () => {
+    await start({}, true);
+    const result = await revise(
+      (ws) => {
+        ws.write("rig.yaml", ws.read("rig.yaml").replace("A small garden", "A herb garden"));
+      },
+      { noResearch: true },
+    );
     expect(result.status).toBe("succeeded");
     const { manifest } = await rig();
     expect(manifest.title).toBe("A herb garden");
@@ -171,7 +170,7 @@ describe("revise with the open web", { timeout: 90_000 }, () => {
     expect(closed.status).toBe("succeeded");
     expect(closed.requested).toBeUndefined();
     const { profile, pageTool } = closed.adapter.calls[0] ?? {};
-    expect(profile?.web.open).toBe(false);
+    expect(profile?.web).toMatchObject({ open: false, search: false, fetchDomains: [] });
     expect(profile?.localSources).toHaveLength(1);
     expect(pageTool).toBeUndefined();
     expect((await rig()).manifest.citations).toBe("optional");
@@ -191,19 +190,26 @@ describe("revise with the open web", { timeout: 90_000 }, () => {
   });
 });
 
-it("a plan that already has lessons keeps its rule for citations", {
-  timeout: 60_000,
-}, async () => {
-  temp = await makeTempRig("swimming-mini");
-  const curriculum = readFileSync(file("curriculum.yaml"), "utf8");
-  writeFileSync(
-    file("curriculum.yaml"),
-    curriculum.replace("status: approved", "status: proposed"),
-  );
-  await temp.git("commit", "-qam", "propose");
-  expect((await revise(() => {})).status).toBe("succeeded");
-  expect((await rig()).manifest).toMatchObject({ contract: "^1.3.0", citations: "optional" });
-});
+it.each([
+  ["spanish-mini", false, "^1.3.0"],
+  ["swimming-mini", true, "^1.0.0"],
+] as const)(
+  "%s keeps its citation rule for existing lessons",
+  { timeout: 60_000 },
+  async (fixture, noResearch, contract) => {
+    temp = await makeTempRig(fixture);
+    const curriculum = readFileSync(file("curriculum.yaml"), "utf8");
+    writeFileSync(
+      file("curriculum.yaml"),
+      curriculum.replace("status: approved", "status: proposed"),
+    );
+    const manifest = readFileSync(file("rig.yaml"), "utf8");
+    writeFileSync(file("rig.yaml"), manifest.replace("citations: required", "citations: optional"));
+    await temp.git("commit", "-qam", "propose");
+    expect((await revise(() => {}, { noResearch })).status).toBe("succeeded");
+    expect((await rig()).manifest).toMatchObject({ contract, citations: "optional" });
+  },
+);
 
 describe("topics to research", { timeout: 90_000 }, () => {
   it("reports the topics by the ids they end up with, each once", async () => {

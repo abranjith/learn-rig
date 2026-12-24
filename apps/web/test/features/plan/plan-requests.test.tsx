@@ -19,6 +19,20 @@ const busy = () =>
   Response.json({ error: { code: "rig_busy", message: "private" } }, { status: 409 });
 
 describe("asking for changes", () => {
+  it("keeps a draft based on private sources off the web", async () => {
+    const { sent } = openWithTask(response({ openWeb: { private: true, names: [] } }), {
+      op: "revise",
+    });
+    await heading();
+    fireEvent.click(button("Ask for changes"));
+    await type("Add bees.");
+    expect(screen.getByText(/without searching the web/)).toBeTruthy();
+    fireEvent.click(button("Send request"));
+    await waitFor(() =>
+      expect(sent()[0]?.[1].args).toEqual({ note: "Add bees.", noResearch: true }),
+    );
+  });
+
   it("sends the note, follows the task and says when to check a draft", async () => {
     const { end, sent } = openWithTask(response(), { op: "revise" });
     await heading();

@@ -66,11 +66,11 @@ interface Steps {
 const quoted = (note: string) => `"${plain(note).replace(/(["\\$`])/g, "\\$1")}"`;
 
 /** The command the learner typed, to repeat it with more flags. */
-function commandOf({ ref, note, deepen, to, noResearch }: ApprovedRevise): string {
+function commandOf({ ref, note, deepen, to, noResearch, flags }: ApprovedRevise): string {
   return [
     "rig revise",
     ref,
-    ...(note === undefined ? [] : [quoted(note)]),
+    ...(note === undefined ? [] : [flags.jobId ? '"<note>"' : quoted(note)]),
     ...deepen.map((id) => `--deepen ${id}`),
     ...(to === undefined ? [] : [`--to ${to}`]),
     ...(noResearch ? ["--no-research"] : []),
@@ -243,7 +243,6 @@ export async function runApprovedRevise(input: ApprovedRevise): Promise<void> {
         opVersion: reviseOp.version,
         rigDir,
         logArgs: {
-          ...(note === undefined ? {} : { note }),
           ...(edit === undefined ? {} : { deepen: edit.tracks }),
           ...(input.to === undefined ? {} : { to: input.to }),
           ...(noResearch ? { noResearch } : names),

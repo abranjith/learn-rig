@@ -35,6 +35,7 @@ import {
   refusable,
   withCliErrors,
 } from "../op-command.js";
+import { plain } from "../plan-print.js";
 import { formatDryRun, formatJobSummary } from "../progress.js";
 import { addNameOptions, type NameFlags, nameLines, settleNames } from "../shared-names.js";
 import { formatUpdate, readyLines } from "../update-print.js";
@@ -71,7 +72,7 @@ function titlesOf(rig: Rig): Map<string, string> {
 }
 
 const list = (heading: string, lines: readonly string[]) =>
-  lines.length === 0 ? [] : [heading, ...lines.map((line) => `  ${line}`)];
+  lines.length === 0 ? [] : [heading, ...lines.map((line) => `  ${plain(line)}`)];
 
 /** One line per chapter, then what still needs the learner. */
 export function researchReport(
@@ -144,10 +145,10 @@ export function notesFailure(
           .map(({ id }) => id);
   const titles = rig === undefined ? new Map<string, string>() : titlesOf(rig);
   const reason = typeof notes === "string" ? notes : notes.stop?.message;
-  const chapters = failed.map((id) => titles.get(id) ?? id).join(", ");
+  const chapters = failed.map((id) => plain(titles.get(id) ?? id)).join(", ");
   const tracks = failed.map((id) => ` --track ${id}`).join("") || " --track <chapter>";
   return [
-    ...(reason === undefined ? [] : [reason]),
+    ...(reason === undefined ? [] : [plain(reason)]),
     `Your own notes were not matched${chapters === "" ? "" : ` for: ${chapters}`}. To research a chapter again with your notes, run rig research ${rigArg}${pending ? " --pending" : ""}${tracks}`,
   ];
 }

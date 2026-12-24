@@ -46,11 +46,11 @@ beforeEach(() => {
   children = [];
 });
 const route = `/create-course/${creationId}`;
-function show(first: Job, routes: Record<string, () => Response> = {}) {
+function show(first: Job, routes: Record<string, (init: RequestInit) => Response> = {}) {
   job = first;
   const requests = fakeApi((url, init) => {
     const custom = routes[`${init.method ?? "GET"} ${url.pathname}`];
-    if (custom) return custom();
+    if (custom) return custom(init);
     if (url.pathname === "/api/settings") return Response.json(settings);
     if (url.pathname === `/api/jobs/${creationId}`) return Response.json(job);
     if (url.searchParams.has("parent")) return Response.json(children.toReversed());
@@ -185,10 +185,38 @@ describe("when the plan is ready", () => {
 });
 
 describe("when something went wrong", () => {
-  it("offers the chapters without sources again", async () => {
-    children = [child(1), child(2, failed), child(3)];
+  it("asks for the names before retrying a private chapter", async () => {
+    children = [child(1), child(2, failed)];
     mock.logs.set(childId(2), chapterLog);
-    mock.logs.set(childId(3), log(childId(3), start("research", { mode: "notes" })));
+    const { requests } = show(saved({ ...failed, args: { sources: ["notes"] } }), {
+      [`POST /api/rigs/${rig.uuid}/open-web-names`]: () =>
+        Response.json({ private: true, names: [{ kind: "chapter", id: "other", name: "Other" }] }),
+      "POST /api/jobs": (init) =>
+        JSON.parse(String(init.body)).args.shareNames
+          ? Response.json(child(4), { status: 202 })
+          : Response.json(
+              { error: { code: "names_changed", message: "Review names" } },
+              { status: 409 },
+            ),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Try these chapters again" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await dialog.findByRole("checkbox");
+    fireEvent.click(dialog.getByRole("button", { name: "Find sources" }));
+    await waitFor(() => {
+      const sent = requests.mock.calls.find(
+        ([url, init]) => init.method === "POST" && String(url).endsWith("/api/jobs"),
+      );
+      expect(JSON.parse(String(sent?.[1].body ?? "{}")).args).toMatchObject({
+        tracks: ["other"],
+        shareNames: expect.stringMatching(/^sha256:/),
+      });
+    });
+  });
+
+  it("offers the chapters without sources again", async () => {
+    children = [child(1), child(2, failed)];
+    mock.logs.set(childId(2), chapterLog);
     const next = child(4, { parentJobId: null, status: "running" });
     const { requests, router } = show(saved(), {
       "POST /api/jobs": () => Response.json(next, { status: 202 }),
@@ -201,7 +229,6 @@ describe("when something went wrong", () => {
     expect(stages()).toEqual([
       "Plan the topicsDone",
       "Find sources for each topicNeeds attention1 of 2 chapters",
-      "Match your own sourcesDone",
     ]);
     expect(screen.getByRole("link", { name: "Open the plan" }).dataset.variant).toBe("primary");
     const retry = screen.getByRole("button", { name: "Try these chapters again" });

@@ -112,7 +112,7 @@ export function cliCommand(rigId: string, op: string, args: Record<string, unkno
   }
   if (op === "revise") {
     if (args.noResearch === true) command.push("--no-research");
-    const note = String(args.note ?? "");
+    const note = String(args.note ?? "<note>");
     if (note.startsWith("-")) command.push("--");
     command.push(quote(note, true));
   }

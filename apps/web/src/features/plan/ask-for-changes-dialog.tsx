@@ -38,6 +38,7 @@ export function AskForChangesDialog({
   rig,
   disabled,
   gitInit = false,
+  privateDraft = false,
   update,
   asked,
   onStarted,
@@ -46,6 +47,7 @@ export function AskForChangesDialog({
   rig: string;
   disabled: boolean;
   gitInit?: boolean;
+  privateDraft?: boolean;
   /** For an approved course, which gets changes to review: the names a search would use. */
   update?: OpenWeb | undefined;
   /** A question of the agent to answer. Each new object opens the dialog. */
@@ -88,8 +90,13 @@ export function AskForChangesDialog({
     if (!input.success || !ready || disabled || asking.current) return;
     asking.current = true;
     try {
-      const choice =
-        update === undefined ? {} : web ? await shared.agreement() : { noResearch: true };
+      const choice = privateDraft
+        ? { noResearch: true }
+        : update === undefined
+          ? {}
+          : web
+            ? await shared.agreement()
+            : { noResearch: true };
       const job = await start.mutateAsync({
         op: "revise",
         rig,
@@ -136,7 +143,11 @@ export function AskForChangesDialog({
         <DialogHeader>
           <DialogTitle>{copy.askForChanges}</DialogTitle>
           <DialogDescription>
-            {update === undefined ? copy.askHint : updateCopy.askHint}
+            {privateDraft
+              ? copy.privateDraftHint
+              : update === undefined
+                ? copy.askHint
+                : updateCopy.askHint}
           </DialogDescription>
         </DialogHeader>
         <form

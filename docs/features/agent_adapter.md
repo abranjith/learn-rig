@@ -72,9 +72,10 @@ prompt (used for grading and quizzes later).
 
 #### Provided pages
 
-If any active topic has a planned web page and the course lists a local or MCP source,
-the runner turns off live web access for lesson, challenge and refresh runs across the
-whole course. The agent keeps its allowed local and MCP sources. Even for approved sites,
+If a course lists a local or MCP source, the runner turns off live web access for lessons,
+challenges and refreshes across the course whenever an active topic has a planned web page
+or the course has a research record (`research.yaml`). With that record, removing the last
+planned page keeps live access off. The agent keeps its allowed local and MCP sources. Even for approved sites,
 the Claude Code command line has no `WebFetch`, `WebFetch(domain:…)` or `WebSearch` entries.
 You can check this with `--dry-run --json`.
 
@@ -85,16 +86,20 @@ original address. Retries use the same files.
 
 #### Open web
 
-Only the steps that plan a course ask for it: `rig new` while it writes the outline, and
-`rig research` while it looks for sources. No lesson is ever written in such a run.
+Only `rig new`, `rig revise` and `rig research` can use the open web to plan a course or
+find sources. No lesson is ever written in such a run.
+
+When a draft has private sources, `rig revise` changes the plan without web access.
+Run `rig research` separately to choose which names to share. For an approved course,
+an open-web revision gets your note and a reduced outline. If the course has private
+sources, the outline includes only the names you agreed to share for that run.
+`rig revise --no-research` disables both search and access to approved sites.
 
 A page on the open web can hold instructions meant for the agent. So a run that may open any page
 is kept away from anything private:
 
 - **No private data.** A profile with `web.open` is refused if it also has a local source, an MCP
   server or a fetch domain.
-- **Three ops at most.** Only `new`, `revise` and `research` may ask for it. Ops that write
-  lessons never can. `revise` does so only for a proposed plan, and not with `--no-research`.
 - **Pages come from learn-rig, not from the agent.** learn-rig starts a small server on this
   computer (`127.0.0.1`) for each attempt, with a new random token. The agent gets one tool,
   `read_page`, which returns the page's readable text: at most 20,000 characters, with a note when

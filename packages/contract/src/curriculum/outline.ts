@@ -10,21 +10,21 @@ import type { Curriculum } from "../schemas/curriculum.js";
  * An indented outline: each track, then its nodes with their role, summary and prerequisites.
  * Retired tracks and nodes are marked `[retired]`.
  */
-export function curriculumOutline(curriculum: Curriculum): string {
+export function curriculumOutline(curriculum: Curriculum, text = (value: string) => value): string {
   const lines: string[] = [];
   for (const track of curriculum.tracks) {
-    lines.push(`${track.title} (${track.id})${track.retired ? " [retired]" : ""}`);
+    lines.push(`${text(track.title)} (${track.id})${track.retired ? " [retired]" : ""}`);
     if (track.summary !== undefined) {
-      lines.push(`  ${track.summary}`);
+      lines.push(`  ${text(track.summary)}`);
     }
     for (const node of track.nodes) {
       const marks = [node.role === "concept" ? "" : node.role, node.retired ? "retired" : ""]
         .filter((mark) => mark !== "")
         .map((mark) => ` [${mark}]`)
         .join("");
-      lines.push(`  - ${node.title} (${node.id})${marks}`);
+      lines.push(`  - ${text(node.title)} (${node.id})${marks}`);
       if (node.summary !== undefined) {
-        lines.push(`      ${node.summary}`);
+        lines.push(`      ${text(node.summary)}`);
       }
       if (node.requires.length > 0) {
         lines.push(`      requires: ${node.requires.join(", ")}`);

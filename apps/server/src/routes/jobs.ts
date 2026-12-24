@@ -21,7 +21,7 @@ export function mountJobRoutes(
   );
   app.get("/api/jobs", async (c) => {
     const { rig, op, parent, limit, before } = validate(jobListQuerySchema, c.req.query());
-    await jobs.reconcile();
+    await jobs.reconcileForPoll();
     return c.json(
       jobs.list({
         limit,
@@ -34,7 +34,7 @@ export function mountJobRoutes(
   });
   app.get("/api/jobs/:id", async (c) => {
     const { id } = validate(jobParamsSchema, c.req.param());
-    await jobs.reconcile();
+    await jobs.reconcileForPoll();
     const job = jobs.require(id);
     return c.json((await jobs.snapshot(id))?.job ?? job);
   });

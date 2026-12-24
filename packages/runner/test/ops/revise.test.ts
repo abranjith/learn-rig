@@ -473,11 +473,10 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
     expect(ids).toContain("subnets");
   });
 
-  it("stages the rig's starting pages for the agent, and the change set ignores the list", async () => {
+  it("keeps starting pages and reading instructions out of a closed revision", async () => {
     await approvedRig();
-    let list = "";
     const { adapter, env } = envFor((ws) => {
-      list = ws.read("start-pages.md");
+      expect(existsSync(join(ws.dir, "start-pages.md"))).toBe(false);
       return changeSet(ADD_AND_RENAME)(ws);
     });
     const result = await runJob(
@@ -488,10 +487,8 @@ describe("revise on an approved topic list", { timeout: 90_000 }, () => {
       env,
     );
     expect(result.status).toBe("succeeded");
-    expect(list).toContain(
-      "- https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html\n",
-    );
-    expect(adapter.calls[0]?.prompt).toContain("start-pages.md");
+    expect(adapter.calls[0]?.prompt).not.toContain("start-pages.md");
+    expect(adapter.calls[0]?.profile.web.fetchDomains).toEqual([]);
     expect((await git("show", "--name-only", "--format=", "HEAD")).trim()).toBe("curriculum.yaml");
   });
 

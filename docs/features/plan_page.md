@@ -35,13 +35,15 @@ Each change is saved at once. **Undo** stays under the header until your next ch
 
 After you approve a plan, you can still change its sites, its pages and any part that hasn't started. To change its topics, ask for changes.
 
-### Ask for bigger changes
+### Ask for bigger changes to a draft
 
 1. Select **Ask for changes**, or **Answer** next to a question from the agent.
-2. Describe what to add, drop or do differently, in up to 2,000 characters. Select **Send request**.
-3. Leave the page if you like. The agent researches your request and updates the plan.
+2. Describe what to add, drop or do differently in up to 2,000 characters.
+3. Select **Send request**. The agent updates the draft directly. You can undo the update.
 
-A draft changes directly, and you can undo the update. An approved course stays as it is, and the result waits for you as [changes to your course](#review-changes-to-your-course).
+If the course uses your own notes or tools, the agent changes the draft without searching the web. For topics without sources, select **Find sources** afterwards to review which names to share.
+
+For other drafts, your note, topic titles and summaries may appear in web searches.
 
 ### Change an approved course
 
@@ -64,6 +66,8 @@ If the course changed in the meantime and the changes no longer fit, ask for the
 ### Find sources
 
 A course without researched sources shows **No sources planned yet**. Select **Find sources** and the agent searches the web for each chapter. Topics that already have sources keep them. You can also build the course without this step, with the sites it may already read.
+
+If the course uses your own notes or tools, untick any names you want to keep private. Select **Find sources** again to start the search.
 
 On an approved course, new sites wait under **Changes ready for your review** until you select **Approve changes**.
 

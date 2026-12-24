@@ -1,4 +1,4 @@
-import { rm, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   apiErrorSchema,
@@ -62,6 +62,16 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+it("shares an import across task and build polls but permits a fresh import", async () => {
+  const reconcile = vi.spyOn(jobs, "reconcile");
+  await jobs.reconcileForPoll();
+  await jobs.activeBuilds();
+  await jobs.reconcileForPoll();
+  expect(reconcile).toHaveBeenCalledTimes(1);
+  await jobs.reconcile();
+  expect(reconcile).toHaveBeenCalledTimes(2);
+});
+
 function finalStatus(id: string) {
   return new Promise<void>((resolve) => {
     jobs.subscribe(id, (message) => {
@@ -112,13 +122,15 @@ it("starts a validated job with an argument array and records commits, output an
   expect(result.status).toBe(202);
   const started = jobSchema.parse(await result.json());
   expect(started.status).toBe("running");
+  const file = join(context.home.layout.creating, started.id, "answers.json");
+  expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ note: "-preserve -- literally" });
+  expect(started.args).not.toHaveProperty("note");
   expect(fake.spawns[0]?.args).toEqual([
     "rig-entry.js",
     "revise",
     context.cache.resolve(uuid).path,
     "--no-research",
-    "--",
-    "-preserve -- literally",
+    `--note-file=${join(context.home.layout.creating, started.id, "answers.json")}`,
     `--job-id=${started.id}`,
   ]);
   expect(fake.spawns[0]?.options.env.LEARN_RIG_HOME).toBe(context.home.home.path);
@@ -128,6 +140,7 @@ it("starts a validated job with an argument array and records commits, output an
   await log(started.id, "revise");
   fake.spawns[0]?.terminal.exit(1);
   await final;
+  await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
   expect((await jobs.snapshot(started.id))?.output).toBe("terminal output");
   expect(refresh).toHaveBeenCalledWith(uuid);
   expect(jobs.require(started.id)).toMatchObject({
@@ -412,36 +425,6 @@ it("runs a real child through node-pty", async ({ skip }) => {
   expect(result.exitCode).toBe(0);
   expect(output).toContain("terminal-ready");
 });
-
-it.runIf(process.platform === "win32")(
-  "preserves a fully quoted note through a real Windows PTY",
-  async ({ skip }) => {
-    const pty = await createPtyFactory().catch(() => undefined);
-    if (!pty) return skip("node-pty unavailable");
-    const note = '"two words"';
-    const helper =
-      'console.log(JSON.stringify([process.env.LEARN_RIG_SHELL_JOB,Buffer.from(process.argv[1],"base64url").toString("utf8"),process.argv.length]))';
-    const child = pty.spawn(
-      process.execPath,
-      ["-e", helper, "--", note, "--job-id=01ARZ3NDEKTSV4RRFFQ69G5FAV"],
-      {
-        cwd: context.folder,
-        env: { ...process.env, LEARN_RIG_SHELL_JOB: "1" },
-        cols: 100,
-        rows: 30,
-      },
-    );
-    let output = "";
-    child.onData((chunk) => {
-      output += chunk;
-    });
-    const result = await new Promise<{ exitCode: number }>((resolve) => {
-      child.onExit(resolve);
-    });
-    expect(result.exitCode).toBe(0);
-    expect(output).toContain(JSON.stringify(["encoded-revise", note, 3]));
-  },
-);
 
 describe("saved work of a running job", () => {
   it("tells clients after the course was reloaded, not before", async () => {

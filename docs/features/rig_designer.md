@@ -225,6 +225,10 @@ a search, or follow an instruction hidden on a page. So no run ever has both.
 `rig revise <rig> "<note>"` runs the Designer again with your note. What it may change depends
 on whether the topic list is approved.
 
+When you use **Ask for changes** in the app, learn-rig passes your note in a private file and
+deletes it after reading it. The note stays out of the command line and the job's logged arguments.
+If you type the command yourself, your shell may keep the note in its history.
+
 - **Proposed topic list:** the Designer rewrites the profile, the topic list and its open kind
   proposals to follow the note. Topics may be added, dropped, renamed or moved freely, because
   no lessons have been written for them yet. **Sources stay with their topic:**
@@ -233,8 +237,8 @@ on whether the topic list is approved.
     goes back to the Designer (`designer.renames.invalid`).
   - A topic that is dropped loses its sources. The output names it. `rig revert <job-id>` brings it
     back.
-  - Sources are then found for every topic without one, and for the topics whose sources your note asks
-    to change. See [Changing a proposed plan with research](#changing-a-proposed-plan-with-research).
+  - If the course uses your own sources, you search for pages separately. See
+    [Changing a proposed plan with research](#changing-a-proposed-plan-with-research).
 
   The runner-owned fields keep their committed values.
   A kind proposal that is already accepted or declined must stay unchanged
@@ -262,18 +266,19 @@ on whether the topic list is approved.
 
 #### Changing a proposed plan with research
 
-On a proposed plan, `rig revise` works like `rig new`: one parent job with a job for each step.
+**If the draft uses your own sources**, the Designer changes the outline without web access.
+The outline may contain details from your notes. To look for pages afterwards, choose **Find
+sources** or run `rig research <rig>`. You can review the names and choose which ones to share
+for that search.
+
+**If the draft has no private sources**, `rig revise` normally runs these steps together.
 
 1. **The outline.** The Designer can search the web and open public pages, except on sites you blocked.
-   This run has no access to your folders and servers. It sees the addresses and titles of the web pages
-   each topic has, and only the **number** of sources from your own material. It may also update what
+   It sees the addresses and titles of the web pages each topic has. It may also update what
    the course leaves out, the references and the questions for you.
 2. **Sources from the web** for topics without a source, and for the topics your note asks about. Your
    note guides the search. Earlier pages of a topic are replaced only when good new ones are found.
-3. **Your own notes**, when the course names a folder or server: they are matched to the same topics,
-   without any web access.
-
-Steps 2 and 3 are left out when no topic needs them, for example when your note only renames a topic.
+   This step is skipped when no topic needs it, for example when your note only renames a topic.
 
 - **Your note, topic titles and summaries may appear in web searches.** The command says so first.
 - **Blocked sites stay blocked.** The Designer can block another site when your note asks for it, and
@@ -283,8 +288,8 @@ Steps 2 and 3 are left out when no topic needs them, for example when your note 
 - **When the search fails,** the changed outline stays. The command exits with 1 and prints the
   `rig research` command that goes on.
 - **To undo it,** revert the jobs in the order the output lists them, the newest first.
-- **`--no-research`** changes the outline in one job with your own sources and no open web. Text the
-  Designer writes from your notes becomes part of the outline, so a later run on the web can see it.
+- **`--no-research`** changes the outline in one job without web access, even on a course with
+  approved sites.
 
 ### Changing an approved course
 

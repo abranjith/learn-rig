@@ -920,8 +920,9 @@ provides the task id, shared id reservations and any structured agent output.
     Otherwise like `new`, but HEAD's owned fields are kept (`ownedFieldsFromHead`), and a kind
     proposal whose status is no longer `proposed` may not change (`designer.proposal.locked`). Gates: the
     Designer gates.
-    Unless `noResearch` is set, this run is **open** (`revisesOpenly`, read from the arguments and the
-    committed course): it has the open web and no private source. `rig.yaml` is staged without local and
+    Because the editable draft may contain text from private notes, the CLI sets `noResearch`
+    whenever `hasPrivateSources` holds. The runner also refuses an open revision of such a draft.
+    For an open revision of a public draft, `rig.yaml` is staged without local and
     MCP ids, and `src/research/revise.ts` stages `current-sources.json` (web pages, and only a count of
     the rest) and `research.json`. The agent may answer with `research-requests.json`, a strict
     `{ topics }`; an id that is not in the outline goes back to it. A site it adds to `avoid` is blocked
@@ -1127,12 +1128,13 @@ control characters removed from every value.
 
 ### Sandbox profile builder (`packages/runner/src/profile/build-profile.ts`)
 
-**Provided pages.** For each job, `courseWebAccess` checks the rig at HEAD. If any active topic
-in an active track has a planned web page and `sourcePolicy` lists a local or MCP source, the
-whole course uses `provided` mode. This keeps the agent from sending private material to a site
-selected during research. Preflight, dry runs and task execution all use `sandboxPolicy` to
-remove every web domain and disable search for ops with source access, except `new`, `revise`
-and `research`. Local and MCP access stays in place. The runner's readers, source recorder and
+**Provided pages.** For each job, `courseWebAccess` checks the rig at HEAD. When `sourcePolicy`
+lists a local or MCP source, a research record or a planned web page on an active topic in an
+active track puts the whole course in `provided` mode. The record keeps this protection in place
+after the last page is removed. Preflight, dry runs and task execution use `sandboxPolicy` to
+remove every web domain and disable search for ops with source access, except `new` and
+`research`. A closed `revise` loses web access even outside `provided` mode.
+Local and MCP access stays in place. The runner's readers, source recorder and
 source-policy gate still use the full policy.
 
 `buildSandboxProfile(capabilities, policy, registry, workspace, platform)` is pure. It returns
@@ -1147,7 +1149,7 @@ source-policy gate still use the full policy.
 - With `capabilities.openWeb` the result is `web: { fetchDomains: [], search: true, open: true }`, and
   the rig's sources are left out whatever its policy names. `openWeb` together with `sources` is a
   mistake in the op and throws `ProfileBuildError`.
-- **Open and closed runs.** `new` with research and `research` in open mode are the only open runs.
+- **Open and closed runs.** `new`, `revise` and `research` can run with open web access.
   Everything else is closed. An op with both kinds chooses per run with `capabilitiesFor` and
   `policyFor`; read them through `ops/access.ts`. `localFolders` gives a closed run's `stage` the
   learner's folders, and always gives an open run none. `test/ops/open-web.test.ts` lists every op and
@@ -1798,7 +1800,9 @@ flowchart LR
   Pending -->|"rig plan edit --discard-changes or rig revert job-id"| Approved
 ```
 
-- On a proposed plan, `runResearchedRevise` (`apps/cli/src/revise-researched.ts`) runs a parent job
+- On a proposed plan with private sources, `rig revise` runs one closed job. The learner can
+  run `rig research` separately and choose which names to share before the search.
+- On a proposed plan without private sources, `runResearchedRevise` (`apps/cli/src/revise-researched.ts`) runs a parent job
   `revise` with the outline, then `research` for the topics without a source and those in the outline
   job's `planReport.requested`, then the closed notes pass. `rig new` shares these last two steps
   (`research-steps.ts`). `--no-research` runs a single job.
@@ -1984,7 +1988,10 @@ sequenceDiagram
 ```
 
 The server resolves the requested UUID through its catalog, validates the op and arguments,
-then launches the configured CLI in a PTY. For `plan-edit` it first tries the changes on the loaded
+then launches the configured CLI in a PTY. For a revision note, the server passes only the
+private file path in `--note-file`. The CLI reads and deletes the file. The server omits the
+note from stored job arguments, and parent and child jobs omit it from their logged arguments.
+For `plan-edit` it first tries the changes on the loaded
 rig and answers `409 plan_edit_refused`, without starting a job, when one can't apply. Each change
 becomes one `rig plan edit` flag, built by the contract's `planEditFlag`. The per-rig gate permits one running shell job per
 rig, with a maximum of four across the server. The runner's existing locks coordinate with
@@ -2179,7 +2186,7 @@ erDiagram
   jobs/<job-id>.jsonl          # job logs, 0600 on POSIX
   locks/<rig-uuid>.lock        # per-rig locks (path-<sha256>.lock for a rig without a uuid)
   cache/                       # reserved; nothing writes here yet
-  creating/<job-id>/           # 0700: answers.json (0600) of a course the app creates; deleted once
+  creating/<job-id>/           # 0700: answers.json (0600) for a new course or revision note, deleted once
                                # read, and again when the job ends or the server starts
   grading/<job-id>/            # 0700: submission.json, followup.json, outcome.json (0600) of a
                                # running grade job; removed after ingest

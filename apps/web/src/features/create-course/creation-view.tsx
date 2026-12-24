@@ -30,6 +30,7 @@ import { clearNewCourseDraft, readNewCourseDraft } from "../../lib/storage.js";
 import * as paths from "../../routes/paths.js";
 import { nowFromWork, nowText, SteadyLine } from "../build/now-line.js";
 import { readJobEvents, useJobStream } from "../jobs/stream.js";
+import { FindSourcesButton } from "../plan/find-sources.js";
 import { ErrorView } from "../shell/error-view.js";
 import { SessionExpired } from "../shell/session-expired.js";
 import { useShowToast } from "../shell/toast-provider.js";
@@ -272,19 +273,19 @@ function Creation({ job }: { job: Job }) {
           )}
         </Button>
         {state.kind === "chapters_failed" && rigUuid !== null && (
-          <Button
-            variant="outline"
-            className="w-full sm:w-auto"
+          <FindSourcesButton
+            label={copy.tryChapters}
+            rig={rigUuid}
+            isPrivate={stages.some(({ id }) => id === "notes")}
             disabled={retry.isPending}
-            onClick={() =>
+            args={{ tracks: [...state.chapters] }}
+            start={(args) =>
               retry.mutate(
-                { op: "research", rig: rigUuid, args: { tracks: [...state.chapters] } },
+                { op: "research", rig: rigUuid, args },
                 { onSuccess: ({ id }) => void navigate(paths.activityTask(id)) },
               )
             }
-          >
-            {copy.tryChapters}
-          </Button>
+          />
         )}
         {details}
       </div>

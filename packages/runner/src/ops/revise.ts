@@ -10,6 +10,7 @@ import {
   error,
   FIELD_SINCE,
   FrontMatterEditError,
+  hasPrivateSources,
   lessonTopics,
   levelIndex,
   NODES_DIR,
@@ -858,12 +859,20 @@ export const reviseOp: AgentOpDefinition<ReviseArgs> = {
     webSearch: true,
     openWeb: false,
   },
+  redactAgentContent: true,
+  logArgs({ note: _note, ...args }) {
+    return args;
+  },
   capabilitiesFor(ctx) {
     return revisesOpenly(ctx)
       ? { ...reviseOp.capabilities, sources: false, openWeb: true }
       : reviseOp.capabilities;
   },
   checkArgs({ noResearch }, rig) {
+    if (rig && !isApproved(rig) && !noResearch && hasPrivateSources(rig))
+      return [
+        "Use --no-research for a draft with private sources, then run rig research separately.",
+      ];
     return isApproved(rig) &&
       noResearch !== true &&
       rig !== undefined &&
@@ -952,7 +961,7 @@ export const reviseOp: AgentOpDefinition<ReviseArgs> = {
       prompt: [
         ...prompt,
         "The formats and rules are in reference/format.md.",
-        ...((head.manifest.startPages?.length ?? 0) > 0
+        ...(open && (head.manifest.startPages?.length ?? 0) > 0
           ? [`Start reading at the pages in ${START_PAGES_FILE}.`]
           : []),
       ].join("\n"),

@@ -78,14 +78,6 @@ async function openPlan(page: Page, title: string) {
   await page.getByRole("link", { name: "View plan" }).click();
   await expect(page.getByRole("heading", { level: 1, name: `Plan for ${title}` })).toBeVisible();
 }
-async function openLesson(page: Page, topic: string) {
-  await page.getByRole("radio", { name: "List", exact: true }).click();
-  await main(page)
-    .getByRole("link", { name: new RegExp(`^${topic}`) })
-    .first()
-    .click();
-  await expect(page.getByRole("heading", { level: 1, name: topic })).toBeVisible();
-}
 
 /** Accessibility and plain words in both themes, and no sideways scroll on a phone. */
 async function check(page: Page, state: string, selector = "main") {
@@ -172,6 +164,10 @@ test.describe("changing an approved course", () => {
       .getByRole("dialog", { name: "Undo this build?" })
       .getByRole("button", { name: "Undo this build" })
       .click();
+    // The file disappears before the undo process releases the course folder on Windows.
+    await expect(main(page).getByText("Undone by task", { exact: false }).first()).toBeVisible(
+      partWait,
+    );
     const written = join(root(), "spanish-mini", "nodes", "there-is", "L0.md");
     await expect.poll(() => existsSync(written), partWait).toBe(false);
     expect(await read("curriculum.yaml")).toContain("id: there-is");

@@ -218,10 +218,14 @@ When the rig becomes its own repository:
 - **A sandbox profile built for you.** What the agent may do depends on the op's
   capabilities, the committed rig's source policy and planned pages, and your registry. No op can run
   code. See [Agent Adapter and Claude Code](agent_adapter.md) for what a run may do.
-- **Courses with planned pages and private sources.** If any active topic has a planned web
-  page and the course lists a local or MCP source, the agent loses live web access and search
-  across the course for `rig author` and `rig refresh`. Local and MCP sources remain available.
-  The same limits appear in `--dry-run`. This rule leaves `new`, `revise` and `research` unchanged.
+- **Changing a draft with private sources.** `rig revise` changes the draft without the web.
+  Run `rig research` separately to choose which names to share. On any course,
+  `rig revise --no-research` blocks both search and live access to approved sites.
+- **Building and refreshing with private sources.** If the course lists a local or MCP source
+  and has a research record (`research.yaml`) or a planned web page on an active topic,
+  the agent has no live web access or search during `rig author` and `rig refresh`.
+  Removing the last planned page keeps this limit in place while the research record remains.
+  Local and MCP sources remain available. The same limits appear in `--dry-run`.
   - Before the first attempt, the runner opens the topic's planned pages, up to four at a
     time. Refresh also opens pages for the records being refreshed. Retries reuse the results.
   - `context/planned-sources.md` lists each planned page's file, such as `context/pages/01.md`,
@@ -635,26 +639,26 @@ Every op run that gets past preflight and the rig lock writes `<home>/jobs/<job-
 (a dry run writes none), one JSON object per line, written as it happens. The job id is a 26-character ULID, so logs sort by start time. Every
 line has `v` (1), `jobId`, `at` (UTC time), `seq` and `type`:
 
-| `type`              | What it records                                                                                                                                                                                                  |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `job_start`         | Op and version, `origin` (`cli` or `shell`), the rig (`uuid`, `id`, `path`), arguments, agent, model, concurrency, budget, and `parent`, the job it belongs to.                                                  |
-| `job_plan`          | Every planned task with its id and scope, once planning is done. Task totals come from it, so a retry never counts twice.                                                                                        |
-| `task_start`        | Task id, scope and attempt number.                                                                                                                                                                               |
-| `agent_event`       | Each agent event (tool results cut to 2,048 characters). Never the prompt.                                                                                                                                       |
-| `ids_assigned`      | Suggested ids and the ids learn-rig assigned.                                                                                                                                                                    |
-| `source_recorded`   | A recorded source: node, record id, how it was read, its hash and the normalization version.                                                                                                                     |
-| `source_checked`    | Refresh planning result for a cited record, with node, record ID, read locator and the new hash or a read problem.                                                                                               |
-| `source_unrecorded` | A cited source that could not be recorded, and why.                                                                                                                                                              |
-| `web_page`          | A page the agent opened through the page tool in an open-web run: every host that was contacted or refused, and the result.                                                                                      |
-| `page_checked`      | A page or note learn-rig opened, or refused to open: a source an agent proposed, a page you added, or a planned page before approval. Every host, the result and why it was refused; never the text of the page. |
-| `gate_result`       | Whether the gates passed, error and warning counts, and the first 50 diagnostics.                                                                                                                                |
-| `retry`             | Why a task is retried: `gates` or an agent error code.                                                                                                                                                           |
-| `usage`             | Tokens and cost of an attempt.                                                                                                                                                                                   |
-| `commit`            | The commit's sha, scope, time and repository-relative paths.                                                                                                                                                     |
-| `task_end`          | `succeeded`, `failed`, `cancelled` or `skipped`, with the error.                                                                                                                                                 |
-| `job_stopped`       | When the runner reports a stop, this event comes just before `job_end`. It gives the `code`, `message` and, if known, the usage limit reset time (`resetsAt`).                                                   |
-| `job_problem`       | Why a job started by the app could not start, as a code such as `agent_missing` or `git_identity`. `items` can name pages or source ids, never answers or raw error text. Such a log has no `job_start`.         |
-| `job_end`           | `succeeded`, `failed` or `cancelled`, the exit code, the number of commits and the cost (and `rigUuid` for a new rig).                                                                                           |
+| `type`              | What it records                                                                                                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `job_start`         | Op and version, `origin` (`cli` or `shell`), the rig (`uuid`, `id`, `path`), arguments, agent, model, concurrency, budget, and `parent`, the job it belongs to. Parent and child jobs omit your revision note from the arguments. |
+| `job_plan`          | Every planned task with its id and scope, once planning is done. Task totals come from it, so a retry never counts twice.                                                                                                         |
+| `task_start`        | Task id, scope and attempt number.                                                                                                                                                                                                |
+| `agent_event`       | Each agent event (tool results cut to 2,048 characters). Never the prompt.                                                                                                                                                        |
+| `ids_assigned`      | Suggested ids and the ids learn-rig assigned.                                                                                                                                                                                     |
+| `source_recorded`   | A recorded source: node, record id, how it was read, its hash and the normalization version.                                                                                                                                      |
+| `source_checked`    | Refresh planning result for a cited record, with node, record ID, read locator and the new hash or a read problem.                                                                                                                |
+| `source_unrecorded` | A cited source that could not be recorded, and why.                                                                                                                                                                               |
+| `web_page`          | A page the agent opened through the page tool in an open-web run: every host that was contacted or refused, and the result.                                                                                                       |
+| `page_checked`      | A page or note learn-rig opened, or refused to open: a source an agent proposed, a page you added, or a planned page before approval. Every host, the result and why it was refused; never the text of the page.                  |
+| `gate_result`       | Whether the gates passed, error and warning counts, and the first 50 diagnostics.                                                                                                                                                 |
+| `retry`             | Why a task is retried: `gates` or an agent error code.                                                                                                                                                                            |
+| `usage`             | Tokens and cost of an attempt.                                                                                                                                                                                                    |
+| `commit`            | The commit's sha, scope, time and repository-relative paths.                                                                                                                                                                      |
+| `task_end`          | `succeeded`, `failed`, `cancelled` or `skipped`, with the error.                                                                                                                                                                  |
+| `job_stopped`       | When the runner reports a stop, this event comes just before `job_end`. It gives the `code`, `message` and, if known, the usage limit reset time (`resetsAt`).                                                                    |
+| `job_problem`       | Why a job started by the app could not start, as a code such as `agent_missing` or `git_identity`. `items` can name pages or source ids, never answers or raw error text. Such a log has no `job_start`.                          |
+| `job_end`           | `succeeded`, `failed` or `cancelled`, the exit code, the number of commits and the cost (and `rigUuid` for a new rig).                                                                                                            |
 
 For author attempts that log question reconciliation, `ids_assigned.practice` lists the
 `kept`, `retired` and `added` question ids.

@@ -119,6 +119,7 @@ export function PlanContent({
         rig={rig.uuid}
         disabled={disabled}
         gitInit={gitInit}
+        privateDraft={plan.status !== "approved" && openWeb.private}
         update={plan.status === "approved" ? openWeb : undefined}
         asked={asked}
         onStarted={task.follow}

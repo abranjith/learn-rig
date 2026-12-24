@@ -350,7 +350,7 @@ export function checkArgvLength(
     code: "argv_too_long",
     message:
       sites >= (argv[biggest]?.length ?? 0) && sites > 0
-        ? "This course has too many approved sites for this computer?s command line. Use rig plan edit to remove sites you no longer need."
+        ? "This course has too many approved sites for this computer's command line. Use rig plan edit with --block-site to remove sites you no longer need."
         : `the command line is ${size} characters, over the limit of ${limit}; the biggest argument is the ${name} (${argv[biggest]?.length ?? 0} characters)`,
     retryable: false,
   };

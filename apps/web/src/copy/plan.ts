@@ -147,7 +147,9 @@ export const planCopy = {
   openTask: "Open task",
 
   askForChanges: "Ask for changes",
-  askHint: `Describe what to add, drop or do differently. The agent researches it and updates the plan. ${allowance}`,
+  privateDraftHint:
+    "The agent will change the plan without searching the web. Afterwards, choose Find sources to review which names to share.",
+  askHint: `Describe what to add, drop or do differently. The agent updates the plan. Your note, topic titles and summaries may appear in web searches. ${allowance}`,
   whatShouldChange: "What should change?",
   sendRequest: "Send request",
 

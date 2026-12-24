@@ -899,12 +899,17 @@ rig revise <rig> ["<note>"] [--deepen <chapter>…] [--to <depth>] [--no-researc
 ```
 
 `rig revise` runs the Designer again with your note, in your own words. It needs Claude Code.
-The note can be left out only with `--deepen`.
+The note can be left out only with `--deepen`. When you use **Ask for changes** in the app,
+the app passes the note in a private file that the command deletes after reading it. The note
+stays out of task logs. A note you type in a terminal can appear in your shell history.
 
 - **Proposed topic list:** the Designer rewrites the profile and topic list to follow the note.
   The output is a diff of `curriculum.yaml`, the new outline, the Designer's notes and
   ``Next: `rig approve <rig>` when it looks right, or revise it again.``
-  - **Sources follow.** learn-rig then looks for sources for new topics, and for topics whose sources
+  - **With your own notes or tools**, the Designer changes the draft without web access.
+    Select **Find sources** in the app or run `rig research <rig>` separately to review the names
+    you want to share before searching.
+  - **Otherwise**, learn-rig looks for sources for new topics, and for topics whose sources
     your note asks to change, such as "find easier pages for grind size". Each step is a job of its own.
     The output lists the commands that undo them, the newest first.
   - **Your note, topic titles and summaries may appear in web searches.** Add `--no-research` to change
@@ -981,8 +986,11 @@ rig approve <rig> [--json] [--dry-run] [--git-init | --no-git-init]
     page, exit code 1.
 - **A researched plan** is checked first. Every topic except a chapter's challenge needs a source, or
   the command exits with 3 and lists the topics. Then learn-rig opens every planned page. When all of
-  them open, lessons may read the sites of the plan, and the output lists the new ones. When one doesn't,
+  them open, the command lists any newly approved sites. When one doesn't,
   nothing changes, the command exits with 1 and prints how to remove the page. Run it again to retry.
+  If the course uses your own notes or tools, learn-rig opens the planned pages for the agent.
+  As long as the course keeps its `research.yaml` file, removing the last planned page still leaves
+  the agent without live web access when writing or refreshing lessons.
 - **Sites that wait on an approved course** are allowed the same way, together with a pending change set
   when there is one. Only the pages on those sites are opened.
 - **Nothing to approve** makes no commit and exits 0.
@@ -1564,6 +1572,9 @@ keeps your goal and what you already know in its `rig.yaml`, because later lesso
 | **Research was interrupted**, no course | Nothing, or an empty folder you can ignore | The app closed too early. Start again. You can use the same short name.      |
 | Any of these with **Open the plan**     | The topics and the sources found so far    | Open the plan. Add pages yourself, or run `rig research <rig>` for the rest. |
 | **{n} chapters need sources**           | The rest of the plan                       | Select **Try these chapters again**, or open the plan.                       |
+
+If you added your own notes or tools, **Try these chapters again** shows the names the search
+could use. Untick any names you want to keep private, then select **Find sources**.
 
 Closing the app with Ctrl+C stops the research first and waits up to 15 seconds. After a crash,
 `rig serve` can refuse to start for about ten seconds, until the old lock runs out. Open the same page

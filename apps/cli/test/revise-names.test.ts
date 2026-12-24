@@ -1,16 +1,7 @@
 // @module-tag git
 import { describe, expect, it } from "vitest";
 import type { Prompter } from "../src/prompts.js";
-import {
-  agent,
-  call,
-  course,
-  freshCourse,
-  repo,
-  revise,
-  start,
-  web,
-} from "./helpers/update-course.js";
+import { agent, call, freshCourse, repo, revise, start } from "./helpers/update-course.js";
 
 freshCourse();
 

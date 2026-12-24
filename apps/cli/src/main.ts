@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { CONTRACT_VERSION, ulidSchema } from "@learn-rig/contract";
+import { CONTRACT_VERSION } from "@learn-rig/contract";
 import type { AgentAdapter, BuildEnv, RunnerEnv } from "@learn-rig/runner";
-import { ENCODED_REVISE_ARGV, type PtyFactory } from "@learn-rig/server";
+import type { PtyFactory } from "@learn-rig/server";
 import { HomeError } from "@learn-rig/store";
 import { Command, CommanderError } from "commander";
 import { z } from "zod";
@@ -148,32 +148,10 @@ export async function run(
 ): Promise<number> {
   try {
     // A bare `rig` shows help (exit 0) rather than commander's missing-command error.
-    const args = argv.length === 0 ? ["--help"] : shellJobArgs(argv, io.env.LEARN_RIG_SHELL_JOB);
+    const args = argv.length === 0 ? ["--help"] : [...argv];
     await buildProgram(io, registrars).parseAsync(args, { from: "user" });
     return EXIT_CODES.ok;
   } catch (error) {
     return handleError(error, io);
   }
-}
-
-/** The server appends its own id after the note. Move only that token before Commander's '--'. */
-export function shellJobArgs(argv: readonly string[], shellJob: string | undefined): string[] {
-  const args = [...argv];
-  const separator = args.indexOf("--");
-  const last = args.at(-1);
-  if (
-    (shellJob === "1" || shellJob === ENCODED_REVISE_ARGV) &&
-    args[0] === "revise" &&
-    separator >= 0 &&
-    last?.startsWith("--job-id=") &&
-    args.length === separator + 3 &&
-    ulidSchema.safeParse(last.slice("--job-id=".length)).success
-  ) {
-    if (shellJob === ENCODED_REVISE_ARGV) {
-      args[separator + 1] = Buffer.from(args[separator + 1] ?? "", "base64url").toString("utf8");
-    }
-    args.pop();
-    args.splice(separator, 0, last);
-  }
-  return args;
 }

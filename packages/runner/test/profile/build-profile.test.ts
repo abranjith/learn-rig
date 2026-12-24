@@ -284,7 +284,9 @@ it("isolates mixed courses even with search enabled", async () => {
     expect(profile.web).toMatchObject({ open: false, search: false, fetchDomains: [] });
     expect(profile.mcpServers.length).toBe(op.capabilities.sources ? 1 : 0);
   }
-  expect(sandboxPolicy(authorOp, { ...rig, content: new Map() }, full)).toBe(full);
+  const noPages = { ...rig, content: new Map() };
+  expect(sandboxPolicy(authorOp, noPages, full).web).toMatchObject({ domains: [], search: false });
+  expect(sandboxPolicy(authorOp, { ...noPages, research: undefined }, full)).toBe(full);
   expect(
     sandboxPolicy(
       authorOp,

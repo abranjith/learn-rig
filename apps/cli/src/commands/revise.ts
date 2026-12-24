@@ -1,18 +1,29 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { CURRICULUM_FILE, coursePlan, type Rig } from "@learn-rig/contract";
+import { readFile, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import {
+  CURRICULUM_FILE,
+  coursePlan,
+  hasPrivateSources,
+  type Rig,
+  reviseArgsSchema,
+  ulidSchema,
+} from "@learn-rig/contract";
 import { hasOwnSources, type JobResult, RESEARCH_BUDGET_USD, reviseOp } from "@learn-rig/runner";
 import type { Command } from "commander";
+import { readAnswerFile } from "../answer-file.js";
 import { loadRigAt } from "../course-text.js";
 import { formatOutline, unifiedDiff } from "../curriculum-print.js";
 import { UsageError } from "../errors.js";
+import { homeFor } from "../home.js";
 import type { CliIo } from "../main.js";
 import { addOpOptions, type OpFlags, prepareOpRun, runPreparedOp } from "../op-command.js";
+import { plain } from "../plan-print.js";
 import { runApprovedRevise } from "../revise-approved.js";
 import { runResearchedRevise } from "../revise-researched.js";
 import { addNameOptions, type NameFlags } from "../shared-names.js";
 
 interface ReviseFlags extends OpFlags, NameFlags {
+  readonly noteFile?: string;
   readonly deepen?: string[];
   readonly to?: string;
   /** `--no-research`. */
@@ -64,7 +75,9 @@ export function proposedChange(
 
 function notesText(result: JobResult): string {
   const notes = result.tasks.flatMap((task) => task.notes ?? []);
-  return notes.length === 0 ? "" : ["Notes:", ...notes.map((line) => `  ${line}`)].join("\n");
+  return notes.length === 0
+    ? ""
+    : ["Notes:", ...notes.map((line) => `  ${plain(line)}`)].join("\n");
 }
 
 export const nextAfterRevise = (rigArg: string) =>
@@ -90,6 +103,7 @@ export function registerRevise(program: Command, io: CliIo): void {
       "change a rig's plan: rewrites a proposed plan, or prepares changes to an approved one for you to review; sources for new topics are found on the web",
     )
     .argument("<rig>", "rig folder or id")
+    .option("--note-file <file>", "read and delete a private note from the app")
     .argument("[note]", "what to change, in your own words (optional with --deepen)")
     .option(
       "--deepen <chapter>",
@@ -101,6 +115,24 @@ export function registerRevise(program: Command, io: CliIo): void {
   addNameOptions(cmd);
   addOpOptions(cmd, { agent: true }).action(
     async (rigArg: string, note: string | undefined, flags: ReviseFlags) => {
+      if (flags.noteFile !== undefined) {
+        if (note !== undefined || !flags.jobId || io.env.LEARN_RIG_SHELL_JOB !== "1")
+          throw new UsageError("--note-file is for an app task without a positional note");
+        const file = resolve(io.cwd, flags.noteFile);
+        const { layout } = await homeFor(io);
+        if (
+          !ulidSchema.safeParse(flags.jobId).success ||
+          file !== join(layout.creating, flags.jobId, "answers.json")
+        )
+          throw new UsageError("--note-file must belong to this app task");
+        try {
+          note = (
+            await readAnswerFile(io.cwd, file, reviseArgsSchema.pick({ note: true }), "--note-file")
+          ).note;
+        } finally {
+          await rm(file, { force: true });
+        }
+      }
       const deepen = [...new Set(flags.deepen ?? [])];
       const noResearch = flags.research === false;
       if (note === undefined && deepen.length === 0) {
@@ -142,8 +174,13 @@ export function registerRevise(program: Command, io: CliIo): void {
         );
       }
       const beforeText = await curriculumAt(run.rigDir);
-      const args = { note, ...(noResearch ? { noResearch: true } : {}) };
-      const researches = !noResearch && before !== undefined;
+      const privateDraft = before !== undefined && hasPrivateSources(before);
+      if (privateDraft && !noResearch && !flags.json)
+        io.stdout.write(
+          "This draft uses private sources. The plan will change without the web. Run rig research separately to choose which names to share.\n",
+        );
+      const args = { note, ...(noResearch || privateDraft ? { noResearch: true } : {}) };
+      const researches = !noResearch && !privateDraft && before !== undefined;
       if (researches && flags.dryRun !== true) {
         await runResearchedRevise({ io, ref: rigArg, run, args, beforeText });
         return;

@@ -6,7 +6,6 @@ import {
   agent,
   COMPOST,
   call,
-  course,
   freshCourse,
   home,
   logs,
@@ -48,6 +47,7 @@ describe("rig revise on an approved course", { timeout: 90_000 }, () => {
     ]);
 
     const [parent, ...children] = logs();
+    for (const start of [parent, ...children]) expect(start?.args).not.toHaveProperty("note");
     expect(parent).toMatchObject({ op: "revise" });
     expect(children.map((event) => [event?.op, event?.parent])).toEqual([
       ["plan-edit", parent?.jobId],

@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { mkdirSync, realpathSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -41,6 +41,7 @@ import {
 } from "@learn-rig/store";
 import { BuildHistory } from "../builds/history.js";
 import { currentBuildState, endedBuildState, phaseOf, summarizeBuild } from "../builds/summary.js";
+import { ANSWERS_FILE } from "../courses/create.js";
 import { ApiError, validate } from "../errors.js";
 import type { ServerLogger } from "../logger.js";
 import { buildGradeArgv, buildJobArgv, buildNewArgv, type GradeJobFiles } from "./argv.js";
@@ -276,13 +277,29 @@ export class JobRunner {
     return this.start(request);
   }
 
+  #noteFile(id: string) {
+    return join(this.#options.home.layout.creating, id, ANSWERS_FILE);
+  }
+
+  #removeNote(id: string) {
+    try {
+      rmSync(this.#noteFile(id), { force: true });
+      rmdirSync(join(this.#options.home.layout.creating, id));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+        this.#options.logger.warn({ jobId: id }, "could not remove the private note file");
+    }
+  }
+
   start(input: unknown): Job {
     if (this.#closed) throw new ApiError(409, "not_running", "The server is shutting down");
     const request = validate(jobRequestSchema, input);
+    const args: Record<string, unknown> = { ...request.args };
+    delete args.note;
     return this.#launch({
       request,
-      args: { ...request.args, ...(request.flags ? { flags: request.flags } : {}) },
-      argv: (rigPath, id) => buildJobArgv(request, rigPath, id),
+      args: { ...args, ...(request.flags ? { flags: request.flags } : {}) },
+      argv: (rigPath, id) => buildJobArgv(request, rigPath, id, this.#noteFile(id)),
       terminal: request.terminal,
       check: () => {
         const rig = this.#options.loadedRig?.(request.rig);
@@ -404,7 +421,18 @@ export class JobRunner {
     if (isBuild)
       this.#builds.setBuildState(id, { state: "running", reason: null, continuesAt: null });
     let child: PtyProcess;
+    let created = false;
     try {
+      if (request.op === "revise" && request.args.note !== undefined) {
+        // Share the creation sweep so a crash cannot strand a note.
+        mkdirSync(home.layout.creating, { recursive: true, mode: 0o700 });
+        mkdirSync(join(home.layout.creating, id), { mode: 0o700 });
+        created = true;
+        writeFileSync(this.#noteFile(id), JSON.stringify({ note: request.args.note }), {
+          mode: 0o600,
+          flag: "wx",
+        });
+      }
       child = this.#options.pty.spawn(file, [...args, ...spec.argv(cwd, id)], {
         cwd,
         env: {
@@ -417,6 +445,7 @@ export class JobRunner {
         ...(spec.terminal ?? { cols: 100, rows: 30 }),
       });
     } catch (error) {
+      if (created) this.#removeNote(id);
       this.#repo.finishJob(id, {
         status: "failed",
         exitCode: null,
@@ -703,6 +732,8 @@ export class JobRunner {
     } catch {
       this.#options.logger.error({ jobId: id }, "could not finalize job");
     } finally {
+      if (session.request.op === "revise" && session.request.args.note !== undefined)
+        this.#removeNote(id);
       this.#active.delete(id);
       this.#own.delete(id);
       session.expiration = setTimeout(
@@ -787,14 +818,14 @@ export class JobRunner {
     return { job, summary };
   }
 
-  /** Open pages ask for builds all the time, and only a build from a terminal needs the import. */
-  async #reconcileBuilds(): Promise<void> {
+  /** Share a recent import across task and build polls. Followers still request a fresh import. */
+  async reconcileForPoll(): Promise<void> {
     if (performance.now() - this.#reconciledAt >= ACTIVE_RECONCILE_MS) await this.reconcile();
   }
 
   /** The newest build of a course, also when it has ended. */
   async latestBuild(rigUuid: string): Promise<BuildSummary | null> {
-    await this.#reconcileBuilds();
+    await this.reconcileForPoll();
     const id = this.#builds.newestBuild(rigUuid);
     const job = id === undefined ? undefined : this.#repo.getJob(id);
     return (job && this.#summary(job)) ?? null;
@@ -809,7 +840,7 @@ export class JobRunner {
 
   /** The newest build of each course that runs, waits or is paused, in that order. */
   async activeBuilds(): Promise<BuildSummary[]> {
-    await this.#reconcileBuilds();
+    await this.reconcileForPoll();
     const order = ["running", "waiting", "paused"];
     return this.#builds
       .listActiveBuilds()

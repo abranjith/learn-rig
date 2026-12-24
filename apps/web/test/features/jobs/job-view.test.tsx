@@ -186,6 +186,7 @@ it.each([
   ["refresh", { node: "one", checkOnly: true }, "rig refresh paper --node one --check-only"],
   ["next", { limit: 5, flags: { dryRun: true } }, "rig next paper --limit 5 --dry-run"],
   ["review", { bridges: false }, "rig review paper --no-bridges"],
+  ["revise", {}, 'rig revise paper "<note>"'],
   ["revise", { note: 'Add "examples"' }, 'rig revise paper "Add \\"examples\\""'],
   ["approve", {}, "rig approve paper"],
   [

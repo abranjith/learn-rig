@@ -1,8 +1,8 @@
 import { jobRequestSchema, MAX_PLAN_EDIT_CHARS, type PlanEdit } from "@learn-rig/contract";
-import { buildJobArgv, buildNewArgv, ENCODED_REVISE_ARGV } from "@learn-rig/server";
+import { buildJobArgv, buildNewArgv } from "@learn-rig/server";
 import { expect, it } from "vitest";
 import { defaultRegistrars } from "../src/commands/index.js";
-import { buildProgram, shellJobArgs } from "../src/main.js";
+import { buildProgram } from "../src/main.js";
 import { captureIo } from "./helpers/io.js";
 
 const rig = "6a1c5601-2a1d-4ae8-b461-18b502ac55e0";
@@ -32,8 +32,13 @@ const values = [
   ],
   ["next", { limit: 1 }, { limit: "1" }, []],
   ["review", { bridges: false, track: "one" }, { bridges: false, track: "one" }, []],
-  ["revise", { note }, { research: true }, [note]],
-  ["revise", { note, noResearch: true }, { research: false }, [note]],
+  ["revise", { note }, { research: true, noteFile: "private file" }, [undefined]],
+  [
+    "revise",
+    { note, noResearch: true },
+    { research: false, noteFile: "private file" },
+    [undefined],
+  ],
   ["revise", { deepen: { tracks: ["first"] } }, { deepen: ["first"], research: true }, [undefined]],
   [
     "revise",
@@ -44,8 +49,8 @@ const values = [
   [
     "revise",
     { note: '"quoted" 100% ^&|', deepen: { tracks: ["first"] } },
-    { deepen: ["first"] },
-    ['"quoted" 100% ^&|'],
+    { deepen: ["first"], noteFile: "private file" },
+    [undefined],
   ],
   ["author", { level: "L1", nodes: ["a", "b"] }, { level: "L1", node: ["a", "b"] }, []],
   [
@@ -81,7 +86,7 @@ it.each(values)(
         dryRun: true,
       },
     });
-    const argv = buildJobArgv(request, path, id);
+    const argv = buildJobArgv(request, path, id, "private file");
     expect(argv.at(-1)).toBe(`--job-id=${id}`);
     const io = captureIo({ env: { LEARN_RIG_SHELL_JOB: "1" } });
     const root = buildProgram(io, defaultRegistrars);
@@ -106,20 +111,10 @@ it.each(values)(
         dryRun: true,
       });
     });
-    await root.parseAsync(shellJobArgs(argv, "1"), { from: "user" });
+    await root.parseAsync(argv, { from: "user" });
     expect(called).toBe(true);
   },
 );
-
-it("restores the Windows terminal's encoded revise note before parsing the flags", () => {
-  const quoted = '"two words"';
-  expect(
-    shellJobArgs(
-      ["revise", path, "--", Buffer.from(quoted).toString("base64url"), `--job-id=${id}`],
-      ENCODED_REVISE_ARGV,
-    ),
-  ).toEqual(["revise", path, `--job-id=${id}`, "--", quoted]);
-});
 
 const PAGE = "https://www.example.org/a%20b?q=%22x%22&y=1=2";
 const EDITS: readonly PlanEdit[] = [
@@ -167,7 +162,7 @@ async function editsFrom(edits: readonly PlanEdit[]) {
     expect(folder).toBe(path);
     options = given;
   });
-  await root.parseAsync(shellJobArgs(argv, "1"), { from: "user" });
+  await root.parseAsync(argv, { from: "user" });
   expect(options).toMatchObject({ jobId: id, dryRun: true, gitInit: false });
   const read =
     Object.values(options).find(Array.isArray) ??
@@ -229,7 +224,7 @@ it.each([
       ?.action((...all) => {
         received = all;
       });
-    await root.parseAsync(shellJobArgs(argv, "1"), { from: "user" });
+    await root.parseAsync(argv, { from: "user" });
     expect(received[0]).toBe("house-plants");
     expect(received[1]).toMatchObject({ in: library, answers, jobId: id, ...options });
     if (!given.gitInit) expect(argv).not.toContain("--git-init");
