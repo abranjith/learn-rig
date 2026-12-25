@@ -36,29 +36,25 @@ describe("menus", () => {
   it("offer what a draft allows", async () => {
     openPlan(response());
     await heading();
-    expect(await menuItems("Change Chapter one")).toEqual([
+    expect(await menuItems("Edit Chapter one")).toEqual([
       "Move down",
       "Leave out Explore",
       "Remove chapter",
     ]);
-    expect(await menuItems("Change Topic soil")).toEqual([
-      "Move down",
-      "Add a page",
-      "Remove topic",
-    ]);
-    expect(await menuItems("Change Topic intro")).toEqual(["Add a page"]);
-    expect(await menuItems("Change stage 2")).toEqual(["Move up", "Remove stage"]);
-    expect(screen.queryByRole("button", { name: "Change Topic trial", hidden: true })).toBeNull();
+    expect(await menuItems("Edit Topic soil")).toEqual(["Move down", "Add a page", "Remove topic"]);
+    expect(await menuItems("Edit Topic intro")).toEqual(["Add a page"]);
+    expect(await menuItems("Edit stage 2")).toEqual(["Move up", "Remove stage"]);
+    expect(screen.queryByRole("button", { name: "Edit Topic trial", hidden: true })).toBeNull();
   });
 
   it("hide topic edits on an approved course, and parts that have started", async () => {
     const parts = [part("a", { started: true }), part("b"), part("c")];
     openPlan(response({ plan: { ...approved, parts } }));
     await heading();
-    expect(screen.queryByRole("button", { name: "Change Chapter one", hidden: true })).toBeNull();
-    expect(await menuItems("Change Topic soil")).toEqual(["Add a page"]);
-    expect(screen.queryByRole("button", { name: "Change stage 1" })).toBeNull();
-    expect(await menuItems("Change stage 2")).toEqual(["Move down", "Remove stage"]);
+    expect(screen.queryByRole("button", { name: "Edit Chapter one", hidden: true })).toBeNull();
+    expect(await menuItems("Edit Topic soil")).toEqual(["Add a page"]);
+    expect(screen.queryByRole("button", { name: "Edit stage 1" })).toBeNull();
+    expect(await menuItems("Edit stage 2")).toEqual(["Move down", "Remove stage"]);
   });
 });
 
@@ -68,13 +64,13 @@ describe("a change", () => {
     await heading();
     const details = screen.getByText("Chapter one", { selector: "strong" }).closest("details");
     (details as HTMLDetailsElement).open = true;
-    await choose("Change Topic soil", "Remove topic");
+    await choose("Edit Topic soil", "Remove topic");
     await waitFor(() => expect(status()).toContain("Saving your change…"));
     expect(sent()).toEqual([
       ["/api/jobs", { op: "plan-edit", rig: response().rig.uuid, args: remove }],
     ]);
     expect(router.state.location.search).toBe(`?job=${ids.edit}`);
-    expect(button("Change stage 1").disabled).toBe(true);
+    expect(button("Edit stage 1").disabled).toBe(true);
     expect(button("Block docs.example.org").disabled).toBe(true);
     expect(button("Ask for changes").disabled).toBe(true);
     expect(button("Approve and build").disabled).toBe(true);
@@ -83,7 +79,7 @@ describe("a change", () => {
     end("succeeded", withoutSoil, { decision: "pending" });
     await waitFor(() => expect(status()).toContain("Plan updated."));
     expect(screen.queryByText("Topic soil")).toBeNull();
-    expect(button("Change stage 1").disabled).toBe(false);
+    expect(button("Edit stage 1").disabled).toBe(false);
     await waitFor(() =>
       expect(document.activeElement?.parentElement?.id).toBe("plan-menu-topic-water"),
     );
@@ -177,7 +173,7 @@ describe("a change", () => {
 describe("adding a page", () => {
   const url = "https://www.example.org/a";
   const openDialog = async () => {
-    await choose("Change Topic soil", "Add a page");
+    await choose("Edit Topic soil", "Add a page");
     await screen.findByRole("dialog", { name: "Add a page for Topic soil" });
     return screen.getByLabelText<HTMLInputElement>("Page address");
   };

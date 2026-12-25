@@ -47,6 +47,7 @@ function Plan({ rig }: { rig: RigDetail }) {
     );
   return (
     <PlanContent
+      key={plan.data.rig.uuid}
       response={plan.data}
       job={job.data}
       onTask={(id) =>

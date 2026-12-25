@@ -21,6 +21,7 @@ import { mountReviewRunRoutes } from "./routes/review-runs.js";
 import { mountRigRoutes, type RigRouteOptions } from "./routes/rigs.js";
 import { mountSearchRoute } from "./routes/search.js";
 import { mountSettingsRoutes } from "./routes/settings.js";
+import { mountSourceRoutes } from "./routes/sources.js";
 import {
   authorize,
   type LocalPort,
@@ -92,6 +93,7 @@ export function createApp({
     mountFlagRoutes(app, services.db, services.cache, services.clock);
     mountSearchRoute(app, services.db);
     mountSettingsRoutes(app, services.db, services.clock);
+    mountSourceRoutes(app, services.home, services.clock);
     mountIndexRoute(app, services.cache, services.clock, services.reconcile);
     const { db, cache, clock } = services;
     const ids = monotonicFactory();

@@ -60,6 +60,7 @@ function BuildForm({
   busy = false,
   gitInit,
   limit: lastLimit,
+  unsentAnswers,
   onStarted,
   children,
 }: {
@@ -71,6 +72,8 @@ function BuildForm({
   busy?: boolean;
   gitInit: boolean;
   limit: number | undefined;
+  /** Answers the learner typed that no request has taken to the agent. */
+  unsentAnswers: number;
   onStarted: () => void;
   children: ReactNode;
 }) {
@@ -153,6 +156,7 @@ function BuildForm({
           </div>
         </details>
       </form>
+      {unsentAnswers > 0 && <Text>{copy.answersUnsent(unsentAnswers)}</Text>}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Button
           type="submit"

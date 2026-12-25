@@ -61,19 +61,6 @@ describe("the main button", () => {
     expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
-  it("doesn't bring back a question that was closed before", async () => {
-    const question = "Which climate do you garden in?";
-    open(response({ plan: { questions: [question] } }));
-    await heading();
-    fireEvent.click(button(`Answer: ${question}`));
-    await screen.findByRole("dialog");
-    fireEvent.click(button("Cancel"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    fireEvent.click(button("Approve and build"));
-    expect(await screen.findByText("Writing your course")).toBeTruthy();
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
   it("sends the options the learner set", async () => {
     const { sent } = open(response());
     await heading();

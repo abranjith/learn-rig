@@ -104,6 +104,17 @@ export function suggestCourseId(topic: string, takenIds: readonly string[]): str
   }
 }
 
+/** The path as typed or pasted. Windows copies a path with quotes around it. */
+export const folderPath = (text: string) =>
+  text
+    .trim()
+    .replace(/^"(.*)"$/, "$1")
+    .trim();
+
+/** A name for a folder, from the last part of its path. */
+export const suggestSourceId = (path: string, takenIds: readonly string[]) =>
+  suggestCourseId(path.split(/[\\/]/).filter(Boolean).at(-1) ?? "", takenIds);
+
 const trimEnd = (id: string) => id.replace(/-+$/, "");
 
 /** The short name as the form shows it. */

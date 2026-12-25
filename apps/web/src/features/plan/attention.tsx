@@ -1,5 +1,5 @@
 import type { CoursePlan } from "@learn-rig/contract";
-import { Button, Card, CardContent, CardHeader, Heading, Text } from "@learn-rig/ui";
+import { Card, CardContent, CardHeader, Heading, Text } from "@learn-rig/ui";
 import type { ReactNode } from "react";
 import { planCopy as copy } from "../../copy/plan.js";
 import { showTopic } from "./chapter-list.js";
@@ -33,15 +33,7 @@ function Group({ items }: { items: readonly { key: string; content: ReactNode }[
 }
 
 /** What the learner should look at before approving. Not shown when there is nothing. */
-export function Attention({
-  plan,
-  findSources,
-  answer,
-}: {
-  plan: CoursePlan;
-  findSources: FindSources;
-  answer: { readonly disabled: boolean; readonly start: (question: string) => void };
-}) {
+export function Attention({ plan, findSources }: { plan: CoursePlan; findSources: FindSources }) {
   const topics = (reason: CoursePlan["attention"][number]["reason"]) =>
     plan.attention
       .filter((item) => item.reason === reason)
@@ -64,22 +56,6 @@ export function Attention({
       }));
   const none = topics("no-source");
   const one = topics("one-source");
-  const questions = plan.questions.map((question) => ({
-    key: question,
-    content: (
-      <div className="flex flex-wrap items-center gap-x-3">
-        <span className="min-w-0 flex-[1_1_15rem] wrap-anywhere">{copy.question(question)}</span>
-        <Button
-          variant="outline"
-          aria-label={`${copy.answer}: ${question}`}
-          disabled={answer.disabled}
-          onClick={() => answer.start(question)}
-        >
-          {copy.answer}
-        </Button>
-      </div>
-    ),
-  }));
   return (
     <>
       {!plan.researched && plan.size.topics > 0 && (
@@ -93,7 +69,7 @@ export function Attention({
           </CardContent>
         </Card>
       )}
-      {none.length + questions.length + one.length > 0 && (
+      {none.length + one.length > 0 && (
         <section
           aria-labelledby="plan-attention"
           className="space-y-3 rounded-xl bg-hl-yellow-soft p-4"
@@ -102,7 +78,6 @@ export function Attention({
             {copy.attention}
           </Heading>
           <Group items={none} />
-          <Group items={questions} />
           <Group items={one} />
           {none.length > 0 && <FindSourcesButton {...findSources} />}
         </section>

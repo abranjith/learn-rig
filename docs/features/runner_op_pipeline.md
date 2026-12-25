@@ -80,7 +80,7 @@ files. [Rig registration and discovery](local_server.md#how-to-use-it)
 
 A rig's source policy only **names** sources by id. What an id actually points to (a folder
 on your disk or an MCP server, with its secrets) lives in **your** registry in `config.json`,
-and only you add to it, with `rig sources add`. Nothing in a rig can add or change a registry
+and only you add to it, with `rig sources add` or, for a folder, **Add a folder of your own** in the app. Nothing in a rig can add or change a registry
 entry.
 
 - **Local sources** are folders of your own notes or documents. The folder must exist; it is

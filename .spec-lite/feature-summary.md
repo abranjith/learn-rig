@@ -179,18 +179,20 @@ Source spec: [spec.md](features/FEAT-031-single_progress_page/spec.md)
 - **Model:** the adapter's `started` event names the model really used; the pipeline logs `agent_started` for each attempt. Without it the page says Not recorded. Thinking is always Agent's default.
 - **Terminal:** closed, and made only when opened. It opens by itself for the one question an app task can ask, whether to set up Git.
 
-**FEAT-029 — Create a course in the app** *(updated: 2026-12-24 by fix)*
+**FEAT-029 — Create a course in the app** *(updated: 2026-12-25 by implement)*
 Source spec: [spec.md](features/FEAT-029-create_course_in_app/spec.md)
 - **Home → Add a course** offers **Create a new course** or **Add a folder**. Search has the action too. The form at `/create-course` asks for the topic, optional answers, a short name, registered sources, sites, pages, a model and a total limit. It asks for a Git tick when the library isn't in a repository. Answers stay in session storage until the course exists, without the tick.
 - **Progress** on the task's page (FEAT-031): two or three stages, one line on what happens now, and **Stop research**. When it ends while the page is open, the plan opens. Otherwise the page says why it ended, what was saved, and what to do. Retrying chapters with private sources asks which names to share. Home shows a row for each running creation; Activity shows the short name until the course exists.
+- **Add a folder of your own** in the form registers a folder (`POST /api/sources`) and ticks it. It says that the agent can read everything in it. A whole drive, or a folder that holds the learn-rig home or is in it, is refused; an existing source is never replaced. MCP sources and removal stay on the command line.
 - **Server:** `GET /api/new-rig-options` and `POST /api/rigs/new` start `rig new`; `POST /api/jobs` still refuses `new`. The answers go to `<home>/creating/<job>/answers.json`, deleted once read, when the job ends and at startup. The job gets its course at the first commit, or at the next import after a crash.
 - **`rig new`:** checks the agent before creating anything, reuses an empty folder or one with only an empty `.git`, takes `--max-total-usd`, and leaves the answers and the agent's text out of its log. An app job that can't start logs `job_problem` with a code.
 - **After a crash** the job is `interrupted` and the short name works again. A work folder that is still in use is removed at a later start.
 
-**FEAT-028 — Plan page in the app** *(updated: 2026-12-24 by implement; not yet run with a real agent)*
+**FEAT-028 — Plan page in the app** *(updated: 2026-12-25 by implement; not yet run with a real agent)*
 Source spec: [spec.md](features/FEAT-028-plan_page/spec.md)
 - **`/courses/:course/plan`** shows a course's chapters, topics with their sources, open questions, what was left out, sites (over five, those that need nothing fold away with a filter) and build order. View plan in the course header, Review the plan on an unapproved course, Course tools and search open it. Course tools no longer approves or revises.
 - **Changes** are saved one at a time as `plan-edit` tasks with Undo. After approval only sites, pages and stages that haven't started can change. Edits that would be refused aren't offered.
+- **Questions for you** has a box under each question; empty means keep the agent's choice. One button sends all answers as one `revise` note of at most 2,000 characters, shortening questions but never answers. Answers stay in session storage until the task succeeds, and Next step names unsent ones. Items have a labelled **Edit** menu.
 - **Ask for changes** sends `revise`; on an approved course the result waits as Changes to your course (FEAT-030). **Find sources** sends `research` for the topics that need sources.
 - **Approve and build** starts one `build` task with an optional pause after each stage and an optional spending limit. A researched draft with topics without a source can't be approved. A course without Git needs the learner's tick first.
 - **API:** `GET /api/rigs/:rig/plan` returns the plan, waiting changes, `needsGitConsent` and the newest build. Jobs accept `research`. The course reloads after every `plan-edit` and `research`, also after a failure.

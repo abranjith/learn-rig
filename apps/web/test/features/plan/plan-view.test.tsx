@@ -179,10 +179,10 @@ describe("what needs attention", () => {
       ...Array.from({ length: 7 }, (_, n) => ({ ...short("soil", "no-source"), title: `T${n}` })),
       short("water", "one-source"),
     ].map((item, index) => ({ ...item, topic: index < 7 ? `t${index}` : item.topic }));
-    openPlan(response({ plan: { attention, questions: ["Which climate?"] } }));
+    openPlan(response({ plan: { attention } }));
     await heading();
     const text = section("Needs your attention").textContent ?? "";
-    const order = ["T0 has no", "T4 has no", "Show 2 more", "T6 has no", "The agent asks: Which"];
+    const order = ["T0 has no", "T4 has no", "Show 2 more", "T6 has no"];
     const places = [...order, "Topic water has only one source."].map((item) => text.indexOf(item));
     expect(places).toEqual([...places].sort((a, b) => a - b));
     expect(places).not.toContain(-1);
@@ -311,16 +311,16 @@ describe("the build order", () => {
     await heading();
     expect(rows()).toEqual([
       "Stage 1 · Basics1 of 4 lessons written · In progress",
-      "Stage 2 · More1 lesson · Ready",
-      "Stage 3 · CardsWaiting",
-      "Stage 4 · Tasks0 of 2 challenges · Ready",
+      "Stage 2 · More1 lesson · ReadyEdit",
+      "Stage 3 · CardsWaitingEdit",
+      "Stage 4 · Tasks0 of 2 challenges · ReadyEdit",
     ]);
   });
 
   it("has no states before approval", async () => {
     openPlan(response({ plan: { parts: parts.slice(1, 3) } }));
     await heading();
-    expect(rows()).toEqual(["Stage 1 · More1 lesson", "Stage 2 · Cards"]);
+    expect(rows()).toEqual(["Stage 1 · More1 lessonEdit", "Stage 2 · CardsEdit"]);
   });
 
   it("puts the sections in reading order", async () => {
@@ -333,7 +333,7 @@ describe("the build order", () => {
     const text = document.querySelector("main")?.textContent ?? "";
     const places = [
       "Plan for",
-      "Needs your attention",
+      "Questions for you",
       "Chapters",
       "Left out",
       "Sites this course may read",

@@ -217,11 +217,19 @@ test.describe("the plan page", () => {
     await openPlan(page);
     const state = page.getByTestId("plan-state");
     await expect(state).toHaveText("Draft");
-    await expect(page.getByText("The agent asks:", { exact: false })).toContainText(question);
+    // An answer can be written at any time, and is still there after a reload.
+    const answer = page.getByRole("textbox", { name: question, exact: true });
+    await answer.fill("Only in summer.");
+    await page.reload();
+    await expect(answer).toHaveValue("Only in summer.");
+    await expect(page.getByRole("button", { name: "Update the plan", exact: true })).toBeEnabled();
+    await expect(page.getByText("You have 1 answer the agent hasn't seen.")).toBeVisible();
+    await answer.fill("");
+    await expect(page.getByText("You have 1 answer the agent hasn't seen.")).toHaveCount(0);
 
     // Remove a topic, and take it back.
     await chapter(page).click();
-    const menu = page.getByRole("button", { name: `Change ${removed}`, exact: true });
+    const menu = page.getByRole("button", { name: `Edit ${removed}`, exact: true });
     await menu.click();
     await page.getByRole("menuitem", { name: "Remove topic" }).click();
     await expect(page.getByText("Plan updated.", { exact: true })).toBeVisible(partWait);
@@ -273,7 +281,7 @@ test.describe("the plan page", () => {
     const summary = main(page).locator("summary").filter({ hasText: "Water feel" });
     await summary.focus();
     await page.keyboard.press("Enter");
-    const menu = page.getByRole("button", { name: `Change ${removed}`, exact: true });
+    const menu = page.getByRole("button", { name: `Edit ${removed}`, exact: true });
     await menu.focus();
     await page.keyboard.press("Enter");
     const remove = page.getByRole("menuitem", { name: "Remove topic" });

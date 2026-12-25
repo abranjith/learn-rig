@@ -200,7 +200,17 @@ Send `{}` as the JSON body for Cancel, Keep, and Revert. Cancel requires a runni
 | `409 too_many_jobs`         | Four jobs are already running.                                                |
 | `422 source_not_registered` | A source ID isn't in your registry.                                           |
 
-The job has no `rigUuid` until its outline is saved. `POST /api/jobs` refuses `new`. The browser sends a short name, never a folder or command.
+`POST /api/sources` adds a folder to your sources. Send a source `id` and the full `path` of a local folder. It returns `201` with the `id` and `type`, or `200` when that folder already has this ID. The path isn't returned or logged. It can't add a program or a server, and never replaces a source.
+
+| Status and code                | Meaning                                                          |
+| ------------------------------ | ---------------------------------------------------------------- |
+| `409 source_id_taken`          | Another source has this ID.                                      |
+| `422 source_folder_incomplete` | The path isn't the full path of a local folder.                  |
+| `422 source_folder_missing`    | The folder can't be found.                                       |
+| `422 source_folder_file`       | The path leads to a file.                                        |
+| `422 source_folder_too_wide`   | It is a whole drive, holds the learn-rig home, or is part of it. |
+
+The job has no `rigUuid` until its outline is saved. `POST /api/jobs` refuses `new`. To create a course, the browser sends a short name and source IDs, never a folder or command.
 
 The server writes the answers to `<home>/creating/<job-id>/answers.json`, with a folder of mode 0700 and a file of mode 0600 on Linux and macOS. The command deletes the file once it has read it. The answers aren't in process arguments, environment variables, the database, API answers or server logs. When the job ends, and again when the server starts, the server removes that folder and the job's work folder in the OS temp folder. If a program still uses the work folder, the next start tries again.
 

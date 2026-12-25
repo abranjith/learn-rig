@@ -15,7 +15,8 @@ Open it with **View plan** in the course header, **Review the plan** on a course
 
 A label at the top says where the plan is: **Draft**, **Changes to review**, **Approved**, **Building**, **Waiting** or **Complete**. Next to it you see the number of chapters, topics, stages and lessons.
 
-- **Needs your attention** lists topics without a source, questions from the agent and topics with only one source. Select a topic to jump to it.
+- **Needs your attention** lists topics without a source and topics with only one source. Select a topic to jump to it.
+- **Questions for you** has what the agent asks, each with a box for your answer.
 - **Chapters** opens one chapter at a time. Each topic shows its depths and its sources, with the reason a page was picked. **Updated** is a date the page itself states. **Opened** is the day it was read, when the page states no date.
 - **Left out** tells you what the agent decided not to cover, and why.
 - **Sites this course may read** lists each site and how many topics use it, then the sites you blocked. With more than five, sites that need nothing from you fold into one line, such as **24 sites**. Open it to find or block one. Sites that wait for your approval always show.
@@ -28,16 +29,27 @@ Each change is saved at once. **Undo** stays under the header until your next ch
 
 | To change                 | Do this                                                                                                                                         |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| A chapter or a topic      | Open its menu to move it, remove it, add a page or leave out a depth.                                                                           |
+| A chapter or a topic      | Select **Edit** beside it to move it, remove it, add a page or leave out a depth.                                                               |
 | A page a topic will use   | Choose **Add a page** and enter an address that starts with `https`. The app opens the page first. Select **Remove** next to a page to drop it. |
 | A site                    | Select **Block** or **Allow**. A site that written lessons already use stays.                                                                   |
-| A stage that hasn't begun | Open its menu under **Build order** to move or remove it.                                                                                       |
+| A stage that hasn't begun | Select **Edit** beside it under **Build order** to move or remove it.                                                                           |
 
 After you approve a plan, you can still change its sites, its pages and any stage that hasn't started. To change its topics, ask for changes.
 
+### Answer the agent's questions
+
+The agent made a choice for each question, so you can leave any of them empty.
+
+1. Under **Questions for you**, answer the ones you want to change.
+2. Select **Update the plan**. All your answers go to the agent in one request. On an approved course the button is **Plan these changes**, and you review the result first.
+
+You can keep typing while the agent works. Your answers stay in this browser tab, also after a reload, until the agent has used them. If the task fails, they are still there to send again. If you approve a draft with answers you haven't sent, the build doesn't use them, and **Next step** says so.
+
+One request holds 2,000 characters. Long questions are shortened to make room, never your answers. If it still doesn't fit, the page says by how much.
+
 ### Ask for bigger changes to a draft
 
-1. Select **Ask for changes**, or **Answer** next to a question from the agent.
+1. Select **Ask for changes**.
 2. Describe what to add, drop or do differently in up to 2,000 characters.
 3. Select **Send request**. The agent updates the draft directly. You can undo the update.
 

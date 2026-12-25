@@ -131,6 +131,44 @@ export function clearNewCourseDraft() {
   }
 }
 
+export interface PlanAnswers {
+  /** The text under each question. */
+  readonly answers: Readonly<Record<string, string>>;
+  /** The task they were last sent with, until it has ended, and what was sent. */
+  readonly sent?: { readonly job: string; readonly answers: Readonly<Record<string, string>> };
+}
+const planAnswersKey = (rig: string) => `learn-rig.plan-answers:${rig}`;
+
+const texts = (value: unknown): Record<string, string> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(
+        Object.entries(value).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      )
+    : {};
+
+/** Answers to the questions of a plan. In this tab only, as they can be private. */
+export function readPlanAnswers(rig: string): PlanAnswers {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(planAnswersKey(rig)) ?? "null");
+    const answers = texts(value?.answers);
+    return typeof value?.sent?.job === "string"
+      ? { answers, sent: { job: value.sent.job, answers: texts(value.sent.answers) } }
+      : { answers };
+  } catch {
+    return { answers: {} };
+  }
+}
+
+export function writePlanAnswers(rig: string, value: PlanAnswers) {
+  try {
+    window.sessionStorage.setItem(planAnswersKey(rig), JSON.stringify(value));
+  } catch {
+    // The answers still work when browser storage is unavailable.
+  }
+}
+
 const RECENT_SEARCHES = "learn-rig.recent-searches";
 const RECENT_LIMIT = 5;
 

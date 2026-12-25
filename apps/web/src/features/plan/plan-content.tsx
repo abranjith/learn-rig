@@ -9,6 +9,7 @@ import * as paths from "../../routes/paths.js";
 import { BuildPanel } from "../build/build-panel.js";
 import { useShowToast } from "../shell/toast-provider.js";
 import { AddPageDialog } from "./add-page-dialog.js";
+import { usePlanAnswers } from "./answers.js";
 import { ApproveBar } from "./approve-bar.js";
 import { AskForChangesDialog } from "./ask-for-changes-dialog.js";
 import { Attention } from "./attention.js";
@@ -21,11 +22,13 @@ import { LeftOut } from "./left-out.js";
 import { PendingSites } from "./pending-changes.js";
 import { GitConsent, PlanHeader } from "./plan-header.js";
 import { PlanStatus } from "./plan-status.js";
+import { Questions } from "./questions.js";
 import { SiteRequests, useAnswerToast } from "./site-requests.js";
 import { Sites } from "./sites.js";
 import { planState } from "./state.js";
 import { DiscardChanges, UpdateView } from "./update-view.js";
 import { type PlanTask, usePlanTask } from "./use-plan-task.js";
+import type { ReviseTarget } from "./use-revise.js";
 
 /** Leads the learner to their changes once the task that prepared them has ended. */
 function useReadyChanges({ job, working }: PlanTask, { plan, update }: PlanResponse) {
@@ -58,7 +61,6 @@ export function PlanContent({
 }) {
   const { rig, plan, build, needsGitConsent, update, openWeb } = response;
   const [agreed, setAgreed] = useState(false);
-  const [asked, setAsked] = useState<{ question: string }>();
   const [pageFor, setPageFor] = useState<{ id: string; title: string }>();
   const { args } = useCourseBuild(rig.uuid);
   const gitInit = needsGitConsent && agreed;
@@ -77,13 +79,19 @@ export function PlanContent({
   const approve = { disabled, start: () => task.start({ op: "approve", args: {} }) };
   const editing: PlanEditing = { disabled, edit: task.edit, askForPage: setPageFor };
 
+  const answers = usePlanAnswers(rig.uuid, plan.questions);
+  const target: ReviseTarget = {
+    rig: rig.uuid,
+    gitInit,
+    privateDraft: plan.status !== "approved" && openWeb.private,
+    update: plan.status === "approved" ? openWeb : undefined,
+    onStarted: task.follow,
+  };
+
   const current = (
     <>
-      <Attention
-        plan={plan}
-        findSources={findSources({})}
-        answer={{ disabled, start: (question) => setAsked({ question }) }}
-      />
+      <Attention plan={plan} findSources={findSources({})} />
+      <Questions questions={plan.questions} answers={answers} disabled={disabled} target={target} />
       {update === null && <SiteRequests response={response} level={2} />}
       <ChapterList plan={plan} />
       <LeftOut items={plan.leftOut} />
@@ -100,6 +108,7 @@ export function PlanContent({
       busy={task.working}
       gitInit={gitInit}
       limit={args.maxTotalUsd}
+      unsentAnswers={plan.status === "approved" ? 0 : answers.unsent}
       onStarted={() => task.follow(undefined)}
     >
       {update !== null && update.problems.length === 0 && (
@@ -115,15 +124,7 @@ export function PlanContent({
           {updateCopy.approveOnly}
         </Button>
       )}
-      <AskForChangesDialog
-        rig={rig.uuid}
-        disabled={disabled}
-        gitInit={gitInit}
-        privateDraft={plan.status !== "approved" && openWeb.private}
-        update={plan.status === "approved" ? openWeb : undefined}
-        asked={asked}
-        onStarted={task.follow}
-      />
+      <AskForChangesDialog disabled={disabled} target={target} />
       {update !== null && (
         <DiscardChanges disabled={disabled} start={() => task.edit({ type: "discard-update" })} />
       )}

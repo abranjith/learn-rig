@@ -114,8 +114,8 @@
 - [x] One simple progress page for creating, building and tasks: steps that open for details, with the agent, model, limits and time, and a clear way back (discovered during: ui-simplify, user request) — done in FEAT-031
 - [ ] Show token use for a task once the agent runs through an SDK; until then the app shows time, never a dollar cost (discovered during: FEAT-031, user decision on 2026-12-24)
 - [ ] Let the learner choose a thinking level for a task (discovered during: FEAT-031)
-- [ ] Plan questions: a question with its answer box, answers kept locally, and one **Update the plan** button that sends them together; a labelled **Edit** instead of the menu icon (discovered during: ui-simplify, user request)
-- [ ] Add a source folder from the create-course form instead of the command line (discovered during: ui-simplify, user request)
+- [x] Plan questions: a question with its answer box, answers kept locally, and one **Update the plan** button that sends them together; a labelled **Edit** instead of the menu icon (discovered during: ui-simplify, user request) — done in plan-questions
+- [x] Add a source folder from the create-course form instead of the command line (discovered during: ui-simplify, user request) — done in add-source-folder
 - [ ] Make Git truly optional for a course. Every operation commits, and Undo needs those commits, so this needs an architecture decision first. Never turn Git on by itself (discovered during: ui-simplify, user decision on 2026-12-24)
 - [ ] In a language course, the research agent fills the familiar side with pages that teach the learner's own language to foreigners; tell the `research` skill to add a familiar-side page only when it explains a difference the learner needs, then check with a real run (discovered during: FEAT-024 TASK-012)
 

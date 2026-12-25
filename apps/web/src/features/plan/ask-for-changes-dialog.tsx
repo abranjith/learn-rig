@@ -1,4 +1,3 @@
-import { type OpenWeb, reviseArgsSchema } from "@learn-rig/contract";
 import {
   Button,
   Dialog,
@@ -10,113 +9,34 @@ import {
   DialogTitle,
   DialogTrigger,
   Label,
-  Text,
   Textarea,
 } from "@learn-rig/ui";
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
-import { ApiError } from "../../api/client.js";
-import { planKey, useStartJob } from "../../api/queries.js";
+import { useId, useState } from "react";
 import { planCopy as copy } from "../../copy/plan.js";
 import { updateCopy } from "../../copy/update.js";
 import { ErrorView } from "../shell/error-view.js";
-import { useSharedNames, WebChoice } from "./share-names.js";
-
-const MAX_NOTE = 2000;
-/** A long question is shortened, so there is room left for the answer. */
-const MIN_ANSWER = 1000;
-
-export function answerPrefix(question: string): string {
-  const room = MAX_NOTE - MIN_ANSWER - copy.answerTo("").length;
-  return copy.answerTo(
-    question.length <= room ? question : `${question.slice(0, room - 1).trimEnd()}…`,
-  );
-}
+import { WebChoice } from "./share-names.js";
+import { MAX_NOTE, type ReviseTarget, useRevise, validNote } from "./use-revise.js";
 
 /** Asks the agent for a bigger change. What was typed stays until a task has started. */
 export function AskForChangesDialog({
-  rig,
   disabled,
-  gitInit = false,
-  privateDraft = false,
-  update,
-  asked,
-  onStarted,
+  target,
 }: {
-  /** The course's UUID. */
-  rig: string;
   disabled: boolean;
-  gitInit?: boolean;
-  privateDraft?: boolean;
-  /** For an approved course, which gets changes to review: the names a search would use. */
-  update?: OpenWeb | undefined;
-  /** A question of the agent to answer. Each new object opens the dialog. */
-  asked?: { readonly question: string } | undefined;
-  onStarted: (id: string) => void;
+  target: ReviseTarget;
 }) {
-  const client = useQueryClient();
-  const start = useStartJob();
-  const [web, setWeb] = useState(true);
-  const shared = useSharedNames(update);
+  const { privateDraft, update } = target;
+  const { send, web, setWeb, shared, pending, error, reset } = useRevise(target);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
-  const [question, setQuestion] = useState<string>();
-  const prefix = useRef("");
-  /** A second click can come before the first one has disabled the button. */
-  const asking = useRef(false);
-  const returnTo = useRef<HTMLElement | null>(null);
-  /** The page can mount this again, such as when a build starts, with a question from before. */
-  const handled = useRef(asked);
   const id = useId();
-  const input = reviseArgsSchema.safeParse({ note: note.trim() });
-  // An answer needs more than the question it was opened with.
-  const ready = input.success && note.trim() !== prefix.current.trim();
-
-  useEffect(() => {
-    if (!asked || handled.current === asked) return;
-    handled.current = asked;
-    const next = answerPrefix(asked.question);
-    const untouched = prefix.current;
-    prefix.current = next;
-    returnTo.current = document.activeElement as HTMLElement | null;
-    setQuestion(asked.question);
-    setNote((typed) => {
-      if (typed.includes(next)) return typed;
-      if (typed.trim() === untouched.trim()) return next;
-      const both = `${typed.trimEnd()}\n\n${next}`;
-      return both.length < MAX_NOTE ? both : typed;
-    });
-    setOpen(true);
-  }, [asked]);
+  const ready = validNote(note);
 
   async function submit() {
-    if (!input.success || !ready || disabled || asking.current) return;
-    asking.current = true;
-    try {
-      const choice = privateDraft
-        ? { noResearch: true }
-        : update === undefined
-          ? {}
-          : web
-            ? await shared.agreement()
-            : { noResearch: true };
-      const job = await start.mutateAsync({
-        op: "revise",
-        rig,
-        args: { ...input.data, ...choice },
-        ...(gitInit ? { flags: { gitInit: true } } : {}),
-      });
-      setOpen(false);
-      setNote("");
-      prefix.current = "";
-      onStarted(job.id);
-    } catch (error) {
-      // The mutation shows it. The plan has the names as they are now.
-      if (error instanceof ApiError && error.code === "names_changed")
-        void client.invalidateQueries({ queryKey: planKey(rig) });
-    } finally {
-      asking.current = false;
-    }
+    if (disabled || (await send(note)) === undefined) return;
+    setOpen(false);
+    setNote("");
   }
 
   return (
@@ -124,10 +44,7 @@ export function AskForChangesDialog({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (next) {
-          returnTo.current = null;
-          setQuestion(undefined);
-        } else start.reset();
+        if (!next) reset();
       }}
     >
       <DialogTrigger asChild>
@@ -135,14 +52,7 @@ export function AskForChangesDialog({
           {copy.askForChanges}
         </Button>
       </DialogTrigger>
-      <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
-        onCloseAutoFocus={(event) => {
-          if (!returnTo.current?.isConnected) return;
-          event.preventDefault();
-          returnTo.current.focus();
-        }}
-      >
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{copy.askForChanges}</DialogTitle>
           <DialogDescription>
@@ -162,9 +72,6 @@ export function AskForChangesDialog({
             void submit();
           }}
         >
-          {question !== undefined && (
-            <Text className="wrap-anywhere">{copy.question(question)}</Text>
-          )}
           <Label htmlFor={id}>{copy.whatShouldChange}</Label>
           <Textarea
             id={id}
@@ -176,14 +83,14 @@ export function AskForChangesDialog({
           {update !== undefined && (
             <WebChoice web={web} onChange={setWeb} hint={updateCopy.webOn} shared={shared} />
           )}
-          {start.error && <ErrorView error={start.error} />}
+          {error && <ErrorView error={error} />}
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline" type="button">
                 {copy.cancel}
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={!ready || disabled || start.isPending}>
+            <Button type="submit" disabled={!ready || disabled || pending}>
               {update === undefined ? copy.sendRequest : updateCopy.submit}
             </Button>
           </DialogFooter>

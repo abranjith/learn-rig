@@ -147,7 +147,7 @@ If your session expires, reopen the current link printed by `rig serve`. Editing
 ## Limitations
 
 - **Remove course** is available only for courses added explicitly. Automatically discovered folders follow your discovery settings.
-- The app can use only sources you registered with `rig sources add`.
+- The app can add folders of your own. Connected sources (MCP servers) need `rig sources add`, and removing a source needs `rig sources remove`.
 - You can report questions and individual steps or comparison rows that have an ID.
 - Questions and answer options appear as plain text.
 - **Add practice** requires the task runner, a configured agent and a course in a Git repository.

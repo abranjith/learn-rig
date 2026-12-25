@@ -70,15 +70,34 @@ export const newRigRequestSchema = answers
     }
   });
 
+/** One source as the app sees it: never its folder, command or address. */
+export const newRigSourceSchema = z.object({ id: contentIdSchema, type: z.enum(["local", "mcp"]) });
+
+/**
+ * Adding a folder to the learner's own sources. Only a folder: a program or a server can be
+ * added from the command line alone.
+ */
+export const addSourceFolderRequestSchema = z.strictObject({
+  id: contentIdSchema,
+  path: z
+    .string()
+    .trim()
+    .min(1)
+    .max(4096)
+    .refine((path) => !path.includes("\0"), { message: "must not contain a NUL character" }),
+});
+
 export const newRigOptionsSchema = z.object({
   library: z.object({ path: z.string(), state: z.enum(["ready", "missing"]) }),
   needsGitConsent: z.boolean(),
-  sources: z.array(z.object({ id: contentIdSchema, type: z.enum(["local", "mcp"]) })),
+  sources: z.array(newRigSourceSchema),
   /** Names that a new course can't have. */
   takenIds: z.array(z.string()),
 });
 
 export type NewRigRequest = z.infer<typeof newRigRequestSchema>;
 export type NewRigRequestInput = z.input<typeof newRigRequestSchema>;
+export type NewRigSource = z.infer<typeof newRigSourceSchema>;
+export type AddSourceFolderRequest = z.infer<typeof addSourceFolderRequestSchema>;
 export type NewRigOptions = z.infer<typeof newRigOptionsSchema>;
 export type NewAnswersFile = z.infer<typeof newAnswersFileSchema>;

@@ -1547,9 +1547,13 @@ walkthrough of the same three steps. [Search-first shell and Home](features/sear
 2. Answer **What do you want to learn?** The other questions are optional. **Your answers may be used
    in web searches**, so leave out anything private.
 3. Check the **Short name**. It names the course folder and can't be one you already use.
-4. Under **Choose sources (optional)**, tick sources you have registered, or list sites to prefer,
+4. Under **Choose sources (optional)**, tick your own sources, or list sites to prefer,
    sites to avoid and pages to start from, one per line. Your own sources are matched to topics in a
    separate step that can't use the web.
+   To use a folder of notes or documents, select **Add a folder of your own**, paste its full path and
+   select **Add folder**. It's added and ticked, and later courses can use it too. Your coding agent
+   can read everything in the folder. A whole drive, and a folder that holds the app's own files,
+   such as your user folder, are refused. Connected sources (MCP servers) are added with `rig sources add`.
 5. Under **Advanced**, you can name a model and set a spending limit for the whole task.
 6. If your course folder isn't inside a Git repository, tick **Keep this course's history with Git**.
    Without it the course can't be created.

@@ -60,6 +60,7 @@ export {
   type SettingKey,
   setSetting,
 } from "./home/settings.js";
+export * from "./home/sources.js";
 export * from "./index/build.js";
 export * from "./index/write.js";
 export * from "./jobs/build-log.js";

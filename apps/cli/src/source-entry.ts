@@ -1,4 +1,3 @@
-import { realpath, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   type McpServerDefinition,
@@ -7,6 +6,7 @@ import {
   type SourceRegistryEntryInput,
   sourceRegistrySchema,
 } from "@learn-rig/contract/node";
+import { resolveSourceFolder } from "@learn-rig/store";
 import { UsageError } from "./errors.js";
 
 /**
@@ -43,16 +43,11 @@ export function parsePairs(values: readonly string[], flag: string): Record<stri
 /** The real path of a local source folder; exit 2 when it is missing or not a folder. */
 export async function localRoot(dir: string, cwd: string): Promise<string> {
   const path = resolve(cwd, dir);
-  let real: string;
-  try {
-    real = await realpath(path);
-  } catch {
-    throw new UsageError(`--local: no such folder: ${path}`);
-  }
-  if (!(await stat(real)).isDirectory()) {
-    throw new UsageError(`--local: ${real} is not a folder`);
-  }
-  return real;
+  const folder = await resolveSourceFolder(path);
+  if (folder.status === "missing") throw new UsageError(`--local: no such folder: ${path}`);
+  if (folder.status === "not_a_folder")
+    throw new UsageError(`--local: ${folder.root} is not a folder`);
+  return folder.root;
 }
 
 /** The registry entry the flags describe (not yet validated against the registry schema). */

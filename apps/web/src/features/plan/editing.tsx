@@ -1,11 +1,12 @@
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  IconButton,
 } from "@learn-rig/ui";
 import { createContext, useContext } from "react";
+import { planCopy as copy } from "../../copy/plan.js";
 import type { PlanEditIntent } from "./edits.js";
 
 export interface PlanEditing {
@@ -40,7 +41,9 @@ export function ChangeMenu({
     <div id={id}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <IconButton icon="more" label={label} tooltip={false} disabled={editing.disabled} />
+          <Button variant="ghost" aria-label={label} disabled={editing.disabled}>
+            {copy.edit}
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {actions.map((action) => (

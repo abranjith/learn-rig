@@ -5,10 +5,11 @@ import { useNavigate } from "react-router";
 import { ApiError } from "../../api/client.js";
 import { describeApiError } from "../../api/errors.js";
 import { useCreateCourse } from "../../api/queries.js";
-import { cli } from "../../copy/cli.js";
 import { createCopy as copy } from "../../copy/create.js";
 import { readNewCourseDraft, writeNewCourseDraft } from "../../lib/storage.js";
 import * as paths from "../../routes/paths.js";
+import { useShowToast } from "../shell/toast-provider.js";
+import { AddSourceDialog } from "./add-source-dialog.js";
 import {
   ADVANCED_FIELDS,
   buildNewRigRequest,
@@ -62,6 +63,7 @@ export function CourseForm({ options }: { options: NewRigOptions }) {
   const prefix = useId();
   const navigate = useNavigate();
   const create = useCreateCourse();
+  const showToast = useShowToast();
   const [form, setForm] = useState<Form>(() => formFromDraft(readNewCourseDraft()));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<string>();
@@ -254,9 +256,16 @@ export function CourseForm({ options }: { options: NewRigOptions }) {
             </>
           ) : (
             <Text id={`${sourcesId}-hint`} size="sm" tone="muted">
-              {copy.noSources} <code className="break-words">{cli.addSource}</code>
+              {copy.noSources}
             </Text>
           )}
+          <AddSourceDialog
+            sources={options.sources}
+            onAdded={({ id }) => {
+              change({ sources: [...form.sources.filter((source) => source !== id), id] });
+              showToast({ message: copy.addSource.added(id) });
+            }}
+          />
         </fieldset>
         {field("preferSites", copy.preferSites, { hint: copy.onePerLine, long: true })}
         {field("avoidSites", copy.avoidSites, { hint: copy.onePerLine, long: true })}

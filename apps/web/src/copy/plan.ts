@@ -54,8 +54,18 @@ export const planCopy = {
   attention: "Needs your attention",
   noSource: (topic: Name) => `${topic} has no source yet.`,
   oneSource: (topic: Name) => `${topic} has only one source.`,
-  question: (question: Name) => `The agent asks: ${question}`,
-  answer: "Answer",
+  questions: "Questions for you",
+  questionsHint:
+    "The agent made a choice for each of these. Answer the ones you want to change, and leave the rest empty.",
+  answerEmpty: "Leave empty to keep the agent's choice",
+  updatePlan: "Update the plan",
+  answersHint: `All your answers go to the agent together. They may appear in web searches. ${allowance}`,
+  answersPrivateHint: `All your answers go to the agent together. It updates the plan without searching the web. ${allowance}`,
+  answersUpdateHint: `All your answers go to the agent together. You review the changes before anything is written. ${allowance}`,
+  answersTooLong: (n: Name) =>
+    `Your answers are ${plural(n, "character")} too long to send together. Shorten some, or send a few first.`,
+  answersUnsent: (n: Name) =>
+    `You have ${plural(n, "answer")} the agent hasn't seen. Select Update the plan first to use ${Number(n) === 1 ? "it" : "them"}.`,
   answerTo: (question: Name) => `Answer to "${question}": `,
   showMore: (n: Name) => `Show ${n} more`,
   noSources: "No sources planned yet",
@@ -89,8 +99,9 @@ export const planCopy = {
   partLessons: (n: Name) => plural(n, "lesson"),
   partProgress: (done: Name, total: Name) => `${done} of ${plural(total, "lesson")} written`,
 
-  change: (name: Name) => `Change ${name}`,
-  changePart: (n: Name) => `Change stage ${n}`,
+  edit: "Edit",
+  change: (name: Name) => `Edit ${name}`,
+  changePart: (n: Name) => `Edit stage ${n}`,
   moveUp: "Move up",
   moveDown: "Move down",
   addPage: "Add a page",

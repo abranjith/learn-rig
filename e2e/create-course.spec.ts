@@ -146,7 +146,7 @@ test.describe("creating a course", () => {
     );
     await expect(page.getByText("Your plan is ready.", { exact: true }).first()).toBeVisible();
     await main(page).getByText("Leaves", { exact: true }).click();
-    const menu = page.getByRole("button", { name: `Change ${removed}`, exact: true });
+    const menu = page.getByRole("button", { name: `Edit ${removed}`, exact: true });
     await menu.click();
     await page.getByRole("menuitem", { name: "Remove topic" }).click();
     await expect(page.getByText("Plan updated.", { exact: true })).toBeVisible(partWait);
@@ -209,6 +209,42 @@ test.describe("creating a course", () => {
     expect(await readdir(join(home, "creating"))).toEqual([]);
     // The course itself keeps them, as the form says it needs to.
     expect(await readFile(join(home, "rigs", name, "rig.yaml"), "utf8")).toContain(marker);
+  });
+
+  test("adds a folder of the learner's own from the form", async ({ page }) => {
+    await serve();
+    const notes = join(root(), "Tea Notes");
+    await mkdir(notes);
+    await openForm(page);
+    await fillForm(page);
+    await page.getByText("Choose sources (optional)").click();
+    await page.getByRole("button", { name: "Add a folder of your own" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add a folder of your own" });
+    const path = dialog.getByRole("textbox", { name: "Folder path" });
+    const add = dialog.getByRole("button", { name: "Add folder" });
+
+    // The folder around it holds the app's own files.
+    await path.fill(root());
+    await add.click();
+    await expect(dialog.getByRole("alert")).toContainText("Choose a smaller folder");
+    await path.fill(`"${notes}"`);
+    await expect(dialog.getByRole("textbox", { name: "Name for this folder" })).toHaveValue(
+      "tea-notes",
+    );
+    await audit(page, "[role=dialog]");
+    await page.screenshot({ path: test.info().outputPath("add-folder.png") });
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: "tea-notes Folder" })).toBeChecked();
+    await expect(topic(page)).toHaveValue(title);
+    await check(page, "sources");
+    const config = JSON.parse(await readFile(join(root(), "home", "config.json"), "utf8"));
+    expect(Object.keys(config.sources)).toEqual(["tea-notes"]);
+
+    // The form offers it after a reload too.
+    await page.reload();
+    await page.getByText("Choose sources (optional)").click();
+    await expect(page.getByRole("checkbox", { name: "tea-notes Folder" })).toBeChecked();
   });
 
   test("says that the agent is missing, and leaves no folder", async ({ page }) => {

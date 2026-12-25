@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi, settings } from "../../support/fake-api.js";
 import { renderShell } from "../../support/render.js";
 import { creation, creationId, options } from "./fixture.js";
@@ -11,6 +11,7 @@ vi.mock("../../../src/features/jobs/stream.js", () => ({
 
 let current = options;
 let answer: () => Response;
+let added: () => Response;
 beforeEach(() => {
   current = options;
   answer = () => Response.json(creation(), { status: 202 });
@@ -20,6 +21,7 @@ function serve() {
     if (url.pathname === "/api/settings") return Response.json(settings);
     if (url.pathname === "/api/new-rig-options") return Response.json(current);
     if (url.pathname === "/api/rigs/new" && init.method === "POST") return answer();
+    if (url.pathname === "/api/sources" && init.method === "POST") return added();
     if (url.pathname === `/api/jobs/${creationId}`) return Response.json(creation());
     if (url.pathname === "/api/jobs") return Response.json([]);
     return Response.json({ rigs: [], unreadable: [] });
@@ -156,16 +158,64 @@ it("doesn't ask for a Git folder when it isn't needed", async () => {
   expect(screen.queryByRole("checkbox", { name: GIT })).toBeNull();
 });
 
-it("lists own sources with their kind, or says how to add one", async () => {
+it("lists own sources with their kind", async () => {
   await open();
   expect(screen.getByRole("checkbox", { name: "notes Folder" })).toBeTruthy();
   expect(screen.getByRole("checkbox", { name: "wiki Connected source" })).toBeTruthy();
 });
 
-it("says how to add a source when there is none", async () => {
-  current = { ...options, sources: [] };
-  await open();
-  expect(screen.getByText("rig sources add <name> --local <folder>")).toBeTruthy();
+describe("adding a folder", () => {
+  const posted = (posts: Awaited<ReturnType<typeof open>>["posts"]) =>
+    posts().map(([url, init]) => [url.pathname, JSON.parse(String(init.body))]);
+  const openDialog = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Add a folder of your own" }));
+    return within(await screen.findByRole("dialog"));
+  };
+  const add = () => screen.getByRole<HTMLButtonElement>("button", { name: "Add folder" });
+
+  it("names it after the folder, ticks it and keeps the rest of the form", async () => {
+    current = { ...options, sources: [] };
+    added = () => Response.json({ id: "tea-notes", type: "local" }, { status: 201 });
+    const { posts, router } = await open();
+    expect(screen.getByText(/You haven't added any yet/)).toBeTruthy();
+    type("What do you want to learn?", "Tea");
+    const dialog = await openDialog();
+    expect(dialog.getByText(/can read everything in this folder/)).toBeTruthy();
+    expect(add().disabled).toBe(true);
+    type("Folder path", ' "C:\\Users\\me\\Tea Notes" ');
+    expect(screen.getByLabelText<HTMLInputElement>("Name for this folder").value).toBe("tea-notes");
+    fireEvent.click(add());
+    const box = await screen.findByRole("checkbox", { name: "tea-notes Folder" });
+    await waitFor(() => expect(box.getAttribute("aria-checked")).toBe("true"));
+    expect(posted(posts)).toEqual([
+      ["/api/sources", { id: "tea-notes", path: "C:\\Users\\me\\Tea Notes" }],
+    ]);
+    // Adding a folder doesn't send the form around it.
+    expect(router.state.location.pathname).toBe("/create-course");
+    expect(screen.getByLabelText<HTMLInputElement>("What do you want to learn?").value).toBe("Tea");
+    expect(await screen.findByText("tea-notes was added and ticked.")).toBeTruthy();
+  });
+
+  it.each([
+    [422, "source_folder_missing", "This folder can't be found"],
+    [422, "source_folder_too_wide", "Choose a smaller folder"],
+    [409, "source_id_taken", "Another source has this name"],
+  ])("explains %s %s and keeps what was typed", async (status, code, text) => {
+    added = refusal(status, code, "path");
+    await open();
+    await openDialog();
+    type("Folder path", "/home/me/notes");
+    // The name of a source that is there already isn't suggested.
+    expect(screen.getByLabelText<HTMLInputElement>("Name for this folder").value).toBe("notes-2");
+    type("Name for this folder", "My Notes");
+    expect(add().disabled).toBe(true);
+    type("Name for this folder", "my-notes");
+    fireEvent.click(add());
+    expect((await screen.findByRole("alert")).textContent).toContain(text);
+    expect(screen.getByLabelText<HTMLInputElement>("Folder path").value).toBe("/home/me/notes");
+    type("Folder path", "/home/me/other");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });
 
 it("explains a missing folder for courses, and tries again", async () => {

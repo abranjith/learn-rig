@@ -33,6 +33,14 @@ export const messages = new Map([
     "The folder for your courses can't be found. Connect its drive, then try again.",
   ],
   ["git_consent_required", "Allow a Git folder for this course, then try again."],
+  ["source_folder_incomplete", "Use the full path of a folder on this computer."],
+  ["source_folder_missing", "This folder can't be found. Check the path."],
+  ["source_folder_file", "This is a file. Use the folder it is in."],
+  [
+    "source_folder_too_wide",
+    "This is a whole drive, or it holds the app's own private files. Choose a smaller folder, such as your notes.",
+  ],
+  ["source_id_taken", "Another source has this name. Choose another."],
   ["source_not_registered", "One of these sources is no longer set up. Choose again."],
   [
     "not_running",

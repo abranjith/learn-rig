@@ -1,4 +1,5 @@
 import {
+  type AddSourceFolderRequest,
   type AnswerRequest,
   type AnswerResult,
   answerResultSchema,
@@ -20,8 +21,10 @@ import {
   jobSchema,
   layerReadResultSchema,
   layerResponseSchema,
+  type NewRigOptions,
   type NewRigRequest,
   newRigOptionsSchema,
+  newRigSourceSchema,
   nodeDetailSchema,
   type OpenWebNamesRequest,
   openWebSchema,
@@ -125,6 +128,29 @@ export function useNewRigOptions() {
     queryFn: ({ signal }) => apiFetch("/api/new-rig-options", newRigOptionsSchema, { signal }),
     staleTime: 0,
     refetchOnWindowFocus: "always",
+  });
+}
+
+/** Adds a folder of the learner's own, which the form can then offer. */
+export function useAddSourceFolder() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: AddSourceFolderRequest) =>
+      apiFetch("/api/sources", newRigSourceSchema, jsonRequest("POST", request)),
+    onSuccess: async (source) => {
+      // An answer from before the folder was added would take it away again.
+      await client.cancelQueries({ queryKey: newRigOptionsKey });
+      client.setQueryData<NewRigOptions>(
+        newRigOptionsKey,
+        (options) =>
+          options && {
+            ...options,
+            sources: [...options.sources.filter(({ id }) => id !== source.id), source].sort(
+              (a, b) => (a.id < b.id ? -1 : 1),
+            ),
+          },
+      );
+    },
   });
 }
 

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { answerPrefix } from "../../../src/features/plan/ask-for-changes-dialog.js";
+import { answersNote } from "../../../src/features/plan/answers.js";
 import {
   approved,
   build,
@@ -100,50 +100,163 @@ describe("asking for changes", () => {
   });
 });
 
-describe("answering a question", () => {
-  const question = "Which climate do you garden in?";
-  it("opens the request with the question", async () => {
-    const { sent } = openWithTask(response({ plan: { questions: [question] } }), { op: "revise" });
+describe("answering questions", () => {
+  const first = "Which climate do you garden in?";
+  const second = "Do you want to grow food?";
+  const asking = (extra = {}) => response({ plan: { questions: [first, second], ...extra } });
+  const box = (question: string) => screen.getByLabelText<HTMLTextAreaElement>(question);
+  const answer = (question: string, value: string) =>
+    fireEvent.change(box(question), { target: { value } });
+  const update = () => button("Update the plan");
+
+  it("sends every answer in one request, and none that is empty", async () => {
+    const { end, sent } = openWithTask(asking(), { op: "revise" });
     await heading();
-    const answer = button(`Answer: ${question}`);
-    answer.focus();
-    fireEvent.click(answer);
-    const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText(`The agent asks: ${question}`)).toBeTruthy();
-    expect((await note()).value).toBe(`Answer to "${question}": `);
-    expect(button("Send request").disabled).toBe(true);
-    await type(`Answer to "${question}": A mild one.`);
-    fireEvent.click(button("Send request"));
+    expect(update().disabled).toBe(true);
+    answer(first, "   ");
+    expect(update().disabled).toBe(true);
+    answer(first, " A mild one. ");
+    answer(second, "Yes, herbs.");
+    expect(sent()).toEqual([]);
+    fireEvent.click(update());
+    fireEvent.click(update());
+    await waitFor(() => expect(status()).toContain("The agent is updating the plan."));
+    expect(sent().map(([, body]) => body.args)).toEqual([
+      { note: `Answer to "${first}": A mild one.\n\nAnswer to "${second}": Yes, herbs.` },
+    ]);
+    // The page stays in use while the agent works.
+    expect(box(second).disabled).toBe(false);
+    end("succeeded", asking({ questions: [second] }), { decision: "pending" });
+    await waitFor(() => expect(status()).toContain("The plan was updated."));
+    expect(screen.queryByLabelText(first)).toBeNull();
+    await waitFor(() => expect(box(second).value).toBe(""));
+  });
+
+  it("leaves out a question without an answer", async () => {
+    const { sent } = openWithTask(asking(), { op: "revise" });
+    await heading();
+    answer(second, "No.");
+    fireEvent.click(update());
     await waitFor(() => expect(sent()).toHaveLength(1));
-    expect(sent()[0]?.[1].args).toEqual({ note: `Answer to "${question}": A mild one.` });
+    expect(sent()[0]?.[1].args).toEqual({ note: `Answer to "${second}": No.` });
   });
 
-  it("doesn't lose a note that was typed before", async () => {
-    openPlan(response({ plan: { questions: [question, "Second?"] } }));
+  it("keeps the answers when the task fails, and sends them again", async () => {
+    const { end, sent } = openWithTask(asking(), { op: "revise" });
     await heading();
-    fireEvent.click(button("Ask for changes"));
-    await type("Less theory.");
-    fireEvent.click(button("Cancel"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    fireEvent.click(button(`Answer: ${question}`));
-    expect((await note()).value).toBe(`Less theory.\n\nAnswer to "${question}": `);
+    answer(first, "Mild.");
+    fireEvent.click(update());
+    await waitFor(() => expect(status()).toContain("The agent is updating"));
+    expect(update().disabled).toBe(true);
+    end("failed");
+    await waitFor(() => expect(update().disabled).toBe(false));
+    expect(box(first).value).toBe("Mild.");
+    fireEvent.click(update());
+    await waitFor(() => expect(sent()).toHaveLength(2));
   });
 
-  it("replaces a question that wasn't answered", async () => {
-    openPlan(response({ plan: { questions: [question, "Second?"] } }));
+  it("keeps an answer that was typed while the agent worked", async () => {
+    const { end } = openWithTask(asking(), { op: "revise" });
     await heading();
-    fireEvent.click(button(`Answer: ${question}`));
-    await note();
-    fireEvent.click(button("Cancel"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    fireEvent.click(button("Answer: Second?"));
-    await waitFor(async () => expect((await note()).value).toBe('Answer to "Second?": '));
+    answer(first, "Mild.");
+    fireEvent.click(update());
+    await waitFor(() => expect(status()).toContain("The agent is updating"));
+    answer(second, "Yes.");
+    end("succeeded", asking());
+    await waitFor(() => expect(box(first).value).toBe(""));
+    expect(box(second).value).toBe("Yes.");
+    await waitFor(() => expect(update().disabled).toBe(false));
   });
 
-  it("shortens a long question, so there is room for the answer", () => {
-    const prefix = answerPrefix("why ".repeat(600));
-    expect(prefix.length).toBeLessThanOrEqual(1000);
-    expect(prefix).toMatch(/…": $/);
+  it("keeps the answers when nothing started, and after a reload", async () => {
+    const { unmount } = openPlan(asking(), { start: busy });
+    await heading();
+    answer(first, "Mild.");
+    fireEvent.click(update());
+    expect((await screen.findByRole("alert")).textContent).toContain("already has a task running");
+    unmount();
+    openPlan(asking());
+    await heading();
+    expect(box(first).value).toBe("Mild.");
+    expect(update().disabled).toBe(false);
+  });
+
+  it("can send again when the task can't be found", async () => {
+    sessionStorage.setItem(
+      `learn-rig.plan-answers:${response().rig.uuid}`,
+      JSON.stringify({
+        answers: { [first]: "Mild." },
+        sent: { job: "01ARZ3NDEKTSV4RRFFQ69G5FZZ", answers: { [first]: "Mild." } },
+      }),
+    );
+    openPlan(asking());
+    await heading();
+    await waitFor(() => expect(update().disabled).toBe(false));
+  });
+
+  it("reminds the learner of answers that weren't sent before approving", async () => {
+    openPlan(asking());
+    await heading();
+    expect(screen.queryByText(/the agent hasn't seen/)).toBeNull();
+    answer(first, "Mild.");
+    expect(screen.getByText(/You have 1 answer the agent hasn't seen/)).toBeTruthy();
+    expect(button("Approve and build").disabled).toBe(false);
+  });
+
+  it("works without the web for a draft based on private sources", async () => {
+    const { sent } = openWithTask(
+      { ...asking(), openWeb: { private: true, names: [] } },
+      { op: "revise" },
+    );
+    await heading();
+    answer(first, "Mild.");
+    fireEvent.click(update());
+    await waitFor(() => expect(sent()[0]?.[1].args).toMatchObject({ noResearch: true }));
+  });
+
+  it("plans changes to review for an approved course", async () => {
+    const { sent } = openWithTask(asking(approved), { op: "revise" });
+    await heading();
+    answer(first, "Mild.");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Search the web for good sources" }));
+    fireEvent.click(button("Plan these changes"));
+    await waitFor(() =>
+      expect(sent()[0]?.[1].args).toEqual({
+        note: `Answer to "${first}": Mild.`,
+        noResearch: true,
+      }),
+    );
+  });
+
+  it("isn't shown without questions", async () => {
+    openPlan(response());
+    await heading();
+    expect(screen.queryByText("Questions for you")).toBeNull();
+  });
+});
+
+describe("the request with every answer", () => {
+  const long = (n: number) => `${n} ${"why ".repeat(124)}`.trim();
+  it("shortens long questions, never an answer", () => {
+    const questions = [1, 2, 3, 4, 5].map(long);
+    const answers = Object.fromEntries(
+      questions.map((question, n) => [question, "yes ".repeat(40) + n]),
+    );
+    const note = answersNote(questions, answers);
+    expect(note.length).toBeLessThanOrEqual(2000);
+    for (const text of Object.values(answers)) expect(note).toContain(text);
+    expect(note).toContain('…": ');
+  });
+
+  it("says so when the answers alone are too long", async () => {
+    const { sent } = openPlan(response({ plan: { questions: ["Why?"] } }));
+    await heading();
+    fireEvent.change(screen.getByLabelText("Why?"), { target: { value: "a".repeat(2000) } });
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /^Your answers are \d+ characters too long/,
+    );
+    expect(button("Update the plan").disabled).toBe(true);
+    expect(sent()).toEqual([]);
   });
 });
 
