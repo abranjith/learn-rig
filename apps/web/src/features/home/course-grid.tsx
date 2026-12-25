@@ -24,6 +24,7 @@ export function sortCourses(rigs: readonly RigSummary[]) {
 export function CourseGrid({
   profile,
   primary,
+  quiet = false,
 }: {
   profile: Profile | undefined;
   /**
@@ -31,6 +32,8 @@ export function CourseGrid({
    * courses; pass `false` when something else on the page already carries the ink.
    */
   primary?: boolean | undefined;
+  /** Leaves out the heading, the button and the empty text, because the page says it already. */
+  quiet?: boolean;
 }) {
   const rigs = useRigs();
   const accepts = useAcceptsAccent();
@@ -57,14 +60,13 @@ export function CourseGrid({
   }, [added]);
   const empty = rigs.data?.rigs.length === 0;
   return (
-    <section aria-labelledby="courses-heading" id="your-courses" className="space-y-4">
+    <section aria-label={homeCopy.library} id="your-courses" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <Heading id="courses-heading" level={2}>
-          {homeCopy.library}
-        </Heading>
+        {!quiet && <Heading level={2}>{homeCopy.library}</Heading>}
         <AddRigDialog
           open={addOpen}
           onOpenChange={setAddOpen}
+          trigger={!quiet}
           primary={primary ?? empty}
           onAdded={(rig) => {
             setAdded(rig.uuid);
@@ -83,7 +85,7 @@ export function CourseGrid({
       {rigs.data && (
         <>
           {empty ? (
-            <Text className="text-lg">{homeCopy.empty}</Text>
+            !quiet && <Text className="text-lg">{homeCopy.empty}</Text>
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
               {sortCourses(rigs.data.rigs).map((rig, index) => (

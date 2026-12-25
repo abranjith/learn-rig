@@ -178,19 +178,19 @@ Source spec: [spec.md](features/FEAT-029-create_course_in_app/spec.md)
 - **`rig new`:** checks the agent before creating anything, reuses an empty folder or one with only an empty `.git`, takes `--max-total-usd`, and leaves the answers and the agent's text out of its log. An app job that can't start logs `job_problem` with a code.
 - **After a crash** the job is `interrupted` and the short name works again. A work folder that is still in use is removed at a later start.
 
-**FEAT-028 — Plan page in the app** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
+**FEAT-028 — Plan page in the app** *(updated: 2026-12-24 by implement; not yet run with a real agent)*
 Source spec: [spec.md](features/FEAT-028-plan_page/spec.md)
-- **`/courses/:course/plan`** shows a course's chapters, topics with their sources, open questions, what was left out, sites and build order. View plan in the course header, Review the plan on an unapproved course, Course tools and search open it. Course tools no longer approves or revises.
-- **Changes** are saved one at a time as `plan-edit` tasks with Undo. After approval only sites, pages and parts that haven't started can change. Edits that would be refused aren't offered.
+- **`/courses/:course/plan`** shows a course's chapters, topics with their sources, open questions, what was left out, sites (over five, those that need nothing fold away with a filter) and build order. View plan in the course header, Review the plan on an unapproved course, Course tools and search open it. Course tools no longer approves or revises.
+- **Changes** are saved one at a time as `plan-edit` tasks with Undo. After approval only sites, pages and stages that haven't started can change. Edits that would be refused aren't offered.
 - **Ask for changes** sends `revise`; on an approved course the result waits as Changes to your course (FEAT-030). **Find sources** sends `research` for the topics that need sources.
-- **Approve and build** starts one `build` task with an optional pause after each part and an optional spending limit. A researched draft with topics without a source can't be approved. A course without Git needs the learner's tick first.
+- **Approve and build** starts one `build` task with an optional pause after each stage and an optional spending limit. A researched draft with topics without a source can't be approved. A course without Git needs the learner's tick first.
 - **API:** `GET /api/rigs/:rig/plan` returns the plan, waiting changes, `needsGitConsent` and the newest build. Jobs accept `research`. The course reloads after every `plan-edit` and `research`, also after a failure.
 
-**FEAT-027 — Live build status** *(updated: 2026-12-23 by implement; not yet run with a real agent)*
+**FEAT-027 — Live build status** *(updated: 2026-12-24 by implement; not yet run with a real agent)*
 Source spec: [spec.md](features/FEAT-027-live_build_status/spec.md)
-- **Course page:** a card shows a build's part, lessons and challenges written, what is happening now (only a site's host) and, after ten lessons, a range for the time left. It offers the pause switch, Stop (asks first), Continue, Try these again and Hide. Continue is the page's one ink button unless the plan waits for review. Lessons become links as soon as they are saved.
+- **Course page:** a card shows a build's stage, lessons and challenges written, what is happening now (only a site's host) and, after ten lessons, a range for the time left. It offers the pause switch, Stop (asks first), Continue, Try these again and Hide. Continue is the page's one ink button unless the plan waits for review. Lessons become links as soon as they are saved.
 - **Header:** a link on every page for running, waiting and paused builds. It opens the course, or Activity for several builds. On a phone it sits beside the search.
-- **Activity:** a build is one task with its own state; its page lists the parts in order, shows the running part's work, and offers Keep everything and Undo this build once it has ended. Parts link back to it.
+- **Activity:** a build is one task with its own state; its page lists the stages in order (approving the plan only when it failed), shows the running stage's work, and offers Keep everything and Undo this build once it has ended. Stages link back to it.
 - **Alerts:** one message per build when it finishes, pauses or stops. Browser notifications are opt-in, per browser, and name only the course.
 - The plan page starts a course's first build (FEAT-028).
 
@@ -215,18 +215,18 @@ Source spec: [spec.md](features/FEAT-019-lesson_reader/spec.md)
 Source spec: [spec.md](features/FEAT-018-course_flow_map/spec.md)
 The course page shows its goal, coach, reading and challenge progress, and Explain with. Map and List share chapter order, visible titles and the first written depth. Up next matches Home, including when a prerequisite was removed. Connectors draw in once (the XP ring now has its own keyframes). Select a topic for its depths and prerequisites, or activate it on a narrow screen to open a sheet. Course tools holds outline review, writing, problems, reports and tasks. Search opens course actions there for confirmation.
 
-**FEAT-017 — Search-first shell and Home** *(updated: 2026-12-21 by fix)*
+**FEAT-017 — Search-first shell and Home** *(updated: 2026-12-24 by implement)*
 Source spec: [spec.md](features/FEAT-017-search_first_shell/spec.md)
 
-- **Header:** the "Learn" logo, a main navigation with only Home and Review (with a due count), a search field in the centre, a journey chip, and a "Settings and more" menu. The journey chip shows the rank character and streak, or a plain "Your journey" link with game elements off. The menu holds Settings, Activity, What words mean and the theme (Paper, Graphite, Match my computer).
-- **Home** (`/`) merges the old Library and Review summary: a greeting, then Continue (the next suggested topic with its chapter progress, or "You're up to date"), a Review card that links to `/review?start=1` (which starts a run on arrival), Today's goals (hidden with game elements off), and Your courses (tinted cards, Add a course, `?add=course`). Each page has one ink button. On the first run, until "Got it", How it works replaces Continue. It has three static steps, Start your first lesson or Add a course, and a "Watch how it works" walkthrough. The walkthrough is a sandboxed frame that loads only when opened, in the theme on screen; its sources are plain text, since the frame can't open links.
+- **Header:** the "Learn" logo, a main navigation with icons for Home, Review (with a due count) and, on a wide window, Activity (phones show only the icons), a search field in the centre, a journey chip, and a "Settings and more" menu. The journey chip shows the rank character and streak, or a plain "Your journey" link with game elements off. The menu holds Settings, Activity, What words mean and the theme (Paper, Graphite, Match my computer).
+- **Home** (`/`) merges the old Library and Review summary: a greeting, then Continue (the next suggested topic with its chapter progress, or "You're up to date" when no cards are due either), a Review card, only when cards are due, that links to `/review?start=1` (which starts a run on arrival), Today's goals (hidden with game elements off or without courses), and Your courses (tinted cards, Add a course, `?add=course`). All of it is one column. Without courses, How it works holds the only Add a course. Each page has one ink button. On the first run, until "Got it", How it works replaces Continue. It has three static steps, Start your first lesson or Add a course, and a "Watch how it works" walkthrough. The walkthrough is a sandboxed frame that loads only when opened, in the theme on screen; its sources are plain text, since the frame can't open links.
 - **Search:** `/` or Ctrl/⌘+K opens a native `<dialog>` command centre. It searches courses, pages and actions, lessons (from the server after 2 characters, debounced) and word meanings. Filter chips narrow the types, and up to 5 recent searches are kept in `localStorage`. Actions (theme, game elements with an Undo toast, Start review, Add a course) come from one allowlisted registry. Setting toasts appear only after the save succeeds ("Could not change that setting. Try again." otherwise); the toast pauses on hover or focus, F8 moves to Undo, and an always-present live region announces it. A word opens its meaning in place. The top row stays selected as results arrive. "See all results" opens `/search?q=&type=`, a bookmarkable page driven only by the URL. The dialog's code preloads when the page is idle.
 - **Walkthrough files:** `apps/web/visuals/how-it-works/scene.mjs` renders to `apps/web/public/visuals/how-it-works/{light,dark}.html`. `pnpm visuals:render` maps them to the theme tokens, and `pnpm visuals:check` (part of `pnpm verify`) fails when they're stale.
 
-**FEAT-016 — Plain-language vocabulary** *(updated: 2026-12-20 by implement)*
+**FEAT-016 — Plain-language vocabulary** *(updated: 2026-12-24 by implement)*
 Source spec: [spec.md](features/FEAT-016-plain_vocabulary/spec.md)
 
-Shell labels, accessible names and error messages come from `apps/web/src/copy/`. Settings explains the terms under “What words mean”. Course links use topics and numeric depths, and old bookmarks redirect with their filters and sign-in hash intact. `pnpm check vocabulary` checks shell copy, components and UI stories. CLI commands retain their original spelling.
+Shell labels, accessible names and error messages come from `apps/web/src/copy/`. `/words` lists every term in a table with a filter; `/settings#words` leads there. The app says "stage" for a part of a build, "Done", "Stopped" and "Keep or undo?"; the CLI still says part. Course links use topics and numeric depths, and old bookmarks redirect with their filters and sign-in hash intact. `pnpm check vocabulary` checks shell copy, components and UI stories. CLI commands retain their original spelling.
 
 **FEAT-013 — Game layer** *(updated: 2026-12-18 by implement)*
 Source spec: [spec.md](features/FEAT-013-game_layer/spec.md)
@@ -344,5 +344,5 @@ Source spec: [spec.md](features/FEAT-014-design_system/spec.md)
 Source spec: [spec.md](features/FEAT-015-visual_language/spec.md)
 
 - Paper (`light`), Graphite (`dark`) and Match my computer (`system`) preserve stored preferences. Bricolage Grotesque headings, Inter reading text, primary actions and the five `HIGHLIGHT_TONES` use local fonts and theme tokens.
-- `Highlight` marks a word. `ChoiceCard` wraps a checkbox or radio and shows grading feedback with text and an icon. `SegmentedControl` keeps a single value selected. `IconButton` requires a label and defaults to a tooltip.
+- `Highlight` marks a word with a line below it. `ChoiceCard` wraps a checkbox or radio and shows grading feedback with text and an icon. `SegmentedControl` keeps a single value selected. `IconButton` requires a label and defaults to a tooltip.
 - Home's course cards show one exceptional status chip, with availability taking priority. The rig header retains the mentor and shows pending or proposed changes. Answer rows, switches, tabs, replay actions and long source links use the shared control and spacing rules.

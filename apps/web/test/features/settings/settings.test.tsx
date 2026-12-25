@@ -76,16 +76,11 @@ it("restores the saved lesson mode when saving fails", async () => {
   );
 });
 
-it("opens the glossary on demand", async () => {
+it("links to what the words mean", async () => {
   fakeApi((url) =>
     Response.json(url.pathname === "/api/rigs" ? { rigs: [], unreadable: [] } : settings),
   );
   renderShell("/settings");
-  const summary = await screen.findByText("What words mean");
-  expect(summary.closest("details")?.open).toBe(false);
-  fireEvent.click(summary);
-  expect(summary.closest("details")?.open).toBe(true);
-  expect(screen.getByText("Course").nextElementSibling?.querySelector("code")?.textContent).toBe(
-    "rig",
-  );
+  const link = await screen.findByRole("link", { name: "What words mean" });
+  expect(link.getAttribute("href")).toBe("/words");
 });

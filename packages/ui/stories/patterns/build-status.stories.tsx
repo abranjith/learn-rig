@@ -14,14 +14,14 @@ import { themesStory } from "../support/themes-story.tsx";
 const progress = {
   done: 83,
   total: 220,
-  text: "Part 2 of 9 · 83 of 214 lessons · 0 of 6 challenges",
+  text: "Stage 2 of 9 · 83 of 214 lessons · 0 of 6 challenges",
 };
 
 function Pause({ id }: { id: string }) {
   return (
     <div className="flex items-center gap-3">
       <Switch id={id} />
-      <Label htmlFor={id}>Pause after each part so I can review it</Label>
+      <Label htmlFor={id}>Pause after each stage so I can review it</Label>
     </div>
   );
 }
@@ -62,7 +62,7 @@ const STATES: Readonly<Record<BuildRunState, BuildStatusProps>> = {
     state: "paused",
     heading: "Paused",
     progress,
-    hint: "This part is ready to read. Continue when you're happy with it.",
+    hint: "This stage is ready to read. Continue when you're happy with it.",
     controls: <Pause id="paused" />,
     actions: (
       <>

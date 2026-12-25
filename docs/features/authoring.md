@@ -100,7 +100,7 @@ find the chapter and topic you wrote. Each depth uses the course's own label. **
 lesson is missing. **Not checked yet** means it's a draft. **Checked by a person** means
 someone marked it as reviewed.
 
-If the course has a plan, **Next part** shows progress for each part. To try a comparison,
+If the course has a plan, **Next stage** shows progress for each stage. To try a comparison,
 choose **Back to the course**. If comparisons are available, use **Explain with** to switch
 between **Plain words** and a **Compare with** option.
 

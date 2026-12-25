@@ -13,27 +13,27 @@ Open it with **View plan** in the course header, **Review the plan** on a course
 
 ### Read a plan
 
-A label at the top says where the plan is: **Draft**, **Changes to review**, **Approved**, **Building**, **Waiting** or **Complete**. Next to it you see the number of chapters, topics, parts and lessons.
+A label at the top says where the plan is: **Draft**, **Changes to review**, **Approved**, **Building**, **Waiting** or **Complete**. Next to it you see the number of chapters, topics, stages and lessons.
 
 - **Needs your attention** lists topics without a source, questions from the agent and topics with only one source. Select a topic to jump to it.
 - **Chapters** opens one chapter at a time. Each topic shows its depths and its sources, with the reason a page was picked. **Updated** is a date the page itself states. **Opened** is the day it was read, when the page states no date.
 - **Left out** tells you what the agent decided not to cover, and why.
-- **Sites this course may read** lists each site and how many topics use it, then the sites you blocked.
+- **Sites this course may read** lists each site and how many topics use it, then the sites you blocked. With more than five, sites that need nothing from you fold into one line, such as **24 sites**. Open it to find or block one. Sites that wait for your approval always show.
 - **Site requests** lists what lessons asked for, when there is something to answer.
-- **Build order** lists the parts in the order they are written.
+- **Build order** lists the stages in the order they are written.
 
 ### Change a plan
 
 Each change is saved at once. **Undo** stays under the header until your next change.
 
-| To change                | Do this                                                                                                                                         |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| A chapter or a topic     | Open its menu to move it, remove it, add a page or leave out a depth.                                                                           |
-| A page a topic will use  | Choose **Add a page** and enter an address that starts with `https`. The app opens the page first. Select **Remove** next to a page to drop it. |
-| A site                   | Select **Block** or **Allow**. A site that written lessons already use stays.                                                                   |
-| A part that hasn't begun | Open its menu under **Build order** to move or remove it.                                                                                       |
+| To change                 | Do this                                                                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| A chapter or a topic      | Open its menu to move it, remove it, add a page or leave out a depth.                                                                           |
+| A page a topic will use   | Choose **Add a page** and enter an address that starts with `https`. The app opens the page first. Select **Remove** next to a page to drop it. |
+| A site                    | Select **Block** or **Allow**. A site that written lessons already use stays.                                                                   |
+| A stage that hasn't begun | Open its menu under **Build order** to move or remove it.                                                                                       |
 
-After you approve a plan, you can still change its sites, its pages and any part that hasn't started. To change its topics, ask for changes.
+After you approve a plan, you can still change its sites, its pages and any stage that hasn't started. To change its topics, ask for changes.
 
 ### Ask for bigger changes to a draft
 
@@ -54,7 +54,7 @@ For other drafts, your note, topic titles and summaries may appear in web search
 
 ### Review changes to your course
 
-**Changes to your course** is at the top of the plan page. It shows what is new, deeper, moved, renamed or removed in each chapter, the sources found, and the new sites and parts. **Your current course** under it is the plan you have now.
+**Changes to your course** is at the top of the plan page. It shows what is new, deeper, moved, renamed or removed in each chapter, the sources found, and the new sites and stages. **Your current course** under it is the plan you have now.
 
 - Select **Remove** to leave out a new topic or chapter. You can also add or remove pages and block a new site.
 - If a new topic has no source, add a page, remove the topic, or select **Find sources again**. You can't approve before that.
@@ -84,13 +84,13 @@ The course page, **Course tools** and a finished build link here with the number
 ### Approve and build
 
 1. Go to **Next step** at the end of the page.
-2. Turn on **Pause after each part so I can review it** if you want to read each part before the next one starts.
+2. Turn on **Pause after each stage so I can review it** if you want to read each stage before the next one starts.
 3. Open **Advanced** to set a spending limit in dollars, if you want one.
 4. Select **Approve and build**. For an approved plan, the button is **Build this course** or **Continue building**.
 
 The button is off while a researched plan has topics without a source. Add a page, or remove those topics.
 
-While a part is written, the page shows the progress and **Stop building**. You can't change the plan then. While the build waits for your usage limit, you can. See [Follow a build](jobs_ui.md#follow-a-build) for each state.
+While a stage is written, the page shows the progress and **Stop building**. You can't change the plan then. While the build waits for your usage limit, you can. See [Follow a build](jobs_ui.md#follow-a-build) for each state.
 
 ## Inputs and outputs
 

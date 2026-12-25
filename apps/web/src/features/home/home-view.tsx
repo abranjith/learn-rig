@@ -26,9 +26,9 @@ function upToDateLink(profile: Profile | undefined): UpToDateLink {
 }
 
 /**
- * Home: one clear next step (Continue), then Review and Today's goals, then Your courses. Each
- * part fails on its own: without `/api/today` only Your courses remains. On the first run, until
- * dismissed, How it works takes Continue's place.
+ * Home, in one column: one clear next step (Continue), then Review when cards are due, Today's
+ * goals and Your courses. Each part fails on its own: without `/api/today` only Your courses
+ * remains. On the first run, until dismissed, How it works takes Continue's place.
  */
 export function HomeView() {
   const today = useToday();
@@ -41,6 +41,7 @@ export function HomeView() {
   const tint = courseTint(sorted[index] ?? { accent: undefined }, Math.max(0, index), accepts);
   const [dismissed, setDismissed] = useState(readHowItWorksDismissed);
   const firstRun = !dismissed && profile.data !== undefined && isFirstRun(profile.data);
+  const noCourses = rigs.data?.rigs.length === 0;
   const start = suggestion
     ? paths.lesson(suggestion.rigUuid, suggestion.nodeId, suggestion.level)
     : undefined;
@@ -51,7 +52,7 @@ export function HomeView() {
       <div className="space-y-2">
         <Text tone="muted">{greeting(new Date().getHours())}</Text>
         <h1 className="font-display text-4xl font-bold text-balance sm:text-5xl">
-          {firstRun ? (
+          {firstRun || noCourses ? (
             homeCopy.welcome
           ) : (
             <>
@@ -65,31 +66,31 @@ export function HomeView() {
       )}
       {today.isError && <ErrorView error={today.error} retry={() => void today.refetch()} />}
       {today.data && (
-        <div className="@container">
-          <div className="grid gap-4 @3xl:grid-cols-[2fr_1fr]">
-            <div>
-              {firstRun ? (
-                <HowItWorks
-                  start={start}
-                  onDismiss={() => {
-                    dismissHowItWorks();
-                    setDismissed(true);
-                  }}
-                />
-              ) : suggestion ? (
-                <ContinueCard suggestion={suggestion} tint={tint} />
-              ) : (
-                <UpToDateCard link={upToDateLink(profile.data)} />
-              )}
-            </div>
-            <div className="flex flex-col gap-4">
-              <ReviewCard due={due} primary={!continueShown} />
-              <GoalsCard quests={today.data.quests} />
-            </div>
-          </div>
+        <div className="space-y-4">
+          {firstRun ? (
+            <HowItWorks
+              start={start}
+              onDismiss={() => {
+                dismissHowItWorks();
+                setDismissed(true);
+              }}
+            />
+          ) : suggestion ? (
+            <ContinueCard suggestion={suggestion} tint={tint} />
+          ) : (
+            due === 0 && !noCourses && <UpToDateCard link={upToDateLink(profile.data)} />
+          )}
+          <ReviewCard due={due} primary={!continueShown} />
+          {/* The goals are about lessons, so they wait for a course. */}
+          {!noCourses && <GoalsCard quests={today.data.quests} />}
         </div>
       )}
-      <CourseGrid profile={profile.data} primary={firstRun ? false : undefined} />
+      <CourseGrid
+        profile={profile.data}
+        primary={firstRun ? false : undefined}
+        // How it works already offers Add a course.
+        quiet={noCourses && firstRun && today.data !== undefined}
+      />
       <Text tone="muted">
         {homeCopy.newHere}{" "}
         <Link className="text-accent underline-offset-4 hover:underline" to={paths.words()}>

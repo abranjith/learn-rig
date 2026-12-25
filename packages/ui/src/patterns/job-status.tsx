@@ -40,9 +40,9 @@ export const DEFAULT_JOB_STATUS_LABELS: JobStatusLabels = {
   status: {
     queued: "Queued",
     running: "Running",
-    succeeded: "Succeeded",
+    succeeded: "Done",
     failed: "Failed",
-    cancelled: "Cancelled",
+    cancelled: "Stopped",
     interrupted: "Interrupted",
   },
   decision: {

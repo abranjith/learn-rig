@@ -137,16 +137,25 @@ describe("Home", () => {
     expect(within(card).getByRole("link", { name: "Start review" }).dataset.variant).toBe(
       "primary",
     );
+    // Cards are waiting, so nobody is up to date.
+    expect(screen.queryByTestId("up-to-date")).toBeNull();
+  });
+
+  it("says the learner is up to date once, when nothing is due or suggested", async () => {
+    serve({ todayValue: { ...busy, due: today.due, suggestions: [] } });
+    renderShell();
     expect(await screen.findByTestId("up-to-date")).toBeTruthy();
     expect(screen.getByRole("link", { name: `Open ${rig.title}` }).getAttribute("href")).toBe(
       `/courses/${rig.uuid}`,
     );
+    expect(screen.queryByTestId("review-card")).toBeNull();
+    expect(screen.queryByText(/nothing to review/i)).toBeNull();
   });
 
-  it("says nothing is due in one quiet line", async () => {
+  it("leaves Review out when nothing is due", async () => {
     serve({ todayValue: { ...busy, due: today.due } });
     renderShell();
-    expect(await screen.findByText("Nothing to review today.")).toBeTruthy();
+    expect(await screen.findByTestId("continue-card")).toBeTruthy();
     expect(screen.queryByTestId("review-card")).toBeNull();
   });
 
@@ -232,8 +241,11 @@ describe("Home", () => {
     renderShell();
     expect(await screen.findByText("Add a course to get started.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add a course" }).dataset.variant).toBe("primary");
+    expect(screen.queryByTestId("up-to-date")).toBeNull();
+    expect(screen.queryByTestId("goals-card")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).not.toContain("left off");
     expect(screen.getByRole("link", { name: "See what the words mean" }).getAttribute("href")).toBe(
-      "/settings#words",
+      "/words",
     );
   });
 
@@ -315,17 +327,23 @@ describe("How it works on the first run", () => {
     expect(main().querySelectorAll('[data-variant="primary"]')).toHaveLength(1);
   });
 
-  it("offers Add a course without courses, leaving the course list quiet", async () => {
+  it("offers Add a course once without courses, and gives focus back after the dialog", async () => {
     serve({ rigs: [], todayValue: today, profileValue: profile });
     const { router } = renderShell();
     const panel = await screen.findByTestId("how-it-works");
     expect(within(panel).queryByRole("link", { name: "Start your first lesson" })).toBeNull();
-    await screen.findByText("Add a course to get started.");
+    await screen.findByRole("region", { name: "Your courses" });
+    expect(screen.queryByText("Add a course to get started.")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Your courses" })).toBeNull();
     expect(main().querySelectorAll('[data-variant="primary"]')).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Add a course" }).dataset.variant).toBe("outline");
-    await userEvent.click(within(panel).getByRole("link", { name: "Add a course" }));
+    expect(screen.queryByRole("button", { name: "Add a course" })).toBeNull();
+    const add = within(panel).getByRole("link", { name: "Add a course" });
+    await userEvent.click(add);
     expect(await screen.findByRole("dialog", { name: "Add a course" })).toBeTruthy();
     await waitFor(() => expect(router.state.location.search).toBe(""));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(add));
   });
 
   it("hides for good after Got it", async () => {

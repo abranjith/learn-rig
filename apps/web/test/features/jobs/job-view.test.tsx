@@ -76,7 +76,7 @@ it("renders a running terminal, switches to plain text and cancels", async () =>
     "Reviewing",
   );
   fireEvent.click(screen.getByRole("button", { name: "Stop task" }));
-  expect(await screen.findByText("Cancelled")).toBeTruthy();
+  expect(await screen.findByText("Stopped")).toBeTruthy();
   expect(
     request.mock.calls.some(
       ([url, init]) => url.pathname.endsWith("/cancel") && init.method === "POST",
@@ -125,14 +125,14 @@ it("says what the running task is doing, without announcing every step", async (
   unmount();
   served[apiRoute] = jobFixture({ status: "succeeded" });
   renderShell(route);
-  expect(await screen.findByText("Succeeded")).toBeTruthy();
+  expect(await screen.findByText("Done")).toBeTruthy();
   expect(screen.queryByTestId("now-line")).toBeNull();
 });
 
 it.each([
-  ["succeeded", "Succeeded"],
+  ["succeeded", "Done"],
   ["failed", "Check that Git"],
-  ["cancelled", "Cancelled"],
+  ["cancelled", "Stopped"],
   ["interrupted", "The task stopped without finishing"],
 ] as const)("renders %s status and CLI guidance", async (status, message) => {
   serveJob({ [apiRoute]: jobFixture({ status, exitCode: status === "failed" ? 3 : null }) });
@@ -294,13 +294,10 @@ describe("a build", () => {
     expect(await screen.findByText("Writing your course")).toBeTruthy();
     expect(document.querySelector('[data-pattern="job-status"]')).toBeNull();
     expect(screen.queryByRole("link", { name: "Open task" })).toBeNull();
-    const list = within(await screen.findByRole("region", { name: "Parts" }));
+    const list = within(await screen.findByRole("region", { name: "Stages" }));
     const rows = list.getAllByRole("listitem");
     await waitFor(() =>
-      expect(rows.map((row) => row.textContent)).toEqual([
-        "First phaseSucceededPending",
-        "First phaseRunning—",
-      ]),
+      expect(rows.map((row) => row.textContent)).toEqual(["First phaseDone", "First phaseRunning"]),
     );
     expect(list.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       `/activity/${one}`,
@@ -341,7 +338,7 @@ describe("a build", () => {
       [`/api/jobs/${revert}`]: jobFixture({ id: revert, op: "revert", status: "running" }),
     });
     renderShell(route);
-    const list = within(await screen.findByRole("region", { name: "Parts" }));
+    const list = within(await screen.findByRole("region", { name: "Stages" }));
     fireEvent.click(await list.findByRole("button", { name: undo }));
     const dialog = within(await screen.findByRole("dialog", { name: title }));
     expect(dialog.getByText(/^This removes everything this/)).toBeTruthy();

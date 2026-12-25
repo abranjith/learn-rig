@@ -1,4 +1,4 @@
-import { Highlight, SearchField } from "@learn-rig/ui";
+import { Icon, type IconName, SearchField } from "@learn-rig/ui";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration } from "react-router";
 import { useToday } from "../../api/queries.js";
@@ -34,6 +34,16 @@ function usePreloadSearch() {
   }, []);
 }
 
+/** The icon always shows. A phone has no room for the word, which then stays in the name. */
+function NavText({ icon, children }: { icon: IconName; children: string }) {
+  return (
+    <>
+      <Icon name={icon} size="sm" />
+      <span className="sr-only @md:not-sr-only">{children}</span>
+    </>
+  );
+}
+
 const navLink = ({ isActive }: { isActive: boolean }) =>
   `inline-flex h-11 items-center gap-2 rounded-lg px-3 font-semibold outline-none motion-fast transition-colors hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring ${isActive ? "bg-surface-sunken text-fg" : "text-fg-muted"}`;
 
@@ -45,7 +55,7 @@ function ReviewLink() {
       className={navLink}
       aria-label={due > 0 ? shellCopy.reviewDue(due) : undefined}
     >
-      {shellCopy.review}
+      <NavText icon="review">{shellCopy.review}</NavText>
       {due > 0 && (
         <span className="rounded-full bg-hl-sky-soft px-2 text-[13px] text-fg">{due}</span>
       )}
@@ -68,22 +78,28 @@ export function Layout() {
       <LevelUpProvider>
         <div className="min-h-screen bg-bg text-fg">
           <header className="@container border-b border-border bg-surface">
-            <div className="group/bar mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 @3xl:grid-cols-[1fr_minmax(0,560px)_1fr]">
-              <div className="flex min-w-0 items-center gap-4">
+            <div className="group/bar mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 @3xl:grid-cols-[auto_minmax(0,1fr)_auto]">
+              <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-4">
                 <Link
                   className="rounded-md font-display text-xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   to={paths.home()}
                 >
-                  <Highlight>{shellCopy.learnRig}</Highlight>
+                  {shellCopy.learnRig}
                 </Link>
                 <nav aria-label={shellCopy.mainNavigation} className="flex items-center gap-1">
                   <NavLink to={paths.home()} end className={navLink}>
-                    {shellCopy.home}
+                    <NavText icon="home">{shellCopy.home}</NavText>
                   </NavLink>
                   <ReviewLink />
+                  {/* On a narrow window, Activity is only in Settings and more. */}
+                  <div className="hidden @3xl:block">
+                    <NavLink to={paths.activity()} className={navLink}>
+                      <NavText icon="jobs">{shellCopy.activity}</NavText>
+                    </NavLink>
+                  </div>
                 </nav>
               </div>
-              <div className="col-span-2 row-start-2 group-has-data-[slot=build-chip]/bar:col-span-1 @3xl:col-span-1 @3xl:row-start-1">
+              <div className="col-span-2 row-start-2 group-has-data-[slot=build-chip]/bar:col-span-1 @3xl:col-span-1 @3xl:col-start-2 @3xl:row-start-1 @3xl:w-full @3xl:max-w-[560px] @3xl:justify-self-center">
                 <SearchField
                   label={searchCopy.field}
                   shortcut={shortcutLabel()}

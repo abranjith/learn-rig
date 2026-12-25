@@ -5,7 +5,7 @@ Open a course under **Your courses** on **Home**. Look for **Up next** to pick u
 
 ## What it does
 
-The course header shows your goal, coach, topics read and challenges passed. Only challenges with something to play are counted, the same as on Your journey. **Map** gives each chapter its own row. Arrows show which topics build on others. **List** keeps the same chapter order and opens lessons directly.
+The course header shows your goal, coach, topics read and challenges passed. How the agent was told to write as the coach is under **About this course**. Only challenges with something to play are counted, the same as on Your journey. **Map** gives each chapter its own row. Arrows show which topics build on others. **List** keeps the same chapter order and opens lessons directly.
 
 ## How to use it
 
@@ -17,14 +17,14 @@ With a keyboard, press Tab to reach the map. Use the arrow keys to move between 
 
 ### Follow a build
 
-While a course is being written, a card below the course header shows the part, how many lessons are ready and what is happening now. After about ten lessons it also estimates the time left. New lessons turn into links by themselves, so you can start reading.
+While a course is being written, a card below the course header shows the stage, how many lessons are ready and what is happening now. After about ten lessons it also estimates the time left. New lessons turn into links by themselves, so you can start reading.
 
-- **Pause after each part so I can review it** ends the build after the current part. You can change it at any time.
+- **Pause after each stage so I can review it** ends the build after the current stage. You can change it at any time.
 - **Stop building** asks first. Saved lessons stay. The lesson being written is lost.
 - **Continue** goes on with a build that paused or stopped. **Try these again** retries lessons that couldn't be written.
 - **Hide this** removes a paused build from this page and the header. Open the task in **Activity** to continue it later.
 
-The card also explains why a build waits, paused or stopped. See [Follow a build](jobs_ui.md#follow-a-build) for its parts, notifications and undo.
+The card also explains why a build waits, paused or stopped. See [Follow a build](jobs_ui.md#follow-a-build) for its stages, notifications and undo.
 
 ## Inputs and outputs
 

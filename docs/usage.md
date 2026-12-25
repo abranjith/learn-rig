@@ -1521,16 +1521,16 @@ Press Ctrl+C in the terminal to stop the server.
 
 ### Find your way around
 
-The header shows the **Learn** logo, **Home**, **Review** (with how many cards are due), a search
-field, a plant beside your streak for **Your journey**, and **Settings and more**. That menu holds
+The header shows the **Learn** logo, **Home**, **Review** (with how many cards are due), **Activity**
+on a wide screen, a search field, a plant beside your streak for **Your journey**, and **Settings and more**. That menu holds
 **Settings**, **Activity**, **What words mean** and a **Theme** choice: **Paper**, **Graphite** or
 **Match my computer**.
 
 **Home** (`/`) greets you, then shows what to do next:
 
 - **Continue** opens your next suggested topic. **See the course map** opens its course. With
-  nothing suggested, the card reads "You're up to date".
-- The **Review** card shows how many cards are due. **Start review** opens Review and starts a
+  no lesson suggested and no cards due, the card reads "You're up to date".
+- The **Review** card shows when cards are due. **Start review** opens Review and starts a
   review straight away.
 - **Today's goals** lists your daily goals. It's hidden with game elements off.
 - **Your courses** lists your courses, with **Add a course**.
@@ -1690,7 +1690,7 @@ the cross-fade between the course map, a lesson and the next topic. Reduced moti
 computer stops them too.
 Progress still counts. The **Your journey** link replaces the plant and opens your totals and
 progress by course. Use **Review** for review and **Practise again** for extra practice.
-Open **Settings** → **What words mean** to find definitions and matching command-line terms.
+Open **Settings and more** → **What words mean** to find definitions and matching command-line terms.
 [Learning shell guide](features/learning_shell.md)
 
 ### Change a course after you approve it
@@ -1715,24 +1715,24 @@ checked. Choose **Open course tools** there or **Course tools** in the course he
 
 - If you see **Review the plan**, follow it to change, approve and build the course.
   A proposed course opens in **List** until you approve its plan. [Plan page](features/plan_page.md)
-- Under **Plan**, choose **Open the plan**, check each depth or choose **Show removed topics**. **Next part** shows
+- Under **Plan**, choose **Open the plan**, check each depth or choose **Show removed topics**. **Next stage** shows
   progress on the writing plan.
 - Look under **Reports** for learner feedback and **Problems** for errors and warnings.
   If the course won't open, choose **See what's wrong** to reach the tools.
 
 Under **Write and improve**, choose a task to run its `rig` command.
 
-| Action              | Command               |
-| ------------------- | --------------------- |
-| Write the next part | `rig next`            |
-| Go deeper           | `rig revise --deepen` |
-| Add practice        | `rig assess`          |
-| Check sources again | `rig refresh`         |
-| Add a comparison    | `rig bridge add`      |
-| Mark as checked     | `rig review`          |
+| Action               | Command               |
+| -------------------- | --------------------- |
+| Write the next stage | `rig next`            |
+| Go deeper            | `rig revise --deepen` |
+| Add practice         | `rig assess`          |
+| Check sources again  | `rig refresh`         |
+| Add a comparison     | `rig bridge add`      |
+| Mark as checked      | `rig review`          |
 
 1. Choose what to change. **Check sources again** changes nothing by itself. It shows what no longer matches its sources, and you choose whether to rewrite it. Open **Advanced** to adjust the model, budget for each item, concurrency or Git setup. Select **Preview (changes nothing)** for a preview (`--dry-run`). Confirm the action in the dialog. [Task options](features/jobs_ui.md#start-an-operation)
-2. Follow **Progress** to see how many parts have finished. If the task asks a question, click the terminal and type your answer. Use **Show as text** to read or copy output. **Stop task** preserves completed commits.
+2. Follow **Progress** to see how many tasks have finished. If the task asks a question, click the terminal and type your answer. Use **Show as text** to read or copy output. **Stop task** preserves completed commits.
 3. Open **Review changes** and expand a file to see what changed. **Keep** records your decision. **Undo**, followed by **Confirm undo**, runs `rig revert` to restore the files in a new commit. Undo is unavailable if a commit is missing or off the current branch. Later edits to the same files can also prevent undo. [When rig revert refuses](#when-rig-revert-refuses)
 
 Open **Activity** from **Settings and more** for tasks started in the app or from the command line. Filter by **Course**

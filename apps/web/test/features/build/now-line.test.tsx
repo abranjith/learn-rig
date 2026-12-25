@@ -43,7 +43,7 @@ it("shows a new text at most every two seconds, and only the last one", () => {
   expect(screen.getByTestId("now-line").textContent).toBe("Saving Subnets (Overview)");
   rerender(<NowLine now={null} />);
   act(() => void vi.advanceTimersByTime(NOW_LINE_INTERVAL));
-  expect(screen.getByTestId("now-line").textContent).toBe("Getting the next part ready");
+  expect(screen.getByTestId("now-line").textContent).toBe("Getting the next stage ready");
 });
 
 it("names topics from the course and falls back to the scope", () => {

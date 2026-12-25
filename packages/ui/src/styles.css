@@ -207,6 +207,11 @@
     color: var(--lr-fg);
     font-family: var(--lr-font-sans);
   }
+
+  /* Tailwind v4 leaves buttons with the arrow pointer; everything that can be pressed shows a hand. */
+  :where(button, [role="button"], summary):not(:disabled, [aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 /*
@@ -239,18 +244,6 @@
   --tw-prose-pre-bg: var(--lr-surface-sunken);
   --tw-prose-th-borders: var(--lr-border-strong);
   --tw-prose-td-borders: var(--lr-border);
-}
-
-/* Only the part of a glyph crossing the inset swash needs the ink for vivid fills. */
-@media (forced-colors: none) {
-  @supports (background-clip: text) {
-    .highlight-ink {
-      background-image: linear-gradient(to top, var(--lr-on-highlight) 0.38em, var(--lr-fg) 0.38em);
-      background-clip: text;
-      box-decoration-break: clone;
-      color: transparent;
-    }
-  }
 }
 
 /*

@@ -1,6 +1,6 @@
 import type { CoursePlan } from "@learn-rig/contract";
-import { Button, Heading, Text } from "@learn-rig/ui";
-import type { ReactNode } from "react";
+import { AppendixSection, Button, Heading, Input, Label, Text } from "@learn-rig/ui";
+import { type ReactNode, useId, useState } from "react";
 import { taskLabel } from "../../copy/activity.js";
 import { planCopy as copy } from "../../copy/plan.js";
 import { depthLabels } from "./chapter-list.js";
@@ -70,9 +70,95 @@ export function Row({
   );
 }
 
+type Site = CoursePlan["siteAccess"][number];
+
+/** More sites than this are folded away, with a filter. */
+const MAX_OPEN = 5;
+
+function SiteRow({
+  plan,
+  access: { site, state, topics, citedBy },
+}: {
+  plan: CoursePlan;
+  access: Site;
+}) {
+  const depthOf = (level: string) => depthLabels(plan, [level])[0];
+  const cited = editBlocked({ type: "block-site", site }, plan) === "cited";
+  const waiting = state === "waiting";
+  return (
+    <Row
+      name={site}
+      actions={
+        (waiting || !cited) && (
+          <>
+            {waiting && <Allow site={site} />}
+            {!cited && <Block site={site} id={siteId(site)} />}
+          </>
+        )
+      }
+    >
+      <Text size="sm" tone="muted">
+        {[copy.usedBy(topics), ...(waiting ? [copy.waitingSite] : [])].join(" · ")}
+      </Text>
+      {cited && (
+        <Text size="sm" tone="muted" className="wrap-anywhere">
+          {copy.siteCited(
+            shortList(citedBy.map(({ title, level }) => taskLabel(title, title, depthOf(level)))),
+          )}
+        </Text>
+      )}
+    </Row>
+  );
+}
+
+function SiteList({ plan, sites }: { plan: CoursePlan; sites: readonly Site[] }) {
+  return (
+    <ul className="divide-y divide-border">
+      {sites.map((access) => (
+        <SiteRow key={access.site} plan={plan} access={access} />
+      ))}
+    </ul>
+  );
+}
+
+/** A long list of sites that need nothing from the learner, folded away. */
+function FoldedSites({ plan, sites }: { plan: CoursePlan; sites: readonly Site[] }) {
+  const id = useId();
+  const [text, setText] = useState("");
+  const wanted = text.trim().toLowerCase();
+  const found = sites.filter(({ site }) => site.toLowerCase().includes(wanted));
+  return (
+    <AppendixSection
+      icon="source"
+      tone="neutral"
+      title={copy.siteCount(sites.length)}
+      hint={copy.siteCountHint}
+    >
+      <div className="space-y-2">
+        <Label htmlFor={id}>{copy.findSite}</Label>
+        <Input
+          id={id}
+          type="search"
+          autoComplete="off"
+          className="h-11 max-w-sm"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <Text role="status" size="sm" tone="muted">
+          {found.length === 0 ? copy.noSiteFound : copy.siteCount(found.length)}
+        </Text>
+      </div>
+      <SiteList plan={plan} sites={found} />
+    </AppendixSection>
+  );
+}
+
 export function Sites({ plan }: { plan: CoursePlan }) {
   const sites = plan.siteAccess.toSorted((a, b) => b.topics - a.topics);
-  const depthOf = (level: string) => depthLabels(plan, [level])[0];
+  const fold = sites.length > MAX_OPEN;
+  // Sites that wait for an answer always stay in sight.
+  const shown = fold ? sites.filter(({ state }) => state === "waiting") : sites;
+  const folded = fold ? sites.filter(({ state }) => state !== "waiting") : [];
   return (
     <section aria-labelledby={SECTION.sites} className="space-y-3">
       <Heading level={2} id={SECTION.sites} tabIndex={-1}>
@@ -85,41 +171,8 @@ export function Sites({ plan }: { plan: CoursePlan }) {
           <Text tone="muted">
             {plan.webAccess === "provided" ? copy.sitesHintPrivate : copy.sitesHint}
           </Text>
-          <ul className="divide-y divide-border">
-            {sites.map(({ site, state, topics, citedBy }) => {
-              const cited = editBlocked({ type: "block-site", site }, plan) === "cited";
-              const waiting = state === "waiting";
-              return (
-                <Row
-                  key={site}
-                  name={site}
-                  actions={
-                    (waiting || !cited) && (
-                      <>
-                        {waiting && <Allow site={site} />}
-                        {!cited && <Block site={site} id={siteId(site)} />}
-                      </>
-                    )
-                  }
-                >
-                  <Text size="sm" tone="muted">
-                    {[copy.usedBy(topics), ...(waiting ? [copy.waitingSite] : [])].join(" · ")}
-                  </Text>
-                  {cited && (
-                    <Text size="sm" tone="muted" className="wrap-anywhere">
-                      {copy.siteCited(
-                        shortList(
-                          citedBy.map(({ title, level }) =>
-                            taskLabel(title, title, depthOf(level)),
-                          ),
-                        ),
-                      )}
-                    </Text>
-                  )}
-                </Row>
-              );
-            })}
-          </ul>
+          {shown.length > 0 && <SiteList plan={plan} sites={shown} />}
+          {folded.length > 0 && <FoldedSites plan={plan} sites={folded} />}
         </>
       )}
       {plan.avoid.length > 0 && (

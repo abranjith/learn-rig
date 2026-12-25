@@ -6,7 +6,7 @@ import { activityCopy, buildCopy } from "../../copy/index.js";
 import * as paths from "../../routes/paths.js";
 import { DecisionBar } from "./changes-view.js";
 import { opLabel } from "./describe.js";
-import { JobRunBadge, jobDecisionLabel } from "./recent-jobs.js";
+import { JobRunBadge } from "./recent-jobs.js";
 
 const undoText = {
   build: {
@@ -45,20 +45,19 @@ export function BuildParts({
   live: boolean;
 }) {
   const { data = [] } = useChildJobs(job.id, { enabled: hasParts(job.op), live });
+  // Approving the plan writes nothing, so it's only worth a line when it went wrong.
+  const parts = data.filter(({ op, status }) => op !== "approve" || status === "failed");
   if (!hasParts(job.op) || data.length === 0) return null;
   return (
     <section className="space-y-3" aria-label={buildCopy.parts}>
       <Heading level={2}>{buildCopy.parts}</Heading>
-      <ol className="divide-y divide-border rounded-md border border-border">
-        {data.map((part) => (
+      <ol className="divide-y divide-border rounded-md border border-border empty:hidden">
+        {parts.map((part) => (
           <li key={part.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
             <Link className="mr-auto text-accent underline" to={paths.activityTask(part.id)}>
               {partTitle(part, course)}
             </Link>
             <JobRunBadge status={part.status} build={part.build} />
-            <Text as="span" size="sm" tone="muted">
-              {jobDecisionLabel(part.decision)}
-            </Text>
           </li>
         ))}
       </ol>

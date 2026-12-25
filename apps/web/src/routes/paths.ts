@@ -52,5 +52,5 @@ export function search(q?: string, type?: string) {
 export const reviewStart = () => `${review()}?start=1`;
 /** Home with the Add a course dialog open. */
 export const homeAddCourse = () => `${home()}?add=course`;
-/** The "What words mean" section of Settings. */
-export const words = () => `${settings()}#words`;
+/** What words mean. */
+export const words = () => "/words";

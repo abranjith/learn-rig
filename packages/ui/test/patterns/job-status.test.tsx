@@ -18,9 +18,9 @@ const STATUSES = Object.keys(JOB_STATUS_STYLE) as JobRunStatus[];
 const LABELS: Readonly<Record<JobRunStatus, string>> = {
   queued: "Queued",
   running: "Running",
-  succeeded: "Succeeded",
+  succeeded: "Done",
   failed: "Failed",
-  cancelled: "Cancelled",
+  cancelled: "Stopped",
   interrupted: "Interrupted",
 };
 const TONES: Readonly<Record<JobRunStatus, string>> = {

@@ -1,4 +1,4 @@
-import { Button, Heading, Highlight, Icon, Text } from "@learn-rig/ui";
+import { Button, Heading, Icon, Text } from "@learn-rig/ui";
 import { Link } from "react-router";
 import { courseCopy as copy } from "../../copy/course.js";
 import { planCopy } from "../../copy/plan.js";
@@ -20,7 +20,7 @@ export function CourseHeader({
     <header className="flex flex-wrap justify-between gap-5">
       <div className="min-w-0 flex-[1_1_30rem] space-y-3">
         <Heading level={1} className="lr-vt-title text-balance wrap-anywhere">
-          <Highlight>{rig.title}</Highlight>
+          {rig.title}
         </Heading>
         {goal && (
           <Text tone="muted" size="reading">
@@ -37,9 +37,6 @@ export function CourseHeader({
           <strong className="shrink-0">
             {terms.coach} {mentor.name}
           </strong>
-          <span className="line-clamp-2 text-fg-muted" title={mentor.voice}>
-            {mentor.voice}
-          </span>
         </div>
       </div>
       <div className="space-y-1">

@@ -81,7 +81,7 @@ const toast = (text: string) => waitFor(() => expect(document.body.textContent).
 describe("BuildAlerts", () => {
   it.each([
     [{ state: "finished", reason: "complete" }, "Sample topics is ready to study."],
-    [{ state: "paused", reason: "review" }, "Sample topics: a part is ready for you to read."],
+    [{ state: "paused", reason: "review" }, "Sample topics: a stage is ready for you to read."],
     [
       { state: "paused", reason: "usage_limit" },
       "Sample topics is paused because your agent reached its usage limit.",

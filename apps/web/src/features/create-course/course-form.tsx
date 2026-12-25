@@ -173,7 +173,7 @@ export function CourseForm({ options }: { options: NewRigOptions }) {
         </Label>
         <Control
           id={id}
-          className="min-h-11"
+          className={long ? "min-h-20" : "min-h-11"}
           autoComplete="off"
           value={value}
           aria-invalid={error !== undefined}

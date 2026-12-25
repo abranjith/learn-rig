@@ -112,11 +112,13 @@ describe("Prose", () => {
 
 it.each([...HIGHLIGHT_TONES, undefined])("marks a word with %s", (tone) => {
   render(tone ? <Highlight tone={tone}>word</Highlight> : <Highlight>word</Highlight>);
-  const ink = screen.getByText("word");
-  expect(ink.classList.contains("highlight-ink")).toBe(true);
   const mark = screen.getByRole("mark");
   expect(mark.tagName).toBe("MARK");
-  expect(mark.className).toContain(`--lr-hl-${tone ?? "yellow"}`);
+  expect(mark.textContent).toBe("word");
+  // A line below the text; the letters keep their one colour.
+  expect(mark.className).toContain(`decoration-hl-${tone ?? "yellow"}`);
+  expect(mark.className).toContain("text-fg");
+  expect(mark.className).not.toContain("shadow");
 });
 it("keeps labels in sentence case", () => {
   const root = join(import.meta.dirname, "../src");

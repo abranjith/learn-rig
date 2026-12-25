@@ -58,7 +58,7 @@ const switches = (node: HTMLElement) =>
     .queryAllByRole("switch")
     .map((item) => item.getAttribute("id"))
     .map((id) => node.querySelector(`label[for="${id}"]`)?.textContent);
-const PAUSE = "Pause after each part so I can review it";
+const PAUSE = "Pause after each stage so I can review it";
 const NOTIFY = "Tell me when it finishes, pauses or stops";
 
 const FakeNotification = Object.assign(() => {}, {
@@ -86,7 +86,7 @@ describe("the build panel", () => {
     });
     const { node, getByText, getByRole } = await panel();
     expect(getByRole("status").textContent).toBe("Writing your courseRunning");
-    expect(getByRole("progressbar", { name: "Part 2 of 9 · 83 of 214 lessons" })).toBeTruthy();
+    expect(getByRole("progressbar", { name: "Stage 2 of 9 · 83 of 214 lessons" })).toBeTruthy();
     expect(getByText("Writing First topic (Start) · 2 more in progress")).toBeTruthy();
     expect(getByText("About 4 to 6 hours until the lessons are written")).toBeTruthy();
     expect(buttons(node)).toEqual(["Stop building", "Open task"]);
@@ -99,7 +99,7 @@ describe("the build panel", () => {
   it("has no time left before it is known, and says so between parts", async () => {
     open(build);
     const { node, getByText } = await panel();
-    expect(getByText("Getting the next part ready")).toBeTruthy();
+    expect(getByText("Getting the next stage ready")).toBeTruthy();
     expect(node.textContent).not.toContain("until the lessons are written");
   });
 

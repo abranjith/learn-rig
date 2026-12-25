@@ -26,6 +26,7 @@ export function AddRigDialog({
   open: controlledOpen,
   onOpenChange,
   primary = true,
+  trigger = true,
 }: {
   onAdded: (rig: RigSummary & { insideGitRepository?: boolean | undefined }) => void;
   /** Controlled open state, for example from `?add=course`. */
@@ -33,6 +34,8 @@ export function AddRigDialog({
   onOpenChange?: (open: boolean) => void;
   /** The trigger is the page's ink button only when it is the one next step. */
   primary?: boolean;
+  /** Without its button, something else on the page opens the dialog. */
+  trigger?: boolean;
 }) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
@@ -52,6 +55,7 @@ export function AddRigDialog({
     shown.current = folder;
     (folder ? folderInput : folderChoice).current?.focus();
   }, [folder]);
+  const opener = useRef<Element | null>(null);
   const id = useId();
   const registration = useRegisterRig();
   const input = registerRigRequestSchema.safeParse({ path: path.trim() });
@@ -67,13 +71,24 @@ export function AddRigDialog({
         setFolder(false);
       }}
     >
-      <DialogTrigger asChild>
-        <Button variant={primary ? "primary" : "outline"}>
-          <Icon name="add" size="sm" />
-          {homeCopy.addTitle}
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
+      {trigger && (
+        <DialogTrigger asChild>
+          <Button variant={primary ? "primary" : "outline"}>
+            <Icon name="add" size="sm" />
+            {homeCopy.addTitle}
+          </Button>
+        </DialogTrigger>
+      )}
+      <DialogContent
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement;
+        }}
+        onCloseAutoFocus={(event) => {
+          if (trigger || !(opener.current instanceof HTMLElement)) return;
+          event.preventDefault();
+          opener.current.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{homeCopy.addTitle}</DialogTitle>
           <DialogDescription>{folder ? homeCopy.folderHint : homeCopy.addHint}</DialogDescription>

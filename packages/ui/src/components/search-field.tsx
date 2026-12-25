@@ -13,7 +13,7 @@ export interface SearchFieldProps {
 
 /**
  * A button that looks like a 48 px search field and opens search. In a container narrower than
- * 320 px it shrinks to a square icon button (a container query, so the header decides, not the
+ * 272 px it shrinks to a square icon button (a container query, so the header decides, not the
  * viewport). The text stays in the accessible name either way, so the name always contains the
  * visible text (WCAG 2.5.3, label in name).
  */
@@ -25,14 +25,14 @@ export function SearchField({ label, shortcut, onOpen, className }: SearchFieldP
         data-slot="search-field"
         aria-haspopup="dialog"
         onClick={onOpen}
-        className="ml-auto flex size-11 items-center justify-center gap-3 rounded-lg border border-border-strong bg-surface text-fg-muted motion-fast transition-colors outline-none hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring @[320px]:mx-0 @[320px]:h-12 @[320px]:w-full @[320px]:justify-start @[320px]:px-4"
+        className="ml-auto flex size-11 items-center justify-center gap-3 rounded-lg border border-border-strong bg-surface text-fg-muted motion-fast transition-colors outline-none hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring @[272px]:mx-0 @[272px]:h-12 @[272px]:w-full @[272px]:justify-start @[272px]:px-4"
       >
         <Icon name="search" />
-        <span className="sr-only @[320px]:not-sr-only @[320px]:flex-1 @[320px]:truncate @[320px]:text-left @[320px]:text-[15px]">
+        <span className="sr-only @[272px]:not-sr-only @[272px]:flex-1 @[272px]:truncate @[272px]:text-left @[272px]:text-[15px]">
           {label}
         </span>
         {shortcut && (
-          <Kbd aria-hidden="true" className="hidden @[320px]:inline-flex">
+          <Kbd aria-hidden="true" className="hidden @[272px]:inline-flex">
             {shortcut}
           </Kbd>
         )}

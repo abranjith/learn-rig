@@ -27,7 +27,7 @@ export const updateCopy = {
     ] as const;
     const items = adds.filter(([n]) => Number(n) > 0).map(([n, one]) => plural(n, one));
     return Number(lessons) + Number(challenges) > 0
-      ? `Adds ${listed(items)} in ${plural(parts, "part")}`
+      ? `Adds ${listed(items)} in ${plural(parts, "stage")}`
       : "Changes the outline only. No new lessons.";
   },
   status: {
@@ -50,7 +50,7 @@ export const updateCopy = {
   sites: "New sites",
   sitesHint: "Lessons may read these sites once you approve.",
   siteTopics: (n: Name) => plural(n, "topic"),
-  parts: "New parts",
+  parts: "New stages",
   partSize: (n: Name, unit: Name) => plural(n, units[unit] ?? "lesson"),
   currentCourse: "Your current course",
   noSource: (topic: Name) => `No source found for ${topic}. Add a page, or remove the topic.`,

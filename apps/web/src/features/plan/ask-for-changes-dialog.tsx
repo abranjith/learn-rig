@@ -65,13 +65,16 @@ export function AskForChangesDialog({
   /** A second click can come before the first one has disabled the button. */
   const asking = useRef(false);
   const returnTo = useRef<HTMLElement | null>(null);
+  /** The page can mount this again, such as when a build starts, with a question from before. */
+  const handled = useRef(asked);
   const id = useId();
   const input = reviseArgsSchema.safeParse({ note: note.trim() });
   // An answer needs more than the question it was opened with.
   const ready = input.success && note.trim() !== prefix.current.trim();
 
   useEffect(() => {
-    if (!asked) return;
+    if (!asked || handled.current === asked) return;
+    handled.current = asked;
     const next = answerPrefix(asked.question);
     const untouched = prefix.current;
     prefix.current = next;

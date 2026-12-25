@@ -2,7 +2,7 @@
 
 # Plain-language vocabulary
 
-Open **Settings** and expand **What words mean** to look up a word you see while learning.
+Open **Settings and more** and choose **What words mean** to look up a word you see while learning.
 
 ## What it does
 
@@ -10,7 +10,7 @@ The glossary explains how a course (a _rig_ on the command line) fits together. 
 
 ## How to use it
 
-Find a word in the alphabetical list. For example, look up **Depth** to see how much detail a lesson covers. Your course names each depth, such as **Overview** or **Working knowledge**. A **Plan** says what a course will cover, the sources it will use and the order it is written in. A **Build** writes the lessons and challenges in a plan, one **Part** after another. A part is a group of lessons or practice that is written together. Your **Level** rises as you earn XP. Your **Rank** is the stage of your plant, from Seed to Grove. Look up **Streak saver** to see how to protect a missed day, or **Sticker book** to find your stickers on [Your journey](game_layer.md#your-journey).
+Each row of the table shows a word, its meaning and its name on the command line. Type in **Find a word** to narrow the table. You can also type a command-line name, such as `track`. For example, look up **Depth** to see how much detail a lesson covers. Your course names each depth, such as **Overview** or **Working knowledge**. A **Plan** says what a course will cover, the sources it will use and the order it is written in. A **Build** writes the lessons and challenges in a plan, one **Stage** after another. A stage (a _part_ on the command line) is a group of lessons or practice that is written together. Your **Level** rises as you earn XP. Your **Rank** is the stage of your plant, from Seed to Grove. Look up **Streak saver** to see how to protect a missed day, or **Sticker book** to find your stickers on [Your journey](game_layer.md#your-journey).
 
 **Changes to your course** are a plan for new, deeper or removed topics in a course you already approved. Nothing changes until you approve it.
 

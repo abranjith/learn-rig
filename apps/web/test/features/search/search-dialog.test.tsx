@@ -103,9 +103,7 @@ describe("search dialog", () => {
     expect(screen.getByRole("heading", { name: "Chapter" })).toBeTruthy();
     expect(screen.getByText("A group of related topics.")).toBeTruthy();
     expect(screen.getByText("track").tagName).toBe("CODE");
-    expect(screen.getByRole("link", { name: "See all words" }).getAttribute("href")).toBe(
-      "/settings#words",
-    );
+    expect(screen.getByRole("link", { name: "See all words" }).getAttribute("href")).toBe("/words");
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("heading", { name: "Chapter" })).toBeNull();
     expect(await screen.findByRole("combobox", { name: "Search" })).toBeTruthy();
@@ -306,7 +304,7 @@ describe("isApplePlatform", () => {
 });
 
 it.each([
-  ["next part", "Write the next part", "next"],
+  ["next stage", "Write the next stage", "next"],
   ["author", "Go deeper", "author"],
 ])("navigates to confirm %s without a mutation", async (query, label, op) => {
   const fetcher = api({ results: [] });

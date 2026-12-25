@@ -17,9 +17,9 @@ export interface TaskProgressRow {
 
 const states = {
   running: "Running",
-  succeeded: "Succeeded",
+  succeeded: "Done",
   failed: "Failed",
-  cancelled: "Cancelled",
+  cancelled: "Stopped",
   skipped: "Skipped",
 };
 

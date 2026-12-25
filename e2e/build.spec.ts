@@ -169,14 +169,14 @@ test.describe("a build in the app", () => {
     await page.reload();
     const panel = page.locator('[data-pattern="build-status"]');
     await expect(panel.getByText("Writing your course")).toBeVisible(partWait);
-    await expect(panel.getByText(/^Part 1 of 2 · 2 of 4 lessons$/)).toBeVisible(partWait);
+    await expect(panel.getByText(/^Stage 1 of 2 · 2 of 4 lessons$/)).toBeVisible(partWait);
     await expect(panel.getByTestId("now-line")).toContainText(first, partWait);
     const chip = page.getByRole("banner").locator('[data-pattern="build-indicator"]');
     await expect(chip).toHaveAccessibleName(`Building ${title}: 2 of 4 lessons`);
 
     // The first part ends and the build waits for the learner.
     await expect(panel.getByRole("button", { name: "Continue" })).toBeVisible(partWait);
-    await expect(panel.getByText("This part is ready to read.", { exact: false })).toBeVisible();
+    await expect(panel.getByText("This stage is ready to read.", { exact: false })).toBeVisible();
     await expect(chip).toHaveAccessibleName(`${title} is paused`);
     const lesson = page.getByRole("link", { name: new RegExp(`^${first}`) });
     await expect(lesson).toBeVisible(partWait);
@@ -199,7 +199,7 @@ test.describe("a build in the app", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
     await page.setViewportSize({ width: 1280, height: 720 });
 
-    await panel.getByRole("switch", { name: "Pause after each part so I can review it" }).click();
+    await panel.getByRole("switch", { name: "Pause after each stage so I can review it" }).click();
     await panel.getByRole("button", { name: "Continue" }).click();
     await expect(panel.getByText("Writing your course")).toBeVisible(partWait);
     await expect(panel.getByTestId("now-line")).toContainText(second, partWait);

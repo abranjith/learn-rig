@@ -507,19 +507,62 @@ test("shell pages use plain words", async ({ page }) => {
   expect.soft(findBannedTerms(text, banned), `search dialog\n${text}`).toEqual([]);
 });
 
-test("the header has Home and Review, with the rest in Settings and more", async ({ page }) => {
+test("the header has Home, Review and Activity, with the rest in Settings and more", async ({
+  page,
+}) => {
   const errors = browserErrors(page);
   await page.goto(shellUrl());
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.getByRole("link")).toHaveText(["Home", /Review/]);
+  await expect(nav.getByRole("link")).toHaveText(["Home", /Review/, "Activity"]);
   await expect(page.getByRole("banner").getByRole("button", { name: /^Search/ })).toBeVisible();
   await openMenuItem(page, "Activity");
   await expect(page).toHaveURL(/\/activity$/);
   await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
   await openMenuItem(page, "What words mean");
-  await expect(page).toHaveURL(/\/settings#words$/);
-  await expect(page.locator("details#words")).toHaveAttribute("open", "");
+  await expect(page).toHaveURL(/\/words$/);
+  await expect(page.getByRole("heading", { level: 1, name: "What words mean" })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+for (const width of [320, 360])
+  test(`the header and the words fit a phone ${width} pixels wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(shellUrl());
+    await page.goto(new URL("/words", shellUrl()).href);
+    await expect(page.getByRole("rowheader", { name: "Chapter", exact: true })).toBeVisible();
+    const header = page.getByRole("banner");
+    const nav = await header.getByRole("navigation", { name: "Main navigation" }).boundingBox();
+    const chip = await header.getByRole("link", { name: /^Your journey/ }).boundingBox();
+    if (!nav || !chip) throw new Error("not on the page");
+    expect(nav.x + nav.width).toBeLessThanOrEqual(chip.x);
+    // The words are hidden here, but still name the links.
+    await expect(header.getByRole("link", { name: "Home", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+
+test("the header keeps its order, with a full search field on a wide window", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(shellUrl());
+  const header = page.getByRole("banner");
+  const search = header.locator('[data-slot="search-field"]');
+  await expect(search).toBeVisible();
+  const box = async (target: typeof search) => {
+    const found = await target.boundingBox();
+    if (!found) throw new Error("not on the page");
+    return found;
+  };
+  const nav = await box(header.getByRole("navigation", { name: "Main navigation" }));
+  const field = await box(search);
+  const menu = await box(header.getByRole("button", { name: "Settings and more" }));
+  expect(nav.x + nav.width).toBeLessThanOrEqual(field.x);
+  expect(field.width).toBeGreaterThan(320);
+  expect(field.x + field.width).toBeLessThanOrEqual(menu.x);
+  // Controls look like controls: Tailwind leaves buttons with the arrow pointer.
+  await expect(search).toHaveCSS("cursor", "pointer");
+  await expect(page.getByRole("button", { name: "Add a course" }).first()).toHaveCSS(
+    "cursor",
+    "pointer",
+  );
 });
 
 test("a first lesson from How it works, then Continue on Home", async ({ page }) => {
@@ -761,7 +804,7 @@ test("searching for an operation opens confirmation and cancelling starts nothin
       if (r.method() === "POST" && r.url().endsWith("/api/jobs")) posts.push(r.url());
     });
     for (const [query, name] of [
-      ["next part", "Write the next part"],
+      ["next stage", "Write the next stage"],
       ["check sources", "Check sources again"],
     ] as const) {
       await page.keyboard.press("Control+k");

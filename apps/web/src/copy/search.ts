@@ -1,5 +1,6 @@
 import { settingsCopy } from "./settings.js";
 import { terms } from "./terms.js";
+import { wordsCopy } from "./words.js";
 
 /** Registry entry text: a title, a description and other words a learner might type. */
 const entry = (title: string, description: string, keywords: string[] = []) => ({
@@ -40,7 +41,7 @@ export const searchCopy = {
     lessons: "Lessons",
     courses: terms.courses,
     pages: "Pages and actions",
-    words: settingsCopy.words,
+    words: wordsCopy.title,
   },
   where: { page: "Page", action: "Action", word: "Word", course: terms.course },
   recent: "Recent searches",
@@ -52,7 +53,7 @@ export const searchCopy = {
   seeAll: "See all results",
   back: "Back",
   seeAllWords: "See all words",
-  command: settingsCopy.command,
+  command: wordsCopy.command,
   keys: { move: "Move", open: "Open", fromAnywhere: "From anywhere" },
   definition: (term: string) => `What ${term} means`,
   resultCount: (n: number) => `${n} ${n === 1 ? "result" : "results"}`,

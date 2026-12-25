@@ -90,7 +90,7 @@ and `2xl` (24 px). Use Inter for body text and JetBrains Mono for code. `Prose` 
 <Text size="reading">Choose an answer to see the explanation.</Text>
 ```
 
-`Highlight` draws a stroke under the text. Its tones are `yellow` (default), `mint`, `coral`,
+`Highlight` draws a thin line below the text and never covers the letters. Use it for one key word, not for a whole title or the logo. Its tones are `yellow` (default), `mint`, `coral`,
 `lilac` and `sky`. For a solid fill, pair `bg-hl-mint` with `text-on-highlight`. For a tinted
 panel, pair `bg-hl-mint-soft` with `text-hl-mint-ink`, `text-fg` or `text-fg-muted`.
 Each ink also works on `bg-surface` and `bg-bg`. Substitute any of the five tones,
@@ -119,7 +119,7 @@ keeping the ink and tint from the same family.
   once in calm mode.
 - **Search.** `SearchField` is a button styled as a 48 px search field. Its `label` is both the
   visible text and the accessible name, and an optional `shortcut` shows in a `Kbd`. Below
-  320 px of container width it shrinks to a square search icon with the same name.
+  272 px of container width it shrinks to a square search icon with the same name.
   `FilterChips` draws a single choice as chips over real radio inputs in a fieldset with a
   hidden `legend`, so arrow keys work natively.
 - **View selection.** Give `SegmentedControl` a group `label`, the selected `value`, an
@@ -234,8 +234,8 @@ Mastery, tier and game colors are only ever marks (dots, rings, bars, icons). Ev
 has a text label, so color is never the only signal.
 
 Pass `TaskProgressRow` values to `<TaskProgressList tasks={tasks} />` in display order. Each row
-uses its `id` as a stable key and displays the `label` alongside one of **Running**, **Succeeded**,
-**Failed**, **Cancelled**, or **Skipped**. A row shows its attempt and retry counts when they are
+uses its `id` as a stable key and displays the `label` alongside one of **Running**, **Done**,
+**Failed**, **Stopped**, or **Skipped**. A row shows its attempt and retry counts when they are
 positive. Supply `detail` for diagnostics or other task information that opens from **Details**.
 
 Pass structured file diffs to `<DiffView files={files} />`. Each file header is a button, and files

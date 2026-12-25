@@ -54,7 +54,7 @@ describe("header", () => {
     }
   });
 
-  it("has exactly Home and Review in the main navigation, with the due count", async () => {
+  it("has exactly Home, Review and Activity in the main navigation, with the due count", async () => {
     serve();
     renderShell("/settings");
     const nav = await screen.findByRole("navigation", { name: "Main navigation" });
@@ -63,7 +63,9 @@ describe("header", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.getAttribute("href")),
-    ).toEqual(["/", "/review"]);
+    ).toEqual(["/", "/review", "/activity"]);
+    // Every link has an icon next to its word.
+    expect(nav.querySelectorAll("a > svg")).toHaveLength(3);
     expect(within(nav).getByRole("link", { name: "Home" })).toBeTruthy();
   });
 
@@ -153,22 +155,11 @@ describe("header", () => {
     );
   });
 
-  it("opens What words mean on /settings#words", async () => {
+  it("sends the old /settings#words address to /words", async () => {
     serve();
-    renderShell("/settings#words");
-    await screen.findByRole("banner");
-    const summary = await screen.findByText("What words mean", { selector: "summary" });
-    const details = summary.parentElement as HTMLDetailsElement;
-    expect(details.id).toBe("words");
-    await waitFor(() => expect(details.open).toBe(true));
-  });
-
-  it("keeps What words mean closed without the hash", async () => {
-    serve();
-    renderShell("/settings");
-    await screen.findByRole("banner");
-    const summary = await screen.findByText("What words mean", { selector: "summary" });
-    expect((summary.parentElement as HTMLDetailsElement).open).toBe(false);
+    const { router } = renderShell("/settings#words");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/words"));
+    expect(await screen.findByRole("heading", { level: 1, name: "What words mean" })).toBeTruthy();
   });
 });
 
@@ -187,5 +178,5 @@ it("shows a seed while waiting for today", async () => {
   renderShell("/settings");
   const chip = await screen.findByRole("link", { name: "Your journey" });
   expect(chip.querySelector("[data-stage=seed]")).toBeTruthy();
-  expect(chip.textContent).toBe("");
+  expect(chip.textContent).toBe("Your journey");
 });

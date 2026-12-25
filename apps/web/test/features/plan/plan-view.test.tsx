@@ -78,14 +78,14 @@ describe("the header", () => {
     [
       "Complete",
       response({ plan: { ...approved, parts: [part("a", { state: "done", started: true })] } }),
-      "Every part of this plan is written.",
+      "Every stage of this plan is written.",
     ],
   ])("of a plan that is %s", async (state, given, hint) => {
     openPlan(given);
     expect((await heading()).textContent).toBe("Plan for Sample topics");
     expect(label()).toBe(state);
     expect(screen.getByText(new RegExp(`^${hint}`))).toBeTruthy();
-    expect(screen.getByText("2 chapters · 6 topics · 2 parts · 7 lessons")).toBeTruthy();
+    expect(screen.getByText("2 chapters · 6 topics · 2 stages · 7 lessons")).toBeTruthy();
     expect(screen.queryAllByRole("link", { name: "Go to approval" })).toHaveLength(
       state === "Draft" ? 1 : 0,
     );
@@ -211,6 +211,36 @@ describe("what needs attention", () => {
 });
 
 describe("sites", () => {
+  const hosts = (n: number) =>
+    Array.from({ length: n }, (_, i) => site(`s${i}.example.org`, { topics: 1 }));
+
+  it("folds away a long list, with a filter, and keeps a waiting site in sight", async () => {
+    openPlan(
+      response({
+        plan: { siteAccess: [...hosts(6), site("new.example.org", { state: "waiting" })] },
+      }),
+    );
+    const fold = (await screen.findByText("6 sites", { selector: "summary *" })).closest(
+      "details",
+    ) as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    expect(within(fold).queryByText("new.example.org")).toBeNull();
+    expect(screen.getByText("new.example.org")).toBeTruthy();
+    fireEvent.click(fold.querySelector("summary") as HTMLElement);
+    const filter = within(fold).getByLabelText("Find a site");
+    fireEvent.change(filter, { target: { value: "S3." } });
+    expect(within(fold).getByText("s3.example.org")).toBeTruthy();
+    expect(within(fold).queryByText("s2.example.org")).toBeNull();
+    fireEvent.change(filter, { target: { value: "zzz" } });
+    expect(within(fold).getByRole("status").textContent).toBe("No sites match.");
+  });
+
+  it("shows a short list openly", async () => {
+    openPlan(response({ plan: { siteAccess: hosts(5) } }));
+    expect((await screen.findByText("s4.example.org")).closest("details")).toBeNull();
+    expect(screen.queryByLabelText("Find a site")).toBeNull();
+  });
+
   it("come by use, with their state, and then the blocked ones", async () => {
     openPlan(
       response({
@@ -280,17 +310,17 @@ describe("the build order", () => {
     openPlan(response({ plan: { ...approved, parts } }));
     await heading();
     expect(rows()).toEqual([
-      "Part 1 · Basics1 of 4 lessons written · In progress",
-      "Part 2 · More1 lesson · Ready",
-      "Part 3 · CardsWaiting",
-      "Part 4 · Tasks0 of 2 challenges · Ready",
+      "Stage 1 · Basics1 of 4 lessons written · In progress",
+      "Stage 2 · More1 lesson · Ready",
+      "Stage 3 · CardsWaiting",
+      "Stage 4 · Tasks0 of 2 challenges · Ready",
     ]);
   });
 
   it("has no states before approval", async () => {
     openPlan(response({ plan: { parts: parts.slice(1, 3) } }));
     await heading();
-    expect(rows()).toEqual(["Part 1 · More1 lesson", "Part 2 · Cards"]);
+    expect(rows()).toEqual(["Stage 1 · More1 lesson", "Stage 2 · Cards"]);
   });
 
   it("puts the sections in reading order", async () => {

@@ -31,7 +31,7 @@ export const buildCopy = {
     stopped: "Stopped",
     finished: "Finished",
   },
-  part: (number: number, of: number) => `Part ${number} of ${of}`,
+  part: (number: number, of: number) => `Stage ${number} of ${of}`,
   lessons: (done: number, total: number) => `${done} of ${total} ${plural(total, "lesson")}`,
   challenges: (done: number, total: number) => `${done} of ${total} ${plural(total, "challenge")}`,
   flashcards: (done: number, total: number) =>
@@ -52,7 +52,7 @@ export const buildCopy = {
 
   now,
   more: (text: Name, others: number) => `${text} · ${others} more in progress`,
-  betweenParts: "Getting the next part ready",
+  betweenParts: "Getting the next stage ready",
 
   waitingUntil: (time: Name) =>
     `Your agent has reached its usage limit. Writing continues by itself at ${time}. Keep learn-rig open.`,
@@ -61,7 +61,7 @@ export const buildCopy = {
   reason: {
     course_busy:
       "Another task is using this course. Writing continues by itself when that task is done.",
-    review: "This part is ready to read. Continue when you're happy with it.",
+    review: "This stage is ready to read. Continue when you're happy with it.",
     usage_limit: "Your agent has reached its usage limit. Continue when it's available again.",
     spending_limit: "The build reached the limit you set. Continue to allow the same amount again.",
     repeated_failures:
@@ -87,7 +87,7 @@ export const buildCopy = {
   stop: "Stop building",
   openTask: "Open task",
   hide: "Hide this",
-  pauseAfterPart: "Pause after each part so I can review it",
+  pauseAfterPart: "Pause after each stage so I can review it",
   stopTitle: "Stop building?",
   stopBody:
     "Lessons saved so far are kept. The lesson being written now is lost. You can continue later.",
@@ -109,7 +109,7 @@ export const buildCopy = {
   finished: (course: Name) => `${course} is ready to study.`,
   finishedWithGaps: (course: Name, n: number) =>
     `${course} is ready. ${n} ${plural(n, "lesson")} couldn't be written.`,
-  pausedForReview: (course: Name) => `${course}: a part is ready for you to read.`,
+  pausedForReview: (course: Name) => `${course}: a stage is ready for you to read.`,
   pausedForUsage: (course: Name) =>
     `${course} is paused because your agent reached its usage limit.`,
   pausedForSpending: (course: Name) =>
@@ -119,7 +119,7 @@ export const buildCopy = {
   openCourseHint: "Press F8 to open the course.",
   notificationTitle: "Learn",
 
-  parts: "Parts",
+  parts: "Stages",
   partOf: "Part of",
   keepEverything: "Keep everything",
   undoBuild: "Undo this build",

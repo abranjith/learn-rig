@@ -78,14 +78,15 @@ export function Prose({ className, ...rest }: ProseProps) {
   return <div className={cn("prose max-w-measure", className)} {...rest} />;
 }
 
-const swashes = {
-  yellow: "shadow-[inset_0_-0.38em_var(--lr-hl-yellow)]",
-  mint: "shadow-[inset_0_-0.38em_var(--lr-hl-mint)]",
-  coral: "shadow-[inset_0_-0.38em_var(--lr-hl-coral)]",
-  lilac: "shadow-[inset_0_-0.38em_var(--lr-hl-lilac)]",
-  sky: "shadow-[inset_0_-0.38em_var(--lr-hl-sky)]",
+const lines = {
+  yellow: "decoration-hl-yellow",
+  mint: "decoration-hl-mint",
+  coral: "decoration-hl-coral",
+  lilac: "decoration-hl-lilac",
+  sky: "decoration-hl-sky",
 } satisfies Record<HighlightTone, string>;
 
+/** Marks one key word with a coloured line below it. The line never covers the letters. */
 export function Highlight({
   tone = "yellow",
   children,
@@ -94,8 +95,13 @@ export function Highlight({
   children: ReactNode;
 }) {
   return (
-    <mark className={cn("bg-transparent text-fg box-decoration-clone", swashes[tone])}>
-      <span className="highlight-ink">{children}</span>
+    <mark
+      className={cn(
+        "bg-transparent text-fg underline decoration-[0.1em] underline-offset-[0.16em]",
+        lines[tone],
+      )}
+    >
+      {children}
     </mark>
   );
 }

@@ -21,3 +21,4 @@ export * from "./settings.js";
 export * from "./shell.js";
 export * from "./terms.js";
 export * from "./update.js";
+export * from "./words.js";

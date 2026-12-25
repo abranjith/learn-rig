@@ -34,6 +34,8 @@ export const courseCopy = {
   more: "More in this course",
   about: "About this course",
   aboutHint: "Sources, versions and course tools",
+  coachStyle: (name: string, style: string) =>
+    `How the agent was told to write as Coach ${name}: ${style}`,
   required: "Every step links to where it came from.",
   optional: "Lessons list their sources where they have them.",
   topicsRead: (read: number, total: number) => `${read} of ${total} topics read`,
@@ -65,7 +67,7 @@ export const courseCopy = {
   exitCode: "Exit code",
   openTask: "Open task",
   cancel: "Cancel",
-  nextPart: "Next part",
+  nextPart: "Next stage",
   invalidFiles: "Some of this course's files are invalid.",
   incompatible: "This course needs a different version of the app.",
   missingFolder: "The course folder could not be found.",

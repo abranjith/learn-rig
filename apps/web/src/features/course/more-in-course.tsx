@@ -71,6 +71,7 @@ export function MoreInCourse({ rig }: { rig: AvailableRig }) {
                 manifest.levels.map((_, i) => depthLabel(manifest.levels, i)).join(", "),
               )}
             </li>
+            <li>{copy.coachStyle(manifest.mentor.name, manifest.mentor.voice)}</li>
             {rig.contractVersion && <li>{copy.version(rig.contractVersion)}</li>}
             <li>
               {cli.courseId} <code>{rig.id}</code>.

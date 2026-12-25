@@ -15,22 +15,22 @@ Home shows your next step as soon as you open learn-rig. Search takes you to any
 
 ### Header
 
-- Select **Learn** or **Home** to go to Home.
+- Select **Learn** or **Home** to go to Home. Each link has an icon. On a phone you see only the icon.
 - Select **Review** to see what's due. With cards due, its name reads "Review, {n} due".
 - Select the search field ("Search lessons, topics and pages") to open search.
-- The journey chip opens **Your journey**. It shows your plant and your streak in days. Screen readers announce your rank and streak, for example "Your journey: Seed, 1-day streak". If your streak is at risk, the number turns coral and the name adds "Read today to keep it". Its tooltip is "Your journey". Search for **plant** or **rank** to find [Your journey](game_layer.md#your-journey), or **stickers** to jump to the Sticker book with game elements on.
-- **Settings and more** opens a menu with **Settings**, **Activity**, **What words mean** and a **Theme** choice: **Paper**, **Graphite** or **Match my computer**. Activity is now in this menu rather than the main navigation.
+- The journey chip opens **Your journey**. It shows your plant and your streak in days. Screen readers announce your rank and streak, for example "Your journey: Seed, 1-day streak". If your streak is at risk, the number turns coral and the name adds "Read today to keep it". On a wide screen, "Your journey" shows next to the plant, unless a course is being built. Search for **plant** or **rank** to find [Your journey](game_layer.md#your-journey), or **stickers** to jump to the Sticker book with game elements on.
+- **Settings and more** opens a menu with **Settings**, **Activity**, **What words mean** and a **Theme** choice: **Paper**, **Graphite** or **Match my computer**. **Activity** is also in the main navigation on a wide screen.
 - On a narrow screen, the search field moves to a second row. If there's very little room, it shrinks to a search icon with the same name.
 
 ### Home
 
 1. A greeting ("Good morning", "Good afternoon" or "Good evening") sits above the heading "Pick up where you left off".
 2. **Continue** shows your next suggested topic: its course, chapter, title and summary. A bar shows your progress through the chapter, for example "Basics: 2 of 6 read". Challenges aren't counted. Choose **Continue** to open the lesson, or **See the course map** to open the course.
-3. With nothing suggested, the card reads "You're up to date" and "Nothing new is waiting right now. Pick a course to keep going." Its link opens a course you've read in ("Open {course}"), or else **See your courses**.
-4. The **Review** card reads "{n} cards to review" and "Questions you answered before come back just before you would forget them." **Start review** opens Review and starts a review straight away. With nothing due, the card says "Nothing to review today."
-5. **Today's goals** lists your daily goals with "{done} of {total}". It's hidden with game elements off and on days with no goals.
-6. **Your courses** lists your courses as cards, sorted by title. Each card shows "{n} chapters" and either "{read} of {total} topics read" or "Not started". A course that can't be opened shows one label instead: "Needs attention", "Needs an update", "Folder missing" or "Removed". Use **Add a course** to create a new course or add a folder. While a course is being created, a row above the cards links to its progress. With no courses, Home says "Add a course to get started." Folders that couldn't be opened are listed under **Folders we couldn't read**.
-7. At the bottom, "New here? See what the words mean" opens **What words mean** in Settings.
+3. With no lesson suggested and no cards due, the card reads "You're up to date" and "No new lessons right now. Pick a course to keep going." Its link opens a course you've read in ("Open {course}"), or else **See your courses**.
+4. The **Review** card reads "{n} cards to review" and "Questions you answered before come back just before you would forget them." **Start review** opens Review and starts a review straight away. It shows only when cards are due.
+5. **Today's goals** lists your daily goals with "{done} of {total}". It's hidden with game elements off, on days with no goals and while you have no courses.
+6. **Your courses** lists your courses as cards, sorted by title. Each card shows "{n} chapters" and either "{read} of {total} topics read" or "Not started". A course that can't be opened shows one label instead: "Needs attention", "Needs an update", "Folder missing" or "Removed". Use **Add a course** to create a new course or add a folder. While a course is being created, a row above the cards links to its progress. With no courses, **How it works** offers **Add a course** and this section waits. Once you close How it works, it says "Add a course to get started." Folders that couldn't be opened are listed under **Folders we couldn't read**.
+7. At the bottom, "New here? See what the words mean" opens **What words mean**.
 
 Home has at most one dark (ink) button, for your next step. It's **Continue** or **Start your first lesson** when shown, otherwise **Start review** when cards are due, or **Add a course** when you have no courses.
 
@@ -83,8 +83,8 @@ You can also close search by clicking outside it. Focus then returns to where yo
 
 ### Open course tools from search
 
-1. Search for "Plan" to open a course's [plan page](plan_page.md), for "Course tools" to see all the tools for a course, or search for a task such as "next part". Choose **Pages and actions** to narrow the results.
-2. Check the course title beside the result. For example, choose **Write the next part** for the course you want.
+1. Search for "Plan" to open a course's [plan page](plan_page.md), for "Course tools" to see all the tools for a course, or search for a task such as "next stage". Choose **Pages and actions** to narrow the results.
+2. Check the course title beside the result. For example, choose **Write the next stage** for the course you want.
 3. Review the details in **Course tools**. Confirm to start the task or cancel to leave the course unchanged. If the task is unavailable, a message explains why.
 
 ### Change settings from search
@@ -147,13 +147,13 @@ Ties go to courses first, then pages and actions, lessons and words. Within a ty
 
 ### Addresses
 
-| Address                          | What it opens                                                                                                                                             |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/search?q=…&type=…`             | The results page. `type` is `all`, `lessons`, `courses`, `pages` or `words`. Anything else counts as `all`.                                               |
-| `/review?start=1`                | Review, starting a review when cards are due. The `start` part then leaves the address.                                                                   |
-| `/?add=course`                   | Home with the **Add a course** window open. The `add` part then leaves the address.                                                                       |
-| `/settings#words`                | Settings, with **What words mean** open and scrolled into view.                                                                                           |
-| `/courses/:course/tools?op=next` | **Course tools** with **Write the next part** ready to review, or a message explaining why it's unavailable. The page then removes `op` from the address. |
+| Address                          | What it opens                                                                                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/search?q=…&type=…`             | The results page. `type` is `all`, `lessons`, `courses`, `pages` or `words`. Anything else counts as `all`.                                                |
+| `/review?start=1`                | Review, starting a review when cards are due. The `start` part then leaves the address.                                                                    |
+| `/?add=course`                   | Home with the **Add a course** window open. The `add` part then leaves the address.                                                                        |
+| `/words`                         | **What words mean**: a table of every word, with a filter. The old address `/settings#words` leads here.                                                   |
+| `/courses/:course/tools?op=next` | **Course tools** with **Write the next stage** ready to review, or a message explaining why it's unavailable. The page then removes `op` from the address. |
 
 ### Saved in this browser
 

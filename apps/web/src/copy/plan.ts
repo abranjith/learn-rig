@@ -26,14 +26,14 @@ export const planCopy = {
   hint: {
     draft: "Check what this course will cover. You can change anything before you approve it.",
     approved:
-      "You approved this plan. You can still change its sites, its pages and any part that hasn't started.",
-    complete: "Every part of this plan is written.",
+      "You approved this plan. You can still change its sites, its pages and any stage that hasn't started.",
+    complete: "Every stage of this plan is written.",
   },
   size: (chapters: Name, topics: Name, parts: Name, lessons: Name) =>
     [
       plural(chapters, "chapter"),
       plural(topics, "topic"),
-      plural(parts, "part"),
+      plural(parts, "stage"),
       plural(lessons, "lesson"),
     ].join(" · "),
   goToApproval: "Go to approval",
@@ -74,19 +74,23 @@ export const planCopy = {
   usedBy: (n: Name) => `Used by ${plural(n, "topic")}`,
   waitingSite: "Waiting for your approval",
   blockedSites: "Blocked sites",
+  siteCount: (n: Name) => plural(n, "site"),
+  siteCountHint: "See every site, or block one.",
+  findSite: "Find a site",
+  noSiteFound: "No sites match.",
   noSites: "This plan uses no websites.",
   siteCited: (lessons: Name) =>
     `Lessons already use this site: ${lessons}. Rewrite them before you block it.`,
   andMore: (names: Name, n: Name) => `${names} and ${n} more`,
 
   buildOrder: "Build order",
-  buildOrderHint: "Lessons are written in this order, one part at a time.",
-  part: (n: Name, title: Name) => `Part ${n} · ${title}`,
+  buildOrderHint: "Lessons are written in this order, one stage at a time.",
+  part: (n: Name, title: Name) => `Stage ${n} · ${title}`,
   partLessons: (n: Name) => plural(n, "lesson"),
   partProgress: (done: Name, total: Name) => `${done} of ${plural(total, "lesson")} written`,
 
   change: (name: Name) => `Change ${name}`,
-  changePart: (n: Name) => `Change part ${n}`,
+  changePart: (n: Name) => `Change stage ${n}`,
   moveUp: "Move up",
   moveDown: "Move down",
   addPage: "Add a page",
@@ -98,7 +102,7 @@ export const planCopy = {
   pageInvalid: "Enter a full address that starts with https.",
   removeTopic: "Remove topic",
   removeChapter: "Remove chapter",
-  removePart: "Remove part",
+  removePart: "Remove stage",
   leaveOut: (depth: Name) => `Leave out ${depth}`,
   remove: "Remove",
   removeSource: (source: Name) => `Remove ${source}`,
@@ -136,11 +140,11 @@ export const planCopy = {
     pageDuplicate: "That page is already in the plan for this topic.",
     siteBlocked: "That page is on a blocked site. Allow the site first, or try another page.",
     changed: "The plan changed in the meantime. Check it and try again.",
-    partStarted: "That part has already started, so it stays in the plan.",
+    partStarted: "That stage has already started, so it stays in the plan.",
     keepsRole:
       "Every chapter keeps its overview, its challenge and at least one topic. Remove the whole chapter instead.",
     order:
-      "The build order stays as it was, because each part builds on the lessons before it. Try another order.",
+      "The build order stays as it was, because each stage builds on the lessons before it. Try another order.",
     other: "Your change wasn't saved. The plan is as it was.",
   },
   undo: terms.undo,
@@ -169,7 +173,7 @@ export const planCopy = {
   spendingHint: "Building stops when it reaches this limit. You can continue later.",
   spendingInvalid: "Enter an amount above 0, or leave it empty.",
   cost: (lessons: Name, parts: Name) =>
-    `This writes ${Number(lessons) === 0 ? "" : `${plural(lessons, "lesson")} in `}${plural(parts, "part")} and uses your agent plan's allowance. Finished lessons are kept if you stop.`,
+    `This writes ${Number(lessons) === 0 ? "" : `${plural(lessons, "lesson")} in `}${plural(parts, "stage")} and uses your agent plan's allowance. Finished lessons are kept if you stop.`,
   blockedByTopics: (n: Name) =>
     `${plural(n, "topic")} ${Number(n) === 1 ? "has" : "have"} no source. Add a page or remove ${Number(n) === 1 ? "it" : "them"} before you approve.`,
   blocked: "This plan can't be approved yet. See what needs your attention above.",

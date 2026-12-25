@@ -16,7 +16,7 @@ const wrong = "Something went wrong. Open the task to see what happened, then tr
 
 describe("reasonText", () => {
   const paused: Record<string, string> = {
-    review: "This part is ready to read. Continue when you're happy with it.",
+    review: "This stage is ready to read. Continue when you're happy with it.",
     usage_limit: "Your agent has reached its usage limit. Continue when it's available again.",
     spending_limit: "The build reached the limit you set. Continue to allow the same amount again.",
   };
@@ -56,7 +56,7 @@ describe("progressText", () => {
     expect(progressText(progress)).toEqual({
       done: 83,
       total: 214,
-      text: "Part 2 of 9 · 83 of 214 lessons",
+      text: "Stage 2 of 9 · 83 of 214 lessons",
       detail: undefined,
     });
     expect(
@@ -129,7 +129,7 @@ it("shows a panel only when there is something to see or do", () => {
 it.each([
   [{ state: "finished" }, 0, "Sample topics is ready to study."],
   [{ state: "finished" }, 1, "Sample topics is ready. 1 lesson couldn't be written."],
-  [{ state: "paused", reason: "review" }, 0, "Sample topics: a part is ready for you to read."],
+  [{ state: "paused", reason: "review" }, 0, "Sample topics: a stage is ready for you to read."],
   [
     { state: "paused", reason: "usage_limit" },
     0,

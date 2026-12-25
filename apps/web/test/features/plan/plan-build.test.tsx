@@ -14,7 +14,7 @@ import {
   status,
 } from "./fixture.js";
 
-const PAUSE = "Pause after each part so I can review it";
+const PAUSE = "Pause after each stage so I can review it";
 const LIMIT = "Spending limit in dollars (optional)";
 const newest = (args: Job["args"]) => [
   jobFixture({ id: build.id, op: "build", args, build: { ...build, state: "paused" } }),
@@ -61,6 +61,19 @@ describe("the main button", () => {
     expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
+  it("doesn't bring back a question that was closed before", async () => {
+    const question = "Which climate do you garden in?";
+    open(response({ plan: { questions: [question] } }));
+    await heading();
+    fireEvent.click(button(`Answer: ${question}`));
+    await screen.findByRole("dialog");
+    fireEvent.click(button("Cancel"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(button("Approve and build"));
+    expect(await screen.findByText("Writing your course")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("sends the options the learner set", async () => {
     const { sent } = open(response());
     await heading();
@@ -99,7 +112,7 @@ describe("the main button", () => {
     openPlan(response());
     await heading();
     expect(
-      screen.getByText(/^This writes 7 lessons in 2 parts and uses your agent plan's allowance/),
+      screen.getByText(/^This writes 7 lessons in 2 stages and uses your agent plan's allowance/),
     ).toBeTruthy();
     const text = document.querySelector("main")?.textContent ?? "";
     expect(text).not.toMatch(/[$€£]|\d+ (minutes|hours)/);
@@ -108,11 +121,11 @@ describe("the main button", () => {
   it("counts only what is left", async () => {
     openPlan(response({ plan: started }));
     await heading();
-    expect(screen.getByText(/^This writes 3 lessons in 2 parts/)).toBeTruthy();
+    expect(screen.getByText(/^This writes 3 lessons in 2 stages/)).toBeTruthy();
   });
 
   it.each([
-    ["with lessons from before", started.parts, "This writes 3 lessons in 2 parts"],
+    ["with lessons from before", started.parts, "This writes 3 lessons in 2 stages"],
     [
       "with nothing left to write",
       started.parts.map((item) => ({ ...item, state: "done" as const, done: item.lessons })),
@@ -179,7 +192,7 @@ describe("a build on the plan page", () => {
   it.each([
     ["running", null, "Writing your course", "Building"],
     ["waiting", "course_busy", "Another task is using this course", "Waiting"],
-    ["paused", "review", "This part is ready to read", "Approved"],
+    ["paused", "review", "This stage is ready to read", "Approved"],
     ["paused", "usage_limit", "Your agent has reached its usage limit", "Approved"],
     ["paused", "spending_limit", "The build reached the limit you set", "Approved"],
     ["stopped", "interrupted", "The build ended early", "Approved"],

@@ -128,6 +128,13 @@ export const routes: RouteObject[] = [
         }),
         ErrorBoundary: RouteError,
       },
+      {
+        path: "words",
+        lazy: async () => ({
+          Component: (await import("./features/words/words-view.js")).WordsView,
+        }),
+        ErrorBoundary: RouteError,
+      },
       { path: "*", Component: () => <Heading level={1}>{shellCopy.pageNotFound}</Heading> },
     ],
   },

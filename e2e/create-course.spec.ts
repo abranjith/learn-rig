@@ -15,7 +15,7 @@ const marker = "zebramarker";
 const partWait = { timeout: 30_000 };
 const removed = "Where to keep the leaves";
 const written = "Water at a glance";
-const pauseLabel = "Pause after each part so I can review it";
+const pauseLabel = "Pause after each stage so I can review it";
 const lessons = ["water-overview", "water-heat", "water-taste", "leaves-overview", "leaf-amount"];
 
 const root = () => {
@@ -51,7 +51,8 @@ async function openForm(page: Page) {
   const url = process.env.LEARN_RIG_E2E_URL;
   if (!url) throw new Error("The course server is unavailable");
   await page.goto(url);
-  await page.getByRole("button", { name: "Add a course" }).first().click();
+  // Without courses, How it works has the only one.
+  await page.getByRole("link", { name: "Add a course" }).click();
   await page
     .getByRole("dialog", { name: "Add a course" })
     .getByRole("button", { name: "Create a new course" })
@@ -175,7 +176,7 @@ test.describe("creating a course", () => {
     await expect(pause).toBeChecked();
     await expect(pause).toBeEnabled();
     await release("lesson-water-taste");
-    await expect(panel.getByText("This part is ready to read.", { exact: false })).toBeVisible(
+    await expect(panel.getByText("This stage is ready to read.", { exact: false })).toBeVisible(
       partWait,
     );
     // The paused task may need a moment to end; until then a new build is refused (see TODO.md).

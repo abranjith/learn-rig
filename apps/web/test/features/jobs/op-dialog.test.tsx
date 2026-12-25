@@ -105,10 +105,10 @@ it("places a server validation issue next to its field", async () => {
       { status: 422 },
     ),
   });
-  const form = await dialog("Write the next part");
+  const form = await dialog("Write the next stage");
   const limit = form.getByLabelText("Limit tasks");
   fireEvent.change(limit, { target: { value: "10" } });
-  fireEvent.click(form.getByRole("button", { name: "Write the next part" }));
+  fireEvent.click(form.getByRole("button", { name: "Write the next stage" }));
   const issue = await form.findByText("This rig limits runs to five tasks");
   expect(limit.getAttribute("aria-describedby")).toContain(issue.id);
   expect(limit.getAttribute("aria-invalid")).toBe("true");

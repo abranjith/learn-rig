@@ -51,12 +51,12 @@ Early development. These features exist today:
 - **Design system** (FEAT-014 and FEAT-015) gives the shell shared tokens and components
   through `@learn-rig/ui`. Choose Paper (light) or Graphite (dark) in Settings. In follow-up
   questions, click anywhere on an answer card to select it.
-- **Plain-language vocabulary** (FEAT-016) adds a glossary under **Settings** > **What words mean**.
+- **Plain-language vocabulary** (FEAT-016) adds a glossary under **Settings and more** > **What words mean**.
   Course links now start with `/courses/`. Old bookmarks still work.
 - **Course build** (FEAT-026) writes every unfinished part with one command, `rig build`. It can
   approve the plan first, pause after each part, stay under a spending limit and wait for a usage
   limit to reset. `rig revert <build-id>` undoes the whole build.
-- **Live build status** (FEAT-027) shows a build in the app: the part, the lessons that are ready and
+- **Live build status** (FEAT-027) shows a build in the app: the stage, the lessons that are ready and
   what is happening now. Saved lessons open at once. You can pause, stop, continue or undo it, and get
   a notification when it is done. [Follow a build](docs/features/jobs_ui.md#follow-a-build)
 - **Plan page** (FEAT-028) shows what a course will cover, with its sources, sites and build order. Change

@@ -47,7 +47,7 @@ describe("menus", () => {
       "Remove topic",
     ]);
     expect(await menuItems("Change Topic intro")).toEqual(["Add a page"]);
-    expect(await menuItems("Change part 2")).toEqual(["Move up", "Remove part"]);
+    expect(await menuItems("Change stage 2")).toEqual(["Move up", "Remove stage"]);
     expect(screen.queryByRole("button", { name: "Change Topic trial", hidden: true })).toBeNull();
   });
 
@@ -57,8 +57,8 @@ describe("menus", () => {
     await heading();
     expect(screen.queryByRole("button", { name: "Change Chapter one", hidden: true })).toBeNull();
     expect(await menuItems("Change Topic soil")).toEqual(["Add a page"]);
-    expect(screen.queryByRole("button", { name: "Change part 1" })).toBeNull();
-    expect(await menuItems("Change part 2")).toEqual(["Move down", "Remove part"]);
+    expect(screen.queryByRole("button", { name: "Change stage 1" })).toBeNull();
+    expect(await menuItems("Change stage 2")).toEqual(["Move down", "Remove stage"]);
   });
 });
 
@@ -74,7 +74,7 @@ describe("a change", () => {
       ["/api/jobs", { op: "plan-edit", rig: response().rig.uuid, args: remove }],
     ]);
     expect(router.state.location.search).toBe(`?job=${ids.edit}`);
-    expect(button("Change part 1").disabled).toBe(true);
+    expect(button("Change stage 1").disabled).toBe(true);
     expect(button("Block docs.example.org").disabled).toBe(true);
     expect(button("Ask for changes").disabled).toBe(true);
     expect(button("Approve and build").disabled).toBe(true);
@@ -83,7 +83,7 @@ describe("a change", () => {
     end("succeeded", withoutSoil, { decision: "pending" });
     await waitFor(() => expect(status()).toContain("Plan updated."));
     expect(screen.queryByText("Topic soil")).toBeNull();
-    expect(button("Change part 1").disabled).toBe(false);
+    expect(button("Change stage 1").disabled).toBe(false);
     await waitFor(() =>
       expect(document.activeElement?.parentElement?.id).toBe("plan-menu-topic-water"),
     );
@@ -248,7 +248,7 @@ describe("a change that isn't saved", () => {
   it.each([
     ["plan.site.cited", "That site stays, because written lessons use it."],
     ["plan.topic.unknown", "The plan changed in the meantime. Check it and try again."],
-    ["plan.part.started", "That part has already started, so it stays in the plan."],
+    ["plan.part.started", "That stage has already started, so it stays in the plan."],
     ["plan.new", "Your change wasn't saved. The plan is as it was."],
   ])("explains %s, and stays usable", async (code, text) => {
     openPlan(response(), {

@@ -27,7 +27,7 @@ it("defaults to topics for a proposal and reveals retired nodes on request", asy
   expect(screen.queryByRole("button", { name: /approve/i })).toBeNull();
   fireEvent.click(screen.getByRole("switch", { name: "Show removed topics" }));
   expect(screen.getByRole("link", { name: "Retired topic" })).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Next part" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Next stage" })).toBeTruthy();
   expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("50");
   expect(screen.queryByText(/problems in this rig/)).toBeNull();
 });
@@ -63,7 +63,7 @@ it.each(["invalid", "missing", "incompatible", "unregistered"])(
     expect(await screen.findByText(/Invalid title/)).toBeTruthy();
     expect(screen.getByText("rig.yaml:3")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Write the next part" }).hasAttribute("disabled"),
+      screen.getByRole("button", { name: "Write the next stage" }).hasAttribute("disabled"),
     ).toBe(true);
     expect(screen.queryByRole("tab")).toBeNull();
   },

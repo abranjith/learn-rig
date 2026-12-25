@@ -13,5 +13,4 @@ export const settingsCopy = {
   lessonsHint: "You can change this any time.",
   explainWith: terms.explainWith,
   words: "What words mean",
-  command: "On the command line:",
 };

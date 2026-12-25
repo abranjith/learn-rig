@@ -37,7 +37,7 @@ it("pages through job history and filters loaded decisions", async () => {
   ).toBe(head.at(-1)?.id);
   fireEvent.click(screen.getByRole("checkbox", { name: "Decision" }));
   expect(table.getAllByRole("row")).toHaveLength(2);
-  expect(table.getByText("Pending")).toBeTruthy();
+  expect(table.getByText("Keep or undo?")).toBeTruthy();
 });
 
 it("keeps the rig filter in the URL and shows the empty state", async () => {

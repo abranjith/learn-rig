@@ -59,9 +59,9 @@ test.describe("jobs from the shell", () => {
     const rig = await openRig(page, awsTitle);
     await startReview(page, "Virtual private clouds");
     // TASK-005: The real job ends and the job log supplies the task and commit.
-    await expect(page.locator('[data-pattern="job-status"]').getByText("Succeeded")).toBeVisible(
-      jobWait,
-    );
+    await expect(
+      page.locator('[data-pattern="job-status"]').getByText("Done", { exact: true }),
+    ).toBeVisible(jobWait);
     const progress = page.getByRole("region", { name: "Progress" });
     await expect(
       progress.getByRole("listitem").filter({ hasText: /Commit [0-9a-f]{7}/ }),
@@ -116,9 +116,9 @@ test.describe("jobs from the shell", () => {
     await output.locator(".xterm").click();
     await page.keyboard.type("y");
     await page.keyboard.press("Enter");
-    await expect(page.locator('[data-pattern="job-status"]').getByText("Succeeded")).toBeVisible(
-      jobWait,
-    );
+    await expect(
+      page.locator('[data-pattern="job-status"]').getByText("Done", { exact: true }),
+    ).toBeVisible(jobWait);
     // TASK-001/006: A job's diff excludes the git-init commit which preceded it.
     const changes = page.getByRole("region", { name: "Review changes" });
     await expect(changes.getByText(/^1 commit ·/)).toBeVisible();

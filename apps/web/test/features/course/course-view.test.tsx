@@ -25,12 +25,14 @@ it("shows learner progress, coach and the appendix without author controls", asy
   for (const label of [
     "Understand the basics.",
     "Coach Ada",
-    "Kind",
+    "How the agent was told to write as Coach Ada: Kind",
     "Depths in this course: Start, Explore",
     "Lessons list their sources where they have them.",
     "1 lesson checked by a person, 1 not checked yet.",
   ])
     expect(screen.getByText(label)).toBeTruthy();
+  // The coach's instructions are for the agent, so they aren't part of the course header.
+  expect(screen.getByText(/write as Coach Ada/).closest("details")).toBeTruthy();
   expect(screen.getByText(/of 1 topics read/)).toBeTruthy();
   expect(screen.queryByText(/challenges passed/)).toBeNull();
   expect(screen.getByText(rig.id).closest("details")).toBeTruthy();

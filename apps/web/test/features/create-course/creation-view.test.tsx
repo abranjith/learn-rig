@@ -364,7 +364,8 @@ describe("running creations elsewhere", () => {
   it("shows nothing when none runs", async () => {
     answerHome(() => []);
     renderShell("/");
-    await screen.findByText("Add a course to get started.");
+    await screen.findByTestId("how-it-works");
+    await screen.findByRole("region", { name: "Your courses" });
     expect(screen.queryByText(/^Creating/)).toBeNull();
   });
 });

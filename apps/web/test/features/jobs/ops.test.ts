@@ -94,11 +94,11 @@ it("applies availability, busy, curriculum and phase rules in order", () => {
       { ...detail, phases: detail.phases.map((phase) => ({ ...phase, state: "unsupported" })) },
       "next",
     ),
-  ).toMatchObject({ enabled: false, reason: "All parts are done" });
+  ).toMatchObject({ enabled: false, reason: "All stages are done" });
   expect(opAvailability(detail, "next")).toEqual({ enabled: true });
 });
 it.each([
-  ["next", "Write the next part"],
+  ["next", "Write the next stage"],
   ["author", "Go deeper"],
   ["refresh", "Check sources again"],
   ["assess", "Add practice"],

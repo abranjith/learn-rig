@@ -13,6 +13,7 @@ export const cli = {
   challenge: "boss",
   explainWith: "bridge",
   task: "job",
+  stage: "part",
   preview: "--dry-run",
   build: "rig build",
   plan: "rig plan",

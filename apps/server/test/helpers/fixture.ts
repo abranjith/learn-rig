@@ -57,7 +57,7 @@ export async function fixture(logger?: ServerLogger, { start = 1, jobs }: Fixtur
     },
     async close() {
       db.close();
-      await rm(folder, { recursive: true, force: true });
+      await rm(folder, { recursive: true, force: true, maxRetries: 3 });
     },
   };
 }

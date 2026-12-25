@@ -234,11 +234,11 @@ test.describe("the plan page", () => {
     await page.getByRole("button", { name: `Block ${site}` }).click();
     await expect(page.getByRole("button", { name: `Allow ${site}` })).toBeEnabled(partWait);
 
-    await page.getByRole("switch", { name: "Pause after each part so I can review it" }).click();
+    await page.getByRole("switch", { name: "Pause after each stage so I can review it" }).click();
     await page.getByRole("button", { name: "Approve and build" }).click();
-    await expect(page.getByText(/^Part 1 of 2 · /)).toBeVisible(partWait);
+    await expect(page.getByText(/^Stage 1 of 2 · /)).toBeVisible(partWait);
     await expect(state).toHaveText("Building", partWait);
-    await expect(page.getByText("This part is ready to read.", { exact: false })).toBeVisible(
+    await expect(page.getByText("This stage is ready to read.", { exact: false })).toBeVisible(
       partWait,
     );
     await expect(state).toHaveText("Approved", partWait);
@@ -257,7 +257,7 @@ test.describe("the plan page", () => {
       .click();
     await page.getByRole("link", { name: "View plan" }).click();
 
-    await page.getByRole("switch", { name: "Pause after each part so I can review it" }).click();
+    await page.getByRole("switch", { name: "Pause after each stage so I can review it" }).click();
     await page.getByRole("button", { name: "Continue building" }).click();
     await expect(page.getByText("Your course is ready.", { exact: true })).toBeVisible(partWait);
     await expect(state).toHaveText("Complete");
@@ -325,11 +325,11 @@ test.describe("the plan page", () => {
     await expect(dialog).toBeHidden();
 
     // Approve with the keyboard, and look at the paused build.
-    await page.getByRole("switch", { name: "Pause after each part so I can review it" }).focus();
+    await page.getByRole("switch", { name: "Pause after each stage so I can review it" }).focus();
     await page.keyboard.press("Space");
     await approve.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByText("This part is ready to read.", { exact: false })).toBeVisible(
+    await expect(page.getByText("This stage is ready to read.", { exact: false })).toBeVisible(
       partWait,
     );
     await expect(page.getByTestId("plan-state")).toHaveText("Approved", partWait);

@@ -52,12 +52,12 @@ describe("changes to a course", () => {
     await heading();
     const view = within(region());
     expect(view.getByText('You asked: "Add a chapter on testing."')).toBeTruthy();
-    expect(view.getByText("Adds 4 topics, 4 lessons and 1 challenge in 1 part")).toBeTruthy();
+    expect(view.getByText("Adds 4 topics, 4 lessons and 1 challenge in 1 stage")).toBeTruthy();
     const order = [
       "Chapter testing",
       "Left out",
       "New sites",
-      "New parts",
+      "New stages",
       "Next step",
       "Your current course",
     ];
@@ -123,7 +123,7 @@ describe("changes to a course", () => {
     );
     await heading();
     expect(screen.getByText("Changes the outline only. No new lessons.")).toBeTruthy();
-    expect(screen.queryByText("New parts")).toBeNull();
+    expect(screen.queryByText("New stages")).toBeNull();
     expect(screen.queryByText("New sites")).toBeNull();
   });
 

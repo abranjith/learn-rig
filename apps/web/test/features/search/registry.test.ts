@@ -52,7 +52,7 @@ describe("REGISTRY", () => {
       "/journey#stickers",
       paths.activity(),
       paths.settings(),
-      "/settings#words",
+      "/words",
     ]);
   });
 
@@ -143,7 +143,7 @@ describe("search paths and types", () => {
   it("builds the action targets", () => {
     expect(paths.reviewStart()).toBe("/review?start=1");
     expect(paths.homeAddCourse()).toBe("/?add=course");
-    expect(paths.words()).toBe("/settings#words");
+    expect(paths.words()).toBe("/words");
   });
 
   it.each([

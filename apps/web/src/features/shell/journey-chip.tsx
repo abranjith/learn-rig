@@ -55,6 +55,12 @@ export function JourneyChip() {
               />
               <span
                 aria-hidden="true"
+                className="hidden @5xl:group-not-has-data-[slot=build-chip]/bar:inline"
+              >
+                {shellCopy.yourJourney}
+              </span>
+              <span
+                aria-hidden="true"
                 className={atRisk ? "min-w-[1ch] text-hl-coral-ink" : "min-w-[1ch]"}
                 data-testid="journey-streak"
               >

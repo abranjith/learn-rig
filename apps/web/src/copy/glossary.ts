@@ -31,7 +31,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     id: "build",
     term: terms.build,
-    meaning: "Writing the lessons and challenges in a plan, part by part.",
+    meaning: "Writing the lessons and challenges in a plan, stage by stage.",
     cli: cli.build,
   },
   {
@@ -125,11 +125,6 @@ export const glossary: readonly GlossaryEntry[] = [
     term: terms.notCheckedYet,
     meaning: "Nobody has checked this lesson yet.",
   },
-  {
-    id: "part",
-    term: terms.part,
-    meaning: "A group of lessons or practice that is written together.",
-  },
   { id: "plain-words", term: terms.plainWords, meaning: "Read without comparisons." },
   {
     id: "plan",
@@ -193,6 +188,12 @@ export const glossary: readonly GlossaryEntry[] = [
     meaning: "A website a lesson needed but wasn't allowed to read.",
   },
   { id: "sources", term: terms.sources, meaning: "Where the information in a lesson comes from." },
+  {
+    id: "stage",
+    term: terms.part,
+    meaning: "A group of lessons or practice that is written together.",
+    cli: cli.stage,
+  },
   {
     id: "step",
     term: terms.step,

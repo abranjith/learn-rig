@@ -23,10 +23,10 @@ it.each(["next", "done", "bogus"])("handles a requested operation (%s)", async (
   await screen.findByText("Write and improve");
   if (mode !== "bogus") await waitFor(() => expect(router.state.location.search).toBe(""));
   if (mode === "next")
-    expect(await screen.findByRole("dialog", { name: "Write the next part" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Write the next stage" })).toBeTruthy();
   else expect(screen.queryByRole("dialog")).toBeNull();
   if (mode === "done")
-    expect((await screen.findAllByText("All parts are done")).length).toBeGreaterThan(1);
+    expect((await screen.findAllByText("All stages are done")).length).toBeGreaterThan(1);
   expect(fetcher.mock.calls.some(([, init]) => init.method === "POST")).toBe(false);
 });
 it("shares the course not found screen", async () => {
@@ -58,6 +58,6 @@ it("orders the available tools and omits empty sections", async () => {
   expect([...document.querySelectorAll("main h2")].map((h) => h.textContent)).toEqual([
     "Plan",
     "Write and improve",
-    "Next part",
+    "Next stage",
   ]);
 });

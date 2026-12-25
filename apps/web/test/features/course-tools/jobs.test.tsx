@@ -35,7 +35,7 @@ it("follows the task in the URL and cancels it", async () => {
   });
   renderShell(`/courses/${rig.uuid}/tools?job=${jobId}`);
   fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-  await screen.findByText(/cancelled/i);
+  await screen.findByText("Stopped");
   expect(fetcher.mock.calls.some(([url]) => url.pathname.endsWith("/cancel"))).toBe(true);
 });
 

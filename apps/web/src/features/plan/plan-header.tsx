@@ -1,5 +1,5 @@
 import type { PlanResponse } from "@learn-rig/contract";
-import { Badge, type BadgeTone, Checkbox, Heading, Highlight, Label, Text } from "@learn-rig/ui";
+import { Badge, type BadgeTone, Checkbox, Heading, Label, Text } from "@learn-rig/ui";
 import { useId } from "react";
 import { planCopy as copy } from "../../copy/plan.js";
 import { SECTION } from "./edits.js";
@@ -27,7 +27,7 @@ export function PlanHeader({ response, state }: { response: PlanResponse; state:
   return (
     <header className="space-y-3">
       <Heading level={1} className="text-balance wrap-anywhere">
-        <Highlight>{copy.heading(rig.title)}</Highlight>
+        {copy.heading(rig.title)}
       </Heading>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Badge data-testid="plan-state" tone={TONE[state]}>
