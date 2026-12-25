@@ -87,6 +87,14 @@ export const addSourceFolderRequestSchema = z.strictObject({
     .refine((path) => !path.includes("\0"), { message: "must not contain a NUL character" }),
 });
 
+/** What the learner did in the system's folder window, which the server opens for the app. */
+export const folderPickerResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("picked"), path: z.string().min(1) }),
+  z.object({ status: z.literal("cancelled") }),
+  /** The computer can't show the window, so the app asks for the path. */
+  z.object({ status: z.literal("unavailable") }),
+]);
+
 export const newRigOptionsSchema = z.object({
   library: z.object({ path: z.string(), state: z.enum(["ready", "missing"]) }),
   needsGitConsent: z.boolean(),
@@ -98,6 +106,7 @@ export const newRigOptionsSchema = z.object({
 export type NewRigRequest = z.infer<typeof newRigRequestSchema>;
 export type NewRigRequestInput = z.input<typeof newRigRequestSchema>;
 export type NewRigSource = z.infer<typeof newRigSourceSchema>;
+export type FolderPickerResult = z.infer<typeof folderPickerResultSchema>;
 export type AddSourceFolderRequest = z.infer<typeof addSourceFolderRequestSchema>;
 export type NewRigOptions = z.infer<typeof newRigOptionsSchema>;
 export type NewAnswersFile = z.infer<typeof newAnswersFileSchema>;

@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  apiErrorSchema,
   rigDetailSchema,
   rigListSchema,
   rigRegistrationSchema,
@@ -92,7 +93,11 @@ it("registers and unregisters external rigs without removing files", async () =>
   expect((await register(external)).status).toBe(200);
   expect((await register(duplicate)).status).toBe(409);
   expect((await register("relative")).status).toBe(422);
-  expect((await register(join(context.folder, "absent"))).status).toBe(422);
+  const absent = await register(join(context.folder, "absent"));
+  expect([absent.status, apiErrorSchema.parse(await absent.json()).error.code]).toEqual([
+    422,
+    "not_a_course",
+  ]);
   const remove = (id: string) =>
     context.app.request(`/api/rigs/${id}`, { method: "DELETE", headers });
   expect((await remove("aws-mini")).status).toBe(409);

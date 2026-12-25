@@ -220,20 +220,25 @@ test.describe("creating a course", () => {
     await page.getByText("Choose sources (optional)").click();
     await page.getByRole("button", { name: "Add a folder of your own" }).click();
     const dialog = page.getByRole("dialog", { name: "Add a folder of your own" });
-    const path = dialog.getByRole("textbox", { name: "Folder path" });
-    const add = dialog.getByRole("button", { name: "Add folder" });
+    const choose = dialog.getByRole("button", { name: "Choose folder" });
+    // A test can't use the system's folder window, so this gives its answer. The rest is real.
+    let folder = root();
+    await page.route("**/api/folder-picker", (route) =>
+      route.fulfill({ json: { status: "picked", path: folder } }),
+    );
 
     // The folder around it holds the app's own files.
-    await path.fill(root());
-    await add.click();
+    await choose.click();
     await expect(dialog.getByRole("alert")).toContainText("Choose a smaller folder");
-    await path.fill(`"${notes}"`);
-    await expect(dialog.getByRole("textbox", { name: "Name for this folder" })).toHaveValue(
-      "tea-notes",
-    );
-    await audit(page, "[role=dialog]");
-    await page.screenshot({ path: test.info().outputPath("add-folder.png") });
-    await page.keyboard.press("Enter");
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      await audit(page, "[role=dialog]");
+      await page.screenshot({ path: test.info().outputPath(`add-folder-${theme}.png`) });
+    }
+    folder = notes;
+    await choose.press("Enter");
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("checkbox", { name: "tea-notes Folder" })).toBeChecked();
     await expect(topic(page)).toHaveValue(title);

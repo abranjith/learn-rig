@@ -26,7 +26,7 @@ If research ends early, the page says why, what was saved and what to do next. [
 
 ### Manage courses and plans
 
-1. To add a folder you already have, select **Add a course** on **Home**, then **Add a folder**. Paste the full path to the folder containing `rig.yaml`, then select **Add course**.
+1. To add a folder you already have, select **Add a course** on **Home**, then **Add a folder**. Your computer's folder window opens. Choose the folder containing `rig.yaml`. If the window can't open, the app asks for the full path.
 2. Open a course card. Approved courses open on **Map**. Until you approve the plan, you see only **List**. If a course is unavailable, select **See what's wrong** to check its files.
 3. Select **Review the plan** to see the topics, their sources and the build order. Change what you like, then select **Approve and build**. To ask the agent for bigger changes, select **Ask for changes**. [Plan page](plan_page.md)
    After approval, you can still ask for changes or plan a new depth. Your course stays as it is until you approve them. [Change an approved course](plan_page.md#change-an-approved-course)

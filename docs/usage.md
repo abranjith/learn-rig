@@ -1550,10 +1550,13 @@ walkthrough of the same three steps. [Search-first shell and Home](features/sear
 4. Under **Choose sources (optional)**, tick your own sources, or list sites to prefer,
    sites to avoid and pages to start from, one per line. Your own sources are matched to topics in a
    separate step that can't use the web.
-   To use a folder of notes or documents, select **Add a folder of your own**, paste its full path and
-   select **Add folder**. It's added and ticked, and later courses can use it too. Your coding agent
-   can read everything in the folder. A whole drive, and a folder that holds the app's own files,
-   such as your user folder, are refused. Connected sources (MCP servers) are added with `rig sources add`.
+   To use a folder of notes or documents, select **Add a folder of your own**, read the warning and
+   select **Choose folder**. Your computer's own folder window opens. The folder you choose is added,
+   named after itself and ticked, and later courses can use it too. **Your AI agent can read
+   everything in it**, so don't choose a folder with anything personal, sensitive or confidential.
+   A whole drive, and a folder that holds the app's own files, such as your user folder, are refused.
+   If your computer can't show the window, the app asks for the folder's full path. Connected sources
+   (MCP servers) are added with `rig sources add`.
 5. Under **Advanced**, you can name a model and set a spending limit for the whole task.
 6. If your course folder isn't inside a Git repository, tick **Keep this course's history with Git**.
    Without it the course can't be created.
@@ -1586,7 +1589,7 @@ again to see how the research ended.
 
 ### Open and read a course
 
-1. On **Home**, select a title under **Your courses**. To make a new course, see [Create a course in the app](#create-a-course-in-the-app). To add a course from another folder, select **Add a course**, then **Add a folder**. Paste the full path to the folder containing `rig.yaml` and select **Add course**. To remove it later, open its card menu and choose **Remove course**. Your files and progress stay in place.
+1. On **Home**, select a title under **Your courses**. To make a new course, see [Create a course in the app](#create-a-course-in-the-app). To add a course from another folder, select **Add a course**, then **Add a folder** and choose the folder containing `rig.yaml`. To remove it later, open its card menu and choose **Remove course**. Your files and progress stay in place.
 2. On the **Map**, select **Up next** or another topic. Choose **Start lesson**, **Read again** or a written depth. To open the first available lesson directly, switch to **List** and select the topic.
 3. The breadcrumb leads back to **Home**, the course or the chapter. The progress strip shows **Quick guess**, **Learn**, **Check yourself** and **Next topic**. Select a stage to jump to it. Under the title, **Depth** switches to another written depth.
 4. Type a guess under **Quick guess** and select **Show the answer**. Your guess isn't graded.

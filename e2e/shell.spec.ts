@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { execa } from "execa";
 import { findBannedTerms } from "../scripts/checks/match-vocabulary.ts";
+import { audit } from "./audit.js";
 import startSmokeServer from "./serve-setup.js";
 
 function shellUrl() {
@@ -250,9 +251,20 @@ test("registers a folder, approves its plan, and keeps its files on removal", as
       await page.goto(url);
       await page.getByRole("button", { name: "Add a course" }).click();
       const add = page.getByRole("dialog", { name: "Add a course" });
-      await add.getByRole("button", { name: "Add a folder" }).click();
-      await add.getByRole("textbox", { name: "Folder path" }).fill(folder);
-      await add.getByRole("button", { name: "Add course", exact: true }).click();
+      // A test can't use the system's folder window, so this gives its answer. The rest is real.
+      let picked = join(folder, "..");
+      await page.route("**/api/folder-picker", (route) =>
+        route.fulfill({ json: { status: "picked", path: picked } }),
+      );
+      const choose = add.getByRole("button", { name: "Add a folder" });
+      await choose.click();
+      await expect(add.getByRole("alert")).toContainText("There is no course in this folder.");
+      // The browser reports the refused folder, and nothing else may go wrong.
+      await expect.poll(() => errors.splice(0)).toEqual([expect.stringContaining("status of 422")]);
+      await audit(page, "[role=dialog]");
+      await page.screenshot({ path: test.info().outputPath("add-course.png") });
+      picked = folder;
+      await choose.click();
       const card = page.getByTestId("rig-card").filter({ hasText: title });
       // Adding a folder checks the whole course, which is slow while other specs build theirs.
       await expect(card.getByText("Added", { exact: true })).toBeVisible({ timeout: 20_000 });

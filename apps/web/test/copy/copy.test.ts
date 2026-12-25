@@ -13,7 +13,7 @@ function check(value: unknown) {
   } else if (typeof value === "string") {
     expect(findBannedTerms(value, banned), value).toEqual([]);
     expect(value).toMatch(/^[^a-z]/);
-    expect(value.slice(1)).not.toMatch(/\b(?!XP\b)[A-Z]{2,}\b/);
+    expect(value.slice(1)).not.toMatch(/\b(?!(?:XP|AI)\b)[A-Z]{2,}\b/);
   } else if (value instanceof Map) {
     for (const message of value.values()) check(message);
   } else if (value && typeof value === "object")

@@ -1,6 +1,7 @@
-import { addSourceFolderRequestSchema, type NewRigSource } from "@learn-rig/contract";
+import type { NewRigSource } from "@learn-rig/contract";
 import {
   Button,
+  Callout,
   Dialog,
   DialogClose,
   DialogContent,
@@ -18,11 +19,16 @@ import { useId, useState } from "react";
 import { describeApiError } from "../../api/errors.js";
 import { useAddSourceFolder } from "../../api/queries.js";
 import { createCopy } from "../../copy/create.js";
-import { folderPath, suggestSourceId } from "./model.js";
+import { folderCopy } from "../../copy/folder.js";
+import { folderPath, useFolderWindow } from "../folder/use-folder-window.js";
+import { sourceIdFor } from "./model.js";
 
 const { addSource: copy } = createCopy;
 
-/** Adds a folder of the learner's own to the sources a course can use. */
+/**
+ * Adds a folder of the learner's own to the sources a course can use. They choose it in the
+ * system's folder window, after the warning. Only a computer without that window asks for a path.
+ */
 export function AddSourceDialog({
   sources,
   onAdded,
@@ -31,30 +37,36 @@ export function AddSourceDialog({
   onAdded: (source: NewRigSource) => void;
 }) {
   const id = useId();
+  const folderWindow = useFolderWindow(save);
   const add = useAddSourceFolder();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
-  /** Undefined until the learner edits it: it then follows the folder. */
-  const [name, setName] = useState<string>();
-  const path = folderPath(typed);
-  const sourceId = (
-    name ??
-    suggestSourceId(
-      path,
-      sources.map((source) => source.id),
-    )
-  ).trim();
-  const input = addSourceFolderRequestSchema.safeParse({ id: sourceId, path });
-  const badName =
-    sourceId !== "" && !addSourceFolderRequestSchema.shape.id.safeParse(sourceId).success;
+  const noWindow = folderWindow.unavailable;
+  const error = folderWindow.error ?? add.error;
+  const busy = folderWindow.waiting || add.isPending;
 
   function toggle(next: boolean) {
     if (add.isPending) return;
-    setOpen(next);
+    folderWindow.close();
     add.reset();
     setTyped("");
-    setName(undefined);
+    setOpen(next);
   }
+
+  function save(path: string) {
+    const takenIds = sources.map((source) => source.id);
+    add.mutate(
+      { id: sourceIdFor(path, takenIds), path },
+      {
+        onSuccess: (source) => {
+          setOpen(false);
+          setTyped("");
+          onAdded(source);
+        },
+      },
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={toggle}>
       <DialogTrigger asChild>
@@ -75,60 +87,50 @@ export function AddSourceDialog({
             event.preventDefault();
             // React sends it on to the form around the dialog too.
             event.stopPropagation();
-            if (!input.success || add.isPending) return;
-            add.mutate(input.data, {
-              onSuccess: (source) => {
-                onAdded(source);
-                setOpen(false);
-                setTyped("");
-                setName(undefined);
-              },
-            });
+            if (busy) return;
+            if (!noWindow) {
+              add.reset();
+              folderWindow.open();
+            } else if (folderPath(typed) !== "") save(folderPath(typed));
           }}
         >
-          <div className="space-y-2">
-            <Label htmlFor={`${id}-path`}>{copy.path}</Label>
-            <Input
-              id={`${id}-path`}
-              autoComplete="off"
-              spellCheck={false}
-              value={typed}
-              aria-describedby={`${id}-path-hint`}
-              onChange={(event) => {
-                setTyped(event.target.value);
-                add.reset();
-              }}
-            />
-            <Text id={`${id}-path-hint`} size="sm" tone="muted">
-              {copy.pathHint}
-            </Text>
+          <div id={`${id}-warning`}>
+            <Callout type="warning" title={copy.warningTitle}>
+              {copy.warning}
+            </Callout>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor={`${id}-name`}>{copy.name}</Label>
-            <Input
-              id={`${id}-name`}
-              autoComplete="off"
-              value={name ?? sourceId}
-              aria-invalid={badName}
-              aria-describedby={`${id}-name-hint`}
-              onChange={(event) => {
-                setName(event.target.value);
-                add.reset();
-              }}
-            />
-            <Text id={`${id}-name-hint`} size="sm" tone={badName ? "default" : "muted"}>
-              {copy.nameHint}
-            </Text>
-          </div>
-          {add.error && <Text role="alert">{describeApiError(add.error)}</Text>}
+          {noWindow && (
+            <div className="space-y-2">
+              <Text size="sm">{folderCopy.noWindow}</Text>
+              <Label htmlFor={`${id}-path`}>{folderCopy.path}</Label>
+              <Input
+                id={`${id}-path`}
+                autoComplete="off"
+                spellCheck={false}
+                value={typed}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  add.reset();
+                }}
+              />
+            </div>
+          )}
+          <Text role="status" size="sm" className="empty:hidden">
+            {folderWindow.waiting && folderCopy.waiting}
+          </Text>
+          {error && <Text role="alert">{describeApiError(error)}</Text>}
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline" type="button" disabled={add.isPending}>
                 {copy.cancel}
               </Button>
             </DialogClose>
-            <Button type="submit" disabled={!input.success || add.isPending}>
-              {copy.add}
+            <Button
+              type="submit"
+              aria-describedby={`${id}-warning`}
+              disabled={busy || (noWindow && folderPath(typed) === "")}
+            >
+              {noWindow ? copy.add : copy.choose}
             </Button>
           </DialogFooter>
         </form>

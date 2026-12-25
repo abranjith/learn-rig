@@ -15,6 +15,7 @@ import {
   flagDismissalSchema,
   flagListSchema,
   flagSchema,
+  folderPickerResultSchema,
   type JobRequest,
   jobChangesSchema,
   jobListSchema,
@@ -131,6 +132,14 @@ export function useNewRigOptions() {
   });
 }
 
+/** Opens the system's folder window. Aborting closes it. */
+export function usePickFolder() {
+  return useMutation({
+    mutationFn: (signal: AbortSignal) =>
+      apiFetch("/api/folder-picker", folderPickerResultSchema, { method: "POST", signal }),
+  });
+}
+
 /** Adds a folder of the learner's own, which the form can then offer. */
 export function useAddSourceFolder() {
   const client = useQueryClient();
@@ -151,6 +160,8 @@ export function useAddSourceFolder() {
           },
       );
     },
+    // The names in use can have changed since the form opened.
+    onError: () => client.invalidateQueries({ queryKey: newRigOptionsKey }),
   });
 }
 

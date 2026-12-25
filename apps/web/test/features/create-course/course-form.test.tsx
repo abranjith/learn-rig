@@ -12,6 +12,7 @@ vi.mock("../../../src/features/jobs/stream.js", () => ({
 let current = options;
 let answer: () => Response;
 let added: () => Response;
+let picked: () => Response | Promise<Response>;
 beforeEach(() => {
   current = options;
   answer = () => Response.json(creation(), { status: 202 });
@@ -21,6 +22,7 @@ function serve() {
     if (url.pathname === "/api/settings") return Response.json(settings);
     if (url.pathname === "/api/new-rig-options") return Response.json(current);
     if (url.pathname === "/api/rigs/new" && init.method === "POST") return answer();
+    if (url.pathname === "/api/folder-picker") return picked();
     if (url.pathname === "/api/sources" && init.method === "POST") return added();
     if (url.pathname === `/api/jobs/${creationId}`) return Response.json(creation());
     if (url.pathname === "/api/jobs") return Response.json([]);
@@ -166,28 +168,31 @@ it("lists own sources with their kind", async () => {
 
 describe("adding a folder", () => {
   const posted = (posts: Awaited<ReturnType<typeof open>>["posts"]) =>
-    posts().map(([url, init]) => [url.pathname, JSON.parse(String(init.body))]);
+    posts().map(([url, init]) => [url.pathname, init.body && JSON.parse(String(init.body))]);
   const openDialog = async () => {
     fireEvent.click(screen.getByRole("button", { name: "Add a folder of your own" }));
     return within(await screen.findByRole("dialog"));
   };
-  const add = () => screen.getByRole<HTMLButtonElement>("button", { name: "Add folder" });
+  const choose = () => screen.getByRole<HTMLButtonElement>("button", { name: "Choose folder" });
+  const folder = (path: string) => () => Response.json({ status: "picked", path });
 
-  it("names it after the folder, ticks it and keeps the rest of the form", async () => {
+  it("warns, opens the folder window, then ticks the folder and keeps the form", async () => {
     current = { ...options, sources: [] };
+    picked = folder("C:\\Users\\me\\Tea Notes");
     added = () => Response.json({ id: "tea-notes", type: "local" }, { status: 201 });
     const { posts, router } = await open();
     expect(screen.getByText(/You haven't added any yet/)).toBeTruthy();
     type("What do you want to learn?", "Tea");
     const dialog = await openDialog();
-    expect(dialog.getByText(/can read everything in this folder/)).toBeTruthy();
-    expect(add().disabled).toBe(true);
-    type("Folder path", ' "C:\\Users\\me\\Tea Notes" ');
-    expect(screen.getByLabelText<HTMLInputElement>("Name for this folder").value).toBe("tea-notes");
-    fireEvent.click(add());
+    expect(dialog.getByText("AI can read everything in this folder")).toBeTruthy();
+    expect(dialog.getByText(/personal, sensitive or confidential/)).toBeTruthy();
+    expect(dialog.queryByRole("textbox")).toBeNull();
+    expect(posts()).toEqual([]);
+    fireEvent.click(choose());
     const box = await screen.findByRole("checkbox", { name: "tea-notes Folder" });
     await waitFor(() => expect(box.getAttribute("aria-checked")).toBe("true"));
     expect(posted(posts)).toEqual([
+      ["/api/folder-picker", undefined],
       ["/api/sources", { id: "tea-notes", path: "C:\\Users\\me\\Tea Notes" }],
     ]);
     // Adding a folder doesn't send the form around it.
@@ -197,24 +202,74 @@ describe("adding a folder", () => {
   });
 
   it.each([
-    [422, "source_folder_missing", "This folder can't be found"],
+    ["/home/me/notes", "notes-2"],
+    ["/home/me/茶", "folder"],
+  ])("names %s %s", async (path, id) => {
+    picked = folder(path);
+    added = () => Response.json({ id, type: "local" }, { status: 201 });
+    const { posts } = await open();
+    await openDialog();
+    fireEvent.click(choose());
+    await waitFor(() => expect(posted(posts)[1]).toEqual(["/api/sources", { id, path }]));
+  });
+
+  it("adds nothing after a cancel in the window, and can open it again", async () => {
+    picked = () => Response.json({ status: "cancelled" });
+    const { posts } = await open();
+    await openDialog();
+    fireEvent.click(choose());
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    await waitFor(() => expect(choose().disabled).toBe(false));
+    fireEvent.click(choose());
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(posted(posts).map(([path]) => path)).not.toContain("/api/sources");
+  });
+
+  it("closes the window with the dialog, and ignores its folder", async () => {
+    let answer = (_: Response) => {};
+    picked = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    const { posts } = await open();
+    const dialog = await openDialog();
+    fireEvent.click(choose());
+    expect(await dialog.findByText("Choose a folder in the window that opened.")).toBeTruthy();
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    expect(posts()[0]?.[1].signal?.aborted).toBe(true);
+    answer(folder("/home/me/late")());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(posts()).toHaveLength(1);
+  });
+
+  it.each([
     [422, "source_folder_too_wide", "Choose a smaller folder"],
     [409, "source_id_taken", "Another source has this name"],
-  ])("explains %s %s and keeps what was typed", async (status, code, text) => {
+  ])("explains %s %s and lets the learner choose again", async (status, code, text) => {
+    picked = folder("/home/me/notes");
     added = refusal(status, code, "path");
     await open();
     await openDialog();
-    type("Folder path", "/home/me/notes");
-    // The name of a source that is there already isn't suggested.
-    expect(screen.getByLabelText<HTMLInputElement>("Name for this folder").value).toBe("notes-2");
-    type("Name for this folder", "My Notes");
-    expect(add().disabled).toBe(true);
-    type("Name for this folder", "my-notes");
-    fireEvent.click(add());
+    fireEvent.click(choose());
     expect((await screen.findByRole("alert")).textContent).toContain(text);
-    expect(screen.getByLabelText<HTMLInputElement>("Folder path").value).toBe("/home/me/notes");
-    type("Folder path", "/home/me/other");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(choose().disabled).toBe(false);
+  });
+
+  it("asks for the path only when the window can't open", async () => {
+    picked = () => Response.json({ status: "unavailable" });
+    added = () => Response.json({ id: "tea", type: "local" }, { status: 201 });
+    const { posts } = await open();
+    const dialog = await openDialog();
+    fireEvent.click(choose());
+    const path = await dialog.findByLabelText("Folder path");
+    const add = dialog.getByRole<HTMLButtonElement>("button", { name: "Add folder" });
+    expect(add.disabled).toBe(true);
+    fireEvent.change(path, { target: { value: ' "/home/me/Tea" ' } });
+    fireEvent.click(add);
+    await waitFor(() =>
+      expect(posted(posts)[1]).toEqual(["/api/sources", { id: "tea", path: "/home/me/Tea" }]),
+    );
   });
 });
 

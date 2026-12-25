@@ -19,7 +19,8 @@ export async function resolveSourceFolder(path: string): Promise<SourceFolder> {
 }
 
 export type AddedSourceFolder =
-  | { readonly status: "added" | "already_added"; readonly root: string }
+  /** `id` is the source's own: a folder that was there already keeps the one it has. */
+  | { readonly status: "added" | "already_added"; readonly id: string; readonly root: string }
   | {
       readonly status:
         | "not_absolute"
@@ -33,7 +34,8 @@ export type AddedSourceFolder =
 
 /**
  * Adds a folder to the source registry for the app. An agent may read everything in it, so a
- * whole drive and a folder with learn-rig's private files in it are refused. An existing source is never replaced.
+ * whole drive and a folder with learn-rig's private files in it are refused. An existing source is
+ * never replaced, and the same folder is never added twice.
  */
 export async function addSourceFolder(
   { home, platform }: HomeContext,
@@ -57,15 +59,20 @@ export async function addSourceFolder(
   )
     return { status: "too_wide" };
 
-  let status = "added" as "added" | "already_added" | "id_taken";
+  let result = { status: "added", id, root } as AddedSourceFolder;
   await updateConfig(
     home.path,
     (config) => {
-      const existing = Object.hasOwn(config.sources, id) ? config.sources[id] : undefined;
-      if (existing !== undefined) {
-        const same =
-          existing.type === "local" && pathKey(platform, existing.root) === pathKey(platform, root);
-        status = same ? "already_added" : "id_taken";
+      const same = Object.entries(config.sources).find(
+        ([, source]) =>
+          source.type === "local" && pathKey(platform, source.root) === pathKey(platform, root),
+      );
+      if (same !== undefined) {
+        result = { status: "already_added", id: same[0], root };
+        return null;
+      }
+      if (Object.hasOwn(config.sources, id)) {
+        result = { status: "id_taken" };
         return null;
       }
       const entry = { type: "local", root, addedAt: new Date(clock()).toISOString() } as const;
@@ -73,5 +80,5 @@ export async function addSourceFolder(
     },
     platform,
   );
-  return status === "id_taken" ? { status } : { status, root };
+  return result;
 }

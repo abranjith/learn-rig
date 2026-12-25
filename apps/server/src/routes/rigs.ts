@@ -123,7 +123,8 @@ export function mountRigRoutes(app: Hono, options: RigRouteOptions): void {
       if (result.status === "not_a_rig")
         throw new ApiError(
           422,
-          "invalid_request",
+          // Without details, nothing in the folder looks like a course.
+          result.diagnostics.length === 0 ? "not_a_course" : "invalid_request",
           result.message,
           result.diagnostics.map(({ field, message }) => ({ path: field, message })),
         );

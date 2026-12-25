@@ -15,6 +15,7 @@ import { createPtyFactory, type PtyFactory } from "./jobs/pty.js";
 import { JobRunner, type RigCommand } from "./jobs/runner.js";
 import { createLogger, type ServerLogger } from "./logger.js";
 import { RigCache } from "./rig-cache.js";
+import { createFolderPicker } from "./sources/folder-picker.js";
 import { mountJobSockets } from "./ws.js";
 
 export interface StartServerOptions {
@@ -100,6 +101,7 @@ export async function startServer({
         reconcile: () => jobs.reconcile(),
         arena,
         creation,
+        pickFolder: createFolderPicker(),
       },
     });
     const sockets = mountJobSockets(app, { token, jobs, jobsDir: home.layout.jobs, logger });

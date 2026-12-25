@@ -23,6 +23,7 @@ afterEach(() => rm(base, { recursive: true, force: true }));
 it("adds a folder with its real path", async () => {
   expect(await add("my-notes", join(notes, "..", "My notes"))).toEqual({
     status: "added",
+    id: "my-notes",
     root: notes,
   });
   expect(await sources()).toEqual({
@@ -33,7 +34,8 @@ it("adds a folder with its real path", async () => {
 it("keeps what is there: the same folder again is fine, another one is refused", async () => {
   await add("my-notes", notes);
   const before = await sources();
-  expect((await add("my-notes", notes)).status).toBe("already_added");
+  for (const id of ["my-notes", "another-name"])
+    expect(await add(id, notes)).toEqual({ status: "already_added", id: "my-notes", root: notes });
   const other = join(base, "other");
   await mkdir(other);
   expect(await add("my-notes", other)).toEqual({ status: "id_taken" });

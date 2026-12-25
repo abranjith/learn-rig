@@ -29,6 +29,7 @@ import {
   localRequest,
   responseHeaders,
 } from "./security.js";
+import type { FolderPicker } from "./sources/folder-picker.js";
 import { mountStatic } from "./static.js";
 
 export interface AppOptions {
@@ -46,6 +47,8 @@ export interface AppOptions {
     arena?: ArenaGrading;
     /** Creates courses from the app's form (FEAT-029). */
     creation?: CourseCreation;
+    /** Opens the system's folder window. Without it the app asks for a path. */
+    pickFolder?: FolderPicker;
   };
   jobs?: JobRunner;
 }
@@ -93,7 +96,7 @@ export function createApp({
     mountFlagRoutes(app, services.db, services.cache, services.clock);
     mountSearchRoute(app, services.db);
     mountSettingsRoutes(app, services.db, services.clock);
-    mountSourceRoutes(app, services.home, services.clock);
+    mountSourceRoutes(app, services.home, services.clock, services.pickFolder);
     mountIndexRoute(app, services.cache, services.clock, services.reconcile);
     const { db, cache, clock } = services;
     const ids = monotonicFactory();

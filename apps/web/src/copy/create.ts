@@ -59,11 +59,11 @@ export const createCopy = {
   noSources: "You haven't added any yet. You can use a folder with your own notes or documents.",
   addSource: {
     title: "Add a folder of your own",
-    hint: "Your coding agent can read everything in this folder, and sends what it reads to its provider. Choose one with only what this course needs. Nothing in it is changed.",
-    path: "Folder path",
-    pathHint: "Paste the full path to the folder.",
-    name: "Name for this folder",
-    nameHint: "Use lowercase letters, digits and hyphens.",
+    hint: "Choose a folder with notes or documents for this course. Nothing in it is changed.",
+    warningTitle: "AI can read everything in this folder",
+    warning:
+      "Your AI agent can open every file in it, also in the folders inside it, and sends what it reads to the company that runs it. Don't choose a folder with anything personal, sensitive or confidential, such as passwords, bank or health documents, or private work files.",
+    choose: "Choose folder",
     cancel: "Cancel",
     add: "Add folder",
     added: (name: string) => `${name} was added and ticked.`,

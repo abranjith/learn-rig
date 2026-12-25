@@ -5,6 +5,7 @@ export * from "./course.js";
 export * from "./create.js";
 export * from "./depth.js";
 export * from "./errors.js";
+export * from "./folder.js";
 export * from "./game.js";
 export * from "./glossary.js";
 export * from "./home.js";
