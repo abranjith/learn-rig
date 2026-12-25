@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { execa } from "execa";
+import { audit } from "./audit.js";
 import startSmokeServer, { cli, smokeEnv } from "./serve-setup.js";
 
 const awsTitle = "AWS architecture";
@@ -23,7 +24,7 @@ async function openRig(page: Page, title: string) {
   return path;
 }
 
-async function startReview(page: Page, node: string) {
+async function startReview(page: Page, node: string, asks = false) {
   // TASK-007: The rig form starts the selected scope through the existing job route.
   await page
     .getByRole("region", { name: "Write and improve" })
@@ -35,11 +36,32 @@ async function startReview(page: Page, node: string) {
   await page.getByRole("option", { name: node, exact: true }).click();
   await dialog.getByRole("button", { name: "Mark as checked" }).click();
   await expect(page).toHaveURL(/\/activity\/[0-9A-Z]{26}$/);
+  // The terminal waits in a closed section, and opens by itself when the task asks something.
+  if (asks) await expect(page.getByText(/is waiting for an answer/)).toBeVisible(jobWait);
+  else await page.getByText("Technical details", { exact: true }).first().click();
   // TASK-004/005: The real terminal mounts and can switch to accessible text.
   await expect(
     page.getByRole("region", { name: "Output from the command line" }).locator(".xterm"),
   ).toBeVisible();
   await page.getByRole("switch", { name: "Show as text" }).click();
+}
+
+/** Accessibility in both themes, and no sideways scroll on a small phone. */
+async function checkPage(page: Page, state: string) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    await audit(page, "main");
+    await page.screenshot({
+      path: test.info().outputPath(`${state}-${theme}.png`),
+      fullPage: true,
+    });
+  }
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.screenshot({ path: test.info().outputPath(`${state}-phone.png`), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 }
 
 test.describe("jobs from the shell", () => {
@@ -62,21 +84,22 @@ test.describe("jobs from the shell", () => {
     await expect(
       page.locator('[data-pattern="job-status"]').getByText("Done", { exact: true }),
     ).toBeVisible(jobWait);
-    const progress = page.getByRole("region", { name: "Progress" });
-    await expect(
-      progress.getByRole("listitem").filter({ hasText: /Commit [0-9a-f]{7}/ }),
-    ).toHaveCount(1);
+    // The only step is open; its commit is one of its own technical details.
+    const steps = page.getByRole("list", { name: "Steps" });
+    await steps.getByText("Technical details").click();
+    await expect(steps.getByText(/^Commit [0-9a-f]{7}$/)).toBeVisible();
     // TASK-001/002/006: The Git diff is scoped to the rig and presents both changed lines.
-    const changes = page.getByRole("region", { name: "Review changes" });
-    const lesson = changes.getByRole("table", { name: "Changes to nodes/vpc-basics/L0.md" });
+    const main = page.getByRole("main");
+    await main.getByText("Files changed", { exact: true }).click();
+    const lesson = main.getByRole("table", { name: "Changes to nodes/vpc-basics/L0.md" });
     await expect(lesson.getByText("− status: draft", { exact: true })).toBeVisible();
     await expect(lesson.getByText("+ status: reviewed", { exact: true })).toBeVisible();
-    await changes.getByRole("button", { name: "Undo", exact: true }).click();
+    await main.getByRole("button", { name: "Undo", exact: true }).click();
     await page
       .getByRole("dialog", { name: "Undo these changes?" })
       .getByRole("button", { name: "Confirm undo" })
       .click();
-    await expect(changes.getByText("Undone by task", { exact: false })).toBeVisible(jobWait);
+    await expect(main.getByText("Changes undone", { exact: false })).toBeVisible(jobWait);
     const { repo, env } = setup();
     const log = await execa("git", ["log", "-1", "--format=%B"], { cwd: repo, env });
     expect(log.stdout).toContain("Rig-Op: revert");
@@ -99,7 +122,7 @@ test.describe("jobs from the shell", () => {
     await openRig(page, awsTitle);
     await startReview(page, "EC2 instances");
     // TASK-006: Keep records the decision and removes the available actions.
-    const changes = page.getByRole("region", { name: "Review changes" });
+    const changes = page.getByRole("main");
     await expect(changes.getByRole("button", { name: "Keep", exact: true })).toBeEnabled(jobWait);
     await changes.getByRole("button", { name: "Keep", exact: true }).click();
     await expect(changes.getByText("Changes kept", { exact: true })).toBeVisible();
@@ -108,10 +131,11 @@ test.describe("jobs from the shell", () => {
 
   test("answers Git consent in the PTY and shows the resulting review commit", async ({ page }) => {
     await openRig(page, swimTitle);
-    await startReview(page, "Breathe out under water");
+    await startReview(page, "Breathe out under water", true);
     const output = page.getByRole("region", { name: "Output from the command line" });
     // TASK-003/004: The text view receives the PTY prompt and xterm sends the reply.
-    await expect(output).toContainText("Make the rig its own repository?", jobWait);
+    // The terminal breaks lines at its own width, so only the end of the question is sure.
+    await expect(output).toContainText("(y/N)", jobWait);
     await page.getByRole("switch", { name: "Show as text" }).click();
     await output.locator(".xterm").click();
     await page.keyboard.type("y");
@@ -120,8 +144,9 @@ test.describe("jobs from the shell", () => {
       page.locator('[data-pattern="job-status"]').getByText("Done", { exact: true }),
     ).toBeVisible(jobWait);
     // TASK-001/006: A job's diff excludes the git-init commit which preceded it.
-    const changes = page.getByRole("region", { name: "Review changes" });
-    await expect(changes.getByText(/^1 commit ·/)).toBeVisible();
+    const changes = page.getByRole("main");
+    await changes.getByText("Files changed", { exact: true }).click();
+    await expect(changes.getByText(/^1 commit ·/).first()).toBeVisible();
     await expect(
       changes.getByRole("table", { name: "Changes to nodes/exhale-underwater/L0.md" }),
     ).toBeVisible();
@@ -167,9 +192,13 @@ test.describe("jobs from the shell", () => {
       .getByRole("row")
       .filter({ hasText: "Command line" });
     await cliRow.getByRole("link", { name: "Mark as checked" }).click();
+    const steps = page.getByRole("list", { name: "Steps" });
+    await steps.getByText("Technical details").click();
+    await expect(steps.getByText(/^Commit [0-9a-f]{7}$/)).toBeVisible();
+    await page.getByText("Technical details", { exact: true }).last().click();
     await expect(page.getByText(/its output was not recorded/)).toBeVisible();
-    await expect(
-      page.getByRole("region", { name: "Progress" }).getByText(/Commit [0-9a-f]{7}/),
-    ).toBeVisible();
+    // Closed again: the command has the words of the command line.
+    await page.getByText("Technical details", { exact: true }).last().click();
+    await checkPage(page, "task");
   });
 });

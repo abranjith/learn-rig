@@ -16,6 +16,9 @@
       "kind": "init"
     },
     {
+      "type": "started"
+    },
+    {
       "type": "error",
       "code": "usage_limited",
       "retryable": true

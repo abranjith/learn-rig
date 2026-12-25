@@ -245,6 +245,7 @@ Every event has a `seq` number counting up from 0.
 
 | Event               | Carries                                                                                                                                                                                           |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `started`           | Once, when the agent has started and passed its checks: the `model` it really uses. Absent when the agent doesn't say.                                                                            |
 | `text`              | Assistant text. Thinking is dropped.                                                                                                                                                              |
 | `tool_call`         | `id`, `input` and a neutral `tool`: `file_read`, `file_write`, `web_fetch` (url), `web_search` (query), `mcp` (server, tool) or `other` (name). In an open-web run, `read_page` is a `web_fetch`. |
 | `tool_result`       | `id` of the call, `isError`, `denied`, `content` (cut at 64 KiB, with `truncated: true`).                                                                                                         |

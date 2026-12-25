@@ -69,7 +69,7 @@ export function followUp(
   return parsed?.op === "refresh" ? parsed : undefined;
 }
 
-function sourceName(via: SourceVia): string {
+export function sourceName(via: SourceVia): string {
   if (via.type === "local") return via.path;
   if (via.type === "mcp") return `${via.source} · ${via.tool}`;
   const { host, pathname } = new URL(via.url);

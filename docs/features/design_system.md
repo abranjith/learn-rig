@@ -39,7 +39,7 @@ For how the package fits in the repository, see [Architecture](../architecture.m
 - **Learning patterns.** Reading (HunchPrompt, BeatStepper, FollowUpQuestion, LessonStepper,
   DepthSwitcher, NextTopicCard), explanations (Callout, Analogy, Bridge, CitationMarker,
   SourcesPanel, SourcePopover, SourceList), progress and game (MasteryBadge, CodexCard,
-  XpCounter, StreakBadge, QuestList, ComboMeter, Scoreboard), tasks (JobStatus, TaskProgressList,
+  XpCounter, StreakBadge, QuestList, ComboMeter, Scoreboard), tasks (JobStatus, StepList,
   DiffView), challenges (RubricScore, MentorMessage) and search (SearchRow, Toast).
 - **Storybook.** Every component and pattern has stories, including a `Themes` story that
   renders light and dark side by side. `test:stories` runs each story in a real browser with
@@ -221,9 +221,8 @@ task ("2 of 5 done").
 | `JobStatus`          | Status badge, spinning loader while running, progress, elapsed time from an injected `now`, Keep or Undo decision, `actions` slot. A live `role="status"` region.                                                                                                                                                                               |
 | `BuildStatus`        | A card for a course being built: heading, one state badge, progress bar and slots for the current step, time left, hint, problems, controls and actions. Only the heading and badge are in the `role="status"` region, so progress is not announced. Nothing loops.                                                                             |
 | `BuildIndicator`     | The header link for a build. A ring shows progress; an icon shows waiting, paused or several builds. The text hides in a narrow container and `label` keeps the full name.                                                                                                                                                                      |
-| `StageList`          | The few named stages of one long task, in order. Each row has an icon, a label, an optional detail such as "2 of 5 chapters" and its state in words. The current stage has `aria-current="step"`. It is not a live region.                                                                                                                      |
+| `StepList`           | The steps of a task, in order. Each row has an icon, a label, an optional detail such as "2 of 5 chapters" and its state in words. A step with a `body` is a native `<details>`; its body is made when it first opens. The current step has `aria-current="step"`. It is not a live region.                                                     |
 | `ChangeList`         | What would change in a course, by chapter. A `ChangeGroup` is a native `<details>` with a heading, an optional state and its size in words; controls for the group stay outside the `<summary>`. A `ChangeItem` has a title, at most one state and an optional detail. The app passes every label. No motion.                                   |
-| `TaskProgressList`   | One row per task with a written state and icon, attempt and retry counts, an optional short commit ID, and expandable details supplied by the caller.                                                                                                                                                                                           |
 | `DiffView`           | Collapsible file diffs with change badges, addition and deletion counts, and tables with old and new line numbers. Binary and truncated files show a notice.                                                                                                                                                                                    |
 | `RubricScore`        | "5 / 6 points · pass mark 4" with a Passed or Not passed badge and icon; per dimension a `Progress` bar and score, then each property as Met or Missed with its points, "from round 1" when carried, and quoted evidence labeled by section or "Follow-up n". A `null` text reads "A property you missed (shown when the attempt is complete)". |
 | `SearchRow`          | One search result: a two-letter type tile on a tinted square (hidden from assistive technology), the highlighted title, an optional one-line detail and where the result lives. `active` selects it outside cmdk; inside a cmdk item, `data-selected` does the same.                                                                            |
@@ -233,10 +232,11 @@ task ("2 of 5 done").
 Mastery, tier and game colors are only ever marks (dots, rings, bars, icons). Every state also
 has a text label, so color is never the only signal.
 
-Pass `TaskProgressRow` values to `<TaskProgressList tasks={tasks} />` in display order. Each row
-uses its `id` as a stable key and displays the `label` alongside one of **Running**, **Done**,
-**Failed**, **Stopped**, or **Skipped**. A row shows its attempt and retry counts when they are
-positive. Supply `detail` for diagnostics or other task information that opens from **Details**.
+Pass `StepListItem` values to `<StepList label="Steps" steps={steps} />` in display order. The states are
+`waiting`, `current`, `done`, `attention`, `failed`, `stopped` and `skipped`. Pass `labels` to replace
+their words. `open` opens a step, also when it becomes true later, until the learner opens or closes
+that step. `onOpenChange` reports only what the learner does. A step's `body` can hold another
+`StepList`.
 
 Pass structured file diffs to `<DiffView files={files} />`. Each file header is a button, and files
 with more than 400 displayed lines start collapsed. **Expand all** and **Collapse all** control the
@@ -280,7 +280,8 @@ the first everywhere; a test fails on a repeat. The Journey XP ring uses its own
 
 Use `AppendixSection` for sections such as **About this course**. Its native `<summary>`
 shows an icon, title, hint and chevron. Choose a highlight tone or `neutral`. Sections
-start closed unless you pass `defaultOpen`. Pass an `id` so links can find and open a section. Give related sections the same `name` to keep
+start closed unless you pass `defaultOpen`. With `lazy`, the content is made when the section first opens, for example for
+a terminal. Pass an `id` so links can find and open a section. Give related sections the same `name` to keep
 one open at a time in browsers that support grouped `<details>`. The chevron turns and
 supporting browsers animate the height. Calm mode and reduced motion make both changes
 instant.

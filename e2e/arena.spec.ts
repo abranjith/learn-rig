@@ -115,7 +115,7 @@ test("answers a boss scenario, takes the follow-up round, and passes", async ({ 
     // 5. The grade job's page: "Check answer", nothing to keep or revert.
     await openMenuItem(page, "Activity");
     await page.getByRole("link", { name: "Check answer" }).first().click();
-    await expect(page.getByRole("heading", { level: 1, name: "Task: Check answer" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Check answer" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Keep|Revert/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open attempt" })).toBeVisible();
 

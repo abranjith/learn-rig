@@ -123,7 +123,7 @@ export function CourseForm({ options }: { options: NewRigOptions }) {
     create.mutate(built.request, {
       onSuccess: (job) => {
         writeNewCourseDraft(draftOf(form, built.request.id));
-        void navigate(paths.creation(job.id));
+        void navigate(paths.activityTask(job.id));
       },
       onError: (error) => {
         const text = describeApiError(error);

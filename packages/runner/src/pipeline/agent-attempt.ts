@@ -39,7 +39,9 @@ export async function runAgentAttempt(input: AgentAttemptInput): Promise<AgentAt
   async function* logged(events: AsyncIterable<AgentEvent>): AsyncGenerator<AgentEvent> {
     for await (const event of events) {
       seen.push(event);
-      if (!redact || event.type !== "text") {
+      if (event.type === "started") {
+        log.write({ type: "agent_started", taskId, attempt, model: event.model });
+      } else if (!redact || event.type !== "text") {
         let loggedEvent: AgentEvent = event;
         if (redact && event.type === "structured_output") loggedEvent = { ...event, value: null };
         // A search pattern, a server's arguments or a written file can quote what was read.

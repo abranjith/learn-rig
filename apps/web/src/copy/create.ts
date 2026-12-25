@@ -111,9 +111,7 @@ export const createCopy = {
   readyTitle: "Your plan is ready",
   readyHint: "Check it, change what you like, then approve it.",
   openPlan: "Open the plan",
-  taskDetails: "See task details",
   backToForm: "Back to the form",
-  seeProgress: "See progress",
   chaptersFailed: (n: number) => `${n} ${n === 1 ? "chapter needs" : "chapters need"} sources`,
   chaptersFailedHint:
     "The rest of the plan is saved. Try these chapters again, or open the plan and add pages yourself.",

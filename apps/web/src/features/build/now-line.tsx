@@ -27,8 +27,17 @@ export function scopeNames(scope: string, course: RigDetail | undefined) {
   };
 }
 
+/** The title of the chapter a scope stands for: the search for its sources is one task. */
+export function chapterTitle(scope: string, course: RigDetail | undefined): string | undefined {
+  const id = /^track:(.+)$/.exec(scope)?.[1];
+  if (id === undefined || course?.availability !== "available") return undefined;
+  return course.curriculum.tracks.find((chapter) => chapter.id === id)?.title;
+}
+
 /** The scope as the learner knows it: "Subnets (Overview)", or its text when nothing matches. */
 export function scopeLabel(scope: string, course: RigDetail | undefined): string {
+  const chapter = chapterTitle(scope, course);
+  if (chapter !== undefined) return chapter;
   const names = scopeNames(scope, course);
   return taskLabel(scope, names?.topic, names?.depth);
 }

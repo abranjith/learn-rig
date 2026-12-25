@@ -72,16 +72,16 @@ it("follows concurrent tasks through a failed gate, retry, commit and success", 
       retries: 1,
       lastGate: { ok: true },
       commit: { paths: ["note.md"] },
-      costUsd: 0.25,
+      startedAt: Date.parse(at),
+      endedAt: Date.parse(at),
     },
-    { taskId: "beta", state: "running", attempt: 1, costUsd: 0.5 },
+    { taskId: "beta", state: "running", attempt: 1 },
   ]);
   expect(result.job).toEqual({
     tasksPlanned: 2,
     tasksStarted: 2,
     tasksEnded: 1,
     commits: 1,
-    costUsd: 0.75,
   });
 });
 
@@ -105,26 +105,62 @@ it("takes the total from the plan, before every task has started and after a ret
   expect(result.tasks.map(({ taskId }) => taskId)).toEqual(["alpha", "gamma"]);
 });
 
-it("a page the agent opened changes no total, no state and no cost", () => {
-  const page = {
+it("lists each page once: as a source, as opened or as refused", () => {
+  const page = (url: string, ok: boolean, taskId = "alpha") => ({
     type: "web_page",
+    taskId,
+    attempt: 1,
+    url,
+    hops: [{ host: "docs.example.com", contacted: true }],
+    ok,
+    ...(ok
+      ? { finalUrl: url, mediaType: "text/html", chars: 900 }
+      : { problem: { code: "http", message: "404" } }),
+  });
+  const via = (url: string) => ({ type: "web", tool: "read", url });
+  const recorded = {
+    type: "source_recorded",
+    taskId: "alpha",
+    node: "alpha",
+    recordId: "source-one",
+    via: via("https://docs.example.com/used"),
+    hash: `sha256:${"a".repeat(64)}`,
+    normalization: 1,
+  };
+  const checked = (url: string, result: string) => ({
+    type: "page_checked",
     taskId: "alpha",
     attempt: 1,
-    url: "https://docs.example.com/",
-    hops: [{ host: "docs.example.com", contacted: true }],
-    ok: true,
-    finalUrl: "https://docs.example.com/",
-    mediaType: "text/html",
-    chars: 900,
-  };
-  const { tasks, job } = summarizeProgress(events(start("alpha"), usage("alpha", 0.25)));
-  expect(summarizeProgress(events(start("alpha"), usage("alpha", 0.25), page))).toMatchObject({
-    tasks,
-    job,
+    via: via(url),
+    hosts: ["docs.example.com"],
+    result,
   });
+  const { tasks, job } = summarizeProgress(
+    events(
+      start("alpha"),
+      page("https://docs.example.com/used", true),
+      page("https://docs.example.com/read", true),
+      page("https://docs.example.com/read", true),
+      page("https://docs.example.com/later", false),
+      checked("https://docs.example.com/later", "readable"),
+      checked("https://docs.example.com/closed", "refused"),
+      page("https://docs.example.com/unknown", true, "beta"),
+      recorded,
+      { ...recorded, recordId: "source-two" },
+    ),
+  );
+  expect(tasks).toMatchObject([
+    {
+      state: "running",
+      sources: [via("https://docs.example.com/used")],
+      opened: ["https://docs.example.com/read", "https://docs.example.com/later"],
+      refused: ["https://docs.example.com/closed"],
+    },
+  ]);
+  expect(job).toMatchObject({ tasksPlanned: 1, tasksEnded: 0, commits: 0 });
 });
 
-it("keeps exhausted errors and skipped tasks, and prefers the final cost", () => {
+it("keeps exhausted errors and skipped tasks", () => {
   const error = { code: "gates_failed", message: "The gate failed" };
   const result = summarizeProgress(
     events(
@@ -140,7 +176,7 @@ it("keeps exhausted errors and skipped tasks, and prefers the final cost", () =>
     { state: "failed", error, lastGate: { ok: false, diagnostics: [{ code: "broken" }] } },
     { state: "skipped", attempt: 0 },
   ]);
-  expect(result.job).toMatchObject({ costUsd: 0.3, end: { status: "failed", exitCode: 1 } });
+  expect(result.job).toMatchObject({ end: { status: "failed", exitCode: 1 } });
 });
 
 it("ignores stale, unknown and out-of-order updates", () => {
@@ -152,7 +188,7 @@ it("ignores stale, unknown and out-of-order updates", () => {
   );
   if (!first || !second || !third || !fourth) throw new Error("Missing fixture events");
   expect(summarizeProgress([first, third, second, fourth])).toMatchObject({
-    tasks: [{ taskId: "alpha", attempt: 2, state: "running", costUsd: 0 }],
+    tasks: [{ taskId: "alpha", attempt: 2, state: "running" }],
   });
   expect(summarizeProgress([]).tasks).toEqual([]);
 });

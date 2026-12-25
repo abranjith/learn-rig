@@ -244,6 +244,8 @@ const seq = z.number().int().nonnegative();
 const count = z.number().int().nonnegative();
 
 export const agentEventSchema = z.discriminatedUnion("type", [
+  /** The agent has started and passed its checks; `model` is the one it really uses. */
+  z.strictObject({ type: z.literal("started"), seq, model: z.string().min(1).max(200) }),
   z.strictObject({ type: z.literal("text"), seq, text: z.string() }),
   z.strictObject({
     type: z.literal("tool_call"),

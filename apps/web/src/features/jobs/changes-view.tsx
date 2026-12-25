@@ -1,5 +1,6 @@
 import type { Job, JobChanges } from "@learn-rig/contract";
 import {
+  AppendixSection,
   Button,
   Dialog,
   DialogClose,
@@ -16,7 +17,7 @@ import {
   Text,
 } from "@learn-rig/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client.js";
 import {
@@ -27,13 +28,8 @@ import {
   useJobChanges,
   useRevertJob,
 } from "../../api/queries.js";
-import {
-  activityCopy,
-  changeCounts,
-  changesUndone,
-  undoHint,
-  undoneBy,
-} from "../../copy/activity.js";
+import { activityCopy, changeCounts, changesUndone, undoHint } from "../../copy/activity.js";
+import { progressCopy } from "../../copy/progress.js";
 import * as paths from "../../routes/paths.js";
 import { JobTracker } from "../course-tools/job-tracker.js";
 import { ErrorView } from "../shell/error-view.js";
@@ -104,12 +100,12 @@ export function DecisionBar({
       {job.decision === "kept" && <Text>{activityCopy.changesKept}</Text>}
       {job.decision === "reverted" && (
         <Text>
-          {job.revertJobId ? undoneBy : changesUndone}
+          {changesUndone}
           {job.revertJobId && (
             <>
               {" "}
               <Link className="text-accent underline" to={paths.activityTask(job.revertJobId)}>
-                {job.revertJobId}
+                {activityCopy.openTask}
               </Link>
             </>
           )}
@@ -195,57 +191,113 @@ export function DecisionBar({
   );
 }
 
-export function ChangesView({ job, commitCount }: { job: Job; commitCount: number }) {
+function useChanges(job: Job, commitCount: number, wanted = true) {
   const query = useJobChanges(job.id, {
-    enabled: job.status !== "queued" && commitCount > 0,
+    enabled: wanted && job.status !== "queued" && commitCount > 0,
     commitCount,
   });
-  const changes = query.data;
-  const loaded = query.isError ? undefined : changes;
+  const loaded = query.isError ? undefined : query.data;
   const reason = loaded?.commits.some(({ state }) => state === "missing")
     ? activityCopy.missingCommitHint
     : loaded?.commits.some(({ onBranch }) => !onBranch)
       ? activityCopy.offBranchHint
       : undefined;
-  const totals = changes?.totals;
+  return { query, loaded, reason };
+}
+type Changes = ReturnType<typeof useChanges>;
+
+const countsText = ({ totals }: JobChanges) =>
+  changeCounts(totals.commits, totals.files, totals.additions, totals.deletions);
+
+function ChangesProblem({ query }: Pick<Changes, "query">) {
+  if (query.error instanceof ApiError && query.error.code === "rig_unavailable")
+    return (
+      <Text role="alert">
+        {activityCopy.missingFolder}{" "}
+        <Link className="text-accent underline" to={paths.home()}>
+          {activityCopy.openHome}
+        </Link>
+      </Text>
+    );
+  return <ErrorView error={query.error} retry={() => void query.refetch()} />;
+}
+
+function ChangedFiles({ loaded }: Pick<Changes, "loaded">) {
+  if (!loaded) return <Skeleton className="h-16" aria-label={activityCopy.loadingChanges} />;
   return (
-    <section className="space-y-3" aria-label={activityCopy.reviewChanges}>
-      <Heading level={2}>{activityCopy.reviewChanges}</Heading>
+    <div className="space-y-3">
+      <Text className="tabular-nums">{countsText(loaded)}</Text>
+      {loaded.commits.map((commit) => (
+        <CommitDiff key={commit.sha} commit={commit} />
+      ))}
+    </div>
+  );
+}
+
+/** Whether to keep what a task wrote, and a closed section with the files. */
+export function ChangesView({
+  job,
+  commitCount,
+  children,
+}: {
+  job: Job;
+  commitCount: number;
+  /** Sections between the decision and the files. */
+  children?: ReactNode;
+}) {
+  const { query, loaded, reason } = useChanges(job, commitCount);
+  return (
+    <>
       {query.isError ? (
-        query.error instanceof ApiError && query.error.code === "rig_unavailable" ? (
-          <Text role="alert">
-            {activityCopy.missingFolder}{" "}
-            <Link className="text-accent underline" to={paths.home()}>
-              {activityCopy.openHome}
-            </Link>
-          </Text>
-        ) : (
-          <ErrorView error={query.error} retry={() => void query.refetch()} />
-        )
-      ) : totals ? (
-        <>
-          <Text className="tabular-nums">
-            {changeCounts(totals.commits, totals.files, totals.additions, totals.deletions)}
-          </Text>
-          {changes.commits.map((commit) => (
-            <CommitDiff key={commit.sha} commit={commit} />
-          ))}
-        </>
+        <ChangesProblem query={query} />
       ) : (
-        <Skeleton className="h-16" aria-label={activityCopy.loadingChanges} />
+        job.decision !== null && (
+          <DecisionBar
+            job={job}
+            ready={loaded !== undefined}
+            reason={reason}
+            text={{
+              keep: activityCopy.keep,
+              undo: activityCopy.undo,
+              title: activityCopy.undoTheseChanges,
+              body: undoHint(loaded?.totals.files ?? 0),
+              confirm: activityCopy.confirmUndo,
+            }}
+          />
+        )
       )}
-      <DecisionBar
-        job={job}
-        ready={loaded !== undefined}
-        reason={reason}
-        text={{
-          keep: activityCopy.keep,
-          undo: activityCopy.undo,
-          title: activityCopy.undoTheseChanges,
-          body: undoHint(loaded?.totals.files ?? 0),
-          confirm: activityCopy.confirmUndo,
-        }}
-      />
-    </section>
+      {children}
+      {!query.isError && (
+        <AppendixSection
+          icon="source"
+          tone="neutral"
+          title={progressCopy.files}
+          hint={loaded ? countsText(loaded) : progressCopy.filesHint}
+          lazy
+        >
+          <ChangedFiles loaded={loaded} />
+        </AppendixSection>
+      )}
+    </>
+  );
+}
+
+/** The files of one stage; nothing is loaded until they are asked for. */
+export function FilesOnDemand({ job }: { job: Job }) {
+  const [wanted, setWanted] = useState(false);
+  const { query, loaded } = useChanges(job, job.commits.length, wanted);
+  return (
+    <details
+      className="text-sm"
+      onToggle={(event) => {
+        if (event.currentTarget.open) setWanted(true);
+      }}
+    >
+      <summary className="min-h-11 cursor-pointer content-center text-fg-muted">
+        {progressCopy.files}
+      </summary>
+      {wanted &&
+        (query.isError ? <ChangesProblem query={query} /> : <ChangedFiles {...{ loaded }} />)}
+    </details>
   );
 }

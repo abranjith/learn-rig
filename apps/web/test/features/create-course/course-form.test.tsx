@@ -54,7 +54,7 @@ it("sends exactly what was filled in, and opens the progress page", async () => 
   expect(screen.getByLabelText<HTMLInputElement>("Short name").value).toBe("brewing-green-tea");
   tick(GIT);
   send();
-  await waitFor(() => expect(router.state.location.pathname).toBe(`/create-course/${creationId}`));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/activity/${creationId}`));
   expect(posts()).toHaveLength(1);
   expect(posts()[0]?.[0].pathname).toBe("/api/rigs/new");
   expect(JSON.parse(String(posts()[0]?.[1].body))).toEqual({

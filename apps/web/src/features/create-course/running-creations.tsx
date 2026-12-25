@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { rigListKey, useRunningCreations } from "../../api/queries.js";
+import { activityCopy } from "../../copy/activity.js";
 import { createCopy as copy } from "../../copy/create.js";
 import * as paths from "../../routes/paths.js";
 
@@ -31,9 +32,9 @@ export function RunningCreations() {
           </Text>
           <Link
             className="inline-flex min-h-11 items-center text-accent underline underline-offset-4"
-            to={paths.creation(id)}
+            to={paths.activityTask(id)}
           >
-            {copy.seeProgress}
+            {activityCopy.openTask}
           </Link>
         </li>
       ))}

@@ -184,6 +184,14 @@ const EVERY_EVENT: JobLogEvent[] = [
     rewrite: [{ node: "vpc-basics", levels: ["L0"], bridges: ["azure"], checkedByPerson: ["L0"] }],
     leftAlone: [{ node: "vpc-basics", levels: ["L1"], bridges: [] }],
   },
+  {
+    ...base,
+    seq: 99,
+    type: "agent_started",
+    taskId: "vpc-basics",
+    attempt: 1,
+    model: "claude-opus-5-6",
+  },
 ];
 
 const toText = (events: readonly unknown[]) => events.map((e) => `${JSON.stringify(e)}\n`).join("");

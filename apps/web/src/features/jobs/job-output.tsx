@@ -5,6 +5,9 @@ import { stripAnsi } from "./strip-ansi.js";
 import { type TerminalHandle, XtermTerminal } from "./terminal/index.js";
 
 const maxOutputBytes = 1024 * 1024;
+/** How the command line ends a question. An answer goes behind it, so then it no longer is the end. */
+const QUESTION = /\([Yy]\/[Nn]\)\s*$/;
+const QUESTION_CHARS = 2000;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -14,6 +17,7 @@ export function useJobOutput() {
   const currentTerminal = useRef<TerminalHandle | null>(null);
   const [showText, setShowText] = useState(false);
   const [text, setText] = useState("");
+  const [asks, setAsks] = useState(false);
   const readingText = useRef(false);
 
   const onOutput = useCallback((output: string) => {
@@ -26,6 +30,7 @@ export function useJobOutput() {
       buffer.current = decoder.decode(encoded.subarray(offset));
       bytes.current = encoded.length - offset;
     }
+    setAsks(QUESTION.test(stripAnsi(buffer.current.slice(-QUESTION_CHARS))));
     currentTerminal.current?.write(output);
     if (readingText.current) setText(stripAnsi(buffer.current));
   }, []);
@@ -35,6 +40,7 @@ export function useJobOutput() {
     bytes.current = 0;
     currentTerminal.current?.reset();
     setText("");
+    setAsks(false);
   }, []);
 
   const terminalRef = useCallback((terminal: TerminalHandle | null) => {
@@ -48,7 +54,7 @@ export function useJobOutput() {
     if (value) setText(stripAnsi(buffer.current));
   }
 
-  return { onOutput, onReset, terminalRef, toggle, showText, text };
+  return { onOutput, onReset, terminalRef, toggle, showText, text, asks };
 }
 
 export function JobOutput({

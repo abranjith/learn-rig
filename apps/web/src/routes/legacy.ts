@@ -12,6 +12,7 @@ const redirects = [
   ["/today", "/review"],
   ["/profile", "/journey"],
   ["/jobs/:id?", "/activity/:id?"],
+  ["/create-course/:id", "/activity/:id"],
 ] as const;
 export function legacyTarget(pathname: string, search = "", hash = "") {
   for (const [path, target] of redirects) {

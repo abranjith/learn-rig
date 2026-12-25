@@ -45,7 +45,7 @@ beforeEach(() => {
   mock.error = undefined;
   children = [];
 });
-const route = `/create-course/${creationId}`;
+const route = `/activity/${creationId}`;
 function show(first: Job, routes: Record<string, (init: RequestInit) => Response> = {}) {
   job = first;
   const requests = fakeApi((url, init) => {
@@ -74,7 +74,7 @@ const chapterLog = log(
   taskStart("track-one"),
   taskEnd("track-one"),
   taskStart("other"),
-  taskEnd("other", "gate"),
+  taskEnd("other", "gates"),
 );
 
 describe("while it runs", () => {
@@ -93,8 +93,8 @@ describe("while it runs", () => {
     await heading(`Creating ${rig.title}`);
     await waitFor(() =>
       expect(stages()).toEqual([
-        "Plan the topicsDone",
-        "Find sources for each topicIn progress0 of 2 chapters",
+        "Plan the topics Done",
+        "Find sources for each topic In progress 0 of 2 chapters",
       ]),
     );
     const status = within(screen.getByRole("main")).getAllByRole("status");
@@ -104,8 +104,8 @@ describe("while it runs", () => {
       timeout: 4000,
     });
     expect(main()).toContain("You can leave this page.");
-    expect(screen.getByRole("link", { name: "See task details" }).getAttribute("href")).toBe(
-      `/activity/${creationId}`,
+    expect(screen.getByRole("link", { name: `Back to ${rig.title}` }).getAttribute("href")).toBe(
+      `/courses/${rig.uuid}`,
     );
   });
 
@@ -149,6 +149,32 @@ describe("while it runs", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Stop research" }));
     expect(await screen.findByText(/This task isn't running in the app any more/)).toBeTruthy();
+  });
+});
+
+describe("the one page of a task", () => {
+  it("has the old address of a creation", async () => {
+    show(saved());
+    const { router } = renderShell(`/create-course/${creationId}`);
+    await waitFor(() => expect(router.state.location.pathname).toBe(route));
+    expect(
+      (await screen.findAllByRole("heading", { name: `Creating ${rig.title}` }))[0],
+    ).toBeTruthy();
+  });
+
+  it("opens a finished stage to show its chapters, and keeps that in the address", async () => {
+    children = [child(1), child(2, failed)];
+    mock.logs.set(childId(2), chapterLog);
+    const { router } = show(saved(failed));
+    await heading("1 chapter needs sources");
+    fireEvent.click(screen.getByText("Find sources for each topic"));
+    const chapters = within(await screen.findByRole("list", { name: "Steps" }));
+    expect(chapters.getByText("First track")).toBeTruthy();
+    fireEvent.click(chapters.getByText("other"));
+    expect(
+      await chapters.findByText("It didn't pass the checks, so nothing was saved."),
+    ).toBeTruthy();
+    expect(router.state.location.search).toBe(`?step=${childId(2)}`);
   });
 });
 
@@ -227,8 +253,8 @@ describe("when something went wrong", () => {
     await waitFor(() => expect(document.activeElement).toBe(title));
     expect(router.state.location.pathname).toBe(route);
     expect(stages()).toEqual([
-      "Plan the topicsDone",
-      "Find sources for each topicNeeds attention1 of 2 chapters",
+      "Plan the topics Done",
+      "Find sources for each topic Needs attention 1 of 2 chapters",
     ]);
     expect(screen.getByRole("link", { name: "Open the plan" }).dataset.variant).toBe("primary");
     const retry = screen.getByRole("button", { name: "Try these chapters again" });
@@ -307,20 +333,18 @@ describe("when something went wrong", () => {
 });
 
 describe("a task that isn't here", () => {
-  it.each([
-    ["another task", () => Response.json(saved({ op: "review" }))],
-    ["a part of a creation", () => Response.json(creation({ parentJobId: childId(1) }))],
-    ["an unknown task", () => new Response(null, { status: 404 })],
-  ])("%s is not found", async (_name, answer) => {
-    show(creation(), { [`GET /api/jobs/${creationId}`]: answer });
+  it("is not found when nobody knows it", async () => {
+    show(creation(), {
+      [`GET /api/jobs/${creationId}`]: () => new Response(null, { status: 404 }),
+    });
     expect(await heading("Task not found")).toBeTruthy();
   });
 
   it("refuses an address that isn't a task's", async () => {
     show(creation());
     const { router } = renderShell("/create-course/nope");
-    expect(router.state.location.pathname).toBe("/create-course/nope");
     expect(await heading("Task not found")).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/activity/nope");
   });
 });
 
@@ -344,10 +368,8 @@ describe("running creations elsewhere", () => {
     renderShell("/");
     await screen.findByText("Creating brewing-green-tea");
     expect(
-      screen
-        .getAllByRole("link", { name: "See progress" })
-        .map((link) => link.getAttribute("href")),
-    ).toEqual([route, `/create-course/${childId(5)}`]);
+      screen.getAllByRole("link", { name: "Open task" }).map((link) => link.getAttribute("href")),
+    ).toEqual([route, `/activity/${childId(5)}`]);
     expect(screen.queryByText("Creating done")).toBeNull();
     const lists = () =>
       requests.mock.calls.filter(

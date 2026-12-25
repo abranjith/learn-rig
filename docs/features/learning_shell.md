@@ -19,7 +19,7 @@ Run `rig serve` and open the link it prints. On **Home**, choose a course (a _ri
 1. On **Home**, select **Add a course**, then **Create a new course**.
 2. Say what you want to learn, and fill in as much of the rest as you like. Your answers may be used in web searches.
 3. Tick the Git box if the form shows it, then select **Start research**.
-4. Follow the steps on the progress page, or leave it. **Home** shows **See progress** while the research runs. **Stop research** ends it.
+4. Follow the steps on the task’s page, or leave it. Select a finished step to see the pages it read. **Home** shows **Open task** while the research runs. **Stop research** ends it.
 5. The plan opens when the research is done. If you open the progress page later, select **Open the plan**.
 
 If research ends early, the page says why, what was saved and what to do next. [If creating a course stops](../usage.md#if-creating-a-course-stops)
@@ -110,7 +110,7 @@ Select the search field in the header or press `/`, Ctrl+K or ⌘+K outside a te
 | Page                      | Browser path                                                                 |
 | ------------------------- | ---------------------------------------------------------------------------- |
 | Home and Settings         | `/` and `/settings`                                                          |
-| Create a new course       | `/create-course` and `/create-course/:id` for its progress                   |
+| Create a new course       | `/create-course`; its progress is at `/activity/:id`                         |
 | Course                    | `/courses/:course`                                                           |
 | List and Course tools     | `/courses/:course?view=list` and `/courses/:course/tools`                    |
 | Plan                      | `/courses/:course/plan`                                                      |

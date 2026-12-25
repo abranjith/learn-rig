@@ -23,6 +23,8 @@ const initSchema = z.looseObject({
   type: z.literal("system"),
   subtype: z.literal("init"),
   claude_code_version: z.string(),
+  /** Only shown to people, so an odd value never stops a run. */
+  model: z.string().min(1).max(200).optional().catch(undefined),
   permissionMode: z.string(),
   tools: z.array(z.string()),
   mcp_servers: z.array(z.looseObject({ name: z.string(), status: z.string().optional() })),
@@ -383,6 +385,8 @@ export function createClaudeStreamParser(
           `Claude Code started without learn-rig's page tool: ${noPageTool}`,
         ),
       );
+    } else if (parsed.data.model !== undefined) {
+      drafts.push({ type: "started", model: parsed.data.model });
     }
     return drafts;
   }

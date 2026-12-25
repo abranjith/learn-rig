@@ -184,7 +184,8 @@ export function JobStatus({
         </div>
       ) : null}
       {timing === undefined ? null : (
-        <span className="text-xs text-fg-muted" data-part="timing">
+        // It changes all the time, so it isn't announced.
+        <span className="text-xs text-fg-muted tabular-nums" data-part="timing" aria-live="off">
           {timing}
         </span>
       )}

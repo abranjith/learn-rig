@@ -13,6 +13,7 @@ export * from "./map.js";
 export * from "./mastery.js";
 export * from "./plan.js";
 export * from "./practice.js";
+export * from "./progress.js";
 export * from "./refresh.js";
 export * from "./requests.js";
 export * from "./review.js";

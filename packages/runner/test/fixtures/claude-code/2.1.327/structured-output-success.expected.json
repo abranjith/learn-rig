@@ -15,6 +15,9 @@
       "kind": "init"
     },
     {
+      "type": "started"
+    },
+    {
       "type": "agent_specific",
       "kind": "rate_limit"
     },

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { execa } from "execa";
+import { audit } from "./audit.js";
 import { cli, type FakeAgent, smokeEnv, startServer, withPathFirst } from "./serve-setup.js";
 
 const title = "Freestyle swimming";
@@ -160,7 +161,7 @@ test.describe("a build in the app", () => {
     await expect(page.getByText(first)).toBeVisible();
     await expect(page.getByRole("link", { name: new RegExp(`^${first}`) })).toHaveCount(0);
 
-    await api(page, "/api/jobs", {
+    const build = await api(page, "/api/jobs", {
       op: "build",
       rig: uuid,
       args: { pauseAfterPart: true },
@@ -216,6 +217,35 @@ test.describe("a build in the app", () => {
     await page.getByRole("button", { name: "Open course" }).click();
     await expect(page).toHaveURL(new RegExp(`/courses/${uuid}`));
     await expect(panel).toHaveCount(0);
+
+    // The task shows what each stage did, and leads to the lesson it wrote.
+    await page.goto(new URL(`/activity/${build.id}`, page.url()).href);
+    const stages = page.getByRole("list", { name: "Stages" });
+    await stages.getByText("Breathing", { exact: true }).click();
+    await expect(page).toHaveURL(/\?step=[0-9A-Z]{26}$/);
+    const written = stages.getByRole("list", { name: "Steps" });
+    await expect(written.getByText(first)).toBeVisible();
+    await expect(page.getByTestId("times")).toHaveText(/ of work$/);
+    await page.getByText("How this runs", { exact: true }).click();
+    await expect(page.getByText("Claude Code 2.", { exact: false })).toBeVisible();
+    await expect(page.getByRole("main")).not.toContainText("$");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      await audit(page, "main");
+      await page.screenshot({ path: test.info().outputPath(`task-${theme}.png`), fullPage: true });
+    }
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.screenshot({ path: test.info().outputPath("task-phone.png"), fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    // The address of a stage opens the same page with that stage open.
+    const step = new URL(page.url()).searchParams.get("step");
+    await page.goto(new URL(`/activity/${step}`, page.url()).href);
+    await expect(page).toHaveURL(new RegExp(`/activity/${build.id}\\?step=${step}$`));
+    await written.getByRole("link", { name: "Open lesson" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: first })).toBeVisible();
   });
 
   test("shows a build that was started in a terminal", async ({ page }) => {

@@ -165,7 +165,7 @@ test.describe("changing an approved course", () => {
       .getByRole("button", { name: "Undo this build" })
       .click();
     // The file disappears before the undo process releases the course folder on Windows.
-    await expect(main(page).getByText("Undone by task", { exact: false }).first()).toBeVisible(
+    await expect(main(page).getByText("Changes undone", { exact: false }).first()).toBeVisible(
       partWait,
     );
     const written = join(root(), "spanish-mini", "nodes", "there-is", "L0.md");
@@ -225,7 +225,7 @@ test.describe("changing an approved course", () => {
     await expect(found).toBeVisible(partWait);
     await expect(found.getByText("Nothing has been rewritten yet.")).toBeVisible();
     await expect(found.getByText(lesson)).toBeVisible();
-    await check(page, "sources", "[aria-labelledby]:has(> h2)");
+    await check(page, "sources");
     expect(await subjects("spanish-mini")).toHaveLength(1);
 
     // The result survives a reload.

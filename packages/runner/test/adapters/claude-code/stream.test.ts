@@ -78,6 +78,25 @@ describe("Claude Code stream parser", () => {
     await expect(collectEvents(events)).resolves.toMatchObject({ ok: true });
   });
 
+  it("says which model the agent really uses, once its checks have passed", () => {
+    const { events } = parse([init({ model: "claude-haiku" }), ...STRUCTURED_SUCCESS.slice(1)]);
+    expect(events.filter((event) => event.type === "started")).toEqual([
+      { type: "started", seq: 1, model: "claude-haiku" },
+    ]);
+  });
+
+  it.each([
+    ["no model", {}],
+    ["an odd model", { model: 7 }],
+    ["an empty model", { model: "" }],
+    ["a failed check", { model: "claude-haiku", permissionMode: "default" }],
+    ["another version", { model: "claude-haiku", claude_code_version: "2.1.400" }],
+  ])("names no model with %s", (_name, overrides) => {
+    const { types } = parse([init(overrides), ...STRUCTURED_SUCCESS.slice(1)]);
+    expect(types[0]).toBe("agent_specific");
+    expect(types).not.toContain("started");
+  });
+
   it("maps a Write denied in dontAsk mode", async () => {
     const write = { file_path: `${WS}/out.txt`, content: "ok" };
     const { events, types } = parse(

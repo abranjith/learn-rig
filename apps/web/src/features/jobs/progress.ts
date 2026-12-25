@@ -1,4 +1,4 @@
-import type { JobLogEvent } from "@learn-rig/contract";
+import type { JobLogEvent, SourceVia } from "@learn-rig/contract";
 
 type Gate = Pick<
   Extract<JobLogEvent, { type: "gate_result" }>,
@@ -15,7 +15,43 @@ export interface TaskProgress {
   lastGate?: Gate & { hiddenDiagnostics: number };
   commit?: Pick<Extract<JobLogEvent, { type: "commit" }>, "sha" | "paths">;
   error?: NonNullable<End["error"]>;
-  costUsd: number;
+  /** When the first try started and the last one ended, in milliseconds. */
+  startedAt?: number;
+  endedAt?: number;
+  /** Sources that were recorded for what this task wrote. */
+  sources: SourceVia[];
+  /** Addresses of other pages it opened, and of pages it could not open. */
+  opened: string[];
+  refused: string[];
+}
+
+const add = (list: string[], item: string | undefined) => {
+  if (item !== undefined && !list.includes(item)) list.push(item);
+};
+const addressOf = (via: SourceVia) => (via.type === "web" ? via.url : undefined);
+
+/** A task's sources and pages, whichever attempt found them. */
+function readPages(task: TaskProgress, event: JobLogEvent) {
+  switch (event.type) {
+    case "source_recorded": {
+      const key = JSON.stringify(event.via);
+      if (!task.sources.some((via) => JSON.stringify(via) === key)) task.sources.push(event.via);
+      break;
+    }
+    case "web_page":
+      add(event.ok ? task.opened : task.refused, event.ok ? event.finalUrl : event.url);
+      break;
+    case "page_checked":
+      add(event.result === "readable" ? task.opened : task.refused, addressOf(event.via));
+      break;
+  }
+}
+
+/** Each address in one list only: a used source, else an opened page, else a refused one. */
+function sortPages(task: TaskProgress) {
+  const used = new Set(task.sources.map(addressOf));
+  task.opened = task.opened.filter((url) => !used.has(url));
+  task.refused = task.refused.filter((url) => !used.has(url) && !task.opened.includes(url));
 }
 
 /** Fold the ordered log, keeping an unfinished task visible when the log ends early. */
@@ -23,7 +59,6 @@ export function summarizeProgress(events: readonly JobLogEvent[]) {
   const tasks = new Map<string, TaskProgress>();
   const retried = new Map<string, number>();
   const commits = new Set<string>();
-  let costUsd = 0;
   let planned: number | undefined;
   let end: Pick<Extract<JobLogEvent, { type: "job_end" }>, "status" | "exitCode"> | undefined;
   let lastSeq = -1;
@@ -32,7 +67,6 @@ export function summarizeProgress(events: readonly JobLogEvent[]) {
     lastSeq = event.seq;
     if (event.type === "job_end") {
       end = { status: event.status, exitCode: event.exitCode };
-      costUsd = event.costUsd ?? costUsd;
       continue;
     }
     if (event.type === "job_plan") {
@@ -49,7 +83,10 @@ export function summarizeProgress(events: readonly JobLogEvent[]) {
           state: "running",
           attempt: event.attempt,
           retries: 0,
-          costUsd: 0,
+          startedAt: Date.parse(event.at),
+          sources: [],
+          opened: [],
+          refused: [],
         });
       } else if (task.state === "running" && event.attempt > task.attempt) {
         task.attempt = event.attempt;
@@ -68,13 +105,16 @@ export function summarizeProgress(events: readonly JobLogEvent[]) {
         state: event.status,
         attempt: 0,
         retries: 0,
-        costUsd: 0,
+        sources: [],
+        opened: [],
+        refused: [],
         ...(event.error ? { error: event.error } : {}),
       });
       continue;
     }
     if (task?.state !== "running" || ("attempt" in event && event.attempt !== task.attempt))
       continue;
+    readPages(task, event);
     switch (event.type) {
       case "gate_result":
         task.lastGate = {
@@ -90,21 +130,19 @@ export function summarizeProgress(events: readonly JobLogEvent[]) {
         retried.set(task.taskId, event.attempt);
         task.retries++;
         break;
-      case "usage":
-        task.costUsd += event.costUsd ?? 0;
-        costUsd += event.costUsd ?? 0;
-        break;
       case "commit":
         commits.add(event.sha);
         task.commit = { sha: event.sha, paths: event.paths };
         break;
       case "task_end":
         task.state = event.status;
+        task.endedAt = Date.parse(event.at);
         if (event.error) task.error = event.error;
         break;
     }
   }
   const rows = [...tasks.values()];
+  rows.forEach(sortPages);
   return {
     tasks: rows,
     job: {
@@ -113,7 +151,6 @@ export function summarizeProgress(events: readonly JobLogEvent[]) {
       tasksStarted: rows.filter(({ attempt }) => attempt > 0).length,
       tasksEnded: rows.filter(({ state }) => state !== "running").length,
       commits: commits.size,
-      costUsd,
       ...(end ? { end } : {}),
     },
   };

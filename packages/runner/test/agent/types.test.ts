@@ -50,6 +50,7 @@ const EVENTS: AgentEvent[] = [
     resetsAt: "2026-12-11T10:00:00.000Z",
     detail: "tail",
   },
+  { type: "started", seq: 0, model: "claude-opus-5-6" },
   { type: "agent_specific", seq: 6, adapter: "x", kind: "init", data: { a: [1] } },
   {
     type: "done",

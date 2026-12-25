@@ -120,7 +120,6 @@ export const buildCopy = {
   notificationTitle: "Learn",
 
   parts: "Stages",
-  partOf: "Part of",
   keepEverything: "Keep everything",
   undoBuild: "Undo this build",
   undoTitle: "Undo this build?",

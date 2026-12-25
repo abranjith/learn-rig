@@ -6,7 +6,7 @@ import {
   reduceWork,
   type WorkState,
 } from "@learn-rig/contract";
-import type { StageState } from "@learn-rig/ui";
+import type { StepState } from "@learn-rig/ui";
 import { jobPending } from "../../api/queries.js";
 
 /**
@@ -24,7 +24,9 @@ export interface LoggedJob {
 export type StageId = "topics" | "sources" | "notes";
 export interface Stage {
   readonly id: StageId;
-  readonly state: StageState;
+  readonly state: StepState;
+  /** The job of the stage, once it has one. */
+  readonly child?: LoggedJob;
   /** Chapters, once they are known. */
   readonly done?: number;
   readonly total?: number;
@@ -69,7 +71,7 @@ function byStage(children: readonly LoggedJob[]) {
   return found;
 }
 
-function stateOf({ status }: Job): StageState {
+function stateOf({ status }: Job): StepState {
   if (jobPending(status)) return "current";
   if (status === "succeeded") return "done";
   return status === "failed" ? "attention" : "stopped";
@@ -93,9 +95,9 @@ export function creationStages(job: Job, children: readonly LoggedJob[]): Stage[
     const own = stateOf(child.job);
     const state = own === "current" && !running ? "stopped" : own;
     const { planned, ended } = workOf(child.events);
-    if (id === "topics" || !planned?.length) return { id, state };
+    if (id === "topics" || !planned?.length) return { id, state, child };
     const done = [...ended.values()].filter(({ status }) => status === "succeeded").length;
-    return { id, state, done, total: planned.length };
+    return { id, state, child, done, total: planned.length };
   });
 }
 

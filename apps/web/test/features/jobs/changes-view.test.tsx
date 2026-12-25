@@ -6,6 +6,7 @@ import { renderShell } from "../../support/render.js";
 import { id, jobFixture } from "./fixtures.js";
 
 vi.mock("../../../src/features/jobs/stream.js", () => ({
+  readJobEvents: async () => [],
   useJobStream: () => ({ events: [], connection: "closed", send() {}, resize() {} }),
 }));
 const alternate = "01ARZ3NDEKTSV4RRFFQ69G5FAW";
@@ -117,8 +118,11 @@ function serveChanges({
 it("shows changes while running and hides decision controls", async () => {
   serveChanges({ running: true });
   renderShell(`/activity/${id}`);
-  expect(await screen.findByText("1 commit · 1 file · +1 −1")).toBeTruthy();
-  expect(screen.getByText("+ status: reviewed")).toBeTruthy();
+  // The files are in a closed section that says how much changed.
+  const hint = await screen.findByText("1 commit · 1 file · +1 −1");
+  expect(screen.queryByText("+ status: reviewed")).toBeNull();
+  fireEvent.click(hint.closest("summary") as HTMLElement);
+  expect(await screen.findByText("+ status: reviewed")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Keep" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
@@ -156,7 +160,10 @@ it.each([false, true])("tracks a confirmed revert with failure=%s", async (rever
     );
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Undo" }).disabled).toBe(false);
   } else {
-    expect(await screen.findByText("Undone by task", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("Changes undone", { exact: false })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open task" }).getAttribute("href")).toBe(
+      `/activity/${alternate}`,
+    );
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   }
 });

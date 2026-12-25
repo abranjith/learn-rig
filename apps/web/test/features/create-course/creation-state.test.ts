@@ -151,7 +151,7 @@ describe("creationStages", () => {
       taskStart("stems"),
       taskEnd("stems", "gate"),
     );
-    expect(creationStages(saved(), [outline, logged(2, events, "running")])[1]).toEqual({
+    expect(creationStages(saved(), [outline, logged(2, events, "running")])[1]).toMatchObject({
       id: "sources",
       state: "current",
       done: 1,

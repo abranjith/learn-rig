@@ -1556,7 +1556,7 @@ walkthrough of the same three steps. [Search-first shell and Home](features/sear
 7. Select **Start research**. This runs your coding agent and uses your plan's allowance.
 
 The page shows two steps, or three with your own sources: **Plan the topics**, **Find sources for each
-topic** and **Match your own sources**. You can leave it. **Home** shows a row with **See progress**
+topic** and **Match your own sources**. You can leave it. **Home** shows a row with **Open task**
 while the research runs. When it's done, the plan opens. Nothing is written until you select **Approve
 and build**. [Plan page](features/plan_page.md)
 
@@ -1732,8 +1732,8 @@ Under **Write and improve**, choose a task to run its `rig` command.
 | Mark as checked      | `rig review`          |
 
 1. Choose what to change. **Check sources again** changes nothing by itself. It shows what no longer matches its sources, and you choose whether to rewrite it. Open **Advanced** to adjust the model, budget for each item, concurrency or Git setup. Select **Preview (changes nothing)** for a preview (`--dry-run`). Confirm the action in the dialog. [Task options](features/jobs_ui.md#start-an-operation)
-2. Follow **Progress** to see how many tasks have finished. If the task asks a question, click the terminal and type your answer. Use **Show as text** to read or copy output. **Stop task** preserves completed commits.
-3. Open **Review changes** and expand a file to see what changed. **Keep** records your decision. **Undo**, followed by **Confirm undo**, runs `rig revert` to restore the files in a new commit. Undo is unavailable if a commit is missing or off the current branch. Later edits to the same files can also prevent undo. [When rig revert refuses](#when-rig-revert-refuses)
+2. Follow the **Steps**. Select one to see how long it took, which sources it used and, for a lesson, **Open lesson**. **How this runs** names the agent and model. The terminal is under **Technical details** and opens by itself if the task asks a question. **Stop task** preserves completed commits.
+3. Open **Files changed** and expand a file to see what changed. **Keep** records your decision. **Undo**, followed by **Confirm undo**, runs `rig revert` to restore the files in a new commit. Undo is unavailable if a commit is missing or off the current branch. Later edits to the same files can also prevent undo. [When rig revert refuses](#when-rig-revert-refuses)
 
 Open **Activity** from **Settings and more** for tasks started in the app or from the command line. Filter by **Course**
 or select **Load more** for older tasks. **Recent tasks** in **Course tools** shows the last five for that course.

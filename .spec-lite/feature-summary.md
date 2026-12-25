@@ -170,10 +170,19 @@ Source spec: [spec.md](features/FEAT-006-author_status_next/spec.md)
 
 ## Learning Shell
 
+**FEAT-031 — One progress page** *(updated: 2026-12-24 by implement)*
+Source spec: [spec.md](features/FEAT-031-single_progress_page/spec.md)
+- **`/activity/:id` is the only page of a task**: creating a course, a build, a revision and every single operation. `/create-course/:id` redirects to it. A stage's address (a job with a parent) redirects to its parent with `?step=<id>`, which opens that stage; without the parent it keeps a page.
+- **Order:** back link (course, else Home), title and state, what happens now, steps, Keep and Undo, then the closed sections **How this runs**, **Files changed** and **Technical details** (command, task id, exit code, terminal).
+- **Steps open** to show time, tries, sources used, pages opened or refused, the reason of a failure in plain words and **Open lesson**. A build's stages hold their lessons, files, Keep this stage and Undo this stage. The running stage is open; stages still to come are listed. A finished stage's log is read when it opens.
+- **Time, not cost.** A build shows the time its stages ran and, from one minute, the time it waited. A spending limit shows only when the learner set it.
+- **Model:** the adapter's `started` event names the model really used; the pipeline logs `agent_started` for each attempt. Without it the page says Not recorded. Thinking is always Agent's default.
+- **Terminal:** closed, and made only when opened. It opens by itself for the one question an app task can ask, whether to set up Git.
+
 **FEAT-029 — Create a course in the app** *(updated: 2026-12-24 by fix)*
 Source spec: [spec.md](features/FEAT-029-create_course_in_app/spec.md)
 - **Home → Add a course** offers **Create a new course** or **Add a folder**. Search has the action too. The form at `/create-course` asks for the topic, optional answers, a short name, registered sources, sites, pages, a model and a total limit. It asks for a Git tick when the library isn't in a repository. Answers stay in session storage until the course exists, without the tick.
-- **Progress** at `/create-course/:id`: two or three stages, one line on what happens now, and **Stop research**. When it ends while the page is open, the plan opens. Otherwise the page says why it ended, what was saved, and what to do. Retrying chapters with private sources asks which names to share. Home shows a row for each running creation; Activity shows the short name until the course exists.
+- **Progress** on the task's page (FEAT-031): two or three stages, one line on what happens now, and **Stop research**. When it ends while the page is open, the plan opens. Otherwise the page says why it ended, what was saved, and what to do. Retrying chapters with private sources asks which names to share. Home shows a row for each running creation; Activity shows the short name until the course exists.
 - **Server:** `GET /api/new-rig-options` and `POST /api/rigs/new` start `rig new`; `POST /api/jobs` still refuses `new`. The answers go to `<home>/creating/<job>/answers.json`, deleted once read, when the job ends and at startup. The job gets its course at the first commit, or at the next import after a crash.
 - **`rig new`:** checks the agent before creating anything, reuses an empty folder or one with only an empty `.git`, takes `--max-total-usd`, and leaves the answers and the agent's text out of its log. An app job that can't start logs `job_problem` with a code.
 - **After a crash** the job is `interrupted` and the short name works again. A work folder that is still in use is removed at a later start.
@@ -190,7 +199,7 @@ Source spec: [spec.md](features/FEAT-028-plan_page/spec.md)
 Source spec: [spec.md](features/FEAT-027-live_build_status/spec.md)
 - **Course page:** a card shows a build's stage, lessons and challenges written, what is happening now (only a site's host) and, after ten lessons, a range for the time left. It offers the pause switch, Stop (asks first), Continue, Try these again and Hide. Continue is the page's one ink button unless the plan waits for review. Lessons become links as soon as they are saved.
 - **Header:** a link on every page for running, waiting and paused builds. It opens the course, or Activity for several builds. On a phone it sits beside the search.
-- **Activity:** a build is one task with its own state; its page lists the stages in order (approving the plan only when it failed), shows the running stage's work, and offers Keep everything and Undo this build once it has ended. Stages link back to it.
+- **Activity:** a build is one task with its own state; its page (FEAT-031) lists the stages in order (approving the plan only when it failed) and offers Keep everything and Undo this build once it has ended.
 - **Alerts:** one message per build when it finishes, pauses or stops. Browser notifications are opt-in, per browser, and name only the course.
 - The plan page starts a course's first build (FEAT-028).
 
@@ -242,7 +251,7 @@ Source spec: [spec.md](features/FEAT-012-scenario_arena/spec.md)
 
 **FEAT-011 — Jobs UI** *(updated: 2026-12-23 by implement)*
 Source spec: [spec.md](features/FEAT-011-jobs_ui/spec.md)
-Activity shows paged history for shell and CLI tasks, with course and decision filters. Course tools lists the five most recent tasks. A task page shows status, cost, how many of the planned parts have finished (a retry counts once), cancellation, and a live terminal with a plain-text view and Git consent input. From a concept's reader hand-off, learners can start writing the next declared level and open it when the job succeeds.
+Activity shows paged history for shell and CLI tasks, with course and decision filters. Course tools lists the five most recent tasks. A task page (its layout is FEAT-031) shows status, how many of the planned parts have finished (a retry counts once), cancellation, and a live terminal with a plain-text view and Git consent input. From a concept's reader hand-off, learners can start writing the next declared level and open it when the job succeeds.
 
 **FEAT-010 — Practice and progress** *(updated: 2026-12-16 by implement)*
 Source spec: [spec.md](features/FEAT-010-practice_progress/spec.md)

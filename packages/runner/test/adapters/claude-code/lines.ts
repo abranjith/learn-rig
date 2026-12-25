@@ -25,7 +25,6 @@ export function init(overrides: Record<string, unknown> = {}): string {
     session_id: "<SESSION>",
     tools: ["StructuredOutput"],
     mcp_servers: [],
-    model: "claude-haiku",
     permissionMode: "dontAsk",
     slash_commands: [],
     apiKeySource: "none",

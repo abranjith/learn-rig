@@ -135,7 +135,7 @@ test.describe("creating a course", () => {
       .getByRole("link", { name: "Home" })
       .click();
     await expect(main(page).getByText(`Creating ${name}`)).toBeVisible();
-    await page.getByRole("link", { name: "See progress" }).click();
+    await page.getByRole("link", { name: "Open task" }).click();
     await expect(page).toHaveURL(address);
     await expect(page.getByRole("button", { name: "Stop research" })).toBeEnabled();
     await release("chapter-leaves");

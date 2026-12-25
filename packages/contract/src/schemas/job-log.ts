@@ -194,6 +194,14 @@ export const jobLogEventSchema = z.discriminatedUnion("type", [
     /** The agent-neutral event (FEAT-003 `AgentEvent`); never the prompt. */
     event: z.looseObject({ type: z.string().min(1), seq: count }),
   }),
+  /** The agent of an attempt has started. `job_start.model` is only what was asked for. */
+  z.strictObject({
+    ...base,
+    type: z.literal("agent_started"),
+    taskId,
+    attempt,
+    model: z.string().min(1).max(200),
+  }),
   z.strictObject({
     ...base,
     type: z.literal("ids_assigned"),

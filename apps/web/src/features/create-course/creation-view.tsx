@@ -4,14 +4,13 @@ import {
   type JobLogEvent,
   type RigDetail,
   reduceWork,
-  ulidSchema,
   type WorkNow,
   workNow,
 } from "@learn-rig/contract";
-import { Button, Heading, Skeleton, StageList, Text } from "@learn-rig/ui";
+import { Button, Heading, Skeleton, StepList, type StepListItem, Text } from "@learn-rig/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ApiError } from "../../api/client.js";
 import {
   fetchChildJobs,
@@ -20,7 +19,6 @@ import {
   rigQuery,
   useCancelJob,
   useChildJobs,
-  useJob,
   useStartJob,
 } from "../../api/queries.js";
 import { activityCopy } from "../../copy/activity.js";
@@ -28,8 +26,14 @@ import { cli } from "../../copy/cli.js";
 import { createCopy as copy, reasonText } from "../../copy/create.js";
 import { clearNewCourseDraft, readNewCourseDraft } from "../../lib/storage.js";
 import * as paths from "../../routes/paths.js";
-import { nowFromWork, nowText, SteadyLine } from "../build/now-line.js";
+import { chapterTitle, nowFromWork, nowText, SteadyLine } from "../build/now-line.js";
+import { useJobOutput } from "../jobs/job-output.js";
+import { useOpenStep } from "../jobs/open-step.js";
+import { BackLink, HowItRuns, Technical } from "../jobs/page-sections.js";
+import { stageDetail, undoStageText } from "../jobs/stages.js";
+import { StageBody } from "../jobs/steps.js";
 import { readJobEvents, useJobStream } from "../jobs/stream.js";
+import { useNow } from "../jobs/times.js";
 import { FindSourcesButton } from "../plan/find-sources.js";
 import { ErrorView } from "../shell/error-view.js";
 import { SessionExpired } from "../shell/session-expired.js";
@@ -43,9 +47,6 @@ import {
 } from "./creation-state.js";
 import { isDraftOf } from "./model.js";
 
-const noOutput = { onOutput() {}, onReset() {} };
-const LINK = "text-accent underline underline-offset-4";
-
 interface CreationLogs {
   readonly own: readonly JobLogEvent[];
   readonly jobs: readonly Job[];
@@ -53,9 +54,8 @@ interface CreationLogs {
 }
 
 /** The jobs inside the task. While it runs, only the current one has a log here. */
-function useCreationJobs(job: Job) {
+function useCreationJobs(job: Job, stream: ReturnType<typeof useJobStream>) {
   const running = jobPending(job.status);
-  const stream = useJobStream(job.id, noOutput);
   const list = useChildJobs(job.id, { enabled: running, live: running }).data;
   const finished = list?.filter(({ status }) => !jobPending(status)) ?? [];
   // Each log is read once its job has ended; the stream only has the one that runs.
@@ -85,7 +85,6 @@ function useCreationJobs(job: Job) {
   // The stream can be ahead of the list.
   if (live && !jobs.some(({ id }) => id === live.job.id)) children.push(live);
   return {
-    stream,
     children,
     own: logs.data?.own.length ? logs.data.own : stream.events,
     /** False while the logs that say why a task ended are still on their way. */
@@ -96,23 +95,42 @@ function useCreationJobs(job: Job) {
 /** What is happening now, in one line. */
 function nowLine(now: WorkNow | undefined, course: RigDetail | undefined): string | undefined {
   if (!now) return undefined;
-  const chapter = /^track:(.+)$/.exec(now.scope)?.[1];
-  if (chapter === undefined) return copy.planning[now.action];
-  const title =
-    course?.availability === "available"
-      ? course.curriculum.tracks.find(({ id }) => id === chapter)?.title
-      : undefined;
+  if (!now.scope.startsWith("track:")) return copy.planning[now.action];
   const state = nowFromWork(now, course);
-  return nowText({ ...state, topic: title ?? state.topic });
+  return nowText({ ...state, topic: chapterTitle(now.scope, course) ?? state.topic });
 }
 
-const stageItems = (stages: readonly Stage[]) =>
-  stages.map(({ id, state, done, total }) => ({
-    id,
+/** The stages as steps; each one with a job of its own opens to show what was done. */
+function stageSteps(
+  job: Job,
+  stages: readonly Stage[],
+  course: RigDetail | undefined,
+  now: number,
+  step: string | undefined,
+): StepListItem[] {
+  const busy = jobPending(job.status);
+  return stages.map(({ id, state, done, total, child }) => ({
+    id: child?.job.id ?? id,
     state,
     label: copy.stage[id],
-    detail: done !== undefined && total !== undefined && copy.chapters(done, total),
+    detail: [
+      ...(done !== undefined && total !== undefined ? [copy.chapters(done, total)] : []),
+      ...(child ? [stageDetail({ ...child.job, progress: undefined }, now)] : []),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    open: child?.job.id === step && step !== undefined,
+    body: child && (
+      <StageBody
+        job={child.job}
+        events={child.events.length > 0 ? child.events : undefined}
+        course={course}
+        busy={busy}
+        undo={undoStageText}
+      />
+    ),
   }));
+}
 
 /** The words for a task that has ended. */
 function describeEnd(state: CreationState, hasCourse: boolean, hasDraft: boolean) {
@@ -169,18 +187,24 @@ function Reason({ state }: { state: Extract<CreationState, { kind: "failed" }> }
   );
 }
 
-function Creation({ job }: { job: Job }) {
+/** The page of a task that creates a course: its research, then the way to the plan. */
+export function CreationPage({ job }: { job: Job }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const showToast = useShowToast();
   const cancel = useCancelJob();
   const retry = useStartJob();
-  const { stream, children, own, settled } = useCreationJobs(job);
+  const output = useJobOutput();
+  const stream = useJobStream(job.id, output);
+  const { children, own, settled } = useCreationJobs(job, stream);
+  const { step, setStep } = useOpenStep();
   const { rigUuid } = job;
   const course = useQuery({ ...rigQuery(rigUuid ?? ""), enabled: rigUuid !== null }).data;
   const running = jobPending(job.status);
+  const time = useNow(running);
   const state = creationState(job, own, children);
   const stages = creationStages(job, children);
+  const steps = stageSteps(job, stages, course, time, step);
   const ready = state.kind === "ready";
   const [hasDraft] = useState(() => isDraftOf(readNewCourseDraft(), job.args.id));
   const name = course?.title ?? String(job.args.id ?? job.rigId ?? "");
@@ -214,34 +238,36 @@ function Creation({ job }: { job: Job }) {
 
   if (stream.lastError instanceof ApiError && stream.lastError.status === 401)
     return <SessionExpired />;
-  const details = (
-    <Link className={LINK} to={paths.activityTask(job.id)}>
-      {copy.taskDetails}
-    </Link>
+  const back = <BackLink job={job} course={course} />;
+  const list = <StepList label={copy.stages} steps={steps} onOpenChange={setStep} />;
+  const sections = (
+    <div className="space-y-3">
+      <HowItRuns job={job} logs={[own, ...children.map(({ events }) => events)]} ended={[]} />
+      <Technical {...{ job, stream, output }} />
+    </div>
   );
   if (running)
     return (
       <>
+        {back}
         <Heading level={1} className="break-words">
           {copy.creating(name)}
         </Heading>
         <Text>{copy.canLeave}</Text>
-        <StageList label={copy.stages} stages={stageItems(stages)} />
+        {list}
         <div role="status">
           <SteadyLine text={nowLine(now, course) ?? ""} />
         </div>
         {cancel.error && <ErrorView error={cancel.error} />}
-        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-          <Button
-            variant="outline"
-            className="w-full sm:w-auto"
-            disabled={cancel.isPending || cancel.isSuccess}
-            onClick={() => cancel.mutate(job.id)}
-          >
-            {copy.stop}
-          </Button>
-          {details}
-        </div>
+        <Button
+          variant="outline"
+          className="w-full sm:w-auto"
+          disabled={cancel.isPending || cancel.isSuccess}
+          onClick={() => cancel.mutate(job.id)}
+        >
+          {copy.stop}
+        </Button>
+        {sections}
       </>
     );
   if (!settled && state.kind === "failed")
@@ -250,6 +276,7 @@ function Creation({ job }: { job: Job }) {
   const end = describeEnd(state, rigUuid !== null, hasDraft);
   return (
     <>
+      {back}
       <div className="space-y-1">
         <Heading level={1} id={titleId} tabIndex={-1} className="outline-none">
           {end.title}
@@ -260,9 +287,6 @@ function Creation({ job }: { job: Job }) {
       </div>
       {state.kind === "failed" && <Reason state={state} />}
       <Text>{end.lines.join(" ")}</Text>
-      {!ready && children.length > 0 && (
-        <StageList label={copy.stages} stages={stageItems(stages)} />
-      )}
       {retry.error && <ErrorView error={retry.error} />}
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:items-center">
         <Button asChild className="w-full sm:w-auto">
@@ -287,38 +311,9 @@ function Creation({ job }: { job: Job }) {
             }
           />
         )}
-        {details}
       </div>
+      {children.length > 0 && list}
+      {sections}
     </>
-  );
-}
-
-function LoadedCreation({ id }: { id: string }) {
-  const query = useJob(id);
-  const notFound = <Heading level={1}>{activityCopy.taskNotFound}</Heading>;
-  if (query.data) {
-    // The outline inside a creation has the same name, but no page of its own.
-    return query.data.op === "new" && query.data.parentJobId === null ? (
-      <Creation key={id} job={query.data} />
-    ) : (
-      notFound
-    );
-  }
-  if (query.error instanceof ApiError && query.error.status === 404) return notFound;
-  if (query.isError) return <ErrorView error={query.error} retry={() => void query.refetch()} />;
-  return <Skeleton className="h-40" aria-label={activityCopy.loadingTask} />;
-}
-
-/** `/create-course/:id`: research progress, then the plan. */
-export function CreationView() {
-  const id = ulidSchema.safeParse(useParams().id).data;
-  return (
-    <div className="mx-auto w-full min-w-0 max-w-2xl space-y-6">
-      {id === undefined ? (
-        <Heading level={1}>{activityCopy.taskNotFound}</Heading>
-      ) : (
-        <LoadedCreation id={id} />
-      )}
-    </div>
   );
 }

@@ -13,8 +13,6 @@ export function courseTools(id: string, options?: { job?: string; op?: string })
 }
 /** The form for a new course. Not under `/courses/`, because a course may be called `new`. */
 export const createCourse = () => "/create-course";
-/** The progress of the task that creates a course. */
-export const creation = (job: string) => `${createCourse()}/${encode(job)}`;
 /** `job` follows a task that is changing the plan. */
 export const coursePlan = (id: string, options?: { job?: string }) =>
   `${course(id)}/plan${options?.job === undefined ? "" : `?job=${encode(options.job)}`}`;
@@ -39,7 +37,9 @@ export function activity(filter?: string | Record<string, string>) {
   ).toString();
   return `/activity${search ? `?${search}` : ""}`;
 }
-export const activityTask = (id: string) => `${activity()}/${encode(id)}`;
+/** The page of a task; `step` opens one of its stages. */
+export const activityTask = (id: string, step?: string) =>
+  `${activity()}/${encode(id)}${step === undefined ? "" : `?step=${encode(step)}`}`;
 /** Search results; `type` is left out for the default "all". */
 export function search(q?: string, type?: string) {
   const params = new URLSearchParams();

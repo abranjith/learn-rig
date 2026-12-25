@@ -166,6 +166,29 @@ describe("runJob: a task from preflight to commit", { timeout: 60_000 }, () => {
     expect(await stagingLeft(dirs)).toEqual([]);
   });
 
+  it("logs the model each attempt really used", async () => {
+    const adapter = workspaceAgent((ws) => {
+      const beat = ws.call === 0 ? "b9" : "b1";
+      ws.write(PRACTICE, `${ws.read(PRACTICE)}${followUp("q-new", "Breathe out?", beat)}`);
+      return [{ type: "started", model: `model-${ws.call}` }];
+    });
+    const result = await runJob(
+      testPoolOp,
+      temp.rigDir,
+      ARGS,
+      {},
+      testEnv(temp, dirs, { adapter }),
+    );
+    const log = logOf(result.jobId);
+    expect(log.filter((event) => event.type === "agent_started")).toMatchObject([
+      { taskId: `pool-${NODE}`, attempt: 1, model: "model-0" },
+      { taskId: `pool-${NODE}`, attempt: 2, model: "model-1" },
+    ]);
+    expect(JSON.stringify(log.filter((event) => event.type === "agent_event"))).not.toContain(
+      "model-",
+    );
+  });
+
   it("retries after a gate failure with the diagnostics, then commits exactly once", async () => {
     const adapter = workspaceAgent((ws) => {
       const beat = ws.call === 0 ? "b9" : "b1";

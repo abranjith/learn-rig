@@ -1,5 +1,4 @@
 import { terms } from "./terms.js";
-export const taskTitle = (op: string) => `Task: ${op}`;
 export const choose = (label: string) => `Choose ${String(label).toLowerCase()}`;
 export const writeDepth = (depth: string) => `Write ${depth}`;
 /** One item of work: its topic with the depth, or its scope without the prefix. */
@@ -12,8 +11,7 @@ export const taskLabel = (scope: string, topic?: string | number, depth?: string
 export const gateCounts = (errors: number, warnings: number) =>
   `${errors} errors · ${warnings} warnings`;
 export const moreIssues = (count: number) => `And ${count} more`;
-export const undoneBy = "Undone by task",
-  changesUndone = "Changes undone";
+export const changesUndone = "Changes undone";
 export const undoHint = (count: number) =>
   `Undo restores ${count} files. This only works if those files have not changed since this task.`;
 export const activityCopy = {
@@ -63,27 +61,20 @@ export const activityCopy = {
   output: "Output from the command line",
   loadingTerminal: "Loading terminal",
   terminalHelp: "If the task asks a question, click the terminal and type your answer.",
-  gatePassed: "Gate passed",
-  gateFailed: "Gate failed",
   preview: terms.preview,
-  taskStatus: "Task status",
   stopTask: "Stop task",
-  startedHere: "Started here",
-  startedFromCli: "Started from the command line",
   checkedFor: "Checked for",
   openAttempt: "Open attempt",
-  undoesTask: "Undoes task",
-  undoneByTask: "Undone by task",
+  undoes: "Undoes",
+  undoneBy: "Undone by",
   exitCode: "Exit code",
   interrupted:
     "The task stopped without finishing (for example, the computer shut down). Committed tasks are kept.",
-  taskDetails: "Task details",
   connecting: "Connecting to task output…",
   trimmed: "Earlier output was trimmed.",
   cliOutput:
-    "This task ran in a terminal and its output was not recorded. Progress below comes from the task log.",
+    "This task ran in a terminal and its output was not recorded. The steps above come from the task log.",
   progress: "Progress",
-  noTasksRecordedYet: "No tasks recorded yet.",
   taskNotFound: "Task not found",
   loadingTask: "Loading task",
   task: terms.task,

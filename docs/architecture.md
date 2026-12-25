@@ -381,7 +381,7 @@ flowchart TD
 - **Open web is never combined with private data.** The schema refuses `web.open` together with
   `localSources`, `mcpServers` or `fetchDomains`, and refuses it for any op outside `OPEN_WEB_OPS`
   (`new`, `revise`, `research`).
-- **Normalized events.** `AgentEvent` types: `text`, `tool_call` (with a normalized `tool`:
+- **Normalized events.** `AgentEvent` types: `started` (the model really used), `text`, `tool_call` (with a normalized `tool`:
   `file_read`, `file_write`, `web_fetch`, `web_search`, `mcp`, `other`), `tool_result` (content
   cut to 64 Ki characters), `structured_output`, `usage`, `error` (one of 14 codes, `retryable`,
   optional `resetsAt` and stderr `detail`), `agent_specific` (vendor data kept opaque) and
@@ -2206,7 +2206,8 @@ erDiagram
   - `job_plan`: the id and scope of every planned task, once planning is done; totals come from it;
   - `source_checked` records each cited source's refresh planning result and carries either its
     current hash or a read problem.
-  - task events: `task_start`, `agent_event`, `ids_assigned`, `source_recorded` (with `hash` and
+  - task events: `task_start`, `agent_started` (the model an attempt really used; `job_start.model`
+    is only what was asked for), `agent_event`, `ids_assigned`, `source_recorded` (with `hash` and
     `normalization`), `source_unrecorded`, `gate_result` (at most 50 diagnostics), `retry`,
     `usage`, `commit` (sha, scope, `committedAt`, repository-relative paths) and `task_end`;
   - `job_problem`: why an app job could not start (`code`, `items?`), instead of `job_start`;

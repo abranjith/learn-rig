@@ -15,6 +15,9 @@
       "kind": "init"
     },
     {
+      "type": "started"
+    },
+    {
       "type": "tool_call",
       "tool": {
         "kind": "mcp",
